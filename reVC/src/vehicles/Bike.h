@@ -17,6 +17,7 @@ enum {
 	BIKESUSP_R2,
 };
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CBike : public CVehicle, public CBikeData
 {
 public:
@@ -24,31 +25,31 @@ public:
 	CBike(int32 id, uint8 CreatedBy);
 
 	// from CEntity
-	void SetModelIndex(uint32 id);
-	void ProcessControl(void);
-	void Teleport(CVector v);
-	void PreRender(void);
-	void Render(void);
+	void SetModelIndex_Impl(uint32 id);
+	void ProcessControl_Impl(void);
+	void Teleport_Impl(CVector v);
+	void PreRender_Impl(void);
+	void Render_Impl(void);
 
 	// from CPhysical
-	int32 ProcessEntityCollision(CEntity *ent, CColPoint *colpoints);
+	int32 ProcessEntityCollision_Impl(CEntity *ent, CColPoint *colpoints);
 
 	// from CVehicle
-	void ProcessControlInputs(uint8);
-	void GetComponentWorldPosition(int32 component, CVector &pos);
-	bool IsComponentPresent(int32 component);
-	void SetComponentRotation(int32 component, CVector rotation);
-	bool IsDoorReady(eDoors door);
-	bool IsDoorFullyOpen(eDoors door);
-	bool IsDoorClosed(eDoors door);
-	bool IsDoorMissing(eDoors door);
-	void RemoveRefsToVehicle(CEntity *ent);
-	void BlowUpCar(CEntity *ent);
-	bool SetUpWheelColModel(CColModel *colModel);
-	void BurstTyre(uint8 tyre, bool applyForces);
-	bool IsRoomForPedToLeaveCar(uint32 component, CVector *doorOffset);
-	float GetHeightAboveRoad(void);
-	void PlayCarHorn(void);
+	void ProcessControlInputs_Impl(uint8);
+	void GetComponentWorldPosition_Impl(int32 component, CVector &pos);
+	bool IsComponentPresent_Impl(int32 component);
+	void SetComponentRotation_Impl(int32 component, CVector rotation);
+	bool IsDoorReady_Impl(eDoors door);
+	bool IsDoorFullyOpen_Impl(eDoors door);
+	bool IsDoorClosed_Impl(eDoors door);
+	bool IsDoorMissing_Impl(eDoors door);
+	void RemoveRefsToVehicle_Impl(CEntity *ent);
+	void BlowUpCar_Impl(CEntity *ent);
+	bool SetUpWheelColModel_Impl(CColModel *colModel);
+	void BurstTyre_Impl(uint8 tyre, bool applyForces);
+	bool IsRoomForPedToLeaveCar_Impl(uint32 component, CVector *doorOffset);
+	float GetHeightAboveRoad_Impl(void);
+	void PlayCarHorn_Impl(void);
 
 	void KnockOffRider(eWeaponType weapon, uint8 direction, CPed *ped, bool bGetBackOn);
 	void VehicleDamage(void);
@@ -67,8 +68,8 @@ public:
 	void ReduceHornCounter(void);
 
 #ifdef COMPATIBLE_SAVES
-	virtual void Save(uint8*& buf);
-	virtual void Load(uint8*& buf);
+	void Save_Impl(uint8*& buf);
+	void Load_Impl(uint8*& buf);
 #endif
 	static const uint32 nSaveStructSize;
 };
@@ -102,4 +103,5 @@ inline int8 GetBikeDoorFlagInclJumpInFromFront(int32 carnode) {
 			return CAR_DOOR_FLAG_UNKNOWN;
 	}
 }
+#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

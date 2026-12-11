@@ -114,9 +114,19 @@ void AutoPilot_Load(CAutoPilot *self,uint8_t **buf);
 #endif
 #ifdef __cplusplus
 }
-class CVector;
-AutoPilotVector AutoPilot_FromVector(CVector value);
-CVector AutoPilot_ToVector(AutoPilotVector value);
+//+ rouz edit (Claude)
+// Conversions between the plain destination record and CVector for C++ callers (formerly in AutoPilot.cpp)
+static inline AutoPilotVector AutoPilot_FromVector(CVector value)
+{
+	// Copy the original native destination components into the plain C record
+	AutoPilotVector result={value.x,value.y,value.z};return result;
+}
+static inline CVector AutoPilot_ToVector(AutoPilotVector value)
+{
+	// Copy the plain destination components at the remaining native argument boundary
+	return CVector(value.x,value.y,value.z);
+}
+//- rouz edit (Claude)
 #ifdef VALIDATE_SIZE
 VALIDATE_SIZE(CAutoPilot,0x70);
 #endif

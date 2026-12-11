@@ -2080,3 +2080,59 @@ CShadows::RenderIndicatorShadow(uint32 nID, uint8 ShadowType, RwTexture *pTextur
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+bool
+Shadows_StoreStaticShadow(uint32 nID, uint8 ShadowType, RwTexture *pTexture, const CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance, float fScale, float fDrawDistance, bool bTempShadow, float fUpDistance)
+{
+	return CShadows::StoreStaticShadow(nID, ShadowType, pTexture, pPosn, fFrontX, fFrontY, fSideX, fSideY, nIntensity, nRed, nGreen, nBlue, fZDistance, fScale, fDrawDistance, bTempShadow, fUpDistance);
+}
+
+void
+Shadows_RenderIndicatorShadow(uint32 nID, uint8 ShadowType, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity)
+{
+	CShadows::RenderIndicatorShadow(nID, ShadowType, pTexture, pPosn, fFrontX, fFrontY, fSideX, fSideY, nIntensity);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Shadows_AddPermanentShadow(uint8 ShadowType, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance, uint32 nTime, float fScale)
+{
+	CShadows::AddPermanentShadow(ShadowType, pTexture, pPosn, fFrontX, fFrontY, fSideX, fSideY, nIntensity, nRed, nGreen, nBlue, fZDistance, nTime, fScale);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Shadows_StoreShadowForPedObject(CEntity *pPedObject, float fDisplacementX, float fDisplacementY, float fFrontX, float fFrontY, float fSideX, float fSideY)
+{
+	CShadows::StoreShadowForPedObject(pPedObject, fDisplacementX, fDisplacementY, fFrontX, fFrontY, fSideX, fSideY);
+}
+
+void
+Shadows_StoreShadowForCutscenePedObject(CEntity *pObject, float fDisplacementX, float fDisplacementY, float fFrontX, float fFrontY, float fSideX, float fSideY)
+{
+	CShadows::StoreShadowForCutscenePedObject((CCutsceneObject *)pObject, fDisplacementX, fDisplacementY, fFrontX, fFrontY, fSideX, fSideY);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Shadows_StoreShadowToBeRenderedTex(uint8 ShadowType, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance, bool bDrawOnWater, float fScale, void *pShadow, bool bDrawOnBuildings)
+{
+	CShadows::StoreShadowToBeRendered(ShadowType, pTexture, pPosn, fFrontX, fFrontY, fSideX, fSideY, nIntensity, nRed, nGreen, nBlue, fZDistance, bDrawOnWater, fScale, (CutsceneShadow *)pShadow, bDrawOnBuildings);
+}
+
+void
+Shadows_StoreShadowForVehicle(void *pCar, int type)
+{
+	CShadows::StoreShadowForVehicle((CVehicle*)pCar, (VEH_SHD_TYPE)type);
+}
+
+void
+Shadows_StoreShadowForPole(CEntity *pPole, float fOffsetX, float fOffsetY, float fOffsetZ, float fPoleHeight, float fPoleWidth, uint32 nID)
+{
+	CShadows::StoreShadowForPole(pPole, fOffsetX, fOffsetY, fOffsetZ, fPoleHeight, fPoleWidth, nID);
+}
+//- rouz edit (Claude)

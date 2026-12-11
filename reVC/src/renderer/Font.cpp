@@ -861,7 +861,7 @@ Font_RenderFontBuffer()
 
 #if 0 //def MORE_LANGUAGES
 bool
-Font_PrintString(float x, float y, wchar *start, wchar *&end, float spwidth, float japX)
+Font_PrintStringPart(float x, float y, wchar *start, wchar *&end, float spwidth, float japX)
 {
 	wchar *s, c, unused;
 
@@ -904,7 +904,7 @@ Font_PrintString(float x, float y, wchar *start, wchar *&end, float spwidth, flo
 }
 #else
 void
-Font_PrintString(float x, float y, uint32, wchar *start, wchar *end, float spwidth)
+Font_PrintStringPart(float x, float y, uint32, wchar *start, wchar *end, float spwidth)
 {
 	wchar *s;
 
@@ -922,11 +922,11 @@ Font_PrintString(float x, float y, uint32, wchar *start, wchar *end, float spwid
 		if (Font_Details.slant != 0.0f) {
 			Font_Details.slantRefX += SCREEN_SCALE_X(dropShadowPosition);
 			Font_Details.slantRefY += SCREEN_SCALE_Y(dropShadowPosition);
-			Font_PrintString(SCREEN_SCALE_X(dropShadowPosition) + x, SCREEN_SCALE_Y(dropShadowPosition) + y, Font_Details.anonymous_25, start, end, spwidth);
+			Font_PrintStringPart(SCREEN_SCALE_X(dropShadowPosition) + x, SCREEN_SCALE_Y(dropShadowPosition) + y, Font_Details.anonymous_25, start, end, spwidth);
 			Font_Details.slantRefX -= SCREEN_SCALE_X(dropShadowPosition);
 			Font_Details.slantRefY -= SCREEN_SCALE_Y(dropShadowPosition);
 		} else {
-			Font_PrintString(SCREEN_SCALE_X(dropShadowPosition) + x, SCREEN_SCALE_Y(dropShadowPosition) + y, Font_Details.anonymous_25, start, end, spwidth);
+			Font_PrintStringPart(SCREEN_SCALE_X(dropShadowPosition) + x, SCREEN_SCALE_Y(dropShadowPosition) + y, Font_Details.anonymous_25, start, end, spwidth);
 		}
 		Font_Details.color = color;
 		Font_Details.dropShadowPosition = dropShadowPosition;
@@ -1042,9 +1042,9 @@ Font_PrintString(float xstart, float ystart, wchar *s)
 					              Font_Details.rightJustify ? xstart - x :
 					              xstart;
 #if 0//def MORE_LANGUAGES
-					Font_PrintString(xleft, y, start, s, spaceWidth, xstart);
+					Font_PrintStringPart(xleft, y, start, s, spaceWidth, xstart);
 #else
-					Font_PrintString(xleft, y, Font_Details.anonymous_25, start, s, spaceWidth);
+					Font_PrintStringPart(xleft, y, Font_Details.anonymous_25, start, s, spaceWidth);
 #endif
 					// reset things
 					lineLength = 0.0f;
@@ -1087,7 +1087,7 @@ Font_PrintString(float xstart, float ystart, wchar *s)
 				float xleft = Font_Details.centre ? xstart - x / 2 :
 					Font_Details.rightJustify ? xstart - x :
 					xstart;
-				if (Font_PrintString(xleft, y, start, s, 0.0f, xstart))
+				if (Font_PrintStringPart(xleft, y, start, s, 0.0f, xstart))
 				{
 					start = s;
 					if (!Font_Details.centre && !Font_Details.rightJustify)
@@ -1112,7 +1112,7 @@ Font_PrintString(float xstart, float ystart, wchar *s)
 		              Font_Details.rightJustify ? xstart - x :
 		              xstart;
 #if 0 //def MORE_LANGUAGES
-		if (Font_PrintString(xleft, y, start, s, 0.0f, xstart) && Font_IsJapaneseFont()) {
+		if (Font_PrintStringPart(xleft, y, start, s, 0.0f, xstart) && Font_IsJapaneseFont()) {
 			start = s;
 			if (!Font_Details.centre && !Font_Details.rightJustify)
 				x = xstart;
@@ -1124,7 +1124,7 @@ Font_PrintString(float xstart, float ystart, wchar *s)
 			lineLength = 0.0f;
 		}
 #else
-		Font_PrintString(xleft, y, Font_Details.anonymous_25, start, s, 0.0f);
+		Font_PrintStringPart(xleft, y, Font_Details.anonymous_25, start, s, 0.0f);
 #endif
 	}
 }

@@ -141,8 +141,8 @@ Renderer_PreRender(void)
 		// How is this done with cWorldStream?
 		for(i = 0; i < Renderer_ms_nNoOfVisibleBuildings; i++)
 			Renderer_ms_aVisibleBuildingPtrs[i]->PreRender();
-		for(node = CVisibilityPlugins::m_alphaBuildingList.head.next;
-		    node != &CVisibilityPlugins::m_alphaBuildingList.tail;
+		for(node = VisibilityPlugins_m_alphaBuildingList.head.next;
+		    node != &VisibilityPlugins_m_alphaBuildingList.tail;
 		    node = node->next)
 			// Access the object payload through the C list node
 			//+ rouz edit (ChatGPT)
@@ -158,8 +158,8 @@ Renderer_PreRender(void)
 		Renderer_ms_aInVisibleEntityPtrs[i]->PreRender();
 	}
 
-	for(node = CVisibilityPlugins::m_alphaEntityList.head.next;
-	    node != &CVisibilityPlugins::m_alphaEntityList.tail;
+	for(node = VisibilityPlugins_m_alphaEntityList.head.next;
+	    node != &VisibilityPlugins_m_alphaEntityList.tail;
 	    node = node->next)
 		// Access the object payload through the C list node
 		//+ rouz edit (ChatGPT)
@@ -537,8 +537,8 @@ static bool IsQueuedForSoftwareUnderwaterFade(CEntity *entity)
 	//+ rouz edit (ChatGPT)
 	CSortedLink *node;
 	//- rouz edit (ChatGPT)
-	for(node = CVisibilityPlugins::m_alphaUnderwaterEntityList.head.next;
-	    node != &CVisibilityPlugins::m_alphaUnderwaterEntityList.tail; node = node->next)
+	for(node = VisibilityPlugins_m_alphaUnderwaterEntityList.head.next;
+	    node != &VisibilityPlugins_m_alphaUnderwaterEntityList.tail; node = node->next)
 		// Access the object payload through the C list node
 		//+ rouz edit (ChatGPT)
 		if(node->item.object == entity)
@@ -1042,8 +1042,8 @@ Renderer_RenderWorld(int pass)
 			if(e->bIsBIGBuilding || IsRoad(e))
 				Renderer_RenderOneBuilding(e);
 		}
-		for(node = CVisibilityPlugins::m_alphaBuildingList.tail.prev;
-		    node != &CVisibilityPlugins::m_alphaBuildingList.head;
+		for(node = VisibilityPlugins_m_alphaBuildingList.tail.prev;
+		    node != &VisibilityPlugins_m_alphaBuildingList.head;
 		    node = node->prev){
 			// Access the object payload through the C list node
 			//+ rouz edit (ChatGPT)
@@ -1069,8 +1069,8 @@ Renderer_RenderWorld(int pass)
 			if(!(e->bIsBIGBuilding || IsRoad(e)))
 				Renderer_RenderOneBuilding(e);
 		}
-		for(node = CVisibilityPlugins::m_alphaBuildingList.tail.prev;
-		    node != &CVisibilityPlugins::m_alphaBuildingList.head;
+		for(node = VisibilityPlugins_m_alphaBuildingList.tail.prev;
+		    node != &VisibilityPlugins_m_alphaBuildingList.head;
 		    node = node->prev){
 			// Access the object payload through the C list node
 			//+ rouz edit (ChatGPT)
@@ -1569,7 +1569,7 @@ static void RenderSoftwareReflectionObject(CObject *object)
 	}
 	// Draw the base entity only so this extra camera pass cannot spawn gameplay particles
 	const bool resetLights = object->SetupLighting();
-	object->CEntity::Render();
+	object->CEntity::Render_Impl();
 	object->RemoveLighting(resetLights);
 }
 #endif
@@ -2566,18 +2566,18 @@ Renderer_RequestObjectsInFrustum(void)
 }
 
 bool
-CEntity::SetupLighting(void)
+CEntity::SetupLighting_Impl(void)
 {
 	return false;
 }
 
 void
-CEntity::RemoveLighting(bool)
+CEntity::RemoveLighting_Impl(bool)
 {
 }
 
 bool
-CPed::SetupLighting(void)
+CPed::SetupLighting_Impl(void)
 {
 	// Use the complete C lighting owner and its borrowed SDK handles
 	Lights_ActivateDirectional();
@@ -2607,7 +2607,7 @@ CPed::SetupLighting(void)
 }
 
 void
-CPed::RemoveLighting(bool reset)
+CPed::RemoveLighting_Impl(bool reset)
 {
 	if (!bRenderScorched) {
 		Renderer_RemoveVehiclePedLights(this, reset);

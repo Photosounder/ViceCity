@@ -1,5 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CIntStack16 CIntStack16;
+#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "IntStack.h"

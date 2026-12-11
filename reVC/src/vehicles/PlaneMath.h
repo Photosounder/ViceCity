@@ -1,5 +1,9 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPlaneInterpolationLine CPlaneInterpolationLine;
+typedef struct CPlaneNode CPlaneNode;
+#endif // rouz edit (Claude)
 #include "VectorFwd.h" // rouz edit (Claude)
 #include <stdbool.h>
 #include "PlaneNodes.h"

@@ -29,7 +29,5 @@ void RoadBlocks_RegisterScriptRoadBlock(RoadBlockVector inf,RoadBlockVector sup)
 void RoadBlocks_CreateRoadBlockBetween2Points(RoadBlockVector point1,RoadBlockVector point2);
 #ifdef __cplusplus
 }
-class CVector;
-RoadBlockVector RoadBlocks_FromVector(CVector value);
 #endif
 //- rouz edit (ChatGPT)

@@ -262,6 +262,9 @@ public:
 	bool HasRearWheelDrive(tVehicleType id) { return HandlingData[id].Transmission.nDriveType != 'F'; }
 	bool HasFrontWheelDrive(tVehicleType id) { return HandlingData[id].Transmission.nDriveType != 'R'; }
 };
-extern cHandlingDataMgr mod_HandlingManager;
+extern "C" cHandlingDataMgr mod_HandlingManager; // rouz edit (Claude): defined in HandlingMgr.c as its cHandlingDataMgrState
+static_assert(sizeof(cHandlingDataMgr) == sizeof(cHandlingDataMgrState), "cHandlingDataMgr must add no data to its C state"); // rouz edit (Claude)
+#else
+extern cHandlingDataMgrState mod_HandlingManager; // rouz edit (Claude)
 #endif
 //- rouz edit (Claude)

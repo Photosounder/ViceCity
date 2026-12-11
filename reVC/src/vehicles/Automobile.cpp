@@ -84,7 +84,7 @@ const uint32 CAutomobile::nSaveStructSize =
 
 CAutomobile::CAutomobile(int32 id, uint8 CreatedBy)
  : CVehicle(CreatedBy)
-{
+{ m_entClass = ENTCLASS_AUTOMOBILE; /* rouz edit (Claude) */
     // Initialize damage before the former door member constructors
     Damage_Init(&Damage);
     // Initialize every door at the former member-constructor boundary
@@ -267,9 +267,9 @@ CAutomobile::CAutomobile(int32 id, uint8 CreatedBy)
 }
 
 void
-CAutomobile::SetModelIndex(uint32 id)
+CAutomobile::SetModelIndex_Impl(uint32 id)
 {
-	CVehicle::SetModelIndex(id);
+	CVehicle::SetModelIndex_Impl(id);
 	SetupModelNodes();
 }
 
@@ -285,7 +285,7 @@ CVector vecDAMAGE_ENGINE_POS_BIG(-0.5f, -0.3f, 0.0f);
 #pragma optimize("", off) // a workaround for another compiler bug
 
 void
-CAutomobile::ProcessControl(void)
+CAutomobile::ProcessControl_Impl(void)
 {
 	int i;
 	float wheelRot;
@@ -473,7 +473,7 @@ CAutomobile::ProcessControl(void)
 
 	case STATUS_SIMPLE:
 		CarAI_UpdateCarAI(this);
-		CPhysical::ProcessControl();
+		CPhysical::ProcessControl_Impl();
 		CarCtrl_UpdateCarOnRails(this);
 
 		m_nWheelsOnGround = 4;
@@ -785,10 +785,10 @@ CAutomobile::ProcessControl(void)
 				ApplyTurnSpeed();
 			}
 			bIsInSafePosition = true;
-			bIsStuck = false;			
+			bIsStuck = false;
 		}
 
-		CPhysical::ProcessControl();
+		CPhysical::ProcessControl_Impl();
 
 		ProcessBuoyancy();
 
@@ -1704,7 +1704,7 @@ CAutomobile::ProcessControl(void)
 #pragma optimize("", on)
 
 void
-CAutomobile::Teleport(CVector pos)
+CAutomobile::Teleport_Impl(CVector pos)
 {
 	World_Remove(this);
 
@@ -1719,7 +1719,7 @@ CAutomobile::Teleport(CVector pos)
 }
 
 void
-CAutomobile::PreRender(void)
+CAutomobile::PreRender_Impl(void)
 {
 	int i, j, n;
 	CVehicleModelInfo *mi = (CVehicleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(GetModelIndex())); // rouz edit (ChatGPT)
@@ -2909,7 +2909,7 @@ CAutomobile::PreRender(void)
 }
 
 void
-CAutomobile::Render(void)
+CAutomobile::Render_Impl(void)
 {
 	CVehicleModelInfo *mi = (CVehicleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(GetModelIndex())); // rouz edit (ChatGPT)
 
@@ -2966,11 +2966,11 @@ CAutomobile::Render(void)
 			// Use the C helper and retain the original typed SDK result
 			RpAtomicRender((RpAtomic*)((RwObject*)GetFirstObject(m_aCarNodes[CAR_WHEEL_LM])));
 	}else
-		CEntity::Render();
+		CEntity::Render_Impl();
 }
 
 int32
-CAutomobile::ProcessEntityCollision(CEntity *ent, CColPoint *colpoints)
+CAutomobile::ProcessEntityCollision_Impl(CEntity *ent, CColPoint *colpoints)
 {
 	int i;
 	CColModel *colModel;
@@ -3041,7 +3041,7 @@ static float fMouseSteerSens = -0.0035f;
 static float fMouseCentreMult = 0.975f;
 
 void
-CAutomobile::ProcessControlInputs(uint8 pad)
+CAutomobile::ProcessControlInputs_Impl(uint8 pad)
 {
 	float speed = DotProduct(m_vecMoveSpeed, GetForward());
 
@@ -3117,7 +3117,7 @@ CAutomobile::FireTruckControl(void)
 			return;
 #ifdef FREE_CAM
 		if (!CCamera::bFreeCam)
-#endif 
+#endif
 		{
 			m_fCarGunLR += CPad::GetPad(0)->GetCarGunLeftRight() * 0.00025f * (*Timer_GetTimeStep());
 			m_fCarGunUD += CPad::GetPad(0)->GetCarGunUpDown() * 0.0001f * (*Timer_GetTimeStep());
@@ -3549,7 +3549,7 @@ CAutomobile::HydraulicControl(void)
 }
 
 void
-CAutomobile::ProcessBuoyancy(void)	
+CAutomobile::ProcessBuoyancy(void)
 {
 	int i;
 	CVector impulse, point;
@@ -3702,7 +3702,7 @@ CAutomobile::ProcessBuoyancy(void)
 					CParticle::AddParticle(PARTICLE_RUBBER_SMOKE,
 						pos + GetPosition(), -0.6f*right,
 						nil, size, smokeCol, 0, 0, 0, 0);
-				
+
 					if(((*Timer_GetFrameCounter()) & 0xF) == 0)
 						DMAudio_PlayOneShot(m_audioEntityId, SOUND_CAR_SPLASH, 2000.0f*fSpeed);
 				}
@@ -4179,7 +4179,7 @@ CAutomobile::dmgDrawCarCollidingParticles(const CVector &pos, float amount)
 			        General_GetRandomNumberInRangeFloat(0.1f, 0.25f)),
 			nil,
 			General_GetRandomNumberInRangeFloat(0.02f, 0.08f),
-			CVehicleModelInfo::ms_vehicleColourTable[m_currentColour1],
+			VehicleModelInfo_ms_vehicleColourTable[m_currentColour1],
 			General_GetRandomNumberInRangeInt(-40, 40),
 			0,
 			General_GetRandomNumberInRangeInt(0, 4));
@@ -4367,7 +4367,7 @@ CAutomobile::AddWheelDirtAndWater(CColPoint *colpoint, uint32 belowEffectSpeed)
 }
 
 void
-CAutomobile::GetComponentWorldPosition(int32 component, CVector &pos)
+CAutomobile::GetComponentWorldPosition_Impl(int32 component, CVector &pos)
 {
 	if(m_aCarNodes[component] == nil){
 		printf("CarNode missing: %d %d\n", GetModelIndex(), component);
@@ -4378,14 +4378,14 @@ CAutomobile::GetComponentWorldPosition(int32 component, CVector &pos)
 }
 
 bool
-CAutomobile::IsComponentPresent(int32 comp)
+CAutomobile::IsComponentPresent_Impl(int32 comp)
 {
 	// Delegate to the C implementation
 	return Automobile_IsComponentPresent(this, comp);
 }
 
 void
-CAutomobile::SetComponentRotation(int32 component, CVector rotation)
+CAutomobile::SetComponentRotation_Impl(int32 component, CVector rotation)
 {
 	CMatrix mat(RwFrameGetMatrix(m_aCarNodes[component]));
 	CVector pos = mat.GetPosition();
@@ -4398,7 +4398,7 @@ CAutomobile::SetComponentRotation(int32 component, CVector rotation)
 }
 
 void
-CAutomobile::OpenDoor(int32 component, eDoors door, float openRatio)
+CAutomobile::OpenDoor_Impl(int32 component, eDoors door, float openRatio)
 {
 	CMatrix mat(RwFrameGetMatrix(m_aCarNodes[component]));
 	CVector pos = mat.GetPosition();
@@ -4475,7 +4475,7 @@ inline void ProcessDoorOpenCloseAnimation(CAutomobile *car, uint32 component, eD
 }
 
 void
-CAutomobile::ProcessOpenDoor(uint32 component, uint32 anim, float time)
+CAutomobile::ProcessOpenDoor_Impl(uint32 component, uint32 anim, float time)
 {
 	eDoors door;
 
@@ -4546,56 +4546,56 @@ CAutomobile::ProcessOpenDoor(uint32 component, uint32 anim, float time)
 }
 
 bool
-CAutomobile::IsDoorReady(eDoors door)
+CAutomobile::IsDoorReady_Impl(eDoors door)
 {
 	// Delegate to the C implementation
 	return Automobile_IsDoorReady(this, door, m_nGettingInFlags);
 }
 
 bool
-CAutomobile::IsDoorFullyOpen(eDoors door)
+CAutomobile::IsDoorFullyOpen_Impl(eDoors door)
 {
 	// Delegate to the C implementation
 	return Automobile_IsDoorFullyOpen(this, door);
 }
 
 bool
-CAutomobile::IsDoorClosed(eDoors door)
+CAutomobile::IsDoorClosed_Impl(eDoors door)
 {
 	// Delegate to the C implementation
 	return Automobile_IsDoorClosed(this, door);
 }
 
 bool
-CAutomobile::IsDoorMissing(eDoors door)
+CAutomobile::IsDoorMissing_Impl(eDoors door)
 {
 	// Delegate to the C implementation
 	return Automobile_IsDoorMissing(this, door);
 }
 
 bool
-CAutomobile::IsDoorReady(uint32 door)
+CAutomobile::IsDoorReady_ImplU(uint32 door)
 {
 	// Delegate to the C implementation
 	return Automobile_IsDoorReadyByNode(this, door, m_nGettingInFlags);
 }
 
 bool
-CAutomobile::IsDoorMissing(uint32 door)
+CAutomobile::IsDoorMissing_ImplU(uint32 door)
 {
 	// Delegate to the C implementation
 	return Automobile_IsDoorMissingByNode(this, door);
 }
 
 bool
-CAutomobile::IsOpenTopCar(void)
+CAutomobile::IsOpenTopCar_Impl(void)
 {
 	// Delegate to the C implementation
 	return Automobile_IsOpenTopCar((CAutomobileStruct*)this);
 }
 
 void
-CAutomobile::RemoveRefsToVehicle(CEntity *ent)
+CAutomobile::RemoveRefsToVehicle_Impl(CEntity *ent)
 {
 	int i;
 	for(i = 0; i < 4; i++)
@@ -4604,7 +4604,7 @@ CAutomobile::RemoveRefsToVehicle(CEntity *ent)
 }
 
 void
-CAutomobile::BlowUpCar(CEntity *culprit)
+CAutomobile::BlowUpCar_Impl(CEntity *culprit)
 {
 	RpAtomic *atomic;
 
@@ -4671,7 +4671,7 @@ CAutomobile::BlowUpCar(CEntity *culprit)
 }
 
 bool
-CAutomobile::SetUpWheelColModel(CColModel *colModel)
+CAutomobile::SetUpWheelColModel_Impl(CColModel *colModel)
 {
 	CVehicleModelInfo *mi = (CVehicleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(GetModelIndex())); // rouz edit (ChatGPT)
 	CColModel *vehColModel = mi->GetColModel();
@@ -4732,7 +4732,7 @@ CAutomobile::SetUpWheelColModel(CColModel *colModel)
 float fBurstForceMult = 0.03f;
 
 void
-CAutomobile::BurstTyre(uint8 wheel, bool applyForces)
+CAutomobile::BurstTyre_Impl(uint8 wheel, bool applyForces)
 {
 	if(GetModelIndex() == MI_RHINO || bTyresDontBurst)
 		return;
@@ -4763,7 +4763,7 @@ CAutomobile::BurstTyre(uint8 wheel, bool applyForces)
 }
 
 bool
-CAutomobile::IsRoomForPedToLeaveCar(uint32 component, CVector *doorOffset)
+CAutomobile::IsRoomForPedToLeaveCar_Impl(uint32 component, CVector *doorOffset)
 {
 	CColPoint colpoint;
 	CEntity *ent;
@@ -4828,13 +4828,13 @@ CAutomobile::IsRoomForPedToLeaveCar(uint32 component, CVector *doorOffset)
 }
 
 float
-CAutomobile::GetHeightAboveRoad(void)
+CAutomobile::GetHeightAboveRoad_Impl(void)
 {
 	return m_fHeightAboveRoad;
 }
 
 void
-CAutomobile::PlayCarHorn(void)
+CAutomobile::PlayCarHorn_Impl(void)
 {
 	// The honking is decided in C, the driver shouts here
 	if (VehicleLogic_PlayCarHorn(this, IsAlarmOn(), General_GetRandomNumber) && pDriver)
@@ -4986,7 +4986,7 @@ CPed::MakeTyresMuddySectorList(CPtrList &list)
 			veh->m_scanCode = World_GetCurrentScanCode();
 
 			// Delegate the check that the other vehicle is close to the C implementation
-			if (VehicleLogic_WithinSquare(GetPosition().x, GetPosition().y, veh->GetPosition().x, veh->GetPosition().y, 10.0f)) {				
+			if (VehicleLogic_WithinSquare(GetPosition().x, GetPosition().y, veh->GetPosition().x, veh->GetPosition().y, 10.0f)) {
 				if (veh->IsCar()) {
 					bike = nil;
 					car = (CAutomobile*)veh;
@@ -5217,7 +5217,7 @@ CAutomobile::SpawnFlyingComponent(int32 component, uint32 type)
 	RwMatrix *matrix;
 	CObject *obj;
 
-	if(CObject::nNoTempObjects >= NUMTEMPOBJECTS)
+	if(Object_nNoTempObjects >= NUMTEMPOBJECTS)
 		return nil;
 
 	atomic = nil;
@@ -5239,7 +5239,7 @@ CAutomobile::SpawnFlyingComponent(int32 component, uint32 type)
 								// Access raw storage through the C store or pool API
 				int32 handle = CPool_GetIndex(objectPool, existing);
 								World_Remove(existing);
-				existing->~CObject();
+				existing->DestructEntity();
 								// Access raw storage through the C store or pool API
 				CPool_Delete(objectPool, existing);
 				obj = ((CObject*)CPool_NewAt(objectPool, handle));
@@ -5308,10 +5308,10 @@ CAutomobile::SpawnFlyingComponent(int32 component, uint32 type)
 	obj->m_colour2 = m_currentColour2;
 
 	// life time - the more objects the are, the shorter this one will live
-	CObject::nNoTempObjects++;
-	if(CObject::nNoTempObjects > 20)
+	Object_nNoTempObjects++;
+	if(Object_nNoTempObjects > 20)
 		obj->m_nEndOfLifeTime = (*Timer_GetTimeInMilliseconds()) + 20000/5.0f;
-	else if(CObject::nNoTempObjects > 10)
+	else if(Object_nNoTempObjects > 10)
 		obj->m_nEndOfLifeTime = (*Timer_GetTimeInMilliseconds()) + 20000/2.0f;
 	else
 		obj->m_nEndOfLifeTime = (*Timer_GetTimeInMilliseconds()) + 20000;
@@ -5589,6 +5589,13 @@ CAutomobile::CloseAllDoors(void)
 	}
 }
 
+//+ rouz edit (Claude)
+// C entry points for the boot and door members
+void Automobile_PopBoot(CVehicle *vehicle) { ((CAutomobile*)vehicle)->PopBoot(); }
+void Automobile_CloseAllDoors(CVehicle *vehicle) { ((CAutomobile*)vehicle)->CloseAllDoors(); }
+void Automobile_SetTaxiLight(CVehicle *car, bool light) { ((CAutomobile*)car)->SetTaxiLight(light); }
+//- rouz edit (Claude)
+
 CPed*
 CAutomobile::KnockPedOutCar(eWeaponType weapon, uint16 door, CPed *ped)
 {
@@ -5635,18 +5642,18 @@ CAutomobile::KnockPedOutCar(eWeaponType weapon, uint16 door, CPed *ped)
 
 #ifdef COMPATIBLE_SAVES
 void
-CAutomobile::Save(uint8*& buf)
+CAutomobile::Save_Impl(uint8*& buf)
 {
-	CVehicle::Save(buf);
+	CVehicle::Save_Impl(buf);
 		// Transfer save data through the C buffer API with explicit sizes
 	WriteSaveBuf(&buf, &Damage, sizeof(Damage));
 	ZeroSaveBuf(&buf, 1500 - 672 - sizeof(CDamageManager));
 	}
 
 void
-CAutomobile::Load(uint8*& buf)
+CAutomobile::Load_Impl(uint8*& buf)
 {
-	CVehicle::Load(buf);
+	CVehicle::Load_Impl(buf);
 		// Transfer save data through the C buffer API with explicit sizes
 	ReadSaveBuf(&Damage, &buf, sizeof(Damage));
 	SkipSaveBuf(&buf, 1500 - 672 - sizeof(CDamageManager));
@@ -5663,3 +5670,51 @@ CAutomobile::Load(uint8*& buf)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+#include "Pools.h"
+#include <memory>
+CVehicle *
+Automobile_CreateInPool(uint16 model, uint8 createdBy)
+{
+	CAutomobile *car=(CAutomobile*)((CVehicle*)CPool_New(Pools_GetVehiclePool()));
+	assert(car);
+	std::allocator<CAutomobile>().construct(car,model,createdBy);
+	return car;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+CDamageManager *
+Automobile_GetDamage(CVehicle *car)
+{
+	return &((CAutomobile *)car)->Damage;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Automobile_Construct(CAutomobile *car, int32 model, int32 createdBy)
+{
+	std::allocator<CAutomobile>().construct(car, model, createdBy);
+}
+
+void
+Automobile_Destruct(CAutomobile *car)
+{
+	// Run the destructor only, the caller frees the pool slot
+	car->DestructEntity();
+}
+
+CVehicle *
+Automobile_AsVehicle(CAutomobile *car)
+{
+	return car;
+}
+
+void
+Automobile_PlaceOnRoadProperly(CAutomobile *car)
+{
+	car->PlaceOnRoadProperly();
+}
+//- rouz edit (Claude)

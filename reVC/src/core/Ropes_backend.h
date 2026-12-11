@@ -4,7 +4,12 @@
 #ifdef __cplusplus
 class CVector;
 class CCopPed;
-RopesVector Ropes_BackendCopyVector(const CVector &vector);
+// Copy the original typed value including temporary caller expressions (rouz edit (Claude): inline, the rest is C)
+static inline RopesVector Ropes_BackendCopyVector(const CVector &vector)
+{
+	RopesVector result = {vector.x, vector.y, vector.z};
+	return result;
+}
 extern "C" {
 #else
 typedef struct CCopPed CCopPed;

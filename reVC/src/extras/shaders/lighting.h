@@ -4,6 +4,9 @@ struct Light
 	float4 position;	// and -cos(angle)
 	float4 direction;	// and falloff clamp
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct Light Light;
+#endif // rouz edit (Claude)
 
 float3 DoDirLight(Light L, float3 N)
 {

@@ -51,6 +51,7 @@ struct tJoy
 	int          m_nProductID;
 };
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CJoySticks
 {
 public:
@@ -59,6 +60,7 @@ public:
 	CJoySticks();
 	void ClearJoyInfo(int joyID);
 };
+#endif // rouz edit (Claude)
 
 extern CJoySticks AllValidWinJoys;
 #endif

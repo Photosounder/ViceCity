@@ -1,34 +1,33 @@
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntity CEntity;
+#endif // rouz edit (Claude)
 
 struct ActiveOccluderLine {
 	CVector2D origin;
 	CVector2D direction;
 	float length; 
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct ActiveOccluderLine ActiveOccluderLine;
+#endif // rouz edit (Claude)
 
-class CActiveOccluder {
-
-public:
+//+ rouz edit (Claude)
+// The occluders as C structs, formerly C++ classes
+typedef struct CActiveOccluder {
 	ActiveOccluderLine lines[6];
 	int32 linesCount;
 	float radius; 
+} CActiveOccluder;
 
-	bool IsPointWithinOcclusionArea(float x, float y, float area);
-};
-
-class COccluder
+typedef struct COccluder
 {
-public:
 	int16 length, width, height;
 	int16 x, y, z;
 	uint16 angle;
 	int16 listIndex;
-
-	bool NearCamera();
-	bool ProcessOneOccluder(CActiveOccluder *occl);
-	bool ProcessLineSegment(int corner1, int corner2, CActiveOccluder* occl);
-	float GetAngle(void) { return angle*TWOPI/UINT16_MAX; }
-};
+} COccluder;
+//- rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class COcclusion, now C globals and functions shared with C
@@ -50,19 +49,13 @@ bool Occlusion_IsPositionOccluded(CVector pos, float side);
 #ifndef MASTER
 void Occlusion_Render();
 #endif
-#ifdef __cplusplus
-}
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
 extern COccluder Occlusion_aOccluders[NUMOCCLUSIONVOLUMES];
 extern CActiveOccluder Occlusion_aActiveOccluders[NUMACTIVEOCCLUDERS];
-#ifndef MASTER
-#endif
-#endif
-//- rouz edit (Claude)
-
-bool CalcScreenCoors(CVector const &in, CVector *out, float *outw, float *outh);
-bool CalcScreenCoors(CVector const &in, CVector *out);
-
+bool Entity_IsEntityOccluded(CEntity *entity); // rouz edit (Claude): CEntity::IsEntityOccluded
 #ifndef MASTER
 extern bool bDispayOccDebugStuff;
 #endif
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)

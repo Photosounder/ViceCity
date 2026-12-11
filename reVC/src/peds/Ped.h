@@ -2,6 +2,16 @@
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntity CEntity;
+typedef struct CPedData CPedData;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPed CPed;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CAnimBlendAssociation CAnimBlendAssociation;
+#endif // rouz edit (Claude)
 
 #include "RwHelper.h"
 #include "AnimManager.h"
@@ -21,11 +31,15 @@
 #define CAN_SEE_ENTITY_ANGLE_THRESHOLD	DEGTORAD(60.0f)
 
 struct CAccident;
+#ifdef __cplusplus // rouz edit (Claude)
 class CObject;
+#endif // rouz edit (Claude)
 struct CFire;
 struct AnimBlendFrameData;
 struct CAnimBlendAssociation;
-class CPedAttractor;
+#ifdef __cplusplus // rouz edit (Claude)
+struct CPedAttractor; // rouz edit (Claude)
+#endif // rouz edit (Claude)
 
 #include "PedAudioData.h"
 
@@ -35,6 +49,15 @@ enum
 	CANT_ATTACK,
 	WATCH_UNTIL_HE_DISAPPEARS,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct FightMove FightMove;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum FightState FightState;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum FightMoveHitLevel FightMoveHitLevel;
+#endif // rouz edit (Claude)
 
 
 enum FightState {
@@ -43,6 +66,9 @@ enum FightState {
 	FIGHTSTATE_NO_MOVE,
 	FIGHTSTATE_1
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum ePedPieceTypes ePedPieceTypes;
+#endif // rouz edit (Claude)
 
 enum
 {
@@ -50,6 +76,9 @@ enum
 	ENDFIGHT_WITH_A_STEP,
 	ENDFIGHT_FAST
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum PedLineUpPhase PedLineUpPhase;
+#endif // rouz edit (Claude)
 
 
 enum FightMoveHitLevel
@@ -73,6 +102,9 @@ struct FightMove
 	uint8 damage;
 	uint8 flags;
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum PedOnGroundState PedOnGroundState;
+#endif // rouz edit (Claude)
 
 // TODO: This is eFightState on mobile.
 #include "PedStates.h"
@@ -115,35 +147,71 @@ enum PedOnGroundState {
 
 extern float gfTommyFatness;
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CVehicle;
+#endif // rouz edit (Claude)
 
 #include "PedData.h"
 #include "PedLogic.h"
 
+//+ rouz edit (Claude)
+// CPed's talking, in PedChat.c
+#ifdef __cplusplus
+extern "C" {
+#endif
+bool Ped_ServiceTalkingWhenDead(CEntity *ped);
+void Ped_ServiceTalking(CEntity *ped);
+void Ped_Say(CEntity *ped, uint16 audio);
+bool Ped_RunToReportCrime(CPed *ped, int32 crimeToReport); // rouz edit (Claude): in CivilianPed.c
+//+ rouz edit (Claude)
+// The pickups a dead ped leaves, in Pickups.c
+void Ped_CreateDeadPedMoney(CPed *ped);
+void Ped_CreateDeadPedWeaponPickups(CPed *ped);
+void Ped_CreateDeadPedPickupCoors(CPed *ped, float *x, float *y, float *z);
+void Ped_GrantAmmo(CPed *ped, int32 weaponType, uint32 ammo);
+//- rouz edit (Claude)
+#ifndef MASTER
+// The debug display, in PedDebug.c
+void Ped_SwitchDebugDisplay(void);
+int Ped_GetDebugDisplay(void);
+void Ped_DebugRenderOnePedText(CEntity *ped);
+#endif
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
+
+#ifdef __cplusplus // rouz edit (Claude)
 class CPed : public CPhysical, public CPedData
 {
 public:
+	//+ rouz edit (Claude)
+	// No vtable: these dispatch on m_entClass in EntityDispatch.cpp
+	void Load(uint8*& buf);
+	void Save(uint8*& buf);
+	void SetMoveAnim(void);
+	//- rouz edit (Claude)
 
 	CPed(uint32 pedType);
 	~CPed(void);
 
-	void DeleteRwObject();
-	void SetModelIndex(uint32 mi);
-	void ProcessControl(void);
-	void Teleport(CVector);
-	void PreRender(void);
-	void Render(void);
-	bool SetupLighting(void);
-	void RemoveLighting(bool);
-	void FlagToDestroyWhenNextProcessed(void);
-	int32 ProcessEntityCollision(CEntity*, CColPoint*);
+	void DeleteRwObject_Impl();
+	void SetModelIndex_Impl(uint32 mi);
+	void ProcessControl_Impl(void);
+	void Teleport_Impl(CVector);
+	void PreRender_Impl(void);
+	void Render_Impl(void);
+	bool SetupLighting_Impl(void);
+	void RemoveLighting_Impl(bool);
+	void FlagToDestroyWhenNextProcessed_Impl(void);
+	int32 ProcessEntityCollision_Impl(CEntity*, CColPoint*);
 
-	virtual void SetMoveAnim(void);
+	void SetMoveAnim_Impl(void);
 
 	void AddWeaponModel(int id);
 	void AimGun(void);
 	void KillPedWithCar(CVehicle *veh, float impulse);
-	void Say(uint16 audio);
+	void Say(uint16 audio) { Ped_Say(this, audio); } // rouz edit (Claude)
 	void Say(uint16 audio, int32 time);
 	void SetLookFlag(CEntity* target, bool keepTryingToLook, bool cancelPrevious = false);
 	void SetLookFlag(float direction, bool keepTryingToLook, bool cancelPrevious = false);
@@ -255,9 +323,9 @@ public:
 	void SetDirectionToWalkAroundObject(CEntity*);
 	bool SetDirectionToWalkAroundVehicle(CVehicle*);
 	void RemoveWeaponAnims(int, float);
-	void CreateDeadPedMoney(void);
-	void CreateDeadPedWeaponPickups(void);
-	void CreateDeadPedPickupCoors(float *x, float *y, float *z);
+	void CreateDeadPedMoney(void) { Ped_CreateDeadPedMoney(this); } // rouz edit (Claude)
+	void CreateDeadPedWeaponPickups(void) { Ped_CreateDeadPedWeaponPickups(this); } // rouz edit (Claude)
+	void CreateDeadPedPickupCoors(float *x, float *y, float *z) { Ped_CreateDeadPedPickupCoors(this, x, y, z); } // rouz edit (Claude)
 	void SetAttackTimer(uint32);
 	void SetBeingDraggedFromCar(CVehicle*, uint32, bool);
 	void SetRadioStation(void);
@@ -300,14 +368,14 @@ public:
 	void MoveHeadToLook(void);
 	void Pause(void);
 	void ProcessBuoyancy(void);
-	void ServiceTalking(void);
+	void ServiceTalking(void) { Ped_ServiceTalking(this); } // rouz edit (Claude)
 	void SetJump(void);
 	void WanderPath(void);
 	void ReactToPointGun(CEntity*);
 	void SeekCar(void);
 	bool PositionPedOutOfCollision(void);
 	bool PositionAnyPedOutOfCollision(void);
-	bool RunToReportCrime(eCrimeType);
+	bool RunToReportCrime(eCrimeType crime) { return Ped_RunToReportCrime(this, crime); } // rouz edit (Claude)
 	bool PlacePedOnDryLand(void);
 	bool PossiblyFindBetterPosToSeekCar(CVector*, CVehicle*);
 	void UpdateFromLeader(void);
@@ -422,7 +490,7 @@ public:
 	void SetInTheAir(void);
 	void RestoreHeadPosition(void);
 	void PointGunAt(void);
-	bool ServiceTalkingWhenDead(void);
+	bool ServiceTalkingWhenDead(void) { return Ped_ServiceTalkingWhenDead(this); } // rouz edit (Claude)
 	void SetShootTimer(uint32);
 	void SetSeekCar(CVehicle*, uint32);
 	void SetSeekBoatPosition(CVehicle*);
@@ -630,28 +698,32 @@ public:
 
 #ifndef MASTER
 	// Mobile things
-	void DebugDrawPedDestination(CPed *, int, int);
-	void DebugDrawPedDesiredHeading(CPed *, int, int);
-	void DebugDrawCollisionRadius(float, float, float, float, int);
-	void DebugDrawVisionRange(CVector, float);
-	void DebugDrawVisionSimple(CVector, float);
-	void DebugDrawLook();
-	void DebugDrawPedPsyche();
-	void DebugDrawDebugLines();
+	//+ rouz edit (Claude)
+	// The mobile debug drawing was never filled in, these stay empty
+	void DebugDrawPedDestination(CPed *, int, int) { }
+	void DebugDrawPedDesiredHeading(CPed *, int, int) { }
+	void DebugDrawCollisionRadius(float, float, float, float, int) { }
+	void DebugDrawVisionRange(CVector, float) { }
+	void DebugDrawVisionSimple(CVector, float) { }
+	void DebugDrawLook() { }
+	void DebugDrawPedPsyche() { }
+	void DebugDrawDebugLines() { }
 
-	static void SwitchDebugDisplay(void);
-	static int GetDebugDisplay(void);
+	static void SwitchDebugDisplay(void) { Ped_SwitchDebugDisplay(); }
+	static int GetDebugDisplay(void) { return Ped_GetDebugDisplay(); }
 
-	void DebugDrawLookAtPoints();
-	void DebugRenderOnePedText(void);
-	void DebugRenderClosePedText();
+	void DebugDrawLookAtPoints() { }
+	void DebugRenderOnePedText(void) { Ped_DebugRenderOnePedText(this); }
+	void DebugRenderClosePedText() { }
+	//- rouz edit (Claude)
 #endif
 
 #ifdef COMPATIBLE_SAVES
-	virtual void Save(uint8*& buf);
-	virtual void Load(uint8*& buf);
+	void Save_Impl(uint8*& buf);
+	void Load_Impl(uint8*& buf);
 #endif
 };
+#endif // rouz edit (Claude)
 
 void FinishTalkingOnMobileCB(CAnimBlendAssociation* assoc, void* arg);
 void StartTalkingOnMobileCB(CAnimBlendAssociation* assoc, void* arg);
@@ -661,6 +733,139 @@ VALIDATE_SIZE(CPed, 0x5F4);
 
 bool IsPedPointerValid(CPed*);
 bool IsPedPointerValid_NotInWorld(CPed*);
+
+//+ rouz edit (Claude)
+// C entry points into CPed, taking the ped as its entity pointer
+#ifdef __cplusplus
+extern "C" {
+#endif
+bool Ped_IsPointerValid(CEntity *ped);
+CPedData *Ped_GetData(CPed *ped);
+CEntity *Ped_AsEntity(CPed *ped);
+CPed *Ped_FromEntity(CEntity *entity);
+bool Ped_IsPedPointerValid(CPed *ped);
+bool Ped_DyingOrDead(CPed *ped);
+bool Ped_SetWanderPath(CPed *ped, float path);
+void Ped_SetNewAttraction(CPed *ped, CPedAttractor *attractor, const CVector *pos, float heading, float time, int32 qid); // rouz edit (Claude)
+int32 Ped_GetNumNearPeds(CEntity *ped);
+CEntity *Ped_GetNearPed(CEntity *ped, int32 index);
+bool Ped_IsPedInControl(CEntity *ped);
+bool Ped_IsPlayer(CEntity *ped);
+void Ped_KillPedWithCar(CEntity *ped, CEntity *veh, float impulse); // rouz edit (Claude)
+void Ped_SetFindPathAndFlee(CEntity *ped, CEntity *fleeFrom, int32 time);
+void Ped_SetMoveState(CEntity *ped, int32 state);
+void Ped_SetObjectiveToPos(CPed *ped, int32 objective, const CVector *pos);
+bool Ped_InflictDamage(CEntity *ped, CEntity *damagedBy, int32 weapon, float damage, int32 piece, uint8 direction);
+bool Ped_CanSetPedState(CEntity *ped);
+void Ped_SetIdle(CEntity *ped);
+void Ped_SetWaitState(CEntity *ped, int32 state, void *time);
+void Ped_SetFleeEntity(CEntity *ped, CEntity *fleeFrom, int32 time);
+void Ped_SetFleePosition(CEntity *ped, float x, float y, int32 time);
+void Ped_SetMoveAnim(CEntity *ped);
+void Ped_SetPedState(CEntity *ped, int32 state);
+int32 Ped_GetWeaponSlot(CPed *ped, int32 weaponType);
+void Ped_RemoveWeaponAnims(CPed *ped, int32 weaponType, float delta);
+int32 Ped_GiveWeapon(CPed *ped, int32 weaponType, uint32 ammo, bool unused);
+void Ped_SetCurrentWeaponType(CPed *ped, int32 weaponType);
+void Ped_SetCurrentWeaponSlot(CPed *ped, int32 slot);
+void Ped_AddWeaponModel(CPed *ped, int32 id); // rouz edit (Claude)
+void Ped_SetAmmo(CPed *ped, int32 weaponType, uint32 ammo);
+void Ped_RemoveWeaponModel(CPed *ped, int32 modelId);
+void Ped_RemoveDrivebyAnims(CPed *ped);
+void Ped_SetWeaponLockOnTarget(CPed *ped, CEntity *target);
+void Ped_SetAttack(CPed *ped, CEntity *target);
+void Ped_SetFall(CPed *ped, int32 time, int32 animation, uint8 speedMode);
+bool Ped_CheckIfInTheAir(CPed *ped);
+void Ped_ClearAttackByRemovingAnim(CEntity *ped);
+int32 Ped_GetLocalDirection(CEntity *ped, float x, float y);
+//+ rouz edit (Claude)
+void Ped_ProcessControlBase(CPed *ped);
+void Ped_Avoid(CPed *ped);
+bool Ped_Seek(CPed *ped);
+void Ped_ClearSeek(CPed *ped);
+void Ped_SetSeekPos(CPed *ped, const CVector *pos, float distanceToCountDone);
+void Ped_SetObjectiveEntity(CPed *ped, int32 objective, void *entity);
+void Ped_ScanForDelayedResponseThreats(CPed *ped);
+void Ped_CheckThreatValidity(CPed *ped);
+void Ped_SetLookFlagEntity(CPed *ped, CEntity *target, bool keepTryingToLook, bool cancelPrevious);
+void Ped_SetLookTimer(CPed *ped, int time);
+bool Ped_TurnBody(CPed *ped);
+void Ped_SetGetUp(CPed *ped);
+void Ped_RestartNonPartialAnims(CPed *ped);
+void Ped_ClearAimFlag(CPed *ped); // rouz edit (Claude)
+void Ped_ClearLookFlag(CPed *ped); // rouz edit (Claude)
+void Ped_SetDuck(CPed *ped, uint32 time, bool sit);
+void Ped_SetInvestigateEvent(CPed *ped, int32 event, float x, float y, float distanceToCountDone, uint16 time, float angle);
+bool Ped_IsGangMember(CPed *ped);
+void Ped_ScanForInterestingStuff(CPed *ped);
+void Ped_RestorePreviousState(CPed *ped);
+bool Ped_FacePhone(CPed *ped);
+bool Ped_MakePhonecall(CPed *ped);
+void Ped_Mug(CPed *ped);
+void Ped_Solicit(CPed *ped);
+void Ped_Idle(CPed *ped);
+void Ped_ClearLeader(CPed *ped);
+void Ped_SetObjectiveTimer(CPed *ped, int time);
+bool Ped_HasAttractor(CPed *ped);
+void Ped_SetLookFlagAngle(CPed *ped, float direction, bool keepTryingToLook, bool cancelPrevious);
+//+ rouz edit (Claude)
+void Ped_ClearWeapons(CPed *ped);
+void Ped_RestoreHeadingRate(CPed *ped);
+void Ped_GiveDelayedWeapon(CPed *ped, int32 weaponType, uint32 ammo);
+void Ped_SetObjective(CPed *ped, int32 objective);
+void Ped_SetObjectiveRoute(CPed *ped, int32 objective, int16 route, int16 mode); // rouz edit (Claude)
+void Ped_ClearObjective(CPed *ped);
+//+ rouz edit (Claude)
+void Ped_SetLeader(CPed *ped, CEntity *leader);
+void Ped_SetChat(CPed *ped, CEntity *chatWith, uint32 time);
+void Ped_SetFormation(CPed *ped, int32 formation);
+void Ped_GetFormationPosition(CPed *ped, CVector *out);
+void Ped_SetDieDefault(CPed *ped); // SetDie with its default arguments
+void Ped_AddInCarAnims(CPed *ped, CVehicle *car, bool isDriver);
+//- rouz edit (Claude)
+//+ rouz edit (Claude)
+void Ped_SetExitBoat(CPed *ped, CVehicle *veh);
+void Ped_SetSeekBoatPosition(CPed *ped, CVehicle *veh);
+void Ped_SetEnterCar(CPed *ped, CVehicle *veh, uint32 door);
+void Ped_QuitEnteringCar(CPed *ped);
+//- rouz edit (Claude)
+void Ped_SetSeekEntity(CPed *ped, CEntity *seek, float distanceToCountDone);
+void Ped_LineUpPedWithCar(CPed *ped, int32 phase);
+void Ped_ClearDuck(CPed *ped);
+//+ rouz edit (Claude)
+void Ped_ClearDuckEx(CPed *ped, bool clearTimer);
+void Ped_DettachPedFromEntity(CPed *ped);
+bool Ped_OurPedCanSeeThisOne(CPed *ped, CEntity *target, bool shootablesDoBlock);
+uint16 *Ped_GetEnterCarRangeMultiplierPtr(void);
+uint16 *Ped_GetThreatReactionRangeMultiplierPtr(void);
+void Ped_PedShuffle(CPed *ped);
+void Ped_AttachPedToEntity(CPed *ped, CEntity *ent, const CVector *offset, uint16 type, float rot, int32 weapon);
+void Ped_SetAnswerMobile(CPed *ped);
+void Ped_ClearAnswerMobile(CPed *ped);
+void Ped_ClearWaitState(CPed *ped);
+void Ped_ClearFollowPath(CPed *ped);
+void Ped_Undress(CPed *ped, const char *name);
+void Ped_Dress(CPed *ped);
+void Ped_RemoveInCarAnims(CPed *ped);
+void Ped_ReplaceWeaponWhenExitingVehicle(CPed *ped);
+void Ped_WarpPedIntoCar(CPed *ped, CVehicle *veh);
+void Ped_SetDead(CPed *ped);
+void Ped_SetPedStats(CPed *ped, int32 stats);
+//- rouz edit (Claude)
+void Ped_RestorePreviousObjective(CPed *ped);
+void Ped_SetCarJack(CPed *ped, CVehicle *veh);
+bool Ped_CanPedDriveOff(CPed *ped);
+void Ped_SetInTheAir(CPed *ped);
+void Ped_SetShootTimer(CPed *ped, uint32 time);
+void Ped_SetAttackTimer(CPed *ped, uint32 time);
+void Ped_TransformToNode(CPed *ped, CVector *pos, int32 node);
+void Ped_Initialise(void);
+//- rouz edit (Claude)
+//- rouz edit (Claude)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)

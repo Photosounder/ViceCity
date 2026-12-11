@@ -1,5 +1,11 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntity CEntity;
+typedef struct CPed CPed;
+typedef struct CPlayerPed CPlayerPed;
+typedef struct CVehicle CVehicle;
+#endif // rouz edit (Claude)
 #include "../vehicles/WheelState.h"
 #include "../core/config.h"
 
@@ -121,12 +127,7 @@ typedef struct cAudioManager {
 	uint8_t m_bWasPaused;
 	uint32_t m_FrameCounter;
 
-#ifdef __cplusplus
-	cAudioManager();
-	~cAudioManager();
-
-#endif
-} cAudioManager;
+} cAudioManager; // rouz edit (Claude): constructed and destroyed by AudioManager.c
 
 #ifdef __cplusplus
 extern "C" {

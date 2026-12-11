@@ -1,5 +1,13 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CAnimBlendAssocGroup CAnimBlendAssocGroup;
+typedef struct CCutsceneHead CCutsceneHead;
+typedef struct CCutsceneObject CCutsceneObject;
+typedef struct CDirectory CDirectory;
+typedef struct CEntity CEntity;
+typedef struct CObject CObject;
+#endif // rouz edit (Claude)
 #include "CutsceneObject.h"
 #include "CutsceneState.h" // rouz edit (ChatGPT)
 
@@ -7,7 +15,9 @@
 
 struct CDirectory;
 struct CAnimBlendAssocGroup;
+#ifdef __cplusplus // rouz edit (Claude)
 class CCutsceneHead;
+#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CCutsceneMgr, now C globals and functions shared with C
@@ -26,6 +36,7 @@ extern bool CutsceneMgr_ms_wasCutsceneSkipped;
 extern bool CutsceneMgr_ms_useCutsceneShadows;
 extern CDirectory * CutsceneMgr_ms_pCutsceneDir;
 extern uint32 CutsceneMgr_ms_cutsceneLoadStatus;
+extern CAnimBlendAssocGroup CutsceneMgr_ms_cutsceneAssociations; // rouz edit (Claude): defined in EntityDispatch.cpp
 bool CutsceneMgr_HasCutsceneFinished(void);
 void CutsceneMgr_Initialise(void);
 void CutsceneMgr_Shutdown(void);
@@ -46,7 +57,6 @@ void CutsceneMgr_RemoveEverythingFromTheWorldForTheBiggestFuckoffCutsceneEver();
 #ifdef __cplusplus
 }
 // Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-extern CAnimBlendAssocGroup CutsceneMgr_ms_cutsceneAssociations;
 static inline bool CutsceneMgr_HasLoaded(void);
 static inline bool CutsceneMgr_WasCutsceneSkipped(void);
 static inline bool CutsceneMgr_UseLodMultiplier(void);

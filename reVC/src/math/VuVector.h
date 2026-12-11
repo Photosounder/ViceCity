@@ -1,6 +1,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 
+#ifdef __cplusplus // rouz edit (Claude)
 class TYPEALIGN(16) CVuVector : public CVector
 {
 public:
@@ -27,12 +28,12 @@ public:
 	// TODO: operator-
 };
 
-void TransformPoint(CVuVector &out, const CMatrix &mat, const CVuVector &in);
-void TransformPoint(CVuVector &out, const CMatrix &mat, const RwV3d &in);
-void TransformPoints(CVuVector *out, int n, const CMatrix &mat, const RwV3d *in, int stride);
-struct CColLine;
-void TransformColLines(CVuVector *out,int numLines,const CMatrix &mat,const CColLine *lines);
-struct CColSphere;
-void TransformColSpheres(CVuVector *out,int numSpheres,const CMatrix &mat,const CColSphere *spheres);
-void TransformPoints(CVuVector *out, int n, const CMatrix &mat, const CVuVector *in);
+//+ rouz edit (Claude)
+// Defined in Matrix.h, the unused TransformColLines and TransformColSpheres were removed with math.cpp
+inline void TransformPoint(CVuVector &out, const CMatrix &mat, const CVuVector &in);
+inline void TransformPoint(CVuVector &out, const CMatrix &mat, const RwV3d &in);
+inline void TransformPoints(CVuVector *out, int n, const CMatrix &mat, const RwV3d *in, int stride);
+inline void TransformPoints(CVuVector *out, int n, const CMatrix &mat, const CVuVector *in);
+//- rouz edit (Claude)
+#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

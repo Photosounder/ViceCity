@@ -1599,13 +1599,13 @@ extern "C" float
 AudioWeatherHost_NearestTree(void)
 {
     // Read the live tree distance at the original gate or volume expression
-    return CObject::fDistToNearestTree;
+    return Object_fDistToNearestTree;
 }
 extern "C" void
 AudioWeatherHost_ResetNearestTree(void)
 {
     // Reset the original tree distance only after submitting the wind sound
-    CObject::fDistToNearestTree = 999999.9f;
+    Object_fDistToNearestTree = 999999.9f;
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)

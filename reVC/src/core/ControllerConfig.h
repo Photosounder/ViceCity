@@ -1,5 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CControllerConfigManager CControllerConfigManager;
+#endif // rouz edit (Claude)
 
 #if defined RW_D3D9 || defined RWLIBS
 #define DIRECTINPUT_VERSION 0x0800
@@ -34,8 +37,12 @@ struct GlfwJoyState {
 	uint8* buttons;
 	bool mappedButtons[17];
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct GlfwJoyState GlfwJoyState;
+#endif // rouz edit (Claude)
 #endif
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CControllerConfigManager
 {
 public:
@@ -114,10 +121,26 @@ public:
 
 
 };
+#endif // rouz edit (Claude)
 
 #ifndef RW_GL3
 VALIDATE_SIZE(CControllerConfigManager, 0x143C);
 #endif
 
 extern CControllerConfigManager ControlsManager;
+
+//+ rouz edit (Claude)
+// C entry points into ControlsManager
+#ifdef __cplusplus
+extern "C" {
+#endif
+void *ControllerConfig_GetActionNames(void);
+void ControllerConfig_GetWideStringOfCommandKeys(uint16 action, wchar *text, uint16 length);
+const bool *ControllerConfig_GetButtonStates(void); // rouz edit (Claude)
+int32 ControllerConfig_GetControllerKeyAssociatedWithAction(int32 action, int32 type); // rouz edit (Claude)
+bool ControllerConfig_IsAnyVehicleActionAssignedToMouseKey(int32 key); // rouz edit (Claude)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 //- rouz edit (ChatGPT)

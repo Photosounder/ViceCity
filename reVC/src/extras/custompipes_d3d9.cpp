@@ -22,7 +22,7 @@
 #error "Need librw for EXTENDED_PIPELINES"
 #endif
 
-extern RwTexture *gpWhiteTexture;	// from vehicle model info
+extern "C" RwTexture *gpWhiteTexture;	// from vehicle model info // rouz edit (Claude)
 
 namespace CustomPipes {
 

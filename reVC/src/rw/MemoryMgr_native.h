@@ -2,7 +2,7 @@
 #pragma once
 #include "MemoryMgr.h"
 
-extern RwMemoryFunctions memFuncs;
+COMMON_EXTERN_C RwMemoryFunctions memFuncs; // rouz edit (Claude): C linkage, defined in MemoryMgr_native.c
 void InitMemoryMgr(void);
 
 #if 0	// rouz edit

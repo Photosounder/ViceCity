@@ -1,5 +1,12 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntityData CEntityData;
+typedef struct CPhysicalStruct CPhysicalStruct;
+typedef struct CPlaceableData CPlaceableData;
+typedef struct CPtrList CPtrList;
+typedef struct CSector CSector;
+#endif // rouz edit (Claude)
 #include "PhysicalLayout.h"
 #include "EntityLogic.h"
 #include <stdbool.h>

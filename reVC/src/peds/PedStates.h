@@ -40,6 +40,9 @@ enum PedFightMoves
 	FIGHTMOVE_IDLE2NORM,
 	NUM_FIGHTMOVES
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum PedFightMoves PedFightMoves;
+#endif // rouz edit (Claude)
 
 enum PedState
 {
@@ -113,6 +116,9 @@ enum PedState
 	PED_ARRESTED,
 	PED_DEPLOY_STINGER
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum PedState PedState;
+#endif // rouz edit (Claude)
 
 enum eMoveState {
 	PEDMOVE_NONE,
@@ -123,4 +129,7 @@ enum eMoveState {
 	PEDMOVE_SPRINT,
 	PEDMOVE_THROWN
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eMoveState eMoveState;
+#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

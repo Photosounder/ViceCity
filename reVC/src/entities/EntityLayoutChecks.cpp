@@ -17,6 +17,13 @@
 #include "BoatLayout.h"
 #include "AutomobileLayout.h"
 #include "EntityLayout.h"
+#include "EmergencyPed.h" // rouz edit (Claude)
+#include "CopPed.h" // rouz edit (Claude)
+#include "Plane.h" // rouz edit (Claude)
+#include "Train.h" // rouz edit (Claude)
+#include "CivilianPed.h" // rouz edit (Claude)
+#include "PlayerPed.h" // rouz edit (Claude)
+#include "PedLogic.h" // rouz edit (Claude)
 
 // The C views must be exactly the C++ objects, this fails to compile if a layout drifts
 #define LAYOUT_OFFSET(type, member) offsetof(type, member)
@@ -40,6 +47,23 @@ static_assert(LAYOUT_OFFSET(CVehicle, m_fHealth) == offsetof(CVehicleStruct, veh
 static_assert(LAYOUT_OFFSET(CVehicle, m_vehType) == offsetof(CVehicleStruct, vehicle.m_vehType), "CVehicle m_vehType");
 
 static_assert(sizeof(CPedStruct) == sizeof(CPed), "CPedStruct size");
+//+ rouz edit (Claude)
+static_assert(sizeof(CEmergencyPed) == sizeof(CPedStruct) + sizeof(CEmergencyPedData), "CEmergencyPed size");
+static_assert(LAYOUT_OFFSET(CEmergencyPed, m_pRevivedPed) == sizeof(CPedStruct), "CEmergencyPed m_pRevivedPed");
+static_assert(LAYOUT_OFFSET(CCivilianPed, m_nAttractorCycleState) == sizeof(CPedStruct) + offsetof(CCivilianPedData, m_nAttractorCycleState), "CCivilianPed m_nAttractorCycleState");
+static_assert(LAYOUT_OFFSET(CCivilianPed, m_bLookForVacantCars) == sizeof(CPedStruct), "CCivilianPed m_bLookForVacantCars");
+static_assert(LAYOUT_OFFSET(CPlayerPed, m_pWanted) == sizeof(CPedStruct), "CPlayerPed m_pWanted");
+static_assert(LAYOUT_OFFSET(CCopPed, m_nRoadblockVeh) == sizeof(CPedStruct), "CCopPed m_nRoadblockVeh");
+static_assert(LAYOUT_OFFSET(CPlane, m_aPlaneNodes) == sizeof(CVehicleStruct), "CPlane m_aPlaneNodes");
+static_assert(LAYOUT_OFFSET(CTrain, m_fWagonPosition) == sizeof(CVehicleStruct), "CTrain m_fWagonPosition"); // rouz edit (Claude)
+static_assert(LAYOUT_OFFSET(CTrain, m_aTrainNodes) == sizeof(CVehicleStruct) + offsetof(CTrainData, m_aTrainNodes), "CTrain m_aTrainNodes"); // rouz edit (Claude)
+static_assert(sizeof(CTrain) == sizeof(CVehicleStruct) + sizeof(CTrainData), "CTrain size"); // rouz edit (Claude)
+static_assert(LAYOUT_OFFSET(CPlane, m_bHasCollisionVelocity) == sizeof(CVehicleStruct) + offsetof(CPlaneData, m_bHasCollisionVelocity), "CPlane m_bHasCollisionVelocity");
+static_assert(LAYOUT_OFFSET(CCopPed, field_628) == sizeof(CPedStruct) + offsetof(CCopPedData, field_628), "CCopPed field_628");
+static_assert(LAYOUT_OFFSET(CPlayerPed, m_nLastBusFareCollected) == sizeof(CPedStruct) + offsetof(CPlayerPedData, m_nLastBusFareCollected), "CPlayerPed m_nLastBusFareCollected");
+static_assert(EMERGENCY_PED_READY == PED_EMERGENCY_READY && EMERGENCY_PED_DETERMINE_NEXT_STATE == PED_EMERGENCY_DETERMINE_NEXT_STATE &&
+	EMERGENCY_PED_STAND_STILL == PED_EMERGENCY_STAND_STILL && EMERGENCY_PED_STOP == PED_EMERGENCY_STOP, "Mirrored emergency ped states");
+//- rouz edit (Claude)
 static_assert(LAYOUT_OFFSET(CPed, m_collPoly) == offsetof(CPedStruct, ped.m_collPoly), "CPed m_collPoly");
 static_assert(LAYOUT_OFFSET(CPed, m_nPedState) == offsetof(CPedStruct, ped.m_nPedState), "CPed m_nPedState");
 static_assert(LAYOUT_OFFSET(CPed, m_weapons) == offsetof(CPedStruct, ped.m_weapons), "CPed m_weapons");

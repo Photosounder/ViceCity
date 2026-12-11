@@ -446,3 +446,8 @@ HandlingMgr_GetBoatPointer(cHandlingDataMgrState *self, uint8_t id)
 	return &self->BoatHandlingData[0];
 }
 //- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// The handling manager object, the C++ cHandlingDataMgr is this same state with member functions
+cHandlingDataMgrState mod_HandlingManager;
+//- rouz edit (Claude)

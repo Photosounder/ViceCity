@@ -1,4 +1,7 @@
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CVuVector CVuVector;
+#endif // rouz edit (Claude)
 
 
 struct VuTriangle
@@ -16,6 +19,9 @@ struct VuTriangle
 	int32 plane[4];
 #endif
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct VuTriangle VuTriangle;
+#endif // rouz edit (Claude)
 
 #ifndef GTA_PS2
 extern int16 vi01;
@@ -24,9 +30,11 @@ extern CVuVector vf02;
 extern CVuVector vf03;
 #endif
 
+#ifdef __cplusplus // rouz edit (Claude)
 extern "C" {
 void LineToTriangleCollision(const CVuVector &p0, const CVuVector &p1, const CVuVector &v0, const CVuVector &v1, const CVuVector &v2, const CVuVector &plane);
 void LineToTriangleCollisionCompressed(const CVuVector &p0, const CVuVector &p1, VuTriangle &tri);
 void SphereToTriangleCollision(const CVuVector &sph, const CVuVector &v0, const CVuVector &v1, const CVuVector &v2, const CVuVector &plane);
 void SphereToTriangleCollisionCompressed(const CVuVector &sph, VuTriangle &tri);
 }
+#endif // rouz edit (Claude)

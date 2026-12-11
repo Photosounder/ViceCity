@@ -1,5 +1,9 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPedData CPedData;
+typedef struct CPedStruct CPedStruct;
+#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "VectorMath.h"

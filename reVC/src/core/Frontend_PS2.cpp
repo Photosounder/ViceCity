@@ -3097,6 +3097,45 @@ CMenuManager::FilterOutColorMarkersFromString(wchar *string, CRGBA &color)
 	*dst = '\0';
 }
 
+//+ rouz edit (Claude)
+int8
+Frontend_GetPrefsUseWideScreen(void)
+{
+	return FrontEndMenuManager.m_PrefsUseWideScreen;
+}
+
+int32
+Frontend_GetPrefsLanguage(void)
+{
+	return FrontEndMenuManager.m_PrefsLanguage;
+}
+
+bool
+Frontend_GetPrefsMarketing(void)
+{
+	return CMenuManager::m_PrefsMarketing;
+}
+
+bool
+Frontend_GetPrefsDisableTutorials(void)
+{
+	return CMenuManager::m_PrefsDisableTutorials;
+}
+
+bool
+Frontend_GetMenuActive(void)
+{
+	return FrontEndMenuManager.m_bMenuActive;
+}
+
+#ifdef CUTSCENE_BORDERS_SWITCH
+bool
+Frontend_GetPrefsCutsceneBorders(void)
+{
+	return CMenuManager::m_PrefsCutsceneBorders;
+}
+#endif
+//- rouz edit (Claude)
 #endif
 
 //- rouz edit (ChatGPT)

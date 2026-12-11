@@ -1,5 +1,10 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CObjectState CObjectState;
+typedef struct CObjectStruct CObjectStruct;
+typedef struct CPool CPool;
+#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "ObjectLayout.h"
 #include "Pool.h"

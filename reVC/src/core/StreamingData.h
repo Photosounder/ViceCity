@@ -1,5 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CStreamingInfo CStreamingInfo;
+#endif // rouz edit (Claude)
 #include "Streaming_constants.h"
 #include "StreamingInfo.h"
 #include "ModelIds.h"

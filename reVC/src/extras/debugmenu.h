@@ -27,11 +27,13 @@
 #define TWEAKSWITCHN(v, lower, upper, str, f, name) static CTweakSwitch CONCAT(___tw___tweak, __COUNTER__)(&v, name, lower, upper, str, f, TWEAKPATH);
 
 // interface
+#ifdef __cplusplus // rouz edit (Claude)
 class CTweakVar
 {
 public:
 	virtual void AddDBG(const char *path) = 0;
 };
+#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CTweakVars, now C globals and functions shared with C
@@ -51,6 +53,7 @@ void TweakVars_AddDBG(const char *path);
 #endif
 //- rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CTweakFunc : public CTweakVar
 {
 	const char *m_pPath, *m_pVarName;
@@ -97,7 +100,9 @@ public:
 
 	void AddDBG(const char *path);
 };
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 #define _TWEEKCLASS(name, type)                                                                    \
 	class name : public CTweakVar                                                              \
 	{                                                                                          \
@@ -126,11 +131,13 @@ _TWEEKCLASS(CTweakUInt32, uint32);
 _TWEEKCLASS(CTweakFloat, float);
 
 #undef _TWEEKCLASS
+#endif // rouz edit (Claude)
 
 typedef void (*TriggerFunc)(void);
 
 struct Menu;
 
+#ifdef __cplusplus // rouz edit (Claude)
 struct MenuEntry
 {
 	int type;
@@ -142,7 +149,12 @@ struct MenuEntry
 	MenuEntry(const char *name);
 	virtual ~MenuEntry(void) { free((void*)name); }
 };
+#endif // rouz edit (Claude)
 
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct MenuEntry MenuEntry;
+typedef struct Menu Menu;
+#endif // rouz edit (Claude)
 typedef MenuEntry DebugMenuEntry;
 
 MenuEntry *DebugMenuAddInt8(const char *path, const char *name, int8 *ptr, TriggerFunc triggerFunc, int8 step, int8 lowerBound, int8 upperBound, const char **strings);
@@ -159,13 +171,14 @@ MenuEntry *DebugMenuAddCmd(const char *path, const char *name, TriggerFunc trigg
 void DebugMenuEntrySetWrap(MenuEntry *e, bool wrap);
 void DebugMenuEntrySetStrings(MenuEntry *e, const char **strings);
 void DebugMenuEntrySetAddress(MenuEntry *e, void *addr);
-void DebugMenuInit(void);
-void DebugMenuShutdown(void);
-void DebugMenuProcess(void);
-void DebugMenuRender(void);
+COMMON_EXTERN_C void DebugMenuInit(void); // rouz edit (Claude)
+COMMON_EXTERN_C void DebugMenuShutdown(void); // rouz edit (Claude)
+COMMON_EXTERN_C void DebugMenuProcess(void); // rouz edit (Claude)
+COMMON_EXTERN_C void DebugMenuRender(void); // rouz edit (Claude)
 
 
 // Some overloads for simplicity
+#ifdef __cplusplus // rouz edit (Claude)
 inline DebugMenuEntry *DebugMenuAddVar(const char *path, const char *name, int8_t *ptr, TriggerFunc triggerFunc, int8_t step, int8_t lowerBound, int8_t upperBound, const char **strings)
 { return DebugMenuAddInt8(path, name, ptr, triggerFunc, step, lowerBound, upperBound, strings); }
 inline DebugMenuEntry *DebugMenuAddVar(const char *path, const char *name, int16_t *ptr, TriggerFunc triggerFunc, int16_t step, int16_t lowerBound, int16_t upperBound, const char **strings)
@@ -212,4 +225,5 @@ inline DebugMenuEntry *DebugMenuAddVarBool8(const char *path, const char *name, 
 {
 	return DebugMenuAddVarBool8(path, name, (int8_t*)ptr, triggerFunc);
 }
+#endif // rouz edit (Claude)
 #endif

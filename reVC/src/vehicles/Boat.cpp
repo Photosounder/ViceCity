@@ -61,7 +61,7 @@ const uint32 CBoat::nSaveStructSize =
 #endif
 
 CBoat::CBoat(int mi, uint8 owner) : CVehicle(owner)
-{
+{ m_entClass = ENTCLASS_BOAT; /* rouz edit (Claude) */
     // Initialize the boom at the former door-constructor boundary
     Door_Init(&m_boom);
 	CVehicleModelInfo *minfo = (CVehicleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(mi)); // rouz edit (ChatGPT)
@@ -124,20 +124,20 @@ CBoat::CBoat(int mi, uint8 owner) : CVehicle(owner)
 }
 
 void
-CBoat::SetModelIndex(uint32 id)
+CBoat::SetModelIndex_Impl(uint32 id)
 {
-	CVehicle::SetModelIndex(id);
+	CVehicle::SetModelIndex_Impl(id);
 	SetupModelNodes();
 }
 
 void
-CBoat::GetComponentWorldPosition(int32 component, CVector &pos)
+CBoat::GetComponentWorldPosition_Impl(int32 component, CVector &pos)
 {
 	pos = *RwMatrixGetPos(RwFrameGetLTM(m_aBoatNodes[component]));
 }
 
 void
-CBoat::ProcessControl(void)
+CBoat::ProcessControl_Impl(void)
 {
 	bool onLand = m_fDamageImpulse > 0.0f && m_vecDamageNormal.z > 0.1f;
 
@@ -153,10 +153,10 @@ CBoat::ProcessControl(void)
 #endif
 		CVehicle *playerVeh = FindPlayerVehicle();
 		if(playerVeh && playerVeh->GetVehicleAppearance() == VEHICLE_APPEARANCE_BOAT &&
-		   (AutoPilot.m_nCarMission == MISSION_RAMPLAYER_FARAWAY || 
-		    AutoPilot.m_nCarMission == MISSION_RAMPLAYER_CLOSE || 
-		    AutoPilot.m_nCarMission == MISSION_BLOCKPLAYER_FARAWAY || 
-		    AutoPilot.m_nCarMission == MISSION_BLOCKPLAYER_CLOSE || 
+		   (AutoPilot.m_nCarMission == MISSION_RAMPLAYER_FARAWAY ||
+		    AutoPilot.m_nCarMission == MISSION_RAMPLAYER_CLOSE ||
+		    AutoPilot.m_nCarMission == MISSION_BLOCKPLAYER_FARAWAY ||
+		    AutoPilot.m_nCarMission == MISSION_BLOCKPLAYER_CLOSE ||
 		    AutoPilot.m_nCarMission == MISSION_ATTACKPLAYER) &&
 		   (*Timer_GetTimeInMilliseconds()) > m_nPoliceShoutTimer){
 			DMAudio_PlayOneShot(m_audioEntityId, SOUND_PED_VCPA_PLAYER_FOUND, 0.0f);
@@ -205,7 +205,7 @@ CBoat::ProcessControl(void)
 		m_bIsAnchored = false;
 		m_fOrientation = INVALID_ORIENTATION;
 		CarAI_UpdateCarAI(this);
-		CPhysical::ProcessControl();
+		CPhysical::ProcessControl_Impl();
 		bBoatInWater = true;
 		bPropellerInWater = true;
 		bIsInWater = true;
@@ -310,7 +310,7 @@ CBoat::ProcessControl(void)
 	}
 
 	bool bSeparateTurnForce = bHasHitWall;
-	CPhysical::ProcessControl();
+	CPhysical::ProcessControl_Impl();
 
 	CVector buoyanceImpulse(0.0f, 0.0f, 0.0f);
 	CVector buoyancePoint(0.0f, 0.0f, 0.0f);
@@ -442,11 +442,11 @@ CBoat::ProcessControl(void)
 							jetDir.x *= 3.5f;
 							jetDir.y *= 3.5f;
 							propellerWorld.z += 0.5f;
-							
+
 							CParticle::AddParticle(PARTICLE_BOAT_SPLASH, propellerWorld, jetDir, nil, 1.25f, jetColor,
 								General_GetRandomNumberInRangeInt(0, 5),
 								General_GetRandomNumberInRangeInt(0, 90), 1, 500);
-							
+
 							CParticle::AddParticle(PARTICLE_CAR_SPLASH, propellerWorld, 0.75f * jetDir, nil, 0.5f, splashColor,
 								General_GetRandomNumberInRangeInt(0, 30),
 								General_GetRandomNumberInRangeInt(0, 45), 3, 500);
@@ -676,7 +676,7 @@ CBoat::ProcessControl(void)
 }
 
 void
-CBoat::ProcessControlInputs(uint8 pad)
+CBoat::ProcessControlInputs_Impl(uint8 pad)
 {
 	m_nPadID = pad;
 	if(m_nPadID > 3)
@@ -738,11 +738,11 @@ GetBoatAtomicObjectCB(RwObject *object, void *data)
 		*(RpAtomic**)data = atomic;
 	return object;
 
-	
+
 }
 
 void
-CBoat::BlowUpCar(CEntity *culprit)
+CBoat::BlowUpCar_Impl(CEntity *culprit)
 {
 	RpAtomic *atomic;
 	RwFrame *frame;
@@ -793,7 +793,7 @@ CBoat::BlowUpCar(CEntity *culprit)
 								// Access raw storage through the C store or pool API
 				int32 handle = CPool_GetIndex(objectPool, existing);
 								World_Remove(existing);
-				existing->~CObject();
+				existing->DestructEntity();
 								// Access raw storage through the C store or pool API
 				CPool_Delete(objectPool, existing);
 				obj = ((CObject*)CPool_NewAt(objectPool, handle));
@@ -833,7 +833,7 @@ CBoat::BlowUpCar(CEntity *culprit)
 	obj->bIsPickup = false;
 
 	// life time
-	CObject::nNoTempObjects++;
+	Object_nNoTempObjects++;
 	obj->m_nEndOfLifeTime = (*Timer_GetTimeInMilliseconds()) + 20000;
 
 	obj->m_vecMoveSpeed = m_vecMoveSpeed;
@@ -861,7 +861,7 @@ CBoat::BlowUpCar(CEntity *culprit)
 }
 
 void
-CBoat::PreRender(void)
+CBoat::PreRender_Impl(void)
 {
 	CMatrix matrix;
 	CVector pos;
@@ -1036,12 +1036,12 @@ RwIm3DVertex KeepWaterOutVertices[4];
 RwImVertexIndex KeepWaterOutIndices[6];
 
 void
-CBoat::Render()
+CBoat::Render_Impl()
 {
 	((CVehicleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(GetModelIndex())))->SetVehicleColour(m_currentColour1, m_currentColour2); // rouz edit (ChatGPT)
 	m_nSetPieceExtendedRangeTime = (*Timer_GetTimeInMilliseconds()) + 3000;
 	if (!CVehicle::bWheelsOnlyCheat)
-		CEntity::Render();
+		CEntity::Render_Impl();
 #ifdef NEW_RENDERER
 	if(!gbNewRenderer)
 #endif
@@ -1176,7 +1176,7 @@ CBoat::RenderWaterOutPolys(void)
 }
 
 void
-CBoat::Teleport(CVector v)
+CBoat::Teleport_Impl(CVector v)
 {
 	World_Remove(this);
 	SetPosition(v);
@@ -1191,20 +1191,20 @@ bool
 CBoat::IsSectorAffectedByWake(CVector2D sector, float fSize, CBoat **apBoats)
 {
 	uint8 numVerts = 0;
-	
+
 	if ( apFrameWakeGeneratingBoats[0] == NULL )
 		return false;
-	
+
 	for ( int32 i = 0; i < 4; i++ )
 	{
 		CBoat *pBoat = apFrameWakeGeneratingBoats[i];
 		if ( !pBoat )
 			break;
-		
+
 		for ( int j = 0; j < pBoat->m_nNumWakePoints; j++ )
 		{
 			 float fDist = (WAKE_LIFETIME - pBoat->m_afWakePointLifeTime[j]) * fShapeTime + float(j) * fShapeLength + fSize;
-			 
+
 			 if ( General_AbsDiffBelow(pBoat->m_avec2dWakePoints[j].x, sector.x, fDist)
 				&& General_AbsDiffBelow(pBoat->m_avec2dWakePoints[i].y, sector.y, fDist) )
 			 {
@@ -1214,7 +1214,7 @@ CBoat::IsSectorAffectedByWake(CVector2D sector, float fSize, CBoat **apBoats)
 			 }
 		}
 	}
-	
+
 	return numVerts != 0;
 }
 
@@ -1225,11 +1225,11 @@ CBoat::IsVertexAffectedByWake(CVector vecVertex, CBoat *pBoat)
 	for ( int i = 0; i < pBoat->m_nNumWakePoints; i++ )
 	{
 		float fMaxDist = (WAKE_LIFETIME - pBoat->m_afWakePointLifeTime[i]) * fShapeTime + float(i) * fShapeLength;
-		
+
 		CVector2D vecDist = pBoat->m_avec2dWakePoints[i] - CVector2D(vecVertex);
-		
+
 		float fDist = vecDist.MagnitudeSqr();
-		
+
 		if ( fDist < SQR(fMaxDist) )
 			return 1.0f - General_MinFloat(fRangeMult * Sqrt(fDist / SQR(fMaxDist)) + (WAKE_LIFETIME - pBoat->m_afWakePointLifeTime[i]) * fTimeMult, 1.0f);
 	}
@@ -1384,17 +1384,17 @@ CBoat::DoDriveByShootings(void)
 
 #ifdef COMPATIBLE_SAVES
 void
-CBoat::Save(uint8*& buf)
+CBoat::Save_Impl(uint8*& buf)
 {
-	CVehicle::Save(buf);
+	CVehicle::Save_Impl(buf);
 		// Transfer save data through the C buffer API with explicit sizes
 	ZeroSaveBuf(&buf, 1216 - 672);
 	}
 
 void
-CBoat::Load(uint8*& buf)
+CBoat::Load_Impl(uint8*& buf)
 {
-	CVehicle::Load(buf);
+	CVehicle::Load_Impl(buf);
 		// Transfer save data through the C buffer API with explicit sizes
 	SkipSaveBuf(&buf, 1216 - 672);
 	}

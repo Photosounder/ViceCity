@@ -9,14 +9,14 @@
 
 enum
 {
-	STREAM_NONE            = uint8( 0),
-	STREAM_SUCCESS         = uint8( 1),
-	STREAM_READING         = uint8(-1), // 0xFF,
-	STREAM_ERROR           = uint8(-2), // 0xFE,
-	STREAM_ERROR_NOCD      = uint8(-3), // 0xFD,
-	STREAM_ERROR_WRONGCD   = uint8(-4), // 0xFC,
-	STREAM_ERROR_OPENCD    = uint8(-5), // 0xFB,
-	STREAM_WAITING         = uint8(-6)  // 0xFA,
+	STREAM_NONE            = (uint8)(0),
+	STREAM_SUCCESS         = (uint8)(1),
+	STREAM_READING         = (uint8)(-1), // 0xFF,
+	STREAM_ERROR           = (uint8)(-2), // 0xFE,
+	STREAM_ERROR_NOCD      = (uint8)(-3), // 0xFD,
+	STREAM_ERROR_WRONGCD   = (uint8)(-4), // 0xFC,
+	STREAM_ERROR_OPENCD    = (uint8)(-5), // 0xFB,
+	STREAM_WAITING         = (uint8)(-6)  // 0xFA,
 };
 
 struct Queue
@@ -26,9 +26,17 @@ struct Queue
 	int32 tail;
 	int32 size;
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct Queue Queue;
+#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(Queue, 0x10);
 
+//+ rouz edit (Claude): C linkage, PlayerSkin_native.c calls these
+#ifdef __cplusplus
+extern "C" {
+#endif
+//- rouz edit (Claude)
 void CdStreamInitThread(void);
 void CdStreamInit(int32 numChannels);
 uint32 GetGTA3ImgSize(void);
@@ -43,5 +51,10 @@ bool CdStreamAddImage(char const *path);
 char *CdStreamGetImageName(int32 cd);
 void CdStreamRemoveImages(void);
 int32 CdStreamGetNumImages(void);
+//+ rouz edit (Claude)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 
 //- rouz edit (ChatGPT)

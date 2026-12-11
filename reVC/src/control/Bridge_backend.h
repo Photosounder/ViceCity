@@ -1,5 +1,9 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntity CEntity;
+typedef struct CPool CPool;
+#endif // rouz edit (Claude)
 #include "Bridge.h"
 #include "Pool.h"
 #ifdef __cplusplus

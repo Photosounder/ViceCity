@@ -17,11 +17,24 @@ void Markers3D_RenderForEnvMap(void *camera);
 void Markers3D_Update(void);
 void *Markers3D_PlaceMarker(uint32_t identifier,uint16_t type,Markers3DVector *pos,float size,uint8_t r,uint8_t g,uint8_t b,uint8_t a,uint16_t pulsePeriod,float pulseFraction,int16_t rotateRate);
 void Markers3D_PlaceMarkerSet(uint32_t identifier,uint16_t type,Markers3DVector *pos,float size,uint8_t r,uint8_t g,uint8_t b,uint8_t a,uint16_t pulsePeriod,float pulseFraction,int16_t rotateRate);
+//+ rouz edit (Claude)
+void * Markers3D_PlaceMarkerLegacyInput(uint32_t identifier,uint16_t type,void *pos,float size,uint8_t r,uint8_t g,uint8_t b,uint8_t a,uint16_t pulsePeriod,float pulseFraction,int16_t rotateRate);
+void Markers3D_PlaceMarkerSetLegacyInput(uint32_t identifier,uint16_t type,void *pos,float size,uint8_t r,uint8_t g,uint8_t b,uint8_t a,uint16_t pulsePeriod,float pulseFraction,int16_t rotateRate);
+//- rouz edit (Claude)
 #ifdef __cplusplus
 }
 struct C3dMarker;
 class CVector;
-C3dMarker *Markers3D_PlaceMarkerLegacy(uint32_t identifier,uint16_t type,CVector &pos,float size,uint8_t r,uint8_t g,uint8_t b,uint8_t a,uint16_t pulsePeriod,float pulseFraction,int16_t rotateRate);
-void Markers3D_PlaceMarkerSetLegacy(uint32_t identifier,uint16_t type,CVector &pos,float size,uint8_t r,uint8_t g,uint8_t b,uint8_t a,uint16_t pulsePeriod,float pulseFraction,int16_t rotateRate);
+//+ rouz edit (Claude)
+// Retain the original mutable CVector reference across all placement callbacks (inline, the rest is C)
+static inline C3dMarker *Markers3D_PlaceMarkerLegacy(uint32_t identifier,uint16_t type,CVector &pos,float size,uint8_t r,uint8_t g,uint8_t b,uint8_t a,uint16_t pulsePeriod,float pulseFraction,int16_t rotateRate)
+{
+	return (C3dMarker *)Markers3D_PlaceMarkerLegacyInput(identifier,type,&pos,size,r,g,b,a,pulsePeriod,pulseFraction,rotateRate);
+}
+static inline void Markers3D_PlaceMarkerSetLegacy(uint32_t identifier,uint16_t type,CVector &pos,float size,uint8_t r,uint8_t g,uint8_t b,uint8_t a,uint16_t pulsePeriod,float pulseFraction,int16_t rotateRate)
+{
+	Markers3D_PlaceMarkerSetLegacyInput(identifier,type,&pos,size,r,g,b,a,pulsePeriod,pulseFraction,rotateRate);
+}
+//- rouz edit (Claude)
 #endif
 //- rouz edit (ChatGPT)

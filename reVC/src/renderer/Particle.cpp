@@ -214,9 +214,9 @@ RwRaster  *gpGungeRaster;
 RwRaster  *gpCollisionSmokeRaster;
 RwRaster  *gpBulletHitRaster;
 RwRaster  *gpGunShellRaster;
-RwRaster  *gpPointlightRaster;
+extern "C" { RwRaster *gpPointlightRaster; } // rouz edit (Claude): C linkage, PointLights_native.c reads it
 
-RwTexture *gpRainDropTex;
+extern "C" { RwTexture *gpRainDropTex; } // rouz edit (Claude): C linkage, Weather_native.c reads it
 RwRaster  *gpRainDropRaster;
 
 RwTexture *gpSparkTex;
@@ -2653,3 +2653,72 @@ CEntity::AddSteamsFromGround(CVector *unused)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+CParticle *
+Particle_AddParticleColour(int32 type, const CVector *pos, const CVector *dir, CEntity *entity, float size, const CRGBA *color, int32 rotationSpeed, int32 rotation, int32 curFrame, int32 lifeSpan)
+{
+	return CParticle::AddParticle((tParticleType)type, *pos, *dir, entity, size, *(CRGBA *)color, rotationSpeed, rotation, curFrame, lifeSpan);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void Particle_Initialise(void) { CParticle::Initialise(); }
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+CParticle *
+Particle_AddParticle(int32 type, const CVector *pos, const CVector *dir, CEntity *entity, float size, int32 rotationSpeed, int32 rotation, int32 curFrame, int32 lifeSpan)
+{
+	return CParticle::AddParticle((tParticleType)type, *pos, *dir, entity, size, rotationSpeed, rotation, curFrame, lifeSpan);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Particle_AddJetExplosion(const CVector *pos, float power, float size)
+{
+	CParticle::AddJetExplosion(*pos, power, size);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Particle_AddParticlesAlongLine(int32 type, const CVector *start, const CVector *end, const CVector *dir, float power, CEntity *entity, float size, int32 rotationSpeed, int32 rotation, int32 curFrame, int32 lifeSpan)
+{
+	CParticle::AddParticlesAlongLine((tParticleType)type, *start, *end, *dir, power, entity, size, rotationSpeed, rotation, curFrame, lifeSpan);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Particle_RemovePSystem(int32 type)
+{
+	CParticle::RemovePSystem((tParticleType)type);
+}
+
+#include "Weather_backend.h"
+static_assert(WEATHER_TRIG_TABLE_SIZE==CParticle::SIN_COS_TABLE_SIZE,"Weather_native.c indexes the particle angle tables");
+
+const float *
+Particle_GetCosTable(void)
+{
+	return CParticle::m_CosTable;
+}
+
+const float *
+Particle_GetSinTable(void)
+{
+	return CParticle::m_SinTable;
+}
+
+const CVector *
+Particle_GetPosition(const CParticle *particle)
+{
+	return &particle->m_vecPosition;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void Particle_ReloadConfig(void) { CParticle::ReloadConfig(); }
+//- rouz edit (Claude)

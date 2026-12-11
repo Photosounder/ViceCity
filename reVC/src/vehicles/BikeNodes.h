@@ -12,4 +12,7 @@ enum eBikeNodes {
 	BIKE_HANDLEBARS,
 	BIKE_NUM_NODES
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eBikeNodes eBikeNodes;
+#endif // rouz edit (Claude)
 //- rouz edit (Claude)

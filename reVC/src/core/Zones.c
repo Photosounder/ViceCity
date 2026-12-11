@@ -1,5 +1,7 @@
 //+ rouz edit (ChatGPT)
+#include "common.h" // rouz edit (Claude)
 #include "Zones.h"
+#include "PlayerInfo.h" // rouz edit (Claude)
 #include "Text.h"
 #include "Clock.h"
 #include "Timer.h"
@@ -921,3 +923,19 @@ Zones_LoadOneZone(CZone *zone, uint8_t **buffer, uint32_t *length, eZoneType zon
 //- rouz edit (ChatGPT)
 
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+ZonesPosition
+ZonesHost_Player(void)
+{
+    // Copy the original player coordinates at the zone update's query point (formerly in Zones.cpp)
+    CVector coors;
+    ZonesPosition result;
+
+    PlayerInfo_GetPlayerCoors(&coors);
+    result.x = coors.x;
+    result.y = coors.y;
+    result.z = coors.z;
+    return result;
+}
+//- rouz edit (Claude)

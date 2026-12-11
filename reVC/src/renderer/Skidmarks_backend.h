@@ -3,7 +3,8 @@
 #include "Skidmarks.h"
 #ifdef __cplusplus
 class CVector;
-const void *Skidmarks_BackendPosition(const CVector &position);
+// Borrow the original object without reading its fields before replay checks (rouz edit (Claude): inline, the rest is C)
+static inline const void *Skidmarks_BackendPosition(const CVector &position) { return &position; }
 extern "C" {
 #endif
 SkidmarksVector Skidmarks_BackendReadPosition(const void *position);

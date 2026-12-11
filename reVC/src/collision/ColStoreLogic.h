@@ -1,5 +1,8 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPool CPool;
+#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "ColDef.h"
 #include "Pool.h"

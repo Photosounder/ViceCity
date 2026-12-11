@@ -1,5 +1,10 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPed CPed;
+typedef struct CVehicle CVehicle;
+typedef struct CWanted CWanted;
+#endif // rouz edit (Claude)
 #include "Darkel.h"
 #include "Wanted.h"
 #include "WeaponInfo.h"

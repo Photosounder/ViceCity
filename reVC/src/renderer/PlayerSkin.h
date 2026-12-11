@@ -13,8 +13,8 @@ typedef struct RpClump PlayerSkinClump;
 #endif
 extern "C" {
 #else
-typedef struct PlayerSkinTexture PlayerSkinTexture;
-typedef struct PlayerSkinClump PlayerSkinClump;
+typedef struct RwTexture PlayerSkinTexture; // rouz edit (Claude): the RenderWare C tags, as in C++
+typedef struct RpClump PlayerSkinClump; // rouz edit (Claude)
 #endif
 extern PlayerSkinClump *PlayerSkin_Clump;
 extern float PlayerSkin_OldFov;

@@ -1,9 +1,18 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntity CEntity;
+typedef struct CPtrList CPtrList;
+typedef struct CVehicle CVehicle;
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CEntity;
+#endif // rouz edit (Claude)
 
-#ifdef FIX_BUGS
+#if defined(FIX_BUGS) && !defined(__cplusplus) // rouz edit (Claude)
+#define LOD_DISTANCE (300.0f*Camera_GetLODDistMultiplier()) // rouz edit (Claude): the camera through its C accessor
+#elif defined(FIX_BUGS) // rouz edit (Claude)
 #define LOD_DISTANCE (300.0f*TheCamera.LODDistMultiplier)
 #else
 #define LOD_DISTANCE 300.0f
@@ -13,7 +22,7 @@ class CEntity;
 
 extern bool gbShowPedRoadGroups;
 extern bool gbShowCarRoadGroups;
-extern bool gbShowCollisionPolys;
+COMMON_EXTERN_C bool gbShowCollisionPolys; // rouz edit (Claude): C linkage, Clouds_native.c reads it
 extern bool gbShowCollisionLines;
 extern bool gbBigWhiteDebugLightSwitchedOn;
 
@@ -23,15 +32,23 @@ extern bool gbDontRenderPeds;
 extern bool gbDontRenderObjects;
 extern bool gbDontRenderVehicles;
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CVehicle;
+#endif // rouz edit (Claude)
 struct CPtrList;
 
 // unused
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct BlockedRange BlockedRange;
+#endif // rouz edit (Claude)
 struct BlockedRange
 {
 	float a, b;	// unknown
 	BlockedRange *prev, *next;
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct BlockedRange BlockedRange;
+#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CRenderer, now C globals and functions shared with C

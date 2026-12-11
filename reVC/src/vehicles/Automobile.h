@@ -1,18 +1,25 @@
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CVehicle CVehicle;
+typedef struct CAutomobile CAutomobile;
+#endif // rouz edit (Claude)
 
 #include "Vehicle.h"
 #include "DamageManager.h"
 #include "Door.h"
 #include "Skidmarks.h"
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CObject;
+#endif // rouz edit (Claude)
 
 #include "WheelIndices.h"
 #include "AutomobileData.h"
 
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CAutomobile : public CVehicle, public CAutomobileData
 {
 public:
@@ -22,36 +29,36 @@ public:
 	CAutomobile(int32 id, uint8 CreatedBy);
 
 	// from CEntity
-	void SetModelIndex(uint32 id);
-	void ProcessControl(void);
-	void Teleport(CVector v);
-	void PreRender(void);
-	void Render(void);
+	void SetModelIndex_Impl(uint32 id);
+	void ProcessControl_Impl(void);
+	void Teleport_Impl(CVector v);
+	void PreRender_Impl(void);
+	void Render_Impl(void);
 
 	// from CPhysical
-	int32 ProcessEntityCollision(CEntity *ent, CColPoint *colpoints);
+	int32 ProcessEntityCollision_Impl(CEntity *ent, CColPoint *colpoints);
 
 	// from CVehicle
-	void ProcessControlInputs(uint8);
-	void GetComponentWorldPosition(int32 component, CVector &pos);
-	bool IsComponentPresent(int32 component);
-	void SetComponentRotation(int32 component, CVector rotation);
-	void OpenDoor(int32 component, eDoors door, float openRatio);
-	void ProcessOpenDoor(uint32, uint32, float);
-	bool IsDoorReady(eDoors door);
-	bool IsDoorFullyOpen(eDoors door);
-	bool IsDoorClosed(eDoors door);
-	bool IsDoorMissing(eDoors door);
-	bool IsDoorReady(uint32 door);
-	bool IsDoorMissing(uint32 door);
-	bool IsOpenTopCar(void);
-	void RemoveRefsToVehicle(CEntity *ent);
-	void BlowUpCar(CEntity *ent);
-	bool SetUpWheelColModel(CColModel *colModel);
-	void BurstTyre(uint8 tyre, bool applyForces);
-	bool IsRoomForPedToLeaveCar(uint32 component, CVector *doorOffset);
-	float GetHeightAboveRoad(void);
-	void PlayCarHorn(void);
+	void ProcessControlInputs_Impl(uint8);
+	void GetComponentWorldPosition_Impl(int32 component, CVector &pos);
+	bool IsComponentPresent_Impl(int32 component);
+	void SetComponentRotation_Impl(int32 component, CVector rotation);
+	void OpenDoor_Impl(int32 component, eDoors door, float openRatio);
+	void ProcessOpenDoor_Impl(uint32, uint32, float);
+	bool IsDoorReady_Impl(eDoors door);
+	bool IsDoorFullyOpen_Impl(eDoors door);
+	bool IsDoorClosed_Impl(eDoors door);
+	bool IsDoorMissing_Impl(eDoors door);
+	bool IsDoorReady_ImplU(uint32 door);
+	bool IsDoorMissing_ImplU(uint32 door);
+	bool IsOpenTopCar_Impl(void);
+	void RemoveRefsToVehicle_Impl(CEntity *ent);
+	void BlowUpCar_Impl(CEntity *ent);
+	bool SetUpWheelColModel_Impl(CColModel *colModel);
+	void BurstTyre_Impl(uint8 tyre, bool applyForces);
+	bool IsRoomForPedToLeaveCar_Impl(uint32 component, CVector *doorOffset);
+	float GetHeightAboveRoad_Impl(void);
+	void PlayCarHorn_Impl(void);
 
 	void FireTruckControl(void);
 	void TankControl(void);
@@ -102,16 +109,34 @@ public:
 	CPed *KnockPedOutCar(eWeaponType weapon, uint16 door, CPed *ped);
 
 #ifdef COMPATIBLE_SAVES
-	virtual void Save(uint8*& buf);
-	virtual void Load(uint8*& buf);
+	void Save_Impl(uint8*& buf);
+	void Load_Impl(uint8*& buf);
 #endif
 	static const uint32 nSaveStructSize;
 
 	static void SetAllTaxiLights(bool set);
 };
+#endif // rouz edit (Claude)
 
-extern CVector vecHunterGunPos;
+COMMON_EXTERN_C CVector vecHunterGunPos; // rouz edit (Claude): C linkage for the C script commands
 extern bool bAllCarCheat;
 //- rouz edit (ChatGPT)
 
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+// C entry point: a new automobile in the vehicle pool, constructed with the given model and creator, as a vehicle pointer
+#ifdef __cplusplus
+extern "C" {
+#endif
+CVehicle *Automobile_CreateInPool(uint16 model, uint8 createdBy);
+CDamageManager *Automobile_GetDamage(CVehicle *car);
+void Automobile_Construct(CAutomobile *car, int32 model, int32 createdBy);
+void Automobile_Destruct(CAutomobile *car);
+CVehicle *Automobile_AsVehicle(CAutomobile *car);
+void Automobile_PlaceOnRoadProperly(CAutomobile *car);
+CAutomobile *Automobile_New(int32 mi, uint8 createdBy); // rouz edit (Claude): in EntityDispatch.cpp
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)

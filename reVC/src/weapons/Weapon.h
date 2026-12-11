@@ -1,5 +1,9 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CColPoint CColPoint;
+typedef struct CEntity CEntity;
+#endif // rouz edit (Claude)
 
 #include "WeaponType.h"
 #include "WeaponData.h"
@@ -7,13 +11,16 @@
 #define CAR_DRIVEBYAUTOAIMING_MAXDIST (2.5f)
 #define DOOMAUTOAIMING_MAXDIST    (9000.0f)
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CEntity;
 class CPhysical;
 class CVehicle;
 class CPed;
+#endif // rouz edit (Claude)
 struct CColPoint;
 struct CWeaponInfo;
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CWeapon : public CWeaponData
 {
 public:
@@ -80,7 +87,29 @@ public:
 	void Load(uint8*& buf);
 #endif
 };
+#endif // rouz edit (Claude)
 VALIDATE_SIZE(CWeapon, 0x18);
 
-void FireOneInstantHitRound(CVector *source, CVector *target, int32 damage);
+COMMON_EXTERN_C void FireOneInstantHitRound(CVector *source, CVector *target, int32 damage); // rouz edit (Claude)
+COMMON_EXTERN_C void Weapon_AddGunFlashBigGuns(const CVector *start, const CVector *end); // rouz edit (Claude)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+// C entry points into the static CWeapon operations
+#ifdef __cplusplus
+extern "C" {
+#else
+typedef struct CPed CPed; // rouz edit (Claude)
+#endif
+void Weapon_CheckForShootingVehicleOccupant(CEntity **victim, CColPoint *point, int32 weapon, const CVector *source, const CVector *target);
+void Weapon_BlowUpExplosiveThings(CEntity *thing);
+void Weapon_Update(CWeaponData *weapon, int32 audioEntity, CPed *pedToAdjustSound); // rouz edit (Claude)
+void Weapon_InitialiseWeapons(void); // rouz edit (Claude)
+bool Weapon_IsTypeMelee(CWeaponData *weapon); // rouz edit (Claude)
+bool Weapon_FireFromCar(CWeaponData *weapon, CEntity *shooter, bool left, bool right); // rouz edit (Claude)
+bool Weapon_LaserScopeDot(CWeaponData *weapon, CVector *pOutPos, float *pOutSize); // rouz edit (Claude)
+void Weapon_FireTempInstantHitWithShell(int32 type, int32 ammo, CEntity *shooter, CVector *source, float dirX, float dirY, float shellSize); // rouz edit (Claude)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)

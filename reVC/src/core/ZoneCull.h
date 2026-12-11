@@ -1,5 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPool CPool;
+#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
@@ -18,6 +21,9 @@ enum eZoneAttribs
 	ATTRZONE_ROOMFORAUDIO		= 0x200,
 	ATTRZONE_WATERFUDGE		= 0x400,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eZoneAttribs eZoneAttribs;
+#endif // rouz edit (Claude)
 
 typedef struct CAttributeZone
 {

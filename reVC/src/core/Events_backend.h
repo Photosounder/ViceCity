@@ -1,5 +1,10 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CAccident CAccident;
+typedef struct CEntity CEntity;
+typedef struct CPed CPed;
+#endif // rouz edit (Claude)
 #include "EventList.h"
 #include "Accident.h"
 #include "CrimeTypes.h"

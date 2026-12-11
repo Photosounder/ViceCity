@@ -1,4 +1,7 @@
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPool CPool;
+#endif // rouz edit (Claude)
 
 #include "templates.h"
 
@@ -21,24 +24,26 @@ bool ColStore_LoadCol(int32 storeID, uint8 *buffer, int32 bufsize);
 void ColStore_RemoveCol(int32 slot);
 void ColStore_LoadAllCollision(void);
 void ColStore_RemoveAllCollision(void);
+CRect *ColStore_GetBoundingBoxP(int32 slot);
+void ColStore_AddCollisionNeededAtPosnP(const CVector2D *pos);
+void ColStore_LoadCollisionP(const CVector2D *pos);
+void ColStore_RequestCollisionP(const CVector2D *pos);
+void ColStore_EnsureCollisionIsInMemoryP(const CVector2D *pos);
+bool ColStore_HasCollisionLoadedP(const CVector2D *pos);
+static inline ColDef *ColStore_GetSlot(int slot) {
+	assert(slot >= 0);
+	assert(ColStore_ms_pColPool);
+	assert(slot < CPool_GetSize(ColStore_ms_pColPool));
+	return ((ColDef*)CPool_GetSlot(ColStore_ms_pColPool, slot));
+}
 #ifdef __cplusplus
 }
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-CRect &ColStore_GetBoundingBox(int32 slot);
-void ColStore_AddCollisionNeededAtPosn(const CVector2D &pos);
-void ColStore_LoadCollision(const CVector2D &pos);
-void ColStore_RequestCollision(const CVector2D &pos);
-void ColStore_EnsureCollisionIsInMemory(const CVector2D &pos);
-bool ColStore_HasCollisionLoaded(const CVector2D &pos);
-static inline ColDef *ColStore_GetSlot(int slot);
-static inline ColDef *ColStore_GetSlot(int slot) {
-		assert(slot >= 0);
-		assert(ColStore_ms_pColPool);
-		//+ rouz edit (ChatGPT)
-		// Access raw storage through the C store or pool API
-		assert(slot < CPool_GetSize(ColStore_ms_pColPool));
-		return ((ColDef*)CPool_GetSlot(ColStore_ms_pColPool, slot));
-		//- rouz edit (ChatGPT)
-	}
+// Reference forms of the C functions above, for C++ callers
+static inline CRect &ColStore_GetBoundingBox(int32 slot) { return *ColStore_GetBoundingBoxP(slot); }
+static inline void ColStore_AddCollisionNeededAtPosn(const CVector2D &pos) { ColStore_AddCollisionNeededAtPosnP(&pos); }
+static inline void ColStore_LoadCollision(const CVector2D &pos) { ColStore_LoadCollisionP(&pos); }
+static inline void ColStore_RequestCollision(const CVector2D &pos) { ColStore_RequestCollisionP(&pos); }
+static inline void ColStore_EnsureCollisionIsInMemory(const CVector2D &pos) { ColStore_EnsureCollisionIsInMemoryP(&pos); }
+static inline bool ColStore_HasCollisionLoaded(const CVector2D &pos) { return ColStore_HasCollisionLoadedP(&pos); }
 #endif
 //- rouz edit (Claude)

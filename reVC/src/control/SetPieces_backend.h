@@ -1,5 +1,9 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CCopPed CCopPed;
+typedef struct CVehicle CVehicle;
+#endif // rouz edit (Claude)
 #include "SetPieces.h"
 enum {SETPIECE_DRIVINGSTYLE_SLOW_DOWN_FOR_CARS=1,SETPIECE_DRIVINGSTYLE_PLOUGH_THROUGH=3,SETPIECE_DRIVINGSTYLE_AVOID_CARS=2,SETPIECE_MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_1=24,SETPIECE_MISSION_BLOCKPLAYER_FORWARDANDBACK=26,SETPIECE_MISSION_RAMCAR_CLOSE=16,SETPIECE_TEMPACT_GOFORWARD=8};
 #ifdef __cplusplus

@@ -1,5 +1,10 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntity CEntity;
+typedef struct CEntityData CEntityData;
+typedef struct CPhysicalData CPhysicalData;
+#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "EntityData.h"
 #include "PhysicalData.h"

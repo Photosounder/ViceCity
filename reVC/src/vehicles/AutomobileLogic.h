@@ -1,5 +1,10 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CAutomobileData CAutomobileData;
+typedef struct CAutomobileStruct CAutomobileStruct;
+typedef struct CVehicleData CVehicleData;
+#endif // rouz edit (Claude)
 #include "VectorFwd.h" // rouz edit (Claude)
 #include <stdbool.h>
 #include <stdint.h>

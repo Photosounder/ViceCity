@@ -8,4 +8,7 @@ enum bridgeStates {
     STATE_LIFT_PART_ABOUT_TO_MOVE_UP,
     STATE_LIFT_PART_MOVING_UP
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum bridgeStates bridgeStates;
+#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

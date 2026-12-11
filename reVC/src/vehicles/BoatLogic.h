@@ -1,5 +1,9 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CBoatData CBoatData;
+typedef struct CBoatStruct CBoatStruct;
+#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "BoatLayout.h"
 

@@ -1,5 +1,9 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CObject CObject;
+typedef struct CPool CPool;
+#endif // rouz edit (Claude)
 #include "Escalator.h"
 #include "Pool.h"
 enum { ESCALATOR_TEMP_OBJECT=3,ESCALATOR_CONTROLLED_SUB_OBJECT=5 };

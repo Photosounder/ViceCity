@@ -1,15 +1,27 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPed CPed;
+typedef struct CPlayerPed CPlayerPed;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CWanted CWanted;
+#endif // rouz edit (Claude)
 
 #include "Ped.h"
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CPad;
 class CCopPed;
+#endif // rouz edit (Claude)
 struct CWanted;
 
-class CPlayerPed : public CPed
-{
-public:
+//+ rouz edit (Claude)
+// The player ped's own members, after those of CPed
+#ifndef __cplusplus
+typedef struct CCopPed CCopPed;
+#endif
+typedef struct CPlayerPedData {
 	CWanted *m_pWanted;
 	CCopPed *m_pArrestingCop;
 	float m_fMoveSpeed;
@@ -51,6 +63,13 @@ public:
 	CVector m_cachedCamFront;
 	CVector m_cachedCamUp;
 #endif
+} CPlayerPedData;
+//- rouz edit (Claude)
+
+#ifdef __cplusplus // rouz edit (Claude)
+class CPlayerPed : public CPed, public CPlayerPedData // rouz edit (Claude)
+{
+public:
 
 	static bool bDontAllowWeaponChange;
 #ifndef MASTER
@@ -59,7 +78,7 @@ public:
 
 	CPlayerPed();
 	~CPlayerPed();
-	void SetMoveAnim() { };
+	void SetMoveAnim_Impl() { };
 
 	void ReApplyMoveAnims(void);
 	void ClearWeaponTarget(void);
@@ -70,7 +89,7 @@ public:
 	void MakeChangesForNewWeapon(int32);
 	void MakeChangesForNewWeapon(eWeaponType);
 	void SetInitialState(void);
-	void ProcessControl(void);
+	void ProcessControl_Impl(void);
 	void ClearAdrenaline(void);
 	void UseSprintEnergy(void);
 	class CPlayerInfo *GetPlayerInfoForThisPlayerPed();
@@ -111,12 +130,40 @@ public:
 	static void ReactivatePlayerPed(int32);
 
 #ifdef COMPATIBLE_SAVES
-	virtual void Save(uint8*& buf);
-	virtual void Load(uint8*& buf);
+	void Save_Impl(uint8*& buf);
+	void Load_Impl(uint8*& buf);
 #endif
 
 	static const uint32 nSaveStructSize;
 };
+#endif // rouz edit (Claude)
 
 //VALIDATE_SIZE(CPlayerPed, 0x5F0);
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+// C entry points into CPlayerPed
+#ifdef __cplusplus
+extern "C" {
+#endif
+CPed *PlayerPed_AsPed(CPlayerPed *player);
+CWanted *PlayerPed_GetWanted(CPlayerPed *player);
+void PlayerPed_SetWantedLevelNoDrop(CPlayerPed *player, int32 level);
+void PlayerPed_SetWantedLevel(CPlayerPed *player, int32 level); // rouz edit (Claude)
+bool PlayerPed_DoesPlayerWantNewWeapon(CPlayerPed *player, int32 weaponType, bool inCar); // rouz edit (Claude)
+void PlayerPed_DoStuffToGoOnFire(CPlayerPed *player);
+void PlayerPed_MakeChangesForNewWeaponSlot(CPlayerPed *player, int32 slot);
+void PlayerPed_ClearWeaponTarget(CPlayerPed *player);
+//+ rouz edit (Claude)
+void PlayerPed_Undress(CPlayerPed *player, const char *name);
+void PlayerPed_Dress(CPlayerPed *player);
+void PlayerPed_MakeObjectTargettable(CPlayerPed *player, int32 handle);
+void PlayerPed_ClearAdrenaline(CPlayerPed *player);
+struct CPlayerInfo * PlayerPed_GetPlayerInfoForThisPlayerPed(CPlayerPed *player);
+void PlayerPed_SetInitialState(CPlayerPed *player);
+//- rouz edit (Claude)
+int8 *PlayerPed_GetSelectedWepSlotPtr(CPlayerPed *player);
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)

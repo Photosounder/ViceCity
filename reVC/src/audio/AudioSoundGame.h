@@ -4,6 +4,7 @@
 #include "AudioSound.h"
 #include "AudioGeometry.h"
 
+#ifdef __cplusplus // rouz edit (Claude)
 static inline AudioSoundPosition
 AudioSoundPosition_FromVector(const CVector &position)
 {
@@ -14,14 +15,18 @@ AudioSoundPosition_FromVector(const CVector &position)
     result.z = position.z;
     return result;
 }
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 static inline CVector
 AudioSoundPosition_ToVector(const AudioSoundPosition *position)
 {
     // Copy the plain C coordinates for the existing game geometry operations
     return CVector(position->x, position->y, position->z);
 }
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 static inline float
 AudioGeometry_DistanceVector(const CVector &position)
 {
@@ -29,7 +34,9 @@ AudioGeometry_DistanceVector(const CVector &position)
     const AudioSoundPosition plain = AudioSoundPosition_FromVector(position);
     return AudioGeometry_DistanceSquared(&plain);
 }
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 static inline void
 AudioGeometry_TranslateVector(const CVector *position, CVector *translated)
 {
@@ -39,4 +46,5 @@ AudioGeometry_TranslateVector(const CVector *position, CVector *translated)
     AudioGeometry_Translate(&plain, &result);
     *translated = AudioSoundPosition_ToVector(&result);
 }
+#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

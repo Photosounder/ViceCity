@@ -24,4 +24,7 @@ enum eCarNodes
 	CAR_WINDSCREEN,
 	NUM_CAR_NODES,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eCarNodes eCarNodes;
+#endif // rouz edit (Claude)
 //- rouz edit (Claude)

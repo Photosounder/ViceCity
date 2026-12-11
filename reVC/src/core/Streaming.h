@@ -15,7 +15,7 @@ struct CPtrList;
 //+ rouz edit (Claude)
 // Formerly the static class CStreaming, now C globals and functions shared with C
 #ifdef __cplusplus
-class CDirectory;
+struct CDirectory; // rouz edit (Claude)
 #else
 typedef struct CDirectory CDirectory;
 #endif
@@ -74,6 +74,12 @@ void Streaming_MemoryCardSave(uint8 *buffer, uint32 *length);
 void Streaming_MemoryCardLoad(uint8 *buffer, uint32 length);
 void Streaming_UpdateForAnimViewer(void);
 void Streaming_PrintStreamingBufferState();
+//+ rouz edit (Claude)
+void Streaming_LoadSceneP(const CVector *pos);
+void Streaming_LoadSceneCollisionP(const CVector *pos);
+void Streaming_StreamZoneModelsP(const CVector *pos);
+void Streaming_DeleteRwObjectsAfterDeathP(const CVector *pos);
+//- rouz edit (Claude)
 #ifdef __cplusplus
 }
 // Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage

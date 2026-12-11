@@ -76,7 +76,12 @@ bool WeaponInfo_IsWeaponSlotAmmoMergeable(uint32_t slot);
 bool WeaponInfo_IsFlagSet(const CWeaponInfo *info,uint32_t flag);
 #ifdef __cplusplus
 }
-class CVector;
-CVector WeaponInfo_VectorToNative(WeaponInfoVector value);
+//+ rouz edit (Claude)
+// Native vector for C++ callers (formerly in WeaponInfo.cpp)
+static inline CVector WeaponInfo_VectorToNative(WeaponInfoVector value)
+{
+	return CVector(value.x, value.y, value.z);
+}
+//- rouz edit (Claude)
 #endif
 //- rouz edit (ChatGPT)

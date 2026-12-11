@@ -1,4 +1,5 @@
 //+ rouz edit (ChatGPT)
+#include "common.h" // rouz edit (Claude)
 #include "WindModifiers.h"
 #include "WindModifiers_backend.h"
 #include "General.h"
@@ -98,3 +99,25 @@ WindModifiers_FindWindModifier(WindModifiersVector pos, float *x, float *y)
 	return bWasWindModifierFound;
 }
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+// Engine reads for the wind modifiers, formerly WindModifiers.cpp
+#include "Camera.h"
+WindModifiersVector
+WindModifiers_BackendVector(const void *position)
+{
+	// Copy the original typed position once
+	const CVector *vector = (const CVector *)position;
+	WindModifiersVector result = {vector->x, vector->y, vector->z};
+	return result;
+}
+WindModifiersVector
+WindModifiers_BackendCamera(void)
+{
+	// Query the live camera position only after the original capacity check
+	CVector position;
+
+	Camera_GetPosition(&position);
+	return WindModifiers_BackendVector(&position);
+}
+//- rouz edit (Claude)

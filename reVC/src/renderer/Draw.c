@@ -1,4 +1,5 @@
 //+ rouz edit (ChatGPT)
+#include "common.h" // rouz edit (Claude)
 #define _USE_MATH_DEFINES
 #include <math.h>
 #ifndef M_PI
@@ -180,3 +181,34 @@ Draw_SetAspectRatio(float ratio)
 	Draw_ms_fAspectRatio = ratio;
 }
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+// Engine reads for the drawing state, formerly Draw.cpp
+#include "Frontend.h"
+#include "Camera.h"
+int8_t Draw_BackendAspectPreference(void)
+{
+	// Read the original signed menu preference
+	return Frontend_GetPrefsUseWideScreen();
+}
+bool Draw_BackendWidescreen(void)
+{
+	// Read the live camera widescreen flag at the original branch point
+	return Camera_GetWideScreenOn();
+}
+float Draw_BackendScreenWidth(void)
+{
+	// Retain the original platform-dependent screen width and float conversion
+	return SCREEN_WIDTH;
+}
+float Draw_BackendScreenHeight(void)
+{
+	// Retain the original platform-dependent screen height and float conversion
+	return SCREEN_HEIGHT;
+}
+float Draw_BackendFovMultiplier(void)
+{
+	// Read the original live float FOV multiplier
+	return rouz.fov_mul;
+}
+//- rouz edit (Claude)

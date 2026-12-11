@@ -3,6 +3,7 @@
 #include "StoredCollPoly.h"
 #include "CollisionVector_native.h"
 #include "VuVector.h"
+#ifdef __cplusplus // rouz edit (Claude)
 static inline StoredPolyVertex StoredPoly_FromNative(const CVector &value)
 {
     // Keep the original native vertex conversion before transferring its complete representation
@@ -23,4 +24,5 @@ static inline CollisionPointRef StoredPoly_PositionRef(const CVector &value)
     // Evaluate a native position once and retain its temporary through the surrounding C call
     return COLLISION_POINT_REF(value);
 }
+#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

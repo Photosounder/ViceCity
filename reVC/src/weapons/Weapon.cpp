@@ -2382,7 +2382,7 @@ CWeapon::FireSniper(CEntity *shooter)
 	CVector dir    = cam->Front;
 
 	if ( DotProduct(dir, CVector(0.0f, -0.9894f, 0.145f)) > 0.997f )
-		CCoronas::MoonSize = (CCoronas::MoonSize+1) & 7;
+		Coronas_MoonSize = (Coronas_MoonSize+1) & 7; // rouz edit (Claude)
 
 	dir.Normalise();
 	dir *= 16.0f;
@@ -3457,3 +3457,72 @@ CWeapon::Load(uint8*& buf)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+// C reads weapons through CWeaponData, so CWeapon must add no data to it
+static_assert(sizeof(CWeapon) == sizeof(CWeaponData), "CWeapon adds data to CWeaponData");
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Weapon_CheckForShootingVehicleOccupant(CEntity **victim, CColPoint *point, int32 weapon, const CVector *source, const CVector *target)
+{
+	CWeapon::CheckForShootingVehicleOccupant(victim, point, (eWeaponType)weapon, *source, *target);
+}
+
+void
+Weapon_BlowUpExplosiveThings(CEntity *thing)
+{
+	CWeapon::BlowUpExplosiveThings(thing);
+}
+
+//+ rouz edit (Claude)
+void Weapon_InitialiseWeapons(void) { CWeapon::InitialiseWeapons(); }
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Weapon_Update(CWeaponData *weapon, int32 audioEntity, CPed *pedToAdjustSound)
+{
+	((CWeapon*)weapon)->Update(audioEntity, pedToAdjustSound);
+}
+
+bool
+Weapon_FireFromCar(CWeaponData *weapon, CEntity *shooter, bool left, bool right)
+{
+	return ((CWeapon*)weapon)->FireFromCar((CVehicle*)shooter, left, right);
+}
+
+bool
+Weapon_IsTypeMelee(CWeaponData *weapon)
+{
+	return ((CWeapon*)weapon)->IsTypeMelee();
+}
+
+bool
+Weapon_LaserScopeDot(CWeaponData *weapon, CVector *pOutPos, float *pOutSize)
+{
+	return ((CWeapon*)weapon)->LaserScopeDot(pOutPos, pOutSize);
+}
+
+//+ rouz edit (Claude)
+// Fires one instant hit from a temporary weapon and ejects a gun shell, as the hunter gun script command does
+void
+Weapon_FireTempInstantHitWithShell(int32 type, int32 ammo, CEntity *shooter, CVector *source, float dirX, float dirY, float shellSize)
+{
+	CWeapon gun((eWeaponType)type, ammo);
+	gun.FireInstantHit(shooter, source);
+	gun.AddGunshell(shooter, *source, CVector2D(dirX, dirY), shellSize);
+}
+//- rouz edit (Claude)
+//- rouz edit (Claude)
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// The big gun flash for the C files
+void
+Weapon_AddGunFlashBigGuns(const CVector *start, const CVector *end)
+{
+	CWeapon::AddGunFlashBigGuns(*start, *end);
+}
+//- rouz edit (Claude)

@@ -1,5 +1,12 @@
 #pragma once
+//+ rouz edit (Claude)
+// C linkage for the RenderWare API, so C files call it through these same declarations
+#ifdef __cplusplus
+extern "C" {
+#endif
+//- rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 enum RpMatFXMaterialFlags
 {
 	rpMATFXEFFECTNULL       = rw::MatFX::NOTHING,
@@ -11,6 +18,9 @@ enum RpMatFXMaterialFlags
 	rpMATFXEFFECTMAX,
 	rpMATFXNUMEFFECTS       = rpMATFXEFFECTMAX - 1,
 };
+#else // rouz edit (Claude)
+typedef int RpMatFXMaterialFlags; // rouz edit (Claude): constants in RwConstants.h
+#endif // rouz edit (Claude)
 
 RwBool RpMatFXPluginAttach( void );
 RpAtomic *RpMatFXAtomicEnableEffects( RpAtomic *atomic );
@@ -41,3 +51,9 @@ RpMaterial *RpMatFXMaterialSetDualTexture( RpMaterial *material, RwTexture *text
 RpMaterial *RpMatFXMaterialSetDualBlendModes( RpMaterial *material, RwBlendFunction srcBlendMode, RwBlendFunction dstBlendMode );
 RwTexture *RpMatFXMaterialGetDualTexture( const RpMaterial *material );
 const RpMaterial *RpMatFXMaterialGetDualBlendModes( const RpMaterial *material, RwBlendFunction *srcBlendMode, RwBlendFunction *dstBlendMode );
+
+//+ rouz edit (Claude)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)

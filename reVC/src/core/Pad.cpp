@@ -86,7 +86,7 @@ _TODO("gbFastTime");
 
 
 #ifdef WALLCLIMB_CHEAT
-extern bool gGravityCheat;
+extern "C" bool gGravityCheat; // rouz edit (Claude): defined in Physical.c
 #endif
 
 void SpecialCarCheats()
@@ -3926,3 +3926,255 @@ double InputState_BackendCursorX(void)
 #endif
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+CPad *
+Pad_GetPad(int32 pad)
+{
+	return CPad::GetPad(pad);
+}
+
+bool
+Pad_ChangeStationJustDown(CPad *pad)
+{
+	return pad->ChangeStationJustDown();
+}
+
+bool
+Pad_ArePlayerControlsDisabled(CPad *pad)
+{
+	return pad->ArePlayerControlsDisabled();
+}
+
+//+ rouz edit (Claude)
+void
+Pad_StopShaking(CPad *pad, int16 n)
+{
+	pad->StopShaking(n);
+}
+
+void
+Pad_SetDisablePlayerControlsRaw(CPad *pad, uint16 value)
+{
+	pad->DisablePlayerControls = value;
+}
+//- rouz edit (Claude)
+
+CControllerState *
+Pad_GetPCTempKeyState(CPad *pad)
+{
+	return &pad->PCTempKeyState;
+}
+
+//+ rouz edit (Claude)
+CControllerState *
+Pad_GetNewState(CPad *pad)
+{
+	return &pad->NewState;
+}
+//- rouz edit (Claude)
+
+void
+Pad_SetEnablePlayerControls(CPad *pad, uint16 who)
+{
+	pad->SetEnablePlayerControls(who);
+}
+
+void
+Pad_SetDisablePlayerControls(CPad *pad, uint16 who)
+{
+	pad->SetDisablePlayerControls(who);
+}
+
+//+ rouz edit (Claude)
+void
+Pad_SetDrunkInputDelay(CPad *pad, int32 delay)
+{
+	pad->SetDrunkInputDelay(delay);
+}
+
+void
+Pad_GetNewStickStates(CPad *pad, int32 *leftX, int32 *leftY, int32 *rightX, int32 *rightY)
+{
+	*leftX = pad->NewState.LeftStickX;
+	*leftY = pad->NewState.LeftStickY;
+	*rightX = pad->NewState.RightStickX;
+	*rightY = pad->NewState.RightStickY;
+}
+
+int32
+Pad_GetDrunkSteeringBufferSize(void)
+{
+	return CPad::DRUNK_STEERING_BUFFER_SIZE;
+}
+//- rouz edit (Claude)
+
+void
+Pad_AddToPCCheatString(CPad *pad, char c)
+{
+	pad->AddToPCCheatString(c);
+}
+
+bool
+Pad_GetRightShoulder1(CPad *pad)
+{
+	return pad->GetRightShoulder1();
+}
+
+bool
+Pad_GetCrossJustDown(CPad *pad)
+{
+	return pad->GetCrossJustDown();
+}
+
+void
+Pad_UpdatePads(void)
+{
+	CPad::UpdatePads();
+}
+
+void
+Pad_StartShakeDistance(CPad *pad, int16 duration, uint8 frequency, float x, float y, float z)
+{
+	pad->StartShake_Distance(duration, frequency, x, y, z);
+}
+
+bool
+Pad_GetDPadDownJustDown(CPad *pad)
+{
+	return pad->GetDPadDownJustDown();
+}
+
+bool
+Pad_GetAnaloguePadDown(CPad *pad)
+{
+	return pad->GetAnaloguePadDown();
+}
+
+bool
+Pad_GetDPadUpJustDown(CPad *pad)
+{
+	return pad->GetDPadUpJustDown();
+}
+
+bool
+Pad_GetAnaloguePadUp(CPad *pad)
+{
+	return pad->GetAnaloguePadUp();
+}
+
+bool
+Pad_GetSquare(CPad *pad)
+{
+	return pad->GetSquare();
+}
+
+bool
+Pad_GetTriangle(CPad *pad)
+{
+	return pad->GetTriangle();
+}
+
+//+ rouz edit (Claude)
+bool Pad_GetSquareJustDown(CPad *pad) { return pad->GetSquareJustDown(); }
+bool Pad_GetCircleJustDown(CPad *pad) { return pad->GetCircleJustDown(); }
+bool Pad_GetTriangleJustDown(CPad *pad) { return pad->GetTriangleJustDown(); } // rouz edit (Claude)
+bool Pad_GetLookLeft(CPad *pad) { return pad->GetLookLeft(); } // rouz edit (Claude)
+bool Pad_GetLookRight(CPad *pad) { return pad->GetLookRight(); } // rouz edit (Claude)
+bool Pad_GetLookBehindForCar(CPad *pad) { return pad->GetLookBehindForCar(); } // rouz edit (Claude)
+int16 *Pad_GetModePtr(CPad *pad) { return &pad->Mode; } // rouz edit (Claude)
+bool Pad_CollectPickupJustDown(CPad *pad) { return pad->CollectPickupJustDown(); } // rouz edit (Claude)
+void Pad_SetApplyBrakes(int32 pad, bool brakes) { CPad::GetPad(pad)->bApplyBrakes = brakes; } // rouz edit (Claude)
+void Pad_FixPadsAfterSave(void) { CPad::FixPadsAfterSave(); } // rouz edit (Claude)
+void Pad_ResetCheats(void) { CPad::ResetCheats(); } // rouz edit (Claude)
+bool Pad_GetStartJustDown(CPad *pad) { return pad->GetStartJustDown(); }
+bool Pad_GetLookBehindForPed(CPad *pad) { return pad->GetLookBehindForPed(); } // rouz edit (Claude)
+//- rouz edit (Claude)
+
+bool
+Pad_GetDPadLeftJustDown(CPad *pad)
+{
+	return pad->GetDPadLeftJustDown();
+}
+
+bool
+Pad_GetAnaloguePadLeft(CPad *pad)
+{
+	return pad->GetAnaloguePadLeft();
+}
+
+bool
+Pad_GetDPadRightJustDown(CPad *pad)
+{
+	return pad->GetDPadRightJustDown();
+}
+
+bool
+Pad_GetAnaloguePadRight(CPad *pad)
+{
+	return pad->GetAnaloguePadRight();
+}
+
+bool
+Pad_GetLeftShoulder2JustDown(CPad *pad)
+{
+	return pad->GetLeftShoulder2JustDown();
+}
+
+bool
+Pad_GetRightShoulder2JustDown(CPad *pad)
+{
+	return pad->GetRightShoulder2JustDown();
+}
+
+bool
+Pad_GetRightShoulder1JustDown(CPad *pad)
+{
+	return pad->GetRightShoulder1JustDown();
+}
+
+bool
+Pad_GetLeftShoulder1JustDown(CPad *pad)
+{
+	return pad->GetLeftShoulder1JustDown();
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+bool
+Pad_GetRightShockJustDown(CPad *pad)
+{
+	return pad->GetRightShockJustDown();
+}
+
+void
+Pad_StartShake(CPad *pad, int16 duration, uint8 frequency)
+{
+	pad->StartShake(duration, frequency);
+}
+
+void
+Pad_StartShakeTrain(CPad *pad, float x, float y)
+{
+	pad->StartShake_Train(x, y);
+}
+
+void
+Pad_Clear(CPad *pad, bool resetPlayerControls)
+{
+	pad->Clear(resetPlayerControls);
+}
+
+bool Pad_GetExitVehicle(CPad *pad) { return pad->GetExitVehicle(); }
+bool Pad_ExitVehicleJustDown(CPad *pad) { return pad->ExitVehicleJustDown(); }
+bool Pad_GetCarGunFired(CPad *pad) { return pad->GetCarGunFired(); } // rouz edit (Claude)
+//+ rouz edit (Claude)
+int16 Pad_GetHandBrake(CPad *pad) { return pad->GetHandBrake(); }
+int16 Pad_GetBrake(CPad *pad) { return pad->GetBrake(); }
+int16 Pad_GetAccelerate(CPad *pad) { return pad->GetAccelerate(); }
+int16 Pad_GetSteeringLeftRight(CPad *pad) { return pad->GetSteeringLeftRight(); }
+int16 Pad_GetSteeringUpDown(CPad *pad) { return pad->GetSteeringUpDown(); }
+int16 Pad_GetCarGunUpDown(CPad *pad) { return pad->GetCarGunUpDown(); }
+//- rouz edit (Claude)
+void Pad_StopPadsShaking(void) { CPad::StopPadsShaking(); }
+//- rouz edit (Claude)

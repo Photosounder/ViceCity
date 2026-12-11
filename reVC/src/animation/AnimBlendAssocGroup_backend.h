@@ -1,5 +1,9 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CAnimBlendHierarchy CAnimBlendHierarchy;
+typedef struct CAnimBlock CAnimBlock;
+#endif // rouz edit (Claude)
 #include <stddef.h>
 #include "AnimBlendAssocGroup.h"
 #ifdef __cplusplus

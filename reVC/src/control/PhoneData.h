@@ -16,6 +16,9 @@ enum PhoneState {
 	PHONE_STATE_REPEATED_MESSAGE_STARTED,
 	PHONE_STATE_9 // just rings, picking being handled via script. most of the time game uses this
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum PhoneState PhoneState;
+#endif // rouz edit (Claude)
 
 // Types keep their engine form in C++ and plain data in C
 #ifdef __cplusplus

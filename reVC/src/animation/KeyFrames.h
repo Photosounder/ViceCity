@@ -1,5 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CQuaternion CQuaternion;
+#endif // rouz edit (Claude)
 #include <stdint.h>
 #include "Quaternion.h"
 enum {ANIM_KEYFRAME_ROT=1,ANIM_KEYFRAME_TRANS=2};

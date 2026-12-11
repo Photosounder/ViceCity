@@ -10,6 +10,9 @@ enum ePanels
 	VEHBUMPER_FRONT,
 	VEHBUMPER_REAR,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum ePanels ePanels;
+#endif // rouz edit (Claude)
 
 enum eLights
 {
@@ -18,4 +21,7 @@ enum eLights
 	VEHLIGHT_REAR_LEFT,
 	VEHLIGHT_REAR_RIGHT,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eLights eLights;
+#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

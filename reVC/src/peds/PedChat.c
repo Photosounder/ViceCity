@@ -151,3 +151,42 @@ void PedChat_Say(CPedData *self, uint16_t audio, float camZ, float pedZ, float c
 	}
 }
 //- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// CPed's talking, taking the ped as its entity pointer
+#include "common.h"
+#include "Camera.h"
+#include "DMAudio.h"
+#include "General.h"
+#include "Game.h"
+#include "Timer.h"
+#include "Physical.h"
+#include "EntityLayout.h"
+#include "Ped.h"
+
+#define PED(e) (&((CPedStruct*)(e))->ped)
+
+bool
+Ped_ServiceTalkingWhenDead(CEntity *ped)
+{
+	// Delegate to the C implementation
+	return PedChat_ServiceTalkingWhenDead(PED(ped));
+}
+
+void
+Ped_ServiceTalking(CEntity *ped)
+{
+	// Play the sound if the C code decided it is time
+	uint16 sound = PedChat_ServiceTalking(PED(ped), Game_germanGame, Ped_IsPlayer(ped), (*Timer_GetTimeInMilliseconds()), General_GetRandomNumberInRangeInt);
+	if (sound != SOUND_NO_SOUND)
+		DMAudio_PlayOneShot(Physical_GetData(ped)->m_audioEntityId, sound, 1.0f);
+}
+
+void
+Ped_Say(CEntity *ped, uint16 audio)
+{
+	CVector cam;
+	Camera_GetPosition(&cam);
+	PedChat_Say(PED(ped), audio, cam.z, Entity_GetPlaceable(ped)->m_matrix.pz, Camera_GetCameraAverageSpeed(), (*Timer_GetTimeInMilliseconds()), General_GetRandomNumberInRangeInt);
+}
+//- rouz edit (Claude)

@@ -3318,7 +3318,7 @@ WaterLevel_HandleBeachToysStuff(void)
 CEntity *
 WaterLevel_CreateBeachToy(CVector const &vec, eBeachToy beachtoy)
 {
-	if (CObject::nNoTempObjects >= NUMTEMPOBJECTS)
+	if (Object_nNoTempObjects >= NUMTEMPOBJECTS)
 		return nil;
 
 	int finalToy = beachtoy;
@@ -3358,7 +3358,7 @@ WaterLevel_CreateBeachToy(CVector const &vec, eBeachToy beachtoy)
 					finalToy = BEACHTOY_TOWEL1;
 					break;
 			}
-			if (CObject::nNoTempObjects >= 35) {
+			if (Object_nNoTempObjects >= 35) {
 				return nil;
 			}
 		default:
@@ -3425,7 +3425,7 @@ WaterLevel_CreateBeachToy(CVector const &vec, eBeachToy beachtoy)
 				int32 handle = CPool_GetIndex(objectPool, existing);
 				//- rouz edit (ChatGPT)
 				World_Remove(existing);
-				existing->~CObject();
+				existing->DestructEntity();
 				//+ rouz edit (ChatGPT)
 				// Access raw storage through the C store or pool API
 				CPool_Delete(objectPool, existing);
@@ -3446,7 +3446,7 @@ WaterLevel_CreateBeachToy(CVector const &vec, eBeachToy beachtoy)
 		toy->m_vecTurnSpeed = CVector(0.f, 0.f, 0.f);
 		toy->ObjectCreatedBy = TEMP_OBJECT;
 		toy->bIsStatic = isStatic;
-		CObject::nNoTempObjects++;
+		Object_nNoTempObjects++;
 		toy->m_nEndOfLifeTime = (*Timer_GetTimeInMilliseconds()) + 43200000;
 		World_Add(toy);
 		return toy;
@@ -3458,3 +3458,24 @@ WaterLevel_CreateBeachToy(CVector const &vec, eBeachToy beachtoy)
 
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+bool
+WaterLevel_GetWaterDepthP(const CVector *vecPosn, float *pfDepth, float *pfLevelNoWaves, float *pfGroundLevel)
+{
+	return WaterLevel_GetWaterDepth(*vecPosn, pfDepth, pfLevelNoWaves, pfGroundLevel);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+bool
+WaterLevel_GetWaterLevelXYZ(float fX, float fY, float fZ, float *pfOutLevel, bool bDontCheckZ)
+{
+	return WaterLevel_GetWaterLevel(fX, fY, fZ, pfOutLevel, bDontCheckZ);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+bool WaterLevel_GetGroundLevelP(const CVector *vecPosn, float *pfOutLevel, ColData *pData, float fDistance) { return WaterLevel_GetGroundLevel(*vecPosn, pfOutLevel, pData, fDistance); }
+CEntity *WaterLevel_CreateBeachToyP(const CVector *vec, eBeachToy beachtoy) { return WaterLevel_CreateBeachToy(*vec, beachtoy); }
+//- rouz edit (Claude)

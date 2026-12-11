@@ -5,6 +5,8 @@
 #include <rpmatfx.h>
 #include <rphanim.h>
 #include <rpskin.h>
+#include <rtbmp.h> // rouz edit (Claude): so the definitions get the C linkage of the declarations
+#include <rtpng.h> // rouz edit (Claude)
 #include <assert.h>
 #include <string.h>
 #include <cmath> // rouz edit (ChatGPT)
@@ -553,6 +555,7 @@ RwBool RwStreamClose(RwStream * stream, void *pData) { stream->close(); rwFree(s
 RwUInt32 RwStreamRead(RwStream * stream, void *buffer, RwUInt32 length) { return stream->read8(buffer, length); }
 RwStream *RwStreamWrite(RwStream * stream, const void *buffer, RwUInt32 length) { stream->write8(buffer, length); return stream; }
 RwStream *RwStreamSkip(RwStream * stream, RwUInt32 offset) { stream->seek(offset); return stream; }
+RwUInt32 RwStreamTell(RwStream * stream) { return stream->tell(); } // rouz edit (Claude)
 
 RwBool RwStreamFindChunk(RwStream *stream, RwUInt32 type, RwUInt32 *lengthOut, RwUInt32 *versionOut)
 	{ return findChunk(stream, type, lengthOut, versionOut); }
@@ -1292,3 +1295,37 @@ RwInt8      RpAnisotGetMaxSupportedMaxAnisotropy(void) { return rw::getMaxSuppor
 RwTexture    *RpAnisotTextureSetMaxAnisotropy(RwTexture *tex, RwInt8 val) { tex->setMaxAnisotropy(val); return tex; }
 RwInt8       RpAnisotTextureGetMaxAnisotropy(RwTexture *tex) { return tex->getMaxAnisotropy(); }
 RwBool       RpAnisotPluginAttach(void) { rw::registerAnisotropyPlugin(); return true; }
+
+//+ rouz edit (Claude)
+// librw backend shader access for C
+#ifdef RW_D3D9
+void *RwD3D9CreatePixelShader(void *bytes) { return d3d::createPixelShader(bytes); }
+void RwD3D9DestroyPixelShader(void *shader) { d3d::destroyPixelShader(shader); }
+void RwD3D9SetPixelShaderConstants(RwUInt32 first, const float *values, RwUInt32 count) { d3d::d3ddevice->SetPixelShaderConstantF(first, values, count); }
+void RwD3D9SetIm2DOverridePS(void *shader) { d3d::im2dOverridePS = shader; }
+#endif
+RwUInt32 RwLibrwGetPlatform(void) { return rw::platform; }
+#ifdef RW_GL3
+RwUInt32 RwGL3GetGles(void) { return gl3::gl3Caps.gles; }
+RwUInt32 RwGL3GetDxtSupported(void) { return gl3::gl3Caps.dxtSupported; }
+void RwGL3SetNeedToReadBackTextures(RwBool value) { gl3::needToReadBackTextures = value != 0; }
+RwInt32 RwGL3RegisterUniform(const char *name) { return gl3::registerUniform(name); }
+const char *RwGL3ShaderDecl(void) { return gl3::shaderDecl; }
+const char *RwGL3HeaderVertSrc(void) { return gl3::header_vert_src; }
+const char *RwGL3HeaderFragSrc(void) { return gl3::header_frag_src; }
+void *RwGL3ShaderCreate(const char **vertices, const char **fragments) { return gl3::Shader::create(vertices, fragments); }
+void RwGL3ShaderDestroy(void *shader) { ((gl3::Shader *)shader)->destroy(); }
+void RwGL3ShaderUse(void *shader) { ((gl3::Shader *)shader)->use(); }
+void RwGL3SetIm2DOverrideShader(void *shader) { gl3::im2dOverrideShader = (gl3::Shader *)shader; }
+RwInt32 RwGL3ShaderUniformLocation(void *shader, RwInt32 uniform) { return ((gl3::Shader *)shader)->uniformLocations[uniform]; }
+void RwGL3Uniform3fv(RwInt32 location, RwInt32 count, const float *values) { glUniform3fv(location, count, values); }
+void RwGL3Uniform4fv(RwInt32 location, RwInt32 count, const float *values) { glUniform4fv(location, count, values); }
+#endif
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// Hierarchy node access for C
+RwInt32 RpHAnimHierarchyGetNodeID(RpHAnimHierarchy *hierarchy, RwInt32 index) { return hierarchy->nodeInfo[index].id; }
+void RpHAnimHierarchyDestroyCurrentAnim(RpHAnimHierarchy *hierarchy) { if(hierarchy->interpolator->currentAnim){ RpHAnimAnimationDestroy(hierarchy->interpolator->currentAnim); hierarchy->interpolator->currentAnim = nil; } } // rouz edit (Claude)
+void *RpHAnimHierarchyGetInterpFrame(RpHAnimHierarchy *hierarchy, RwInt32 index) { return rpHANIMHIERARCHYGETINTERPFRAME(hierarchy, index); }
+//- rouz edit (Claude)

@@ -1008,3 +1008,43 @@ SetTxdFindCallback(void)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+#if defined(LIBRW) && defined(EXTENDED_PIPELINES)
+bool
+CustomPipes_IsRenderingEnvMap(void)
+{
+	return CustomPipes::bRenderingEnvMap;
+}
+
+RwCamera *
+CustomPipes_GetEnvMapCam(void)
+{
+	return CustomPipes::EnvMapCam;
+}
+
+void
+CustomPipes_AttachWorldPipe(RpAtomic *atomic)
+{
+	CustomPipes::AttachWorldPipe(atomic);
+}
+
+void
+CustomPipes_AttachGlossPipe(RpAtomic *atomic)
+{
+	CustomPipes::AttachGlossPipe(atomic);
+}
+
+void
+CustomPipes_AttachRimPipeClump(RpClump *clump)
+{
+	CustomPipes::AttachRimPipe(clump);
+}
+
+void
+CustomPipes_AttachVehiclePipeClump(RpClump *clump)
+{
+	CustomPipes::AttachVehiclePipe(clump);
+}
+#endif
+//- rouz edit (Claude)

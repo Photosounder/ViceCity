@@ -1,6 +1,12 @@
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CCFODynamic CCFODynamic;
+typedef struct CCFOSelect CCFOSelect;
+typedef struct CCFOSlider CCFOSlider;
+typedef struct CMenuManager CMenuManager;
+#endif // rouz edit (Claude)
 #include "TextLanguages.h"
 #ifdef PS2_MENU
 #include "Frontend_PS2.h"
@@ -122,6 +128,18 @@ enum
 	MENUALIGN_RIGHT,
 	MENUALIGN_CENTER,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eMenuSprites eMenuSprites;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eSaveSlot eSaveSlot;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eMenuScreen eMenuScreen;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eMenuAction eMenuAction;
+#endif // rouz edit (Claude)
 
 enum eMenuSprites
 {
@@ -175,6 +193,9 @@ enum eSaveSlot
 	SAVESLOT_8,
 	SAVESLOT_LABEL = 36
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eCheckHover eCheckHover;
+#endif // rouz edit (Claude)
 
 enum eMenuScreen
 {
@@ -317,6 +338,24 @@ enum eMenuAction
 	MENUACTION_UNK114
 #endif
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct BottomBarOption BottomBarOption;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eControlMethod eControlMethod;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum ControllerSetupColumn ControllerSetupColumn;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct tSkinInfo tSkinInfo;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CMenuScreen CMenuScreen;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CCustomScreenLayout CCustomScreenLayout;
+#endif // rouz edit (Claude)
 
 enum eCheckHover
 {
@@ -362,6 +401,12 @@ enum eCheckHover
 #endif
 	HOVEROPTION_NOT_HOVERING,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CCFO CCFO;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CMenuScreenCustom CMenuScreenCustom;
+#endif // rouz edit (Claude)
 
 enum
 {
@@ -437,6 +482,7 @@ struct CCFO
 	const char *save;
 };
 
+#ifdef __cplusplus // rouz edit (Claude)
 struct CCFOSelect : CCFO
 {
 	char** rightTexts;
@@ -495,6 +541,35 @@ struct CCFODynamic : CCFO
 		this->buttonPressFunc = buttonPressFunc;
 	}
 };
+static_assert(sizeof(CCFOSelect) == 56 && sizeof(CCFODynamic) == 40, "CFO C layouts"); // rouz edit (Claude)
+#else
+//+ rouz edit (Claude)
+// C views of the option payloads, with the base CCFO members first as in the C++ structs
+struct CCFOSelect
+{
+	void *value;
+	const char *saveCat;
+	const char *save;
+	char** rightTexts;
+	int8 numRightTexts;
+	bool onlyApplyOnEnter;
+	int8 displayedValue;
+	int8 lastSavedValue;
+	ChangeFunc changeFunc;
+	bool disableIfGameLoaded;
+};
+typedef struct CCFOSlider CCFOSlider;
+struct CCFODynamic
+{
+	void *value;
+	const char *saveCat;
+	const char *save;
+	DrawFunc drawFunc;
+	ButtonPressFunc buttonPressFunc;
+};
+_Static_assert(sizeof(CCFOSelect) == 56 && sizeof(CCFODynamic) == 40, "CFO C layouts");
+//- rouz edit (Claude)
+#endif // rouz edit (Claude)
 
 struct CMenuScreenCustom
 {
@@ -522,9 +597,10 @@ struct CMenuScreenCustom
 		uint8 m_Align;
 	} m_aEntries[NUM_MENUROWS];
 };
-extern CMenuScreenCustom aScreens[MENUPAGES];
+COMMON_EXTERN_C CMenuScreenCustom aScreens[MENUPAGES]; // rouz edit (Claude): C linkage, frontendoption.c fills it
 #endif
 
+#ifdef __cplusplus // rouz edit (Claude)
 struct MenuTrapezoid
 {
 	float topLeft_x;
@@ -874,12 +950,46 @@ public:
 	void PrintController(void);
 #endif
 };
+#endif // rouz edit (Claude)
 
 #ifndef IMPROVED_VIDEOMODE
 VALIDATE_SIZE(CMenuManager, 0x688);
 #endif
 
 extern CMenuManager FrontEndMenuManager;
+
+//+ rouz edit (Claude)
+// C entry points into FrontEndMenuManager
+#ifdef __cplusplus
+extern "C" {
+#endif
+int8 Frontend_GetPrefsUseWideScreen(void);
+int32 Frontend_GetPrefsLanguage(void);
+bool Frontend_GetPrefsMarketing(void);
+bool Frontend_GetPrefsDisableTutorials(void);
+bool Frontend_GetMenuActive(void);
+bool Frontend_GetActivateSaveMenu(void); // rouz edit (Claude)
+void Frontend_SetActivateSaveMenu(bool b); // rouz edit (Claude)
+void Frontend_SwitchToNewScreen(int32 screen); // rouz edit (Claude)
+void Frontend_MessageScreen(const char *str, bool); // rouz edit (Claude)
+int32 Frontend_GetPrefsBrightness(void);
+int8 *Frontend_GetPrefsVsyncPtr(void);
+int8 *Frontend_GetPrefsFrameLimiterPtr(void);
+//+ rouz edit (Claude)
+int32 Frontend_GetCurrSaveSlot(void);
+int8 Frontend_GetPrefsMusicVolume(void);
+int8 Frontend_GetPrefsSfxVolume(void);
+bool Frontend_GetPrefsShowHud(void);
+int32 Frontend_GetPrefsRadarMode(void);
+int8 Frontend_GetPrefsShowSubtitles(void);
+//- rouz edit (Claude)
+#ifdef CUTSCENE_BORDERS_SWITCH
+bool Frontend_GetPrefsCutsceneBorders(void);
+#endif
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 
 #endif
 //- rouz edit (ChatGPT)

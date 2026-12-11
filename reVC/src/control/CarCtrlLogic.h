@@ -1,5 +1,9 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPool CPool;
+typedef struct CVehicleStruct CVehicleStruct;
+#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "EntityLayout.h"

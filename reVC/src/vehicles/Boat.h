@@ -6,6 +6,7 @@
 #include "BoatNodes.h"
 #include "BoatData.h"
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CBoat : public CVehicle, public CBoatData
 {
 public:
@@ -16,15 +17,15 @@ public:
 
 	CBoat(int, uint8);
 
-	virtual void SetModelIndex(uint32 id);
-	virtual void ProcessControl();
-	virtual void Teleport(CVector v);
-	virtual void PreRender(void);
-	virtual void Render(void);
-	virtual void ProcessControlInputs(uint8);
-	virtual void GetComponentWorldPosition(int32 component, CVector &pos);
-	virtual bool IsComponentPresent(int32 component) { return true; }
-	virtual void BlowUpCar(CEntity *ent);
+	void SetModelIndex_Impl(uint32 id);
+	void ProcessControl_Impl();
+	void Teleport_Impl(CVector v);
+	void PreRender_Impl(void);
+	void Render_Impl(void);
+	void ProcessControlInputs_Impl(uint8);
+	void GetComponentWorldPosition_Impl(int32 component, CVector &pos);
+	bool IsComponentPresent_Impl(int32 component) { return true; }
+	void BlowUpCar_Impl(CEntity *ent);
 
 	void RenderWaterOutPolys(void);
 	void ApplyWaterResistance(void);
@@ -40,9 +41,10 @@ public:
 	static void FillBoatList(void);
 
 #ifdef COMPATIBLE_SAVES
-	virtual void Save(uint8*& buf);
-	virtual void Load(uint8*& buf);
+	void Save_Impl(uint8*& buf);
+	void Load_Impl(uint8*& buf);
 #endif
 	static const uint32 nSaveStructSize;
 
 };
+#endif // rouz edit (Claude)

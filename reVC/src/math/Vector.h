@@ -27,7 +27,7 @@ public:
 	float MagnitudeSqr(void) const { return x*x + y*y + z*z; }
 	float Magnitude2D(void) const { return Sqrt(x*x + y*y); }
 	float MagnitudeSqr2D(void) const { return x*x + y*y; }
-	void Normalise(void);
+	inline void Normalise(void); // rouz edit (Claude): defined in Matrix.h
 	
 	void Normalise2D(void) {
 		float sq = MagnitudeSqr2D();
@@ -110,7 +110,7 @@ DotProduct(const CVector &v1, const CVector &v2)
 	return v1.x*v2.x + v1.y*v2.y + v1.z*v2.z;
 }
 
-CVector CrossProduct(const CVector &v1, const CVector &v2);
+inline CVector CrossProduct(const CVector &v1, const CVector &v2); // rouz edit (Claude): defined in Matrix.h
 
 inline float
 Distance(const CVector &v1, const CVector &v2)
@@ -128,9 +128,12 @@ Distance2D(const CVector &v1, const CVector &v2)
 
 class CMatrix;
 
-CVector Multiply3x3(const CMatrix &mat, const CVector &vec);
-CVector Multiply3x3(const CVector &vec, const CMatrix &mat);
-CVector operator*(const CMatrix &mat, const CVector &vec);
+//+ rouz edit (Claude)
+// Defined in Matrix.h
+inline CVector Multiply3x3(const CMatrix &mat, const CVector &vec);
+inline CVector Multiply3x3(const CVector &vec, const CMatrix &mat);
+inline CVector operator*(const CMatrix &mat, const CVector &vec);
+//- rouz edit (Claude)
 
 //+ rouz edit (Claude)
 static_assert(sizeof(CVector) == 3*sizeof(float), "CVector must stay three floats so C sees the same layout");

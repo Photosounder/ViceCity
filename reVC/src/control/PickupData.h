@@ -26,6 +26,9 @@ enum ePickupType
 	PICKUP_PROPERTY_FORSALE,
 	PICKUP_NUMOFTYPES
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum ePickupType ePickupType;
+#endif // rouz edit (Claude)
 
 // The vector keeps the engine type in C++ and plain floats in C
 #ifdef __cplusplus

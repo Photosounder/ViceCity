@@ -1,8 +1,60 @@
 //+ rouz edit (ChatGPT)
 #include "ModelRegistry.h"
 #include "SimpleModelPolicy.h"
-#include "SimpleModel_backend.h"
 #include "General.h"
+//+ rouz edit (Claude)
+// The simple model operations read CSimpleModelInfoData directly, formerly bridged through SimpleModelInfo.cpp
+#include "common.h"
+#include "BaseModelInfo.h"
+#include "SimpleModelInfo.h"
+#include "Camera.h"
+
+static CSimpleModelInfoData *
+SimpleModel_Data(void *model)
+{
+	return SimpleModelInfo_GetData(model);
+}
+static void *SimpleModel_BackendRelated(void *model)
+{
+	// The related model is kept in atomics[2]
+	return SimpleModel_Data(model)->m_atomics[2];
+}
+static void SimpleModel_BackendMarkBig(void *model)
+{
+	SimpleModel_Data(model)->m_isBigBuilding = 1;
+}
+static float SimpleModel_BackendRelatedNearDistance(void *related)
+{
+	// Preserve the original scaled distance and camera division
+	CSimpleModelInfoData *simple = SimpleModel_Data(related);
+	return SimpleModel_LargestDistance(simple->m_lodDistances, simple->m_numAtomics, simple->m_firstDamaged, simple->m_isDamaged, Camera_GetLODDistMultiplier())/Camera_GetLODDistMultiplier();
+}
+static void SimpleModel_BackendSetNearDistance(void *model, float distance)
+{
+	SimpleModel_Data(model)->m_lodDistances[2] = distance;
+}
+static int SimpleModel_BackendDrawLast(void *model)
+{
+	return SimpleModel_Data(model)->m_drawLast;
+}
+static void SimpleModel_BackendClearDrawLast(void *model)
+{
+	// Clear the flag and retain the debug message
+	SimpleModel_Data(model)->m_drawLast = false;
+	debug("%s was draw last\n", ModelInfo_GetData(model)->m_name);
+}
+static void SimpleModel_BackendRequireSimple(void *model)
+{
+	// CBaseModelInfo::IsSimple
+	uint8_t type = ModelInfo_GetData(model)->m_type;
+	assert(type == MITYPE_SIMPLE || type == MITYPE_TIME || type == MITYPE_WEAPON);
+	(void)type;
+}
+static void SimpleModel_BackendSetRelated(void *model, void *related)
+{
+	SimpleModel_Data(model)->m_atomics[2] = related;
+}
+//- rouz edit (Claude)
 
 void SimpleModel_SetupBigBuilding(void *model,float firstDistance,float lodDistance,int minID,int maxID)
 {

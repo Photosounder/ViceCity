@@ -1,5 +1,10 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CColPoint CColPoint;
+typedef struct CPhysicalData CPhysicalData;
+typedef struct CPlaceableData CPlaceableData;
+#endif // rouz edit (Claude)
 #include "VectorFwd.h" // rouz edit (Claude)
 #include "PlaceableData.h"
 #include "PhysicalData.h"

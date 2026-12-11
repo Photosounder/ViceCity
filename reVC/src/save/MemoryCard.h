@@ -1,5 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CMemoryCard CMemoryCard;
+#endif // rouz edit (Claude)
 #include "common.h"
 #ifdef PS2_MENU
 #include "Date.h"
@@ -17,6 +20,7 @@ enum
 	MAX_CARDS,
 };
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CMemoryCardInfo
 {
 public:
@@ -41,11 +45,13 @@ public:
 #endif
 	CMemoryCardInfo(void);
 };
+#endif // rouz edit (Claude)
 
 
 #define GUFF_FILE_SIZE 147096
 #define SAVE_FILE_SIZE 201729
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CMemoryCard
 {
 public:
@@ -193,6 +199,7 @@ public:
 	wchar *GetNameOfSavedGame(int32 slotID);
 	int32 DoClassSaveRoutine(int32 file, uint8 *data, uint32 size);
 };
+#endif // rouz edit (Claude)
 
 extern CMemoryCard TheMemoryCard;
 #endif

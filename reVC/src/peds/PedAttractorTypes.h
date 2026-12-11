@@ -10,4 +10,7 @@ enum ePedAttractorType
 	ATTRACTOR_SHELTER,
 	ATTRACTOR_ICECREAM
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum ePedAttractorType ePedAttractorType;
+#endif // rouz edit (Claude)
 //- rouz edit (Claude)

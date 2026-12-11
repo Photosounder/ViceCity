@@ -505,7 +505,7 @@ void CGarage::Update()
 								pos.x = General_GetRandomNumberInRangeFloat(m_fInfX + 0.5f, m_fSupX - 0.5f);
 								pos.y = General_GetRandomNumberInRangeFloat(m_fInfY + 0.5f, m_fSupY - 0.5f);
 								pos.z = General_GetRandomNumberInRangeFloat(m_fDoor1Z - 3.0f, m_fDoor1Z + 1.0f);
-								CParticle::AddParticle(PARTICLE_GARAGEPAINT_SPRAY, pos, CVector(0.0f, 0.0f, 0.0f), nil, 0.0f, CVehicleModelInfo::ms_vehicleColourTable[colour1]);
+								CParticle::AddParticle(PARTICLE_GARAGEPAINT_SPRAY, pos, CVector(0.0f, 0.0f, 0.0f), nil, 0.0f, VehicleModelInfo_ms_vehicleColourTable[colour1]);
 							}
 						}
 					}
@@ -1396,7 +1396,7 @@ void CGarage::RemoveCarsBlockingDoorNotInside()
 			if (!pVehicle->bIsLocked && pVehicle->CanBeDeleted()) {
 				World_Remove(pVehicle);
 				// Destroy and release the vehicle without invoking C++ delete.
-				pVehicle->~CVehicle();
+				pVehicle->DestructEntity();
 								// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetVehiclePool(), pVehicle);
 				#ifndef FIX_BUGS
@@ -1861,7 +1861,7 @@ void CGarage::StoreAndRemoveCarsForThisHideout(CStoredCar* aCars, int32 nMax)
 				World_Players[World_PlayerInFocus].CancelPlayerEnteringCars(pVehicle);
 				World_Remove(pVehicle);
 				// Destroy and release the stored vehicle without invoking C++ delete.
-				pVehicle->~CVehicle();
+				pVehicle->DestructEntity();
 								// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetVehiclePool(), pVehicle);
 							}
@@ -1953,7 +1953,7 @@ void CGarage::TidyUpGarage()
 				if (pVehicle->GetStatus() == STATUS_WRECKED || pVehicle->GetUp().z < 0.5f) { // rouz edit (ChatGPT)
 					World_Remove(pVehicle);
 					// Destroy and release the garage vehicle without invoking C++ delete.
-					pVehicle->~CVehicle();
+					pVehicle->DestructEntity();
 										// Access raw storage through the C store or pool API
 					CPool_Delete(Pools_GetVehiclePool(), pVehicle);
 									}
@@ -1993,7 +1993,7 @@ void CGarage::TidyUpGarageClose()
 			// no MISSION_VEHICLE check???
 			World_Remove(pVehicle);
 			// Destroy and release the garage vehicle without invoking C++ delete.
-			pVehicle->~CVehicle();
+			pVehicle->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetVehiclePool(), pVehicle);
 					}
@@ -2805,3 +2805,18 @@ void StoredCar_BackendAssertFailed(const char *expression, const char *file, uns
     re3_assert(expression, file, line, function);
 }
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+// Sets how many cars a garage can store, for the C files
+void
+Garages_SetMaxNumStoredCars(int16 garage, uint8 num)
+{
+	Garages_SetMaxNumStoredCarsForGarage(garage, num);
+}
+
+//+ rouz edit (Claude)
+void Garages_OpenGarageC(int16 garage) { Garages_OpenGarage(garage); }
+void Garages_CloseGarageC(int16 garage) { Garages_CloseGarage(garage); }
+void Garages_SetFreeRespraysC(bool bValue) { Garages_SetFreeResprays(bValue); }
+//- rouz edit (Claude)
+//- rouz edit (Claude)

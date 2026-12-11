@@ -1,5 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CAnimBlendClumpData CAnimBlendClumpData;
+#endif // rouz edit (Claude)
 #include "AnimBlendFrameUpdate.h"
 #include "Quaternion.h"
 typedef struct FrameUpdateVector2Out {float *x,*y;} FrameUpdateVector2Out;

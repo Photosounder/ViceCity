@@ -38,6 +38,9 @@ struct CFontDetails
 	bool8 anonymous_23;
 	uint32 anonymous_25;
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CFontDetails CFontDetails;
+#endif // rouz edit (Claude)
 
 struct CFontRenderState
 {
@@ -57,6 +60,9 @@ struct CFontRenderState
 	bool8 anonymous_14;
 	int16 style;
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CFontRenderState CFontRenderState;
+#endif // rouz edit (Claude)
 
 struct Sprite2d;
 
@@ -178,7 +184,16 @@ void Font_FilterOutTokensFromString(wchar*);
 void Font_ReloadFonts(uint8 set);
 bool Font_IsAnsiCharacter(wchar* s);
 bool Font_IsJapanesePunctuation(wchar* str);
+//+ rouz edit (Claude)
+static inline bool Font_IsJapanese(void) { return Font_LanguageSet == FONT_LANGSET_JAPANESE; }
+//- rouz edit (Claude)
 #endif
+//+ rouz edit (Claude)
+// Text printing, made C-visible by renaming the range overload to Font_PrintStringPart
+void Font_PrintString(float x, float y, wchar *s);
+void Font_PrintStringPart(float x, float y, uint32 lineLength, wchar *start, wchar *end, float spwidth);
+void Font_PrintStringFromBottom(float x, float y, wchar *str);
+//- rouz edit (Claude)
 #ifdef __cplusplus
 }
 // Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
@@ -189,23 +204,13 @@ extern CFontDetails Font_Details;
 extern CFontRenderState Font_RenderState;
 #ifdef BUTTON_ICONS
 #endif // BUTTON_ICONS
-void Font_PrintString(float x, float y, wchar *s);
-#ifdef XBOX_SUBTITLES
-void Font_PrintStringFromBottom(float x, float y, wchar *str);
-#endif
-void Font_PrintString(float x, float y, uint32, wchar *start, wchar *end, float spwidth);
-void Font_PrintStringFromBottom(float x, float y, wchar *str);
 float Font_GetStringWidth(wchar *s, bool spaces = false);
 #ifdef MORE_LANGUAGES
 #endif
 uint16 *Font_ParseToken(wchar *s);
 uint16 *Font_ParseToken(wchar *s, CRGBA &color, bool &flash, bool &bold);
 #ifdef MORE_LANGUAGES
-static inline bool Font_IsJapanese();
 static inline bool Font_IsJapaneseFont();
-#endif
-#ifdef MORE_LANGUAGES
-static inline bool Font_IsJapanese() { return Font_LanguageSet == FONT_LANGSET_JAPANESE; }
 #endif
 #ifdef MORE_LANGUAGES
 static inline bool Font_IsJapaneseFont() { return Font_IsJapanese() && (Font_Details.style == FONT_JAPANESE);  }

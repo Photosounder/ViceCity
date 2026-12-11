@@ -1,5 +1,12 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CColLine CColLine;
+typedef struct CColModel CColModel;
+typedef struct CColPoint CColPoint;
+typedef struct CLinkList CLinkList;
+typedef struct CStoredCollPoly CStoredCollPoly;
+#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "ColModel.h"
 #include "LinkList.h"

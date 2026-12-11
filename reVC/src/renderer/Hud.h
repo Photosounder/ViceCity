@@ -14,6 +14,12 @@ enum eItems
 	ITEM_HEALTH = 4,
 	ITEM_RADAR = 8
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eItems eItems;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum DRAW_FADE_STATE DRAW_FADE_STATE;
+#endif // rouz edit (Claude)
 
 // Thanks for vague name, R*
 enum DRAW_FADE_STATE
@@ -23,6 +29,9 @@ enum DRAW_FADE_STATE
 	HUD_SCORE_FADING,
 	HUD_WEAPON_FADING,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eSprites eSprites;
+#endif // rouz edit (Claude)
 
 // My name
 #include "HudFade.h"
@@ -125,12 +134,15 @@ void Hud_SetZoneName(wchar *name);
 void Hud_Shutdown();
 float Hud_DrawFadeState(DRAW_FADE_STATE, int);
 void Hud_ResetWastedText(void);
+void Hud_SetHelpMessageEx(wchar *message, bool quick, bool displayForever); // rouz edit (Claude): Hud_SetHelpMessage with all its arguments, for C
 #ifdef __cplusplus
 }
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-#ifdef RELOADABLES
-#endif
-void Hud_SetHelpMessage(wchar *message, bool quick, bool displayForever = false);
+//+ rouz edit (Claude)
+// The default argument version for the C++ files
+static inline void Hud_SetHelpMessage(wchar *message, bool quick, bool displayForever = false) { Hud_SetHelpMessageEx(message, quick, displayForever); }
+#else
+#define Hud_SetHelpMessage Hud_SetHelpMessageEx
+//- rouz edit (Claude)
 #endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

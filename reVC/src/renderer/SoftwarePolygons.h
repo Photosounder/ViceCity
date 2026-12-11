@@ -1,7 +1,10 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifdef __cplusplus // rouz edit (Claude)
 #include <atomic> // rouz edit (ChatGPT)
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 namespace rw { struct Atomic; struct Camera; struct Clump; struct RGBA; struct Raster; struct Texture; } // rouz edit (ChatGPT)
 
 namespace SoftwarePolygons {
@@ -112,4 +115,29 @@ void RenderScreenTexture(float left, float top, float right, float bottom,
 void EndImmediate();
 //- rouz edit (ChatGPT)
 }
+#endif // rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// C entry point into SoftwarePolygons::CapturingWorldEffects
+#ifdef __cplusplus
+extern "C" {
+#endif
+bool SoftwarePolygons_CapturingWorldEffects(void);
+bool SoftwarePolygons_FramePending(void);
+bool SoftwarePolygons_BeginOffscreenFrameClear(void *camera, const RwRGBA *clearColour);
+bool SoftwarePolygons_BeginOffscreenFrameRaster(void *camera, void *raster);
+void SoftwarePolygons_EndOffscreenFrame(void *raster);
+void SoftwarePolygons_Attach(void *atomic, bool gloss);
+void SoftwarePolygons_AttachRimlightClump(void *clump);
+void SoftwarePolygons_AttachVehicleClump(void *clump);
+void SoftwarePolygons_RenderAtomic(void *atomic);
+void SoftwarePolygons_RenderClump(void *clump);
+void SoftwarePolygons_AttachVehicleAtomic(void *atomic);
+bool SoftwarePolygons_BeginScreenTextureSampling(void);
+void SoftwarePolygons_RenderScreenRefraction(float left, float top, float right, float bottom, int screenWidth, int screenHeight, void *maskRaster, float leftUOffset, float topVOffset, float rightUOffset, float bottomVOffset, int strength);
+void SoftwarePolygons_RenderScreenTexture(float left, float top, float right, float bottom, int screenWidth, int screenHeight, void *raster, int red, int green, int blue, int alpha, bool additive);
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 //- rouz edit (ChatGPT)

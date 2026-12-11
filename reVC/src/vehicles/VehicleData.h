@@ -1,5 +1,9 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CAutoPilot CAutoPilot;
+typedef struct CStoredCollPoly CStoredCollPoly;
+#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"

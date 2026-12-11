@@ -206,6 +206,9 @@ enum eSound
 	SOUND_TOTAL_SOUNDS = 204,
 	SOUND_NO_SOUND = 205,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eSound eSound;
+#endif // rouz edit (Claude)
 
 
 enum eScriptSounds {
@@ -280,3 +283,6 @@ enum eScriptSounds {
 	SCRIPT_SOUND_TOTAL,
 	SCRIPT_SOUND_INVALID,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eScriptSounds eScriptSounds;
+#endif // rouz edit (Claude)

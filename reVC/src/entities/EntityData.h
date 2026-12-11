@@ -1,6 +1,38 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CReference CReference;
+#endif // rouz edit (Claude)
 #include <stdint.h>
+
+//+ rouz edit (Claude)
+// The concrete entity classes, in place of the vtable
+enum {
+	ENTCLASS_ENTITY,
+	ENTCLASS_BUILDING,
+	ENTCLASS_TREADABLE,
+	ENTCLASS_SOLID,
+	ENTCLASS_DUMMY,
+	ENTCLASS_DUMMYOBJECT,
+	ENTCLASS_PHYSICAL,
+	ENTCLASS_OBJECT,
+	ENTCLASS_CUTSCENEOBJECT,
+	ENTCLASS_PROJECTILE,
+	ENTCLASS_STINGERSEGMENT,
+	ENTCLASS_PED,
+	ENTCLASS_PLAYERPED,
+	ENTCLASS_CIVILIANPED,
+	ENTCLASS_COPPED,
+	ENTCLASS_EMERGENCYPED,
+	ENTCLASS_VEHICLE,
+	ENTCLASS_AUTOMOBILE,
+	ENTCLASS_BIKE,
+	ENTCLASS_BOAT,
+	ENTCLASS_HELI,
+	ENTCLASS_PLANE,
+	ENTCLASS_TRAIN,
+};
+//- rouz edit (Claude)
 
 // The entity state that follows CPlaceable, as plain data usable from C
 #ifdef __cplusplus
@@ -62,6 +94,7 @@ typedef struct CEntityData {
 	uint32_t bUnderwater : 1;              // this object is underwater change drawing order
 	uint32_t bHasPreRenderEffects : 1; // Object has a prerender effects attached to it
 	uint32_t bDrawFarAway : 1;             // render this dynamic entity in the far-distance pass // rouz edit (ChatGPT)
+	uint32_t m_entClass : 8; // rouz edit (Claude): the most derived class constructed so far, an ENTCLASS_ value
 
 	uint16_t m_scanCode;
 	uint16_t m_randomSeed;

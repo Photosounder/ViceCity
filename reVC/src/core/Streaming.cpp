@@ -1043,7 +1043,7 @@ Streaming_RequestSpecialModel(int32 modelId, const char *modelName, int32 flags)
 				World_Remove(obj);
 				World_RemoveReferencesToDeletedObject(obj);
 				// Destroy and release the swapped object without invoking C++ delete.
-				obj->~CObject();
+				obj->DestructEntity();
 								// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetObjectPool(), obj);
 							}
@@ -2748,3 +2748,29 @@ Streaming_PrintStreamingBufferState()
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+void
+Streaming_LoadSceneP(const CVector *pos)
+{
+	Streaming_LoadScene(*pos);
+}
+
+void
+Streaming_LoadSceneCollisionP(const CVector *pos)
+{
+	Streaming_LoadSceneCollision(*pos);
+}
+
+void
+Streaming_StreamZoneModelsP(const CVector *pos)
+{
+	Streaming_StreamZoneModels(*pos);
+}
+
+void
+Streaming_DeleteRwObjectsAfterDeathP(const CVector *pos)
+{
+	Streaming_DeleteRwObjectsAfterDeath(*pos);
+}
+//- rouz edit (Claude)

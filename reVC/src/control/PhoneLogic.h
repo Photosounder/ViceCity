@@ -1,5 +1,8 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPhoneInfoData CPhoneInfoData;
+#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "PhoneInfoData.h"
 

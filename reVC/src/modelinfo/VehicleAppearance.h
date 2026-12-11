@@ -10,4 +10,7 @@ enum eVehicleAppearance
 	VEHICLE_APPEARANCE_BOAT,
 	VEHICLE_APPEARANCE_PLANE,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eVehicleAppearance eVehicleAppearance;
+#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

@@ -1,6 +1,9 @@
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CMenuManager CMenuManager;
+#endif // rouz edit (Claude)
 #include "TextLanguages.h"
 #include "Sprite2d.h"
 
@@ -60,6 +63,9 @@ enum eFrontendSprites
 
 	NUM_FE_SPRITES
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eFrontendSprites eFrontendSprites;
+#endif // rouz edit (Claude)
 
 
 struct Sprite2d;
@@ -71,8 +77,12 @@ enum eControlMethod
 	CONTROL_STANDARD = 0,
 	CONTROL_CLASSIC,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eControlMethod eControlMethod;
+#endif // rouz edit (Claude)
 #endif
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CMenuManager
 {
 public:
@@ -253,6 +263,7 @@ public:
 	void SetSoundLevelsForMusicMenu(void);
 	void FilterOutColorMarkersFromString(wchar *string, CRGBA &color);
 };
+#endif // rouz edit (Claude)
 
 extern CMenuManager FrontEndMenuManager;
 //- rouz edit (ChatGPT)

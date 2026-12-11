@@ -1,49 +1,74 @@
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CCrane CCrane;
+typedef struct CEntity CEntity;
+typedef struct CVehicle CVehicle;
+#endif // rouz edit (Claude)
 #include "common.h"
 
 #include "World.h"
 #include "CraneData.h"
 
-class CVehicle;
-class CEntity;
-class CObject;
-class CBuilding;
+//+ rouz edit (Claude)
+// Crane states and statuses
+enum {
+	CRANE_IDLE = 0,
+	CRANE_GOING_TOWARDS_TARGET = 1,
+	CRANE_LIFTING_TARGET = 2,
+	CRANE_GOING_TOWARDS_TARGET_ONLY_HEIGHT = 3,
+	CRANE_ROTATING_TARGET = 4,
+	CRANE_DROPPING_TARGET = 5
+};
+enum {
+	CRANE_STATUS_NONE = 0,
+	CRANE_STATUS_ACTIVATED = 1,
+	CRANE_STATUS_DEACTIVATED = 2
+};
 
+// CCrane's implementation, in Cranes.c
+#ifdef __cplusplus
+extern "C" {
+#endif
+void Crane_Update(CCraneData *crane);
+bool Crane_RotateCarriedCarProperly(CCraneData *crane);
+void Crane_FindCarInSectorList(CCraneData *crane, CPtrList *pList);
+void Crane_FindParametersForTarget(CCraneData *crane, float X, float Y, float Z, float *pAngle, float *pDistance, float *pHeight);
+void Crane_CalcHookCoordinates(CCraneData *crane, float *pX, float *pY, float *pZ);
+void Crane_SetHookMatrix(CCraneData *crane);
+#ifdef __cplusplus
+}
+#endif
+
+#ifdef __cplusplus
 class CCrane : public CCraneData
 {
 public:
 	enum CraneState {
-		IDLE = 0,
-		GOING_TOWARDS_TARGET = 1,
-		LIFTING_TARGET = 2,
-		GOING_TOWARDS_TARGET_ONLY_HEIGHT = 3,
-		ROTATING_TARGET = 4,
-		DROPPING_TARGET = 5
+		IDLE = CRANE_IDLE,
+		GOING_TOWARDS_TARGET = CRANE_GOING_TOWARDS_TARGET,
+		LIFTING_TARGET = CRANE_LIFTING_TARGET,
+		GOING_TOWARDS_TARGET_ONLY_HEIGHT = CRANE_GOING_TOWARDS_TARGET_ONLY_HEIGHT,
+		ROTATING_TARGET = CRANE_ROTATING_TARGET,
+		DROPPING_TARGET = CRANE_DROPPING_TARGET
 	};
 	enum CraneStatus {
-		NONE = 0,
-		ACTIVATED = 1,
-		DEACTIVATED = 2
+		NONE = CRANE_STATUS_NONE,
+		ACTIVATED = CRANE_STATUS_ACTIVATED,
+		DEACTIVATED = CRANE_STATUS_DEACTIVATED
 	};
 
 	void Init(void) { memset(this, 0, sizeof(*this)); }
-	void Update(void);
-	bool RotateCarriedCarProperly(void);
-	void FindCarInSectorList(CPtrList* pList);
-	bool DoesCranePickUpThisCarType(uint32 mi);
-	bool GoTowardsTarget(float fAngleToTarget, float fDistanceToTarget, float fTargetHeight, float fSpeedMultiplier = 1.0f);
-	bool GoTowardsHeightTarget(float fTargetHeight, float fSpeedMultiplier = 1.0f);
-	void FindParametersForTarget(float X, float Y, float Z, float* pAngle, float* pDistance, float* pHeight);
-	void CalcHookCoordinates(float* pX, float* pY, float* pZ);
-	void SetHookMatrix(void);
-
-	float GetHeightToPickup() { return 4.0f + m_fPickupHeight + (m_bIsCrusher ? 4.5f : 0.0f); };
-	float GetHeightToDropoff() { return m_bIsCrusher ? (2.0f + m_fDropoffHeight + 3.0f) : (2.0f + m_fDropoffHeight); }
-	float GetHeightToPickupHeight() { return m_fPickupHeight + (m_bIsCrusher ? 7.0f : 4.0f); }
-	float GetHeightToDropoffHeight() { return m_fDropoffHeight + (m_bIsCrusher ? 7.0f : 2.0f); }
+	void Update(void) { Crane_Update(this); }
+	bool RotateCarriedCarProperly(void) { return Crane_RotateCarriedCarProperly(this); }
+	void FindCarInSectorList(CPtrList* pList) { Crane_FindCarInSectorList(this, pList); }
+	void FindParametersForTarget(float X, float Y, float Z, float* pAngle, float* pDistance, float* pHeight) { Crane_FindParametersForTarget(this, X, Y, Z, pAngle, pDistance, pHeight); }
+	void CalcHookCoordinates(float* pX, float* pY, float* pZ) { Crane_CalcHookCoordinates(this, pX, pY, pZ); }
+	void SetHookMatrix(void) { Crane_SetHookMatrix(this); }
 };
+#endif
+//- rouz edit (Claude)
 
-VALIDATE_SIZE(CCrane, 128);
+VALIDATE_SIZE(CCraneData, 128); // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CCranes, now C globals and functions shared with C
@@ -65,9 +90,8 @@ void Cranes_Save(uint8* buf, uint32* size);
 void Cranes_Load(uint8* buf, uint32 size); // out of class in III PC and later because of SecuROM
 extern uint32 Cranes_CarsCollectedMilitaryCrane;
 extern int32 Cranes_NumCranes;
+extern CCraneData Cranes_aCranes[NUM_CRANES]; // rouz edit (Claude)
 #ifdef __cplusplus
 }
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-extern CCrane Cranes_aCranes[NUM_CRANES];
 #endif
 //- rouz edit (Claude)

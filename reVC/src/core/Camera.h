@@ -1,13 +1,25 @@
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntity CEntity;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CCamera CCamera;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CQueuedMode CQueuedMode;
+typedef struct CTrainCamNode CTrainCamNode;
+#endif // rouz edit (Claude)
 #include "CameraModes.h"
 #include "Placeable.h"
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CEntity;
 class CPed;
 class CAutomobile;
 class CGarage;
+#endif // rouz edit (Claude)
 
 extern int16 DebugCamMode;
 
@@ -29,8 +41,9 @@ enum
 	CAM_ZOOM_CINEMATIC,
 };
 
-const float DefaultFOV = 70.0f; // beta: 80.0f
+static const float DefaultFOV = 70.0f; // rouz edit (Claude): static so C files do not each define it // beta: 80.0f
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CCam
 {
 public:
@@ -191,6 +204,9 @@ public:
 
 	CCam(void) { Init(); }
 	void Init(void);
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CQueuedMode CQueuedMode;
+#endif // rouz edit (Claude)
 	void Process(void);
 	void ProcessSpecialHeightRoutines(void);
 	void GetVectorsReadyForRW(void);
@@ -248,6 +264,9 @@ public:
 	void Process_FollowPed_Rotation(const CVector &CameraTarget, float TargetOrientation, float, float);
 	void Process_FollowCar_SA(const CVector &CameraTarget, float TargetOrientation, float, float);
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CTrainCamNode CTrainCamNode;
+#endif // rouz edit (Claude)
 
 class CCamPathSplines
 {
@@ -257,6 +276,7 @@ public:
 	float *m_arr_PathData;
 	CCamPathSplines(void);
 };
+#endif // rouz edit (Claude)
 
 struct CTrainCamNode
 {
@@ -302,6 +322,7 @@ enum
 	CAMCONTROL_OBBE
 };
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CCamera : public CPlaceable
 {
 public:
@@ -615,13 +636,125 @@ public:
 	bool IsSphereVisible(const CVector &center, float radius);
 	bool IsBoxVisible(CVUVECTOR *box, const CMatrix *mat);
 };
+#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(CCamera, 0xE9D8);
 
 extern CCamera TheCamera;
 
+//+ rouz edit (Claude)
+// C entry points into TheCamera
+#ifdef __cplusplus
+extern "C" {
+#endif
+bool Camera_GetWideScreenOn(void);
+int32 Camera_GetBlurType(void);
+void Camera_SetMotionBlur(int32 r, int32 g, int32 b, int32 a, int32 type);
+float Camera_GetForwardZ(void);
+void Camera_GetForward(CVector *out);
+void Camera_GetGameCamPosition(CVector *out);
+void Camera_TakeControl(CEntity *target, int16 mode, int16 typeOfSwitch, int32 controller);
+void Camera_SetZoomValueCamStringScript(int16 dist);
+void Camera_GetPosition(CVector *out);
+void Camera_DrawBordersForWideScreen(void);
+void Camera_SetWideScreenOn(void); // rouz edit (Claude)
+void Camera_SetWideScreenOff(void); // rouz edit (Claude)
+//+ rouz edit (Claude)
+// The cutscene camera, for C
+void Camera_LoadPathSplines(int file);
+uint32 Camera_GetCutSceneFinishTime(void);
+void Camera_FinishCutscene(void);
+void Camera_SetCamCutSceneOffSet(const CVector *pos);
+void Camera_TakeControlWithSpline(int16 typeOfSwitch);
+void Camera_RestoreWithJumpCut(void);
+void Camera_DeleteCutSceneCamDataMemory(void);
+float Camera_GetPositionAlongSpline(void);
+const CVector *Camera_GetPositionPtr(void); // rouz edit (Claude): the camera position itself, for C code returning a reference to it
+bool Camera_IsWorldViewerBeingUsed(void); // rouz edit (Claude)
+//- rouz edit (Claude)
+bool Camera_IsSphereVisible(const CVector *center, float radius);
+bool Camera_Using1stPersonWeaponMode(void); // rouz edit (Claude)
+void Camera_CamShake(float strength, float x, float y, float z);
+void Camera_GetActiveCamFrontUp(CVector *front, CVector *up);
+float Camera_GetLODDistMultiplier(void);
+const CMatrix *Camera_GetMatrixPtr(void);
+float Camera_GetOrientation(void);
+int16 Camera_GetActiveCamMode(void);
+void Camera_GetCamFrontNorm(float *x, float *y);
+const CMatrix *Camera_GetViewMatrixPtr(void);
+int32 Camera_GetScreenFadeStatus(void);
+bool Camera_GetLookingForwardFirstPerson(void);
+bool Camera_GetLookingLRBFirstPerson(void);
+float Camera_GetCameraAverageSpeed(void);
+bool Camera_GetJustSwitchedStatus(void); // rouz edit (Claude)
+float Camera_GetGenerationDistMultiplier(void); // rouz edit (Claude)
+CEntity *Camera_GetTargetEntity(void);
+float Camera_GetDistanceToWater(void); // rouz edit (Claude)
+//+ rouz edit (Claude)
+void Camera_SetFadeColour(uint8 r, uint8 g, uint8 b);
+void Camera_Fade(float timeout, int16 direction);
+void Camera_ProcessFade(void); // rouz edit (Claude)
+void Camera_Init(void); // rouz edit (Claude)
+void Camera_Process(void); // rouz edit (Claude)
+void Camera_SetRwCamera(RwCamera *camera); // rouz edit (Claude)
+void Camera_SetActiveCamDistance(float distance); // rouz edit (Claude)
+void Camera_SetCamShakeForce(float force);
+void Camera_SetCameraDirectlyInFrontForFollowPed_CamOnAString(void);
+void Camera_SetCameraDirectlyBehindForFollowPed_CamOnAString(void); // rouz edit (Claude)
+void Camera_SetZoomValueFollowPedScript(int16 dist); // rouz edit (Claude)
+bool Camera_GetUseMouse3rdPerson(void); // rouz edit (Claude)
+void Camera_Restore(void);
+//+ rouz edit (Claude)
+void Camera_TakeControlNoEntity(const CVector *position, int16 typeOfSwitch, int32 controller);
+void Camera_SetCamPositionForFixedMode(const CVector *source, const CVector *upOffset);
+bool Camera_GetFading(void);
+void Camera_SetNearClipScript(float clip);
+void Camera_SetIgnoreFadingStuffForMusic(bool ignore);
+void Camera_SetParametersForScriptInterpolation(float stopMoving, float catchUp, int32 time);
+void Camera_GetDebugCamSourceFront(CVector *source, CVector *front);
+//- rouz edit (Claude)
+//- rouz edit (Claude)
+void Camera_GetRealPreviousCameraPosition(CVector *out);
+const void *Camera_GetFrustumNormals(void); // rouz edit (Claude): the four CVector frustum normals
+const void *Camera_GetCameraMatrixF(void); // rouz edit (Claude): the camera matrix as float[4][4]
+//+ rouz edit (Claude)
+// The active cam's fields and the target, for SceneEdit.c
+CVector *Camera_GetActiveCamFrontPtr(void);
+CVector *Camera_GetActiveCamSourcePtr(void);
+void Camera_SetActiveCamResetStatics(bool reset);
+void Camera_SetActiveCamMode(int16 mode);
+CEntity *Camera_GetActiveCamTargetEntity(void);
+void Camera_SetActiveCamTargetEntity(CEntity *entity);
+void Camera_SetTargetEntityNotPlayer(CEntity *entity);
+// The zoom indicators converted to and from float, as the saves store them
+float Camera_GetCarZoomIndicator(void);
+bool Camera_GetActiveCamLookingLRB(void); // rouz edit (Claude): LookingLeft, LookingRight or LookingBehind of the active cam
+int Camera_GetActiveCamLookBits(void); // rouz edit (Claude): 1 for LookingLeft, 2 for LookingRight and 4 for LookingBehind of the active cam
+int Camera_GetLookDirection(void); // rouz edit (Claude)
+bool Camera_GetObbeCinematicCarCamOn(void); // rouz edit (Claude)
+#ifdef FREE_CAM
+bool Camera_GetFreeCam(void); // rouz edit (Claude): CCamera::bFreeCam
+#endif
+//+ rouz edit (Claude)
+bool Camera_ActiveCamUsing3rdPersonMouseCam(void);
+bool Camera_GetPlayerIsInGarage(void);
+float Camera_Get3rdPersonCHairMultX(void);
+float Camera_Get3rdPersonCHairMultY(void);
+float Camera_GetScreenReductionPercentage(void);
+//- rouz edit (Claude)
+float Camera_GetPedZoomIndicator(void);
+void Camera_SetCarZoomIndicator(float f);
+void Camera_SetPedZoomIndicator(float f);
+//- rouz edit (Claude)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
+
 void CamShakeNoPos(CCamera*, float);
+#ifdef __cplusplus // rouz edit (Claude)
 void MakeAngleLessThan180(float &Angle);
+#endif // rouz edit (Claude)
 void WellBufferMe(float Target, float *CurrentValue, float *CurrentSpeed, float MaxSpeed, float Acceleration, bool IsAngle);
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)

@@ -1,7 +1,13 @@
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPed CPed;
+typedef struct CVehicle CVehicle;
+#endif // rouz edit (Claude)
 #ifdef GTA_SCENE_EDIT
+#ifdef __cplusplus // rouz edit (Claude)
 class CPed;
 class CVehicle;
+#endif // rouz edit (Claude)
 
 struct CMovieCommand
 {
@@ -13,6 +19,9 @@ struct CMovieCommand
 	int16 m_nVehicleId;
 	int16 m_nModelIndex;
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CMovieCommand CMovieCommand;
+#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CSceneEdit, now C globals and functions shared with C
@@ -92,10 +101,9 @@ void SceneEdit_SelectActor(void);
 void SceneEdit_SelectActor2(void);
 void SceneEdit_SelectVehicle(void);
 bool SceneEdit_SelectWeapon(void);
+extern CMovieCommand SceneEdit_Movie[NUM_COMMANDS_IN_MOVIE]; // rouz edit (Claude)
 #ifdef __cplusplus
 }
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-extern CMovieCommand SceneEdit_Movie[NUM_COMMANDS_IN_MOVIE];
 #endif
 //- rouz edit (Claude)
 #endif

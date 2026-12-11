@@ -1,5 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#include "VectorFwd.h" // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
@@ -26,10 +27,9 @@ void BulletTraces_Add(const BulletTraceVector *start,const BulletTraceVector *en
 void BulletTraces_AddLegacy(const void *start,const void *end,float thickness,uint32_t lifeTime,uint8_t visibility);
 void BulletTraces_AddWeapon(const BulletTraceVector *start,const BulletTraceVector *end,int32_t weaponType,void *shooter);
 void BulletTraces_AddWeaponLegacy(const void *start,const void *end,int32_t weaponType,void *shooter);
+BulletTraceVector BulletTraces_FromVector(CVector value); // rouz edit (Claude): C linkage, defined in C
+CVector BulletTraces_ToVector(BulletTraceVector value); // rouz edit (Claude)
 #ifdef __cplusplus
 }
-class CVector;
-BulletTraceVector BulletTraces_FromVector(CVector value);
-CVector BulletTraces_ToVector(BulletTraceVector value);
 #endif
 //- rouz edit (ChatGPT)

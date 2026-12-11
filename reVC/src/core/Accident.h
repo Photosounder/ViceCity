@@ -1,5 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPed CPed;
+#endif // rouz edit (Claude)
 #include "EventsShared.h"
 typedef struct CAccident {CPed *m_pVictim;uint32_t m_nMedicsAttending;uint32_t m_nMedicsPerformingCPR;} CAccident;
 typedef struct CAccidentManager {CAccident m_aAccidents[NUM_ACCIDENTS];} CAccidentManager;

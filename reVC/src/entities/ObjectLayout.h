@@ -1,5 +1,9 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CObjectState CObjectState;
+typedef struct CPhysicalStruct CPhysicalStruct;
+#endif // rouz edit (Claude)
 #include "PhysicalLayout.h"
 #include "ObjectState.h"
 

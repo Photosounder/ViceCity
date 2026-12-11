@@ -1,8 +1,13 @@
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CVehicle CVehicle;
+#endif // rouz edit (Claude)
 
 #include "AutoPilot.h"
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CVehicle;
+#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CCarAI, now C globals and functions shared with C

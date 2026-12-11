@@ -1,5 +1,15 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CBox CBox;
+typedef struct CColBox CColBox;
+typedef struct CColLine CColLine;
+typedef struct CColSphere CColSphere;
+typedef struct CColTriangle CColTriangle;
+typedef struct CColTrianglePlane CColTrianglePlane;
+typedef struct CLink CLink;
+typedef struct CSphere CSphere;
+#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "ColBox.h"

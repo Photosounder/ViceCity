@@ -1,4 +1,5 @@
 //+ rouz edit (ChatGPT)
+#include "common.h" // rouz edit (Claude)
 #include "BoatFoam_backend.h"
 #include "Timer.h"
 #include "General.h"
@@ -127,3 +128,60 @@ BoatFoam_UpdateBoatFoamAnimation(void *pMatrix)
 	}
 }
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+// Camera, matrix and particle operations for the boat foam, formerly BoatFoam.cpp
+#include "Camera.h"
+#include "Particle.h"
+static CRGBA FoamColour = { .r = 255, .g = 255, .b = 255, .a = 255 };
+BoatFoamVector BoatFoam_BackendCameraForward(void)
+{
+	// Read only the original two camera components used by the 2D dot product
+	CVector v;
+	BoatFoamVector result;
+
+	Camera_GetForward(&v);
+	result.x = v.x;
+	result.y = v.y;
+	result.z = 0.0f;
+	return result;
+}
+BoatFoamVector BoatFoam_BackendMatrixPosition(void *matrix)
+{
+	const CMatrix *m = (const CMatrix *)matrix;
+	BoatFoamVector result = { m->px, m->py, m->pz };
+	return result;
+}
+BoatFoamVector BoatFoam_BackendMatrixForward(void *matrix)
+{
+	const CMatrix *m = (const CMatrix *)matrix;
+	BoatFoamVector result = { m->fx, m->fy, m->fz };
+	return result;
+}
+BoatFoamVector BoatFoam_BackendMatrixRight(void *matrix)
+{
+	const CMatrix *m = (const CMatrix *)matrix;
+	BoatFoamVector result = { m->rx, m->ry, m->rz };
+	return result;
+}
+BoatFoamVector BoatFoam_BackendMatrixUp(void *matrix)
+{
+	const CMatrix *m = (const CMatrix *)matrix;
+	BoatFoamVector result = { m->ux, m->uy, m->uz };
+	return result;
+}
+BoatFoamMatrix BoatFoam_BackendReadMatrix(void *matrix)
+{
+	const CMatrix *m = (const CMatrix *)matrix;
+	BoatFoamMatrix result = { m->rx, m->ry, m->rz, m->fx, m->fy, m->fz, m->ux, m->uy, m->uz, m->px, m->py, m->pz };
+	return result;
+}
+void BoatFoam_BackendParticle(int32_t type, BoatFoamVector position, float size)
+{
+	// The coloured particle overload with the live foam colour
+	CVector pos = { position.x, position.y, position.z };
+	CVector dir = { 0.0f, 0.0f, 0.0f };
+
+	Particle_AddParticleColour(type, &pos, &dir, nil, size, &FoamColour, 1, 0, 0, 0);
+}
+//- rouz edit (Claude)

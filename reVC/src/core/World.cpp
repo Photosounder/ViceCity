@@ -151,7 +151,7 @@ World_ClearExcitingStuffFromArea(const CVector &pos, float radius, bool bRemoveP
 			CarCtrl_RemoveFromInterestingVehicleList(pVehicle);
 			World_Remove(pVehicle);
 			// Destroy and release the vehicle without invoking C++ delete.
-			pVehicle->~CVehicle();
+			pVehicle->DestructEntity();
 			// Access raw storage through the C store or pool API
 			CPool_Delete(VehiclePool, pVehicle);
 		}
@@ -1332,7 +1332,7 @@ World_ClearCarsFromArea(float x1, float y1, float z1, float x2, float y2, float 
 		CarCtrl_RemoveFromInterestingVehicleList(pVehicle);
 		World_Remove(pVehicle);
 		// Destroy and release the vehicle without invoking C++ delete.
-		pVehicle->~CVehicle();
+		pVehicle->DestructEntity();
 		// Access raw storage through the C store or pool API
 		CPool_Delete(pVehiclePool, pVehicle);
 	}
@@ -1415,16 +1415,16 @@ World_RemoveEntityInsteadOfProcessingIt(CEntity *ent)
 		World_Remove(ent);
 		// Destroy and release the entity without invoking C++ delete.
 		if(ent->IsVehicle()) {
-			ent->~CEntity();
+			ent->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetVehiclePool(), (CVehicle *)ent);
 					} else if(ent->IsObject()) {
-			ent->~CEntity();
+			ent->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetObjectPool(), (CObject *)ent);
 					} else if(ent->IsBuilding()) {
 			bool isTreadable = ((CBuilding *)ent)->GetIsATreadable();
-			ent->~CEntity();
+			ent->DestructEntity();
 			if(isTreadable)
 								// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetTreadablePool(), (CTreadable *)ent);
@@ -1432,7 +1432,7 @@ World_RemoveEntityInsteadOfProcessingIt(CEntity *ent)
 								// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetBuildingPool(), (CBuilding *)ent);
 						} else if(ent->IsDummy()) {
-			ent->~CEntity();
+			ent->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetDummyPool(), (CDummy *)ent);
 					}
@@ -1480,7 +1480,7 @@ World_RemoveFallenCars(void)
 		} else {
 			World_Remove(veh);
 			// Destroy and release the fallen vehicle without invoking C++ delete.
-			veh->~CVehicle();
+			veh->DestructEntity();
 			// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetVehiclePool(), veh);
 		}
@@ -1543,7 +1543,7 @@ World_ShutDown(void)
 			World_Remove(pEntity);
 			// Destroy and release the building without invoking C++ delete.
 			bool isTreadable = ((CBuilding *)pEntity)->GetIsATreadable();
-			pEntity->~CEntity();
+			pEntity->DestructEntity();
 			if(isTreadable)
 								// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetTreadablePool(), (CTreadable *)pEntity);
@@ -1555,7 +1555,7 @@ World_ShutDown(void)
 			CEntity *pEntity = (CEntity *)pNode->item;
 			World_Remove(pEntity);
 			// Destroy and release the vehicle without invoking C++ delete.
-			pEntity->~CEntity();
+			pEntity->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetVehiclePool(), (CVehicle *)pEntity);
 					}
@@ -1563,7 +1563,7 @@ World_ShutDown(void)
 			CEntity *pEntity = (CEntity *)pNode->item;
 			World_Remove(pEntity);
 			// Destroy and release the ped without invoking C++ delete.
-			pEntity->~CEntity();
+			pEntity->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetPedPool(), (CPed *)pEntity);
 					}
@@ -1571,7 +1571,7 @@ World_ShutDown(void)
 			CEntity *pEntity = (CEntity *)pNode->item;
 			World_Remove(pEntity);
 			// Destroy and release the object without invoking C++ delete.
-			pEntity->~CEntity();
+			pEntity->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetObjectPool(), (CObject *)pEntity);
 					}
@@ -1579,7 +1579,7 @@ World_ShutDown(void)
 			CEntity *pEntity = (CEntity *)pNode->item;
 			World_Remove(pEntity);
 			// Destroy and release the dummy without invoking C++ delete.
-			pEntity->~CEntity();
+			pEntity->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetDummyPool(), (CDummy *)pEntity);
 					}
@@ -1596,7 +1596,7 @@ World_ShutDown(void)
 			// Maybe remove from world here?
 			// Destroy and release the big building without invoking C++ delete.
 			bool isTreadable = ((CBuilding *)pEntity)->GetIsATreadable();
-			pEntity->~CEntity();
+			pEntity->DestructEntity();
 			if(isTreadable)
 								// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetTreadablePool(), (CTreadable *)pEntity);
@@ -1660,7 +1660,7 @@ World_ClearForRestart(void)
 			CEntity *pEntity = (CEntity *)pNode->item;
 			World_Remove(pEntity);
 			// Destroy and release the ped without invoking C++ delete.
-			pEntity->~CEntity();
+			pEntity->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetPedPool(), (CPed *)pEntity);
 					}
@@ -1669,7 +1669,7 @@ World_ClearForRestart(void)
 			if(pVehicle && pVehicle->IsVehicle() && pVehicle->IsPlane()) {
 				World_Remove(pVehicle);
 				// Destroy and release the plane without invoking C++ delete.
-				pVehicle->~CVehicle();
+				pVehicle->DestructEntity();
 								// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetVehiclePool(), pVehicle);
 							}
@@ -1678,7 +1678,7 @@ World_ClearForRestart(void)
 			CEntity *pEntity = (CEntity *)pNode->item;
 			World_Remove(pEntity);
 			// Destroy and release the vehicle without invoking C++ delete.
-			pEntity->~CEntity();
+			pEntity->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetVehiclePool(), (CVehicle *)pEntity);
 					}
@@ -1803,7 +1803,7 @@ World_RemoveStaticObjects()
 			World_Remove(pEntity);
 			// Destroy and release the static building without invoking C++ delete.
 			bool isTreadable = ((CBuilding *)pEntity)->GetIsATreadable();
-			pEntity->~CEntity();
+			pEntity->DestructEntity();
 			if(isTreadable)
 								// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetTreadablePool(), (CTreadable *)pEntity);
@@ -1815,7 +1815,7 @@ World_RemoveStaticObjects()
 			CEntity *pEntity = (CEntity *)pNode->item;
 			World_Remove(pEntity);
 			// Destroy and release the static object without invoking C++ delete.
-			pEntity->~CEntity();
+			pEntity->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetObjectPool(), (CObject *)pEntity);
 					}
@@ -1823,7 +1823,7 @@ World_RemoveStaticObjects()
 			CEntity *pEntity = (CEntity *)pNode->item;
 			World_Remove(pEntity);
 			// Destroy and release the static dummy without invoking C++ delete.
-			pEntity->~CEntity();
+			pEntity->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetDummyPool(), (CDummy *)pEntity);
 					}
@@ -2237,3 +2237,97 @@ World_IsWanderPathClear(CVector const& point1, CVector const& point2, float dist
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+bool
+World_ProcessVerticalLineP(const CVector *point1, float z2, CColPoint *point, CEntity **entity, bool checkBuildings, bool checkVehicles, bool checkPeds, bool checkObjects, bool checkDummies, bool ignoreSeeThrough, CStoredCollPoly *poly)
+{
+	return World_ProcessVerticalLine(*point1, z2, *point, *entity, checkBuildings, checkVehicles, checkPeds, checkObjects, checkDummies, ignoreSeeThrough, poly);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+World_FindObjectsKindaCollidingP(const CVector *position, float radius, bool bCheck2DOnly, int16 *nCollidingEntities, int16 maxEntitiesToFind, CEntity **aEntities, bool bBuildings, bool bVehicles, bool bPeds, bool bObjects, bool bDummies)
+{
+	World_FindObjectsKindaColliding(*position, radius, bCheck2DOnly, nCollidingEntities, maxEntitiesToFind, aEntities, bBuildings, bVehicles, bPeds, bObjects, bDummies);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+World_TriggerExplosionP(const CVector *position, float fRadius, float fPower, CEntity *pCreator, bool bProcessVehicleBombTimer)
+{
+	World_TriggerExplosion(*position, fRadius, fPower, pCreator, bProcessVehicleBombTimer);
+}
+
+void
+World_FindObjectsIntersectingCubeP(const CVector *vecStartPos, const CVector *vecEndPos, int16 *nIntersecting, int16 maxEntitiesToFind, CEntity **aEntities, bool bBuildings, bool bVehicles, bool bPeds, bool bObjects, bool bDummies)
+{
+	World_FindObjectsIntersectingCube(*vecStartPos, *vecEndPos, nIntersecting, maxEntitiesToFind, aEntities, bBuildings, bVehicles, bPeds, bObjects, bDummies);
+}
+
+void
+World_FindObjectsIntersectingAngledCollisionBoxP(const CBox *box, const CMatrix *matrix, const CVector *position, float fStartX, float fStartY, float fEndX, float fEndY, int16 *nEntitiesFound, int16 maxEntitiesToFind, CEntity **aEntities, bool bBuildings, bool bVehicles, bool bPeds, bool bObjects, bool bDummies)
+{
+	World_FindObjectsIntersectingAngledCollisionBox(*box, *matrix, *position, fStartX, fStartY, fEndX, fEndY, nEntitiesFound, maxEntitiesToFind, aEntities, bBuildings, bVehicles, bPeds, bObjects, bDummies);
+}
+
+void
+World_FindObjectsOfTypeInRangeP(uint32 modelId, const CVector *position, float radius, bool bCheck2DOnly, int16 *nEntitiesFound, int16 maxEntitiesToFind, CEntity **aEntities, bool bBuildings, bool bVehicles, bool bPeds, bool bObjects, bool bDummies)
+{
+	World_FindObjectsOfTypeInRange(modelId, *position, radius, bCheck2DOnly, nEntitiesFound, maxEntitiesToFind, aEntities, bBuildings, bVehicles, bPeds, bObjects, bDummies);
+}
+
+void
+World_FindObjectsOfTypeInBigBuildingListP(uint32 modelId, int32 level, const CVector *position, float radius, bool bCheck2DOnly, int16 *nEntitiesFound, int16 maxEntitiesToFind, CEntity **aEntities)
+{
+	World_FindObjectsOfTypeInRangeSectorList(modelId, World_GetBigBuildingList((eLevelName)level), *position, radius, bCheck2DOnly, nEntitiesFound, maxEntitiesToFind, aEntities);
+}
+
+void
+World_FindMissionEntitiesIntersectingCubeP(const CVector *vecStartPos, const CVector *vecEndPos, int16 *nIntersecting, int16 maxEntitiesToFind, CEntity **aEntities, bool bVehicles, bool bPeds, bool bObjects)
+{
+	World_FindMissionEntitiesIntersectingCube(*vecStartPos, *vecEndPos, nIntersecting, maxEntitiesToFind, aEntities, bVehicles, bPeds, bObjects);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+//+ rouz edit (Claude)
+bool
+World_IsWanderPathClearP(const CVector *point1, const CVector *point2, float distance, int maxSteps)
+{
+	return World_IsWanderPathClear(*point1, *point2, distance, maxSteps);
+}
+//- rouz edit (Claude)
+
+bool
+World_GetIsLineOfSightClearP(const CVector *point1, const CVector *point2, bool checkBuildings, bool checkVehicles, bool checkPeds, bool checkObjects, bool checkDummies, bool ignoreSeeThrough, bool ignoreSomeObjects)
+{
+	return World_GetIsLineOfSightClear(*point1, *point2, checkBuildings, checkVehicles, checkPeds, checkObjects, checkDummies, ignoreSeeThrough, ignoreSomeObjects);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+bool
+World_ProcessLineOfSightP(const CVector *point1, const CVector *point2, CColPoint *point, CEntity **entity, bool checkBuildings, bool checkVehicles, bool checkPeds, bool checkObjects, bool checkDummies, bool ignoreSeeThrough, bool ignoreSomeObjects, bool ignoreShootThrough)
+{
+	return World_ProcessLineOfSight(*point1, *point2, *point, *entity, checkBuildings, checkVehicles, checkPeds, checkObjects, checkDummies, ignoreSeeThrough, ignoreSomeObjects, ignoreShootThrough);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+World_FindObjectsInRangeP(const CVector *centre, float radius, bool ignoreZ, int16 *numObjects, int16 lastObject, CEntity **objects, bool checkBuildings, bool checkVehicles, bool checkPeds, bool checkObjects, bool checkDummies)
+{
+	World_FindObjectsInRange(*centre, radius, ignoreZ, numObjects, lastObject, objects, checkBuildings, checkVehicles, checkPeds, checkObjects, checkDummies);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+World_ClearExcitingStuffFromAreaP(const CVector *pos, float radius, bool bRemoveProjectilesAndTidyUpShadows)
+{
+	World_ClearExcitingStuffFromArea(*pos, radius, bRemoveProjectilesAndTidyUpShadows);
+}
+//- rouz edit (Claude)

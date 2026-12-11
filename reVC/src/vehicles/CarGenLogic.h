@@ -1,5 +1,8 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CCarGeneratorData CCarGeneratorData;
+#endif // rouz edit (Claude)
 #include "CarGenData.h"
 
 #ifdef __cplusplus

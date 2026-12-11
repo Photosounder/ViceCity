@@ -1,6 +1,19 @@
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CVehicle CVehicle;
+#endif // rouz edit (Claude)
+#ifdef __cplusplus // rouz edit (Claude)
+class CPlayerPed;
+class CVehicle;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CAutomobile CAutomobile;
+typedef struct CPlayerPed CPlayerPed;
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CAutomobile;
+#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CGameLogic, now C globals and functions shared with C
@@ -19,7 +32,7 @@ extern "C" {
 void GameLogic_InitAtStartOfGame();
 void GameLogic_PassTime(uint32 time);
 void GameLogic_Update();
-void GameLogic_RestorePlayerStuffDuringResurrection(class CPlayerPed *pPlayerPed, CVector pos, float angle);
+void GameLogic_RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed, CVector pos, float angle);
 void GameLogic_ClearShortCut();
 void GameLogic_SetUpShortCut(CVector, float, CVector, float);
 void GameLogic_AbandonShortCutIfTaxiHasBeenMessedWith();
@@ -34,6 +47,7 @@ void GameLogic_Load(uint8*, uint32);
 extern uint8 GameLogic_ActivePlayers;
 extern uint8 GameLogic_ShortCutState;
 extern CAutomobile* GameLogic_pShortCutTaxi;
+CVehicle *GameLogic_GetShortCutTaxiVehicle(void); // rouz edit (Claude): the taxi as a vehicle, converted in C++
 extern uint32 GameLogic_NumAfterDeathStartPoints;
 extern CVector GameLogic_ShortCutStart;
 extern float GameLogic_ShortCutStartOrientation;
@@ -45,9 +59,8 @@ extern float GameLogic_AfterDeathStartPointOrientation[NUM_SHORTCUT_START_POINTS
 extern CVector GameLogic_ShortCutDropOffForMission;
 extern float GameLogic_ShortCutDropOffOrientationForMission;
 extern bool GameLogic_MissionDropOffReadyToBeUsed;
+void GameLogic_SortOutStreamingAndMemory(const CVector *pos); // rouz edit (Claude)
 #ifdef __cplusplus
 }
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-void GameLogic_SortOutStreamingAndMemory(const CVector &pos);
 #endif
 //- rouz edit (Claude)

@@ -52,6 +52,19 @@ bool CVehicle::bCheat9;
 bool CVehicle::bCheat10;
 bool CVehicle::bHoverCheat;
 bool CVehicle::bAllTaxisHaveNitro;
+bool *Vehicle_GetAllTaxisHaveNitroPtr(void) { return &CVehicle::bAllTaxisHaveNitro; } // rouz edit (Claude)
+//+ rouz edit (Claude)
+bool *Vehicle_GetDisableRemoteDetonationOnContactPtr(void) { return &CVehicle::bDisableRemoteDetonationOnContact; }
+bool Vehicle_AddPassenger(CVehicle *vehicle, CPed *passenger) { return vehicle->AddPassenger(passenger); }
+void Vehicle_ExtinguishCarFire(CVehicle *vehicle) { vehicle->ExtinguishCarFire(); }
+bool Vehicle_AnyCarCheatActive(void) { return CVehicle::bAllDodosCheat || CVehicle::bCheat3 || CVehicle::bHoverCheat || CVehicle::bCheat8 || CVehicle::bCheat9; }
+bool *Vehicle_GetDisableRemoteDetonationPtr(void) { return &CVehicle::bDisableRemoteDetonation; }
+bool Vehicle_AddPassengerSeat(CVehicle *vehicle, CPed *passenger, uint8 n) { return vehicle->AddPassenger(passenger, n); }
+void Vehicle_RemoveDriver(CVehicle *vehicle) { vehicle->RemoveDriver(); }
+void Vehicle_ProcessOpenDoor(CVehicle *vehicle, uint32 door, uint32 anim, float time) { vehicle->ProcessOpenDoor(door, (AnimationId)anim, time); }
+//- rouz edit (Claude)
+bool Vehicle_IsDriverModel(CVehicle *vehicle, int32 model) { return vehicle->IsDriver(model); } // rouz edit (Claude)
+bool Vehicle_IsPassengerModel(CVehicle *vehicle, int32 model) { return vehicle->IsPassenger(model); } // rouz edit (Claude)
 bool CVehicle::m_bDisableMouseSteering = true;
 bool CVehicle::bDisableRemoteDetonation;
 bool CVehicle::bDisableRemoteDetonationOnContact;
@@ -72,7 +85,7 @@ bool CVehicle::m_bDisplayHandlingInfo;
 
 
 CVehicle::CVehicle(uint8 CreatedBy)
-{
+{ m_entClass = ENTCLASS_VEHICLE; /* rouz edit (Claude) */
     // Initialize the plain autopilot before any original vehicle constructor statement
     AutoPilot_Init(&AutoPilot);
 	int i;
@@ -193,7 +206,7 @@ CVehicle::CVehicle(uint8 CreatedBy)
 }
 
 CVehicle::~CVehicle()
-{
+{ m_entClass = ENTCLASS_VEHICLE; /* rouz edit (Claude) */
 	m_nAlarmState = 0;
 	if (m_audioEntityId >= 0){
 		DMAudio_DestroyEntity(m_audioEntityId);
@@ -221,16 +234,16 @@ CVehicle::~CVehicle()
 }
 
 void
-CVehicle::SetModelIndex(uint32 id)
+CVehicle::SetModelIndex_Impl(uint32 id)
 {
-	CEntity::SetModelIndex(id);
-	m_aExtras[0] = CVehicleModelInfo::ms_compsUsed[0];
-	m_aExtras[1] = CVehicleModelInfo::ms_compsUsed[1];
+	CEntity::SetModelIndex_Impl(id);
+	m_aExtras[0] = VehicleModelInfo_ms_compsUsed[0]; // rouz edit (Claude)
+	m_aExtras[1] = VehicleModelInfo_ms_compsUsed[1]; // rouz edit (Claude)
 	m_nNumMaxPassengers = CVehicleModelInfo::GetMaximumNumberOfPassengersFromNumberOfDoors(id);
 }
 
 bool
-CVehicle::SetupLighting(void)
+CVehicle::SetupLighting_Impl(void)
 {
 	// Use the complete C lighting owner and its borrowed SDK handles
 	Lights_ActivateDirectional();
@@ -255,13 +268,13 @@ CVehicle::SetupLighting(void)
 }
 
 void
-CVehicle::RemoveLighting(bool reset)
+CVehicle::RemoveLighting_Impl(bool reset)
 {
 	Renderer_RemoveVehiclePedLights(this, reset);
 }
 
 bool
-CVehicle::IsClearToDriveAway(void)
+CVehicle::IsClearToDriveAway_Impl(void)
 {
 	CColPoint point;
 	float length = CollisionVector_ToNative(Box_GetSize(&GetColModel()->boundingBox)).y;
@@ -273,7 +286,7 @@ CVehicle::IsClearToDriveAway(void)
 }
 
 float
-CVehicle::GetHeightAboveRoad(void)
+CVehicle::GetHeightAboveRoad_Impl(void)
 {
 	return -1.0f * GetColModel()->boundingBox.min.z;
 }
@@ -1862,14 +1875,14 @@ DestroyVehicleAndDriverAndPassengers(CVehicle* pVehicle)
 	}
 	World_Remove(pVehicle);
 	// Destroy and release the vehicle without invoking C++ delete.
-	pVehicle->~CVehicle();
+	pVehicle->DestructEntity();
 		// Access raw storage through the C store or pool API
 	CPool_Delete(Pools_GetVehiclePool(), pVehicle);
 	}
 
 #ifdef COMPATIBLE_SAVES
 void
-CVehicle::Save(uint8*& buf)
+CVehicle::Save_Impl(uint8*& buf)
 {
 		// Transfer save data through the C buffer API with explicit sizes
 	ZeroSaveBuf(&buf, 4);
@@ -1934,7 +1947,7 @@ CVehicle::Save(uint8*& buf)
 	}
 
 void
-CVehicle::Load(uint8*& buf)
+CVehicle::Load_Impl(uint8*& buf)
 {
 	CMatrix tmp;
 		// Transfer save data through the C buffer API with explicit sizes
@@ -2031,3 +2044,212 @@ IsVehiclePointerValid(CVehicle* pVehicle)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+CEntity *
+Vehicle_AsEntity(CVehicle *vehicle)
+{
+	return vehicle;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+CVehicle *
+Vehicle_FromEntity(CEntity *entity)
+{
+	return (CVehicle*)entity;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+CVehicleData *
+Vehicle_GetData(CVehicle *vehicle)
+{
+	return vehicle;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+#include "Train.h"
+uint8
+Vehicle_GetTrainTrackId(CVehicle *vehicle)
+{
+	return ((CTrain *)vehicle)->m_nTrackId;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+int32
+Vehicle_GetAppearanceOf(CVehicle *vehicle)
+{
+	return vehicle->GetVehicleAppearance();
+}
+
+// CVehicle's own SetModelIndex, for the subclasses in C
+void
+Vehicle_SetModelIndexImpl(CVehicle *vehicle, uint32 id)
+{
+	vehicle->CVehicle::SetModelIndex_Impl(id);
+}
+
+// The dust a helicopter blows up, for C
+void
+Vehicle_HeliDustGenerate(CEntity *heli, float radius, float ground, int rnd)
+{
+	CVehicle::HeliDustGenerate(heli, radius, ground, rnd);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+float
+Vehicle_GetHeightAboveRoad(CVehicle *vehicle)
+{
+	return vehicle->GetHeightAboveRoad();
+}
+
+void
+Vehicle_SetLawEnforcer(CVehicle *vehicle, uint8 enable)
+{
+	vehicle->ChangeLawEnforcerState(enable);
+}
+
+void
+Vehicle_DestroyInPool(CVehicle *vehicle)
+{
+	// Run the destructor, then free the pool slot, without the class operator delete
+	vehicle->DestructEntity();
+	CPool_Delete(Pools_GetVehiclePool(), vehicle);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Vehicle_InflictDamage(CVehicle *vehicle, CEntity *damagedBy, int32 weapon, float damage)
+{
+	vehicle->InflictDamage(damagedBy, (eWeaponType)weapon, damage);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+bool
+Vehicle_IsComponentPresent(CVehicle *vehicle, int32 component)
+{
+	return vehicle->IsComponentPresent(component);
+}
+
+void
+Vehicle_GetComponentWorldPosition(CVehicle *vehicle, int32 component, CVector *pos)
+{
+	vehicle->GetComponentWorldPosition(component, *pos);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Vehicle_BurstTyre(CVehicle *vehicle, uint8 tyre, bool applyForces)
+{
+	vehicle->BurstTyre(tyre, applyForces);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+bool
+Vehicle_UsesSiren(CVehicle *vehicle)
+{
+	return vehicle->UsesSiren();
+}
+
+//+ rouz edit (Claude)
+bool
+Vehicle_CarHasRoof(CVehicle *vehicle)
+{
+	return vehicle->CarHasRoof();
+}
+
+bool
+Vehicle_IsLawEnforcementVehicle(CVehicle *vehicle)
+{
+	return vehicle->IsLawEnforcementVehicle();
+}
+
+bool
+Vehicle_IsSphereTouchingVehicle(CVehicle *vehicle, float sx, float sy, float sz, float radius)
+{
+	return vehicle->IsSphereTouchingVehicle(sx, sy, sz, radius);
+}
+
+bool
+Vehicle_IsUpsideDown(CVehicle *vehicle)
+{
+	return vehicle->IsUpsideDown();
+}
+
+bool
+Vehicle_IsOnItsSide(CVehicle *vehicle)
+{
+	return vehicle->IsOnItsSide();
+}
+
+bool
+Vehicle_CanPedEnterCar(CVehicle *vehicle)
+{
+	return vehicle->CanPedEnterCar();
+}
+
+bool
+Vehicle_IsClearToDriveAway(CVehicle *vehicle)
+{
+	return vehicle->IsClearToDriveAway();
+}
+
+//+ rouz edit (Claude)
+void
+Vehicle_RemovePassenger(CVehicle *vehicle, CPed *passenger)
+{
+	vehicle->RemovePassenger(passenger);
+}
+
+CPed *
+Vehicle_SetUpDriver(CVehicle *vehicle)
+{
+	return vehicle->SetUpDriver();
+}
+
+CPed *
+Vehicle_SetupPassenger(CVehicle *vehicle, int n)
+{
+	return vehicle->SetupPassenger(n);
+}
+
+void
+Vehicle_PlayCarHorn(CVehicle *vehicle)
+{
+	vehicle->PlayCarHorn();
+}
+
+bool Vehicle_CanPedJumpOutCar(CVehicle *vehicle) { return vehicle->CanPedJumpOutCar(); }
+bool Vehicle_CanPedJumpOffBike(CVehicle *vehicle) { return vehicle->CanPedJumpOffBike(); }
+void Vehicle_BlowUpCar(CVehicle *vehicle, CEntity *culprit) { vehicle->BlowUpCar(culprit); }
+void Vehicle_DoFixedMachineGuns(CVehicle *vehicle) { vehicle->DoFixedMachineGuns(); }
+void Vehicle_KillPedsInVehicle(CVehicle *vehicle) { vehicle->KillPedsInVehicle(); }
+void Vehicle_FlyingControl(CVehicle *vehicle, int32 flightModel) { vehicle->FlyingControl((eFlightModel)flightModel); }
+void Vehicle_ProcessDelayedExplosion(CVehicle *vehicle) { vehicle->ProcessDelayedExplosion(); }
+void Vehicle_UpdateClumpAlphaOf(CVehicle *vehicle) { vehicle->UpdateClumpAlpha(); }
+void Vehicle_ProcessCarAlarmOf(CVehicle *vehicle) { vehicle->ProcessCarAlarm(); }
+bool *Vehicle_GetWheelsOnlyCheatPtr(void) { return &CVehicle::bWheelsOnlyCheat; }
+bool *Vehicle_GetCheat8Ptr(void) { return &CVehicle::bCheat8; }
+#ifdef COMPATIBLE_SAVES
+void Vehicle_SaveImpl(CVehicle *vehicle, uint8 **buf) { vehicle->CVehicle::Save_Impl(*buf); }
+void Vehicle_LoadImpl(CVehicle *vehicle, uint8 **buf) { vehicle->CVehicle::Load_Impl(*buf); }
+#endif
+//- rouz edit (Claude)
+//- rouz edit (Claude)
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+extern "C" bool
+Vehicle_IsVehiclePointerValid(CVehicle *pVehicle)
+{
+	return IsVehiclePointerValid(pVehicle);
+}
+//- rouz edit (Claude)

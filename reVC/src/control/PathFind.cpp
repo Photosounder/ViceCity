@@ -1915,3 +1915,75 @@ CPathFind::GetIndex(CPathNode *node)
 }
 
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+// The C views of the arrays rely on the C++ structs adding no data
+static_assert(sizeof(CPathNode) == sizeof(CPathNodeData), "CPathNode must stay its plain data");
+static_assert(sizeof(CCarPathLink) == sizeof(CCarPathLinkData), "CCarPathLink must stay its plain data");
+
+CPathNodeData *
+PathFind_GetPathNodes(void)
+{
+	return ThePaths.m_pathNodes;
+}
+
+//+ rouz edit (Claude)
+void PathFind_Init(void) { ThePaths.Init(); }
+void PathFind_AllocatePathFindInfoMem(int16 numPathGroups) { ThePaths.AllocatePathFindInfoMem(numPathGroups); }
+//- rouz edit (Claude)
+
+CCarPathLinkData *
+PathFind_GetCarPathLinks(void)
+{
+	return ThePaths.m_carPathLinks;
+}
+
+int32
+PathFind_FindNodeClosestToCoors(const CVector *coors, uint8 type, float distLimit)
+{
+	return ThePaths.FindNodeClosestToCoors(*coors, type, distLimit);
+}
+
+int32
+PathFind_FindNodeClosestToCoorsEx(const CVector *coors, uint8 type, float distLimit, bool ignoreDisabled, bool ignoreBetweenLevels, bool ignoreSelected, bool bWaterPath)
+{
+	return ThePaths.FindNodeClosestToCoors(*coors, type, distLimit, ignoreDisabled, ignoreBetweenLevels, ignoreSelected, bWaterPath);
+}
+
+float
+PathFind_CalcRoadDensity(float x, float y)
+{
+	return ThePaths.CalcRoadDensity(x, y);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void PathFind_Save(uint8 *buf, uint32 *size) { ThePaths.Save(buf, size); }
+bool PathFind_GeneratePedCreationCoors(float x, float y, float minDist, float maxDist, float minDistOffScreen, float maxDistOffScreen, CVector *pPosition, int32 *pNode1, int32 *pNode2, float *pPositionBetweenNodes, CMatrix *camMatrix) { return !!ThePaths.GeneratePedCreationCoors(x, y, minDist, maxDist, minDistOffScreen, maxDistOffScreen, pPosition, pNode1, pNode2, pPositionBetweenNodes, camMatrix); }
+//+ rouz edit (Claude)
+void PathFind_RegisterMapObject(CEntity *mapObject) { ThePaths.RegisterMapObject((CTreadable*)mapObject); }
+bool PathFind_IsPathObject(int id) { return ThePaths.IsPathObject(id); }
+void PathFind_StoreNodeInfoPed(int16 id, int16 node, int8 type, int8 next, int16 x, int16 y, int16 z, float width, bool crossing, uint8 spawnRate)
+{ ThePaths.StoreNodeInfoPed(id, node, type, next, x, y, z, width, crossing, spawnRate); }
+void PathFind_StoreNodeInfoCar(int16 id, int16 node, int8 type, int8 next, int16 x, int16 y, int16 z, float width, int8 numLeft, int8 numRight,
+	bool disabled, bool betweenLevels, uint8 speedLimit, bool roadBlock, bool waterPath, uint8 spawnRate)
+{ ThePaths.StoreNodeInfoCar(id, node, type, next, x, y, z, width, numLeft, numRight, disabled, betweenLevels, speedLimit, roadBlock, waterPath, spawnRate); }
+void PathFind_StoreDetachedNodeInfoPed(int32 node, int8 type, int32 next, float x, float y, float z, float width, bool crossing,
+	bool disabled, bool betweenLevels, uint8 spawnRate)
+{ ThePaths.StoreDetachedNodeInfoPed(node, type, next, x, y, z, width, crossing, disabled, betweenLevels, spawnRate); }
+void PathFind_StoreDetachedNodeInfoCar(int32 node, int8 type, int32 next, float x, float y, float z, float width, int8 numLeft, int8 numRight,
+	bool disabled, bool betweenLevels, uint8 speedLimit, bool roadBlock, bool waterPath, uint8 spawnRate, bool unk)
+{ ThePaths.StoreDetachedNodeInfoCar(node, type, next, x, y, z, width, numLeft, numRight, disabled, betweenLevels, speedLimit, roadBlock, waterPath, spawnRate, unk); }
+//- rouz edit (Claude)
+//+ rouz edit (Claude)
+void PathFind_FindNodePairClosestToCoors(const CVector *coors, uint8 type, int *node1, int *node2, float *angle, float minDist, float maxDist, bool ignoreDisabled, bool ignoreBetweenLevels, bool bWaterPath) { ThePaths.FindNodePairClosestToCoors(*coors, type, node1, node2, angle, minDist, maxDist, ignoreDisabled, ignoreBetweenLevels, bWaterPath); }
+void PathFind_FindNodeCoorsForScript(int32 id, CVector *out) { *out = ThePaths.FindNodeCoorsForScript(id); }
+float PathFind_FindNodeOrientationForCarPlacement(int32 nodeId) { return ThePaths.FindNodeOrientationForCarPlacement(nodeId); } // rouz edit (Claude)
+void PathFind_SwitchPedRoadsOffInArea(float x1, float x2, float y1, float y2, float z1, float z2, bool disable) { ThePaths.SwitchPedRoadsOffInArea(x1, x2, y1, y2, z1, z2, disable); } // rouz edit (Claude)
+void PathFind_GetNodePosition(int32 id, CVector *out) { *out = ThePaths.m_pathNodes[id].GetPosition(); } // rouz edit (Claude)
+void PathFind_SwitchRoadsOffInArea(float x1, float x2, float y1, float y2, float z1, float z2, bool disable) { ThePaths.SwitchRoadsOffInArea(x1, x2, y1, y2, z1, z2, disable); }
+int32 PathFind_FindNthNodeClosestToCoors(const CVector *coors, uint8 type, float distLimit, bool ignoreDisabled, bool ignoreBetweenLevels, int N, bool bWaterPath) { return ThePaths.FindNthNodeClosestToCoors(*coors, type, distLimit, ignoreDisabled, ignoreBetweenLevels, N, bWaterPath); }
+//- rouz edit (Claude)
+void PathFind_TakeWidthIntoAccountForCoorsIdx(int32 node1, int32 node2, uint16 random, float *x, float *y) { CPathFind::TakeWidthIntoAccountForCoors(&ThePaths.m_pathNodes[node1], &ThePaths.m_pathNodes[node2], random, x, y); }
+void PathFind_Load(uint8 *buf, uint32 size) { ThePaths.Load(buf, size); }
+//- rouz edit (Claude)

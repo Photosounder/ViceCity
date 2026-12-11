@@ -1494,6 +1494,12 @@ enum eScriptArgument
 	ARGTYPE_OBJECT_HANDLE,
 	ARGTYPE_ANDOR
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct tScriptCommandData tScriptCommandData;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eScriptArgument eScriptArgument;
+#endif // rouz edit (Claude)
 
 struct tScriptCommandData
 {

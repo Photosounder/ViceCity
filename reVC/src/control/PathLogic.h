@@ -1,5 +1,10 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CCarPathLinkData CCarPathLinkData;
+typedef struct CPathNodeData CPathNodeData;
+typedef struct CPedPathNode CPedPathNode;
+#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "PathNodeData.h"

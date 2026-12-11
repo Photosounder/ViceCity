@@ -9,6 +9,9 @@ enum Direction {
 	DIR_Z_POS,
 	DIR_Z_NEG,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum Direction Direction;
+#endif // rouz edit (Claude)
 
 typedef struct CColTriangle {
     uint16_t a,b,c;

@@ -23,5 +23,8 @@ enum eCrimeType {
 	CRIME_HIT_COP_NASTYWEAPON,
 	NUM_CRIME_TYPES
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eCrimeType eCrimeType;
+#endif // rouz edit (Claude)
 
 //- rouz edit (ChatGPT)

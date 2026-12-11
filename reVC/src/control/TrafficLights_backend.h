@@ -1,5 +1,12 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CBaseModelInfo CBaseModelInfo;
+typedef struct CEntity CEntity;
+typedef struct CPtrList CPtrList;
+typedef struct CPtrNode CPtrNode;
+typedef struct CVehicle CVehicle;
+#endif // rouz edit (Claude)
 #include "TrafficLights.h"
 typedef struct TrafficLightVector {float x,y,z;} TrafficLightVector;
 #ifdef __cplusplus

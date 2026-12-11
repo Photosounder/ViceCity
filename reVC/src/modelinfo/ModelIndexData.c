@@ -1,5 +1,8 @@
 //+ rouz edit (ChatGPT)
-#include "ModelIndices_backend.h"
+#include "common.h" // rouz edit (Claude): SimpleModelInfo.h needs the RenderWare types
+#include "ModelIndexData.h" // rouz edit (Claude)
+#include "BaseModelInfo.h" // rouz edit (Claude)
+#include "SimpleModelInfo.h" // rouz edit (Claude)
 #include "General.h"
 #define X(name, var) int16_t var = -1;
 	MODELINDICES
@@ -38,8 +41,11 @@ bool
 IsGlass(int16_t id)
 {
     // Preserve the original classifier and its short-circuit read order
-	ModelIndexModel *mi = ModelIndices_BackendModel(id);
-	return ModelIndices_BackendBuilding(mi) && (ModelIndices_BackendCodeGlass(mi) || ModelIndices_BackendArtistGlass(mi));
+	//+ rouz edit (Claude)
+	void *mi = ModelRegistry_Get(id);
+	uint8_t type = ModelInfo_GetData(mi)->m_type;
+	return (type == MITYPE_SIMPLE || type == MITYPE_TIME) && (SimpleModelInfo_GetData(mi)->m_isCodeGlass || SimpleModelInfo_GetData(mi)->m_isArtistGlass);
+	//- rouz edit (Claude)
 }
 
 bool

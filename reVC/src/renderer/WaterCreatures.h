@@ -12,6 +12,9 @@ typedef struct CObject CObject;
 typedef struct CVector WaterCreaturePosition;
 #endif
 enum eFishSlotState { WATER_CREATURE_INIT=0,WATER_CREATURE_ACTIVE,WATER_CREATURE_FADE_OUT,WATER_CREATURE_REMOVE,WATER_CREATURE_DISABLED };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eFishSlotState eFishSlotState;
+#endif // rouz edit (Claude)
 typedef struct WaterCreatureVector { float x,y,z; } WaterCreatureVector;
 typedef struct WaterCreature {
     CObject *m_pObj;

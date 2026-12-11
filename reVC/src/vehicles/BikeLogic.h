@@ -1,5 +1,9 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CBikeData CBikeData;
+typedef struct CEntity CEntity;
+#endif // rouz edit (Claude)
 #include "BikeLayout.h"
 #include <stdint.h>
 

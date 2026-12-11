@@ -1,5 +1,10 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CBulletInfo CBulletInfo;
+typedef struct CColPoint CColPoint;
+typedef struct CEntity CEntity;
+#endif // rouz edit (Claude)
 #include "BulletInfo.h"
 #include "ColPoint.h"
 #ifdef __cplusplus

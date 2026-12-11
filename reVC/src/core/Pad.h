@@ -1,5 +1,11 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPad CPad;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CControllerState CControllerState;
+#endif // rouz edit (Claude)
 #include "InputState.h"
 
 enum {
@@ -42,6 +48,7 @@ enum
 	MAX_PADS
 };
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CPad
 {
 public:
@@ -229,7 +236,86 @@ public:
 	
 	static bool IsNoOrObsolete() { return Input_displayNoControllerMessage || Input_obsoleteControllerMessage; } // rouz edit (ChatGPT)
 };
+#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(CPad, 0xFC);
+#ifdef __cplusplus // rouz edit (Claude)
 extern CPad Pads[MAX_PADS];
+#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+// C entry points into CPad
+#ifdef __cplusplus
+extern "C" {
+#endif
+CPad *Pad_GetPad(int32 pad);
+bool Pad_ChangeStationJustDown(CPad *pad); // rouz edit (Claude)
+bool Pad_ArePlayerControlsDisabled(CPad *pad); // rouz edit (Claude)
+//+ rouz edit (Claude)
+void Pad_StopShaking(CPad *pad, int16 n);
+void Pad_SetDisablePlayerControlsRaw(CPad *pad, uint16 value);
+//- rouz edit (Claude)
+CControllerState *Pad_GetPCTempKeyState(CPad *pad); // rouz edit (Claude)
+CControllerState *Pad_GetNewState(CPad *pad); // rouz edit (Claude)
+void Pad_SetEnablePlayerControls(CPad *pad, uint16 who); // rouz edit (Claude)
+void Pad_SetDisablePlayerControls(CPad *pad, uint16 who); // rouz edit (Claude)
+//+ rouz edit (Claude)
+void Pad_SetDrunkInputDelay(CPad *pad, int32 delay);
+void Pad_GetNewStickStates(CPad *pad, int32 *leftX, int32 *leftY, int32 *rightX, int32 *rightY);
+int32 Pad_GetDrunkSteeringBufferSize(void);
+//- rouz edit (Claude)
+void Pad_AddToPCCheatString(CPad *pad, char c); // rouz edit (Claude)
+bool Pad_GetRightShoulder1(CPad *pad);
+bool Pad_GetCrossJustDown(CPad *pad);
+void Pad_UpdatePads(void);
+void Pad_StartShakeDistance(CPad *pad, int16 duration, uint8 frequency, float x, float y, float z);
+bool Pad_GetDPadDownJustDown(CPad *pad);
+bool Pad_GetAnaloguePadDown(CPad *pad);
+bool Pad_GetDPadUpJustDown(CPad *pad);
+bool Pad_GetAnaloguePadUp(CPad *pad);
+bool Pad_GetSquare(CPad *pad);
+bool Pad_GetTriangle(CPad *pad);
+bool Pad_GetSquareJustDown(CPad *pad); // rouz edit (Claude)
+bool Pad_GetCircleJustDown(CPad *pad); // rouz edit (Claude)
+bool Pad_GetTriangleJustDown(CPad *pad); // rouz edit (Claude)
+bool Pad_GetLookLeft(CPad *pad); // rouz edit (Claude)
+bool Pad_GetLookRight(CPad *pad); // rouz edit (Claude)
+bool Pad_GetLookBehindForCar(CPad *pad); // rouz edit (Claude)
+int16 *Pad_GetModePtr(CPad *pad); // rouz edit (Claude)
+bool Pad_CollectPickupJustDown(CPad *pad); // rouz edit (Claude)
+void Pad_SetApplyBrakes(int32 pad, bool brakes); // rouz edit (Claude)
+void Pad_FixPadsAfterSave(void); // rouz edit (Claude)
+void Pad_ResetCheats(void); // rouz edit (Claude)
+bool Pad_GetStartJustDown(CPad *pad); // rouz edit (Claude)
+bool Pad_GetLookBehindForPed(CPad *pad); // rouz edit (Claude)
+bool Pad_GetDPadLeftJustDown(CPad *pad);
+bool Pad_GetAnaloguePadLeft(CPad *pad);
+bool Pad_GetDPadRightJustDown(CPad *pad);
+bool Pad_GetAnaloguePadRight(CPad *pad);
+bool Pad_GetLeftShoulder2JustDown(CPad *pad);
+bool Pad_GetRightShoulder2JustDown(CPad *pad);
+bool Pad_GetRightShoulder1JustDown(CPad *pad);
+bool Pad_GetLeftShoulder1JustDown(CPad *pad);
+bool Pad_GetRightShockJustDown(CPad *pad);
+void Pad_StartShake(CPad *pad, int16 duration, uint8 frequency);
+void Pad_StartShakeTrain(CPad *pad, float x, float y); // rouz edit (Claude)
+void Pad_Clear(CPad *pad, bool resetPlayerControls); // rouz edit (Claude)
+//+ rouz edit (Claude)
+bool Pad_GetExitVehicle(CPad *pad);
+bool Pad_ExitVehicleJustDown(CPad *pad);
+bool Pad_GetCarGunFired(CPad *pad); // rouz edit (Claude)
+//+ rouz edit (Claude)
+int16 Pad_GetHandBrake(CPad *pad);
+int16 Pad_GetBrake(CPad *pad);
+int16 Pad_GetAccelerate(CPad *pad);
+int16 Pad_GetSteeringLeftRight(CPad *pad);
+int16 Pad_GetSteeringUpDown(CPad *pad);
+int16 Pad_GetCarGunUpDown(CPad *pad);
+//- rouz edit (Claude)
+void Pad_StopPadsShaking(void);
+//- rouz edit (Claude)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)

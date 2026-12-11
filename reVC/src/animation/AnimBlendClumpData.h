@@ -1,5 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CAnimBlendLink CAnimBlendLink;
+#endif // rouz edit (Claude)
 #include <stdint.h>
 #include "AnimBlendList.h"
 #include "AnimBlendFrameData.h"

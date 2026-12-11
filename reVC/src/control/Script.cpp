@@ -106,6 +106,14 @@ uint16 TheScripts_NumberOfIntroRectanglesThisFrame;
 uint16 TheScripts_NumberOfIntroTextLinesThisFrame;
 uint8 TheScripts_UseTextCommands;
 CMissionCleanup TheScripts_MissionCleanUp;
+
+//+ rouz edit (Claude)
+struct cleanup_entity_struct *
+TheScripts_GetMissionCleanupEntity(int32 i)
+{
+	return &TheScripts_MissionCleanUp.m_sEntities[i];
+}
+//- rouz edit (Claude)
 CUpsideDownCarCheck TheScripts_UpsideDownCars;
 CStuckCarCheck TheScripts_StuckCars;
 uint16 TheScripts_CommandsExecuted;
@@ -1683,7 +1691,7 @@ int8 CRunningScript::ProcessCommands100To199(int32 command)
 			World_Remove(car);
 			World_RemoveReferencesToDeletedObject(car);
 			// Destroy and release the scripted vehicle without invoking C++ delete.
-			car->~CVehicle();
+			car->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetVehiclePool(), car);
 					}
@@ -2252,7 +2260,7 @@ int8 CRunningScript::ProcessCommands200To299(int32 command)
 										// Access raw storage through the C store or pool API
 					int32 handle = CPool_GetIndex(objectPool, existing);
 										World_Remove(existing);
-					existing->~CObject();
+					existing->DestructEntity();
 										// Access raw storage through the C store or pool API
 					CPool_Delete(objectPool, existing);
 					pObj = ((CObject*)CPool_NewAt(objectPool, handle));
@@ -2294,7 +2302,7 @@ int8 CRunningScript::ProcessCommands200To299(int32 command)
 			World_Remove(pObj);
 			World_RemoveReferencesToDeletedObject(pObj);
 			// Destroy and release the scripted object without invoking C++ delete.
-			pObj->~CObject();
+			pObj->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetObjectPool(), pObj);
 					}
@@ -2607,6 +2615,13 @@ bool CRunningScript::CanAllowMissionReplay()
 	return false;
 }
 
+//+ rouz edit (Claude)
+bool RunningScript_CanAllowMissionReplay(CRunningScript *self)
+{
+	return self->CanAllowMissionReplay();
+}
+//- rouz edit (Claude)
+
 uint32 AddExtraDeathDelay()
 {
 	return 1000;
@@ -2637,3 +2652,122 @@ void RetryMission(int type, int unk)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+// The name of the first active script, nil without one
+const char *
+TheScripts_GetActiveScriptName(void)
+{
+	return TheScripts_pActiveScripts ? TheScripts_pActiveScripts->m_abScriptName : nil;
+}
+
+int8 RunningScript_ProcessOneCommand(CRunningScript *self)
+{
+	return self->ProcessOneCommand();
+}
+
+// The index of a script in the array of all scripts
+int32 TheScripts_GetScriptIndex(CRunningScript *script)
+{
+	return (int32)(script - TheScripts_ScriptsArray);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// Running script members for the C files
+void
+RunningScript_CollectParameters(CRunningScript *self, uint32 *pIp, int16 total)
+{
+	self->CollectParameters(pIp, total);
+}
+
+void
+RunningScript_StoreParameters(CRunningScript *self, uint32 *pIp, int16 number)
+{
+	self->StoreParameters(pIp, number);
+}
+
+
+void
+RunningScript_RemoveScriptFromList(CRunningScript *self, CRunningScript **list)
+{
+	self->RemoveScriptFromList(list);
+}
+
+void
+RunningScript_AddScriptToList(CRunningScript *self, CRunningScript **list)
+{
+	self->AddScriptToList(list);
+}
+
+
+void
+TheScripts_MissionCleanUpAddEntityToList(int32 id, uint8 type)
+{
+	TheScripts_MissionCleanUp.AddEntityToList(id, type);
+}
+
+int32
+RunningScript_CollectNextParameterWithoutIncreasingPC(CRunningScript *self, uint32 ip)
+{
+	return self->CollectNextParameterWithoutIncreasingPC(ip);
+}
+
+int32 *
+RunningScript_GetPointerToScriptVariable(CRunningScript *self, uint32 *pIp, int16 type)
+{
+	return self->GetPointerToScriptVariable(pIp, type);
+}
+
+
+
+
+
+
+
+
+
+
+
+void
+TheScripts_MissionCleanUpRemoveEntityFromList(int32 id, uint8 type)
+{
+	TheScripts_MissionCleanUp.RemoveEntityFromList(id, type);
+}
+
+void
+TheScripts_UpsideDownCarsAddCarToCheck(int32 id)
+{
+	TheScripts_UpsideDownCars.AddCarToCheck(id);
+}
+
+void
+TheScripts_UpsideDownCarsRemoveCarFromCheck(int32 id)
+{
+	TheScripts_UpsideDownCars.RemoveCarFromCheck(id);
+}
+
+bool
+TheScripts_UpsideDownCarsHasCarBeenUpsideDownForAWhile(int32 id)
+{
+	return TheScripts_UpsideDownCars.HasCarBeenUpsideDownForAWhile(id);
+}
+
+void
+TheScripts_StuckCarsAddCarToCheck(int32 id, float radius, uint32 time)
+{
+	TheScripts_StuckCars.AddCarToCheck(id, radius, time);
+}
+
+void
+TheScripts_StuckCarsRemoveCarFromCheck(int32 id)
+{
+	TheScripts_StuckCars.RemoveCarFromCheck(id);
+}
+
+bool
+TheScripts_StuckCarsHasCarBeenStuckForAWhile(int32 id)
+{
+	return TheScripts_StuckCars.HasCarBeenStuckForAWhile(id);
+}
+//- rouz edit (Claude)

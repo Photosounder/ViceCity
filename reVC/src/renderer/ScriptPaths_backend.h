@@ -1,5 +1,10 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CObject CObject;
+typedef struct CPlaneNode CPlaneNode;
+typedef struct CPool CPool;
+#endif // rouz edit (Claude)
 #include "ScriptPaths.h"
 #include "Pool.h"
 typedef struct ScriptPathGeometry { ScriptPathVector pos1,pos2,right,up,forward; } ScriptPathGeometry;

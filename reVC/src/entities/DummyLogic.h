@@ -1,5 +1,11 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntityData CEntityData;
+typedef struct CEntryInfoList CEntryInfoList;
+typedef struct CPlaceableData CPlaceableData;
+typedef struct CSector CSector;
+#endif // rouz edit (Claude)
 #include "EntityLogic.h"
 #include "Lists.h"
 

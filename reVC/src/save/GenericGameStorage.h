@@ -1,5 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CDate CDate;
+#endif // rouz edit (Claude)
 #include "../audio/MusicSavedData.h"
 
 #include "Game.h"
@@ -10,15 +13,25 @@
 
 #define SLOT_COUNT (8)
 
+//+ rouz edit (Claude): C linkage, PCSave.c calls these
+#ifdef __cplusplus
+extern "C" {
+#endif
+//- rouz edit (Claude)
+
 bool GenericSave(int file);
 bool GenericLoad();
+#ifdef __cplusplus // rouz edit (Claude)
 bool ReadInSizeofSaveFileBuffer(int32 &file, uint32 &size);
+#endif // rouz edit (Claude)
 bool ReadDataFromFile(int32 file, uint8 *buf, uint32 size);
 bool CloseFile(int32 file);
 void DoGameSpecificStuffAfterSucessLoad();
 bool CheckSlotDataValid(int32 slot);
+#ifdef __cplusplus // rouz edit (Claude)
 void MakeSpaceForSizeInBufferPointer(uint8 *&presize, uint8 *&buf, uint8 *&postsize);
 void CopySizeAndPreparePointer(uint8 *&buf, uint8 *&postbuf, uint8 *&postbuf2, uint32 &unused, uint32 &size);
+#endif // rouz edit (Claude)
 void DoGameSpecificStuffBeforeSave();
 void MakeValidSaveName(int32 slot);
 wchar *GetSavedGameDateAndTime(int32 slot);
@@ -53,12 +66,12 @@ extern uint32 TimeToStayFadedBeforeFadeOut;
 
 extern char SaveFileNameJustSaved[260]; // 8F2570
 
-const char TopLineEmptyFile[] = "THIS FILE IS NOT VALID YET";
+static const char TopLineEmptyFile[] = "THIS FILE IS NOT VALID YET"; // rouz edit (Claude): static so C files including this don't each define it
 
 #ifdef MISSION_REPLAY
 extern int8 IsQuickSave; // originally int
 
-bool SaveGameForPause(int);
+COMMON_EXTERN_C bool SaveGameForPause(int); // rouz edit (Claude)
 
 enum {
 	SAVE_TYPE_NORMAL,
@@ -70,5 +83,11 @@ enum {
 };
 
 #endif
+
+//+ rouz edit (Claude)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 
 //- rouz edit (ChatGPT)

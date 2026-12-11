@@ -12,6 +12,9 @@ enum eEngineStatus
 	ENGINE_STATUS_SMOKE = 200,
 	ENGINE_STATUS_ON_FIRE = 225
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eEngineStatus eEngineStatus;
+#endif // rouz edit (Claude)
 
 #include "DoorTypes.h"
 
@@ -22,6 +25,12 @@ enum ePanelStatus
 	PANEL_STATUS_SMASHED2,
 	PANEL_STATUS_MISSING,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum ePanelStatus ePanelStatus;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eLightStatus eLightStatus;
+#endif // rouz edit (Claude)
 
 #include "WheelStatus.h"
 

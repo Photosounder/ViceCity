@@ -17,6 +17,9 @@ enum eRadioStation
 	RADIO_OFF = 10,
 	//TAXI_RADIO,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eRadioStation eRadioStation;
+#endif // rouz edit (Claude)
 
 enum eMusicMode
 {
@@ -26,6 +29,9 @@ enum eMusicMode
 	MUSICMODE_DISABLE,
 	MUSICMODE_DISABLED,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eMusicMode eMusicMode;
+#endif // rouz edit (Claude)
 
 enum ePlayerMood
 {
@@ -35,6 +41,9 @@ enum ePlayerMood
 	PLAYER_MOOD_WISECRACKING,
 	MAX_PLAYER_MOODS,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum ePlayerMood ePlayerMood;
+#endif // rouz edit (Claude)
 
 enum eStreamedSounds
 {
@@ -1265,6 +1274,9 @@ enum eStreamedSounds
 	TOTAL_STREAMED_SOUNDS,
 	NO_TRACK,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eStreamedSounds eStreamedSounds;
+#endif // rouz edit (Claude)
 
 enum AudioEntityHandle {
 	AEHANDLE_NONE = -5,
@@ -1273,6 +1285,9 @@ enum AudioEntityHandle {
 	AEHANDLE_ERROR_NOENTITY = -2,
 	AEHANDLE_ERROR_BADAUDIOTYPE = -1,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum AudioEntityHandle AudioEntityHandle;
+#endif // rouz edit (Claude)
 
 enum eAudioType
 {
@@ -1295,6 +1310,9 @@ enum eAudioType
 	AUDIOTYPE_POLICERADIO,
 	TOTAL_AUDIO_TYPES,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eAudioType eAudioType;
+#endif // rouz edit (Claude)
 
 #ifdef GTA_PS2
 enum

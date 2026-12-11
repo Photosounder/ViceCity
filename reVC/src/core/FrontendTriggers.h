@@ -1,11 +1,25 @@
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CMenuMultiChoicePicturedTriggered CMenuMultiChoicePicturedTriggered;
+typedef struct CMenuMultiChoiceTriggered CMenuMultiChoiceTriggered;
+typedef struct CMenuMultiChoiceTriggeredAlways CMenuMultiChoiceTriggeredAlways;
+typedef struct CMenuMultiChoiceTwoLinesTriggered CMenuMultiChoiceTwoLinesTriggered;
+typedef struct CMenuOnOffTriggered CMenuOnOffTriggered;
+typedef struct CMenuSliderTriggered CMenuSliderTriggered;
+typedef struct CPlaceableShText CPlaceableShText;
+typedef struct CTriggerCaller CTriggerCaller;
+#endif // rouz edit (Claude)
+#ifdef __cplusplus // rouz edit (Claude)
+// PS2 menu trigger code, C++ only
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 CTriggerCaller MemCardAccessTriggerCaller;
 
+#ifdef __cplusplus // rouz edit (Claude)
 void InitialiseTextsInMenuControllerInCar(CMenuPictureAndText *widget, CMenuManager::CONTRCONFIG cont);
 void InitialiseTextsInMenuControllerOnFoot(CMenuPictureAndText *widget, CMenuManager::CONTRCONFIG cont);
+#endif // rouz edit (Claude)
 void TriggerSave_BackToMainMenu(CMenuMultiChoiceTriggered *widget);
 void TriggerSave_BackToMainMenuTwoLines(CMenuMultiChoiceTwoLinesTriggered *widget);
 void TriggerSave_LoadGameLoadGameSelect(CMenuMultiChoiceTwoLinesTriggered *widget);
@@ -14,6 +28,7 @@ void TriggerSaveZone_BackToMainMenuTwoLines(CMenuMultiChoiceTwoLinesTriggered *w
 void TriggerSaveZone_BackToMainMenuTwoLines(CMenuMultiChoiceTwoLinesTriggered *widget);
 void TriggerSaveZone_SaveSlots(CMenuMultiChoiceTwoLinesTriggered *widget);
 
+#ifdef __cplusplus // rouz edit (Claude)
 void
 DisplayWarningControllerMsg()
 {
@@ -72,6 +87,7 @@ DisplayWarningControllerMsg()
 	}
 	
 }
+#endif // rouz edit (Claude)
 
 void
 TriggerMCSUM_Yes(CMenuMultiChoiceTriggered *widget)	
@@ -118,6 +134,7 @@ wchar *PrintStatLine(char const *text, void *stat, unsigned char itsFloat, void 
 	return nil;
 }
 
+#ifdef __cplusplus // rouz edit (Claude)
 void
 DisplayMemoryCardAccessMsg(wchar *msg, CRGBA const &color)	
 {	
@@ -150,6 +167,7 @@ DisplayMemoryCardAccessMsg(wchar *msg, CRGBA const &color)
 	Font_DrawFonts();
 	DoRWStuffEndOfFrame();
 }
+#endif // rouz edit (Claude)
 
 void
 FillMenuWithMemCardFileListing(CMenuMultiChoiceTwoLinesTriggered *widget, void (*cancelTrigger)(CMenuMultiChoiceTwoLinesTriggered *), void (*selectTrigger)(CMenuMultiChoiceTwoLinesTriggered *), wchar *text, int32 y, int32 height, int32 offset)
@@ -1111,6 +1129,7 @@ TriggerSave_BackToMainMenu(CMenuMultiChoiceTriggered *widget)
 	bIgnoreTriangleButton  = false;
 }
 
+#ifdef __cplusplus // rouz edit (Claude)
 void InitialiseTextsInMenuControllerInCar(CMenuPictureAndText *widget, CMenuManager::CONTRCONFIG cont)
 {
 	if ( widget )
@@ -1305,6 +1324,7 @@ void InitialiseTextsInMenuControllerOnFoot(CMenuPictureAndText *widget, CMenuMan
 		}
 	}
 }
+#endif // rouz edit (Claude)
 
 void
 TriggerSaveZone_BackToMainMenuTwoLines(CMenuMultiChoiceTwoLinesTriggered *widget)
@@ -1413,3 +1433,4 @@ TriggerDisplay_Trails(CMenuOnOffTriggered *widget)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+#endif // rouz edit (Claude)

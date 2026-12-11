@@ -2,9 +2,17 @@
 
 #define RWCORE_H	// needed by CVector
 
+#ifdef __cplusplus // rouz edit (Claude)
 #include <rw.h>
+#endif // rouz edit (Claude)
 
 #include <rwplcore.h>
+//+ rouz edit (Claude)
+// C linkage for the RenderWare API, so C files call it through these same declarations
+#ifdef __cplusplus
+extern "C" {
+#endif
+//- rouz edit (Claude)
 
 /*
  ***********************************************
@@ -14,10 +22,17 @@
  ***********************************************
  */
 
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::RWDEVICE::Im2DVertex RwIm2DVertex;
+#endif // rouz edit (Claude)
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::RWDEVICE::Im3DVertex RwIm3DVertex;
+#endif // rouz edit (Claude)
+#ifdef __cplusplus // rouz edit (Claude): common.h declares this for C
 typedef RwUInt16 RwImVertexIndex;
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 enum RwIm3DTransformFlags
 {
 	rwIM3D_VERTEXUV      = rw::im3d::VERTEXUV,
@@ -26,6 +41,9 @@ enum RwIm3DTransformFlags
 	rwIM3D_VERTEXXYZ     = rw::im3d::VERTEXXYZ,
 	rwIM3D_VERTEXRGBA    = rw::im3d::VERTEXRGBA,
 };
+#else // rouz edit (Claude)
+typedef int RwIm3DTransformFlags; // rouz edit (Claude): constants in RwConstants.h
+#endif // rouz edit (Claude)
 
 void RwIm2DVertexSetCameraX(RwIm2DVertex *vert, RwReal camx);
 void RwIm2DVertexSetCameraY(RwIm2DVertex *vert, RwReal camy);
@@ -68,8 +86,11 @@ RwBool RwIm3DRenderPrimitive(RwPrimitiveType primType);
  */
 
 //struct RwRaster;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Raster RwRaster;
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 enum RwRasterType
 {
 	rwRASTERTYPENORMAL = rw::Raster::NORMAL,
@@ -80,7 +101,11 @@ enum RwRasterType
 	rwRASTERTYPEMASK = 0x07,
 	rwRASTERDONTALLOCATE = rw::Raster::DONTALLOCATE,
 };
+#else // rouz edit (Claude)
+typedef int RwRasterType; // rouz edit (Claude): constants in RwConstants.h
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 enum RwRasterFormat
 {
 	rwRASTERFORMATDEFAULT = rw::Raster::DEFAULT,
@@ -103,7 +128,11 @@ enum RwRasterFormat
 	rwRASTERFORMATPIXELFORMATMASK = 0x0f00,
 	rwRASTERFORMATMASK = 0xff00
 };
+#else // rouz edit (Claude)
+typedef int RwRasterFormat; // rouz edit (Claude): constants in RwConstants.h
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 enum RwRasterLockMode
 {
     rwRASTERLOCKWRITE = rw::Raster::LOCKWRITE,
@@ -111,12 +140,18 @@ enum RwRasterLockMode
     rwRASTERLOCKNOFETCH = rw::Raster::LOCKNOFETCH,
     rwRASTERLOCKRAW = rw::Raster::LOCKRAW,
 };
+#else // rouz edit (Claude)
+typedef int RwRasterLockMode; // rouz edit (Claude): constants in RwConstants.h
+#endif // rouz edit (Claude)
 
 enum RwRasterFlipMode
 {
 	rwRASTERFLIPDONTWAIT = 0,
 	rwRASTERFLIPWAITVSYNC = 1,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum RwRasterFlipMode RwRasterFlipMode;
+#endif // rouz edit (Claude)
 
 RwRaster    *RwRasterCreate(RwInt32 width, RwInt32 height, RwInt32 depth, RwInt32 flags);
 RwBool       RwRasterDestroy(RwRaster * raster);
@@ -157,7 +192,9 @@ RwBool       RwRasterValidatePlugins(const RwRaster * raster);
  */
 
 //struct RwImage;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Image RwImage;
+#endif // rouz edit (Claude)
 
 RwImage     *RwImageCreate(RwInt32 width, RwInt32 height, RwInt32 depth);
 RwBool       RwImageDestroy(RwImage * image);
@@ -206,9 +243,13 @@ const RwImage *RwImageStreamWrite(const RwImage * image, RwStream * stream);
  */
 
 //struct RwTexture;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Texture RwTexture;
+#endif // rouz edit (Claude)
 //struct RwTexDictionary;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::TexDictionary RwTexDictionary;
+#endif // rouz edit (Claude)
 
 typedef RwTexture *(*RwTextureCallBackRead)(const RwChar *name, const RwChar *maskName);
 typedef RwTexture *(*RwTextureCallBack)(RwTexture *texture, void *pData);
@@ -293,7 +334,9 @@ RwImage *RwImageFindRasterFormat(RwImage *ipImage,RwInt32 nRasterType, RwInt32 *
  */
 
 //struct RwFrame;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Frame RwFrame;
+#endif // rouz edit (Claude)
 
 typedef RwFrame *(*RwFrameCallBack)(RwFrame *frame, void *data);
 
@@ -333,7 +376,11 @@ RwFrame *_rwFramePurgeClone(RwFrame *root);
 RwInt32 RwFrameRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB, RwPluginDataChunkWriteCallBack writeCB, RwPluginDataChunkGetSizeCallBack getSizeCB);
 RwInt32 RwFrameSetStreamAlwaysCallBack(RwUInt32 pluginID, RwPluginDataChunkAlwaysCallBack alwaysCB);
 
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::FrameList_ rwFrameList;
+#else // rouz edit (Claude)
+typedef struct rwFrameList { RwInt32 numFrames; RwFrame **frames; } rwFrameList; // rouz edit (Claude): rw::FrameList_ layout, checked in RwHelper_native.cpp
+#endif // rouz edit (Claude)
 rwFrameList *rwFrameListInitialize(rwFrameList *frameList, RwFrame *frame);
 RwBool  rwFrameListFindFrame(const rwFrameList *frameList, const RwFrame *frame, RwInt32 *npIndex);
 rwFrameList *rwFrameListDeinitialize(rwFrameList *frameList);
@@ -342,7 +389,11 @@ rwFrameList *rwFrameListStreamRead(RwStream *stream, rwFrameList *fl);
 const rwFrameList *rwFrameListStreamWrite(const rwFrameList *frameList, RwStream *stream);
 
 
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::BBox RwBBox;
+#else // rouz edit (Claude)
+typedef struct RwBBox { RwV3d sup, inf; } RwBBox;
+#endif // rouz edit (Claude)
 
 /*
  ***********************************************
@@ -353,7 +404,9 @@ typedef rw::BBox RwBBox;
  */
 
 //struct RwCamera;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Camera RwCamera;
+#endif // rouz edit (Claude)
 
 typedef RwCamera *(*RwCameraCallBack)(RwCamera *camera, void *data);
 
@@ -363,6 +416,12 @@ enum RwCameraClearMode
 	rwCAMERACLEARZ = 0x2,
 	rwCAMERACLEARSTENCIL = 0x4
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum RwCameraClearMode RwCameraClearMode;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum RwCameraProjection RwCameraProjection;
+#endif // rouz edit (Claude)
 
 enum RwCameraProjection
 {
@@ -370,6 +429,9 @@ enum RwCameraProjection
 	rwPERSPECTIVE = 1,
 	rwPARALLEL = 2
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum RwFrustumTestResult RwFrustumTestResult;
+#endif // rouz edit (Claude)
 
 enum RwFrustumTestResult
 {
@@ -421,3 +483,34 @@ void RwD3D8EngineSetRefreshRate(RwUInt32 refreshRate);
 RwBool RwD3D8DeviceSupportsDXTTexture(void);
 void RwD3D8EngineSetMultiSamplingLevels(RwUInt32 level);
 RwUInt32 RwD3D8EngineGetMaxMultiSamplingLevels(void);
+
+//+ rouz edit (Claude)
+// librw backend shader access for C, defined in fake.cpp
+#ifdef RW_D3D9
+void *RwD3D9CreatePixelShader(void *bytes);
+void RwD3D9DestroyPixelShader(void *shader);
+void RwD3D9SetPixelShaderConstants(RwUInt32 first, const float *values, RwUInt32 count);
+void RwD3D9SetIm2DOverridePS(void *shader);
+#endif
+RwUInt32 RwLibrwGetPlatform(void);
+#ifdef RW_GL3
+RwUInt32 RwGL3GetGles(void);
+RwUInt32 RwGL3GetDxtSupported(void);
+void RwGL3SetNeedToReadBackTextures(RwBool value);
+RwInt32 RwGL3RegisterUniform(const char *name);
+const char *RwGL3ShaderDecl(void);
+const char *RwGL3HeaderVertSrc(void);
+const char *RwGL3HeaderFragSrc(void);
+void *RwGL3ShaderCreate(const char **vertices, const char **fragments);
+void RwGL3ShaderDestroy(void *shader);
+void RwGL3ShaderUse(void *shader);
+void RwGL3SetIm2DOverrideShader(void *shader);
+RwInt32 RwGL3ShaderUniformLocation(void *shader, RwInt32 uniform);
+void RwGL3Uniform3fv(RwInt32 location, RwInt32 count, const float *values);
+void RwGL3Uniform4fv(RwInt32 location, RwInt32 count, const float *values);
+#endif
+
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)

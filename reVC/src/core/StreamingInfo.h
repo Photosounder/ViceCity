@@ -14,6 +14,9 @@ enum StreamFlags
 	STREAMFLAGS_CANT_REMOVE = STREAMFLAGS_DONT_REMOVE|STREAMFLAGS_SCRIPTOWNED,
 	STREAMFLAGS_KEEP_IN_MEMORY = STREAMFLAGS_DONT_REMOVE|STREAMFLAGS_SCRIPTOWNED|STREAMFLAGS_DEPENDENCY,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum StreamFlags StreamFlags;
+#endif // rouz edit (Claude)
 
 enum StreamLoadState
 {
@@ -23,6 +26,9 @@ enum StreamLoadState
 	STREAMSTATE_READING   = 3,	// channel is reading
 	STREAMSTATE_STARTED   = 4,	// first part loaded
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum StreamLoadState StreamLoadState;
+#endif // rouz edit (Claude)
 
 typedef struct CStreamingInfo {
 	struct CStreamingInfo *m_next;

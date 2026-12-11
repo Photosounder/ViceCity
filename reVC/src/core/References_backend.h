@@ -1,5 +1,10 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntity CEntity;
+typedef struct CPool CPool;
+typedef struct CReference CReference;
+#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "References.h"
 #include "Pool.h"

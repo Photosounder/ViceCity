@@ -1,5 +1,14 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#include <stdint.h> // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CObject CObject;
+typedef struct CPed CPed;
+typedef struct CVehicle CVehicle;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPool CPool;
+#endif // rouz edit (Claude)
 
 //+ rouz edit (ChatGPT)
 #include "Pool.h"
@@ -25,6 +34,7 @@ CPool *CPools_GetObjectPool(void); // rouz edit (ChatGPT)
 #include "Automobile.h"
 #include "DummyPed.h"
 #include "AudioScriptObject.h"
+#endif // rouz edit (Claude): only the includes are C++, the pool types and Pools_ functions are shared with C
 
 //+ rouz edit (ChatGPT)
 typedef CPool CCPtrNodePool;
@@ -56,33 +66,36 @@ extern CAudioScriptObjectPool * Pools_ms_pAudioScriptObjectPool;
 extern CColModelPool * Pools_ms_pColModelPool;
 void Pools_Initialise(void);
 void Pools_ShutDown(void);
-int32 Pools_GetPedRef(CPed *ped);
-CPed *Pools_GetPed(int32 handle);
-int32 Pools_GetVehicleRef(CVehicle *vehicle);
-CVehicle *Pools_GetVehicle(int32 handle);
-int32 Pools_GetObjectRef(CObject *object);
-CObject *Pools_GetObject(int32 handle);
+int32_t Pools_GetPedRef(CPed *ped);
+CPed *Pools_GetPed(int32_t handle);
+int32_t Pools_GetVehicleRef(CVehicle *vehicle);
+CVehicle *Pools_GetVehicle(int32_t handle);
+int32_t Pools_GetObjectRef(CObject *object);
+CObject *Pools_GetObject(int32_t handle);
 void Pools_CheckPoolsEmpty();
-void Pools_MakeSureSlotInObjectPoolIsEmpty(int32 slot);
-void Pools_LoadObjectPool(uint8 *buf, uint32 size);
-void Pools_LoadPedPool(uint8 *buf, uint32 size);
-void Pools_LoadVehiclePool(uint8 *buf, uint32 size);
-void Pools_SaveObjectPool(uint8 *buf, uint32 *size);
-void Pools_SavePedPool(uint8 *buf, uint32 *size);
-void Pools_SaveVehiclePool(uint8 *buf, uint32 *size);
+void Pools_MakeSureSlotInObjectPoolIsEmpty(int32_t slot);
+void Pools_LoadObjectPool(uint8_t *buf, uint32_t size);
+void Pools_LoadPedPool(uint8_t *buf, uint32_t size);
+void Pools_LoadVehiclePool(uint8_t *buf, uint32_t size);
+void Pools_SaveObjectPool(uint8_t *buf, uint32_t *size);
+void Pools_SavePedPool(uint8_t *buf, uint32_t *size);
+void Pools_SaveVehiclePool(uint8_t *buf, uint32_t *size);
+//+ rouz edit (Claude)
+// C++ class sizes and save dispatch, in EntityDispatch.cpp
+void Pools_GetEntrySizes(uint32_t *ped, uint32_t *vehicle, uint32_t *building, uint32_t *treadable, uint32_t *object, uint32_t *dummy);
+uint32_t Pools_PlayerPedSaveSize(void);
+uint32_t Pools_AutomobileSaveSize(void);
+uint32_t Pools_BoatSaveSize(void);
+uint32_t Pools_BikeSaveSize(void);
+void Vehicle_SaveToBuf(CVehicle *vehicle, uint8_t **buf);
+void Vehicle_LoadFromBuf(CVehicle *vehicle, uint8_t **buf);
+void Ped_SaveToBuf(CPed *ped, uint8_t **buf);
+void Ped_LoadFromBuf(CPed *ped, uint8_t **buf);
+//- rouz edit (Claude)
 #ifdef __cplusplus
 }
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-static inline CCPtrNodePool *Pools_GetPtrNodePool(void);
-static inline CEntryInfoNodePool *Pools_GetEntryInfoNodePool(void);
-static inline CPedPool *Pools_GetPedPool(void);
-static inline CVehiclePool *Pools_GetVehiclePool(void);
-static inline CBuildingPool *Pools_GetBuildingPool(void);
-static inline CTreadablePool *Pools_GetTreadablePool(void);
-static inline CObjectPool *Pools_GetObjectPool(void);
-static inline CDummyPool *Pools_GetDummyPool(void);
-static inline CAudioScriptObjectPool *Pools_GetAudioScriptObjectPool(void);
-static inline CColModelPool *Pools_GetColModelPool(void);
+#endif
+// Pool getters, plain C (rouz edit (Claude): moved out of the C++-only part)
 static inline CCPtrNodePool *Pools_GetPtrNodePool(void) { return Pools_ms_pPtrNodePool; }
 static inline CEntryInfoNodePool *Pools_GetEntryInfoNodePool(void) { return Pools_ms_pEntryInfoNodePool; }
 static inline CPedPool *Pools_GetPedPool(void) { return Pools_ms_pPedPool; }
@@ -93,7 +106,5 @@ static inline CObjectPool *Pools_GetObjectPool(void) { return Pools_ms_pObjectPo
 static inline CDummyPool *Pools_GetDummyPool(void) { return Pools_ms_pDummyPool; }
 static inline CAudioScriptObjectPool *Pools_GetAudioScriptObjectPool(void) { return Pools_ms_pAudioScriptObjectPool; }
 static inline CColModelPool *Pools_GetColModelPool(void) { return Pools_ms_pColModelPool; }
-#endif
 //- rouz edit (Claude)
-#endif // rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)

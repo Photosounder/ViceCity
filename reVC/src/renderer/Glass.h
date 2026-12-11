@@ -1,13 +1,24 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CFallingGlassPane CFallingGlassPane;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntity CEntity;
+typedef struct CVehicle CVehicle;
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CEntity;
 class CVehicle;
+#endif // rouz edit (Claude)
 struct CPtrList;
 
-class CFallingGlassPane : public CMatrix
+//+ rouz edit (Claude)
+// A falling piece of glass, its matrix first as when the class derived from CMatrix
+typedef struct CFallingGlassPane
 {
-public:
+	CMatrix matrix;
 	CVector m_vecMoveSpeed;
 	CVector m_vecTurn;
 	uint32 m_nTimer;
@@ -17,13 +28,8 @@ public:
 	bool m_bActive;
 	bool m_bShattered;
 	bool m_bCarGlass;
-
-	CFallingGlassPane()  { }
-	~CFallingGlassPane() { }
-
-	void Update(void);
-	void Render(void);
-};
+} CFallingGlassPane;
+//- rouz edit (Claude)
 
 VALIDATE_SIZE(CFallingGlassPane, 0x70);
 
@@ -39,6 +45,7 @@ extern "C" {
 #endif
 extern uint32 Glass_NumGlassEntities;
 extern CEntity * Glass_apEntitiesToBeRendered[NUM_GLASSENTITIES];
+extern CFallingGlassPane Glass_aGlassPanes[NUM_GLASSPANES]; // rouz edit (Claude)
 void Glass_Init(void);
 void Glass_Update(void);
 void Glass_Render(void);
@@ -59,9 +66,6 @@ bool Glass_HasGlassBeenShatteredAtCoors(float x, float y, float z);
 void Glass_BreakGlassPhysically(CVector pos, float radius);
 #ifdef __cplusplus
 }
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-extern CFallingGlassPane Glass_aGlassPanes[NUM_GLASSPANES];
-void Glass_FindWindowSectorList(CPtrList &list, float *dist, CEntity **entity, float x, float y, float z);
 #endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

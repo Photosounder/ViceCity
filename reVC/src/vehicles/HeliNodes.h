@@ -12,6 +12,9 @@ enum eHeliNodes
 	HELI_SKID_RIGHT,
 	NUM_HELI_NODES
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eHeliNodes eHeliNodes;
+#endif // rouz edit (Claude)
 enum
 {
 	HELI_RANDOM0,

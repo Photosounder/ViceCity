@@ -664,7 +664,7 @@ bool Game_ShutDown(void)
 		{
 			World_Remove(World_Players[i].m_pPed);
 			// Destroy and release the player ped without invoking C++ delete.
-			World_Players[i].m_pPed->~CPlayerPed();
+			World_Players[i].m_pPed->DestructEntity();
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetPedPool(), World_Players[i].m_pPed);
 						World_Players[i].m_pPed = nil;

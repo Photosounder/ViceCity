@@ -74,11 +74,64 @@
 #ifdef __cplusplus // rouz edit (Claude)
 #include <rwcore.h>
 #include <rpworld.h>
+#else
+//+ rouz edit (Claude)
+// RenderWare types for C: the scalar types as fakerw defines them, the small value types with librw's layout,
+// and the objects as opaque structs that C only handles through pointers
+typedef int8_t RwInt8;
+typedef int16_t RwInt16;
+typedef int32_t RwInt32;
+typedef uint8_t RwUInt8;
+typedef uint16_t RwUInt16;
+typedef uint32_t RwUInt32;
+typedef float RwReal;
+typedef char RwChar;
+typedef RwInt32 RwBool;
+typedef RwUInt16 RwImVertexIndex;
+typedef struct RwV2d { float x, y; } RwV2d;
+typedef struct RwV3d { float x, y, z; } RwV3d;
+typedef struct RwRect { int32_t x, y, w, h; } RwRect;
+typedef struct RwRGBA { uint8_t red, green, blue, alpha; } RwRGBA;
+typedef struct RwRGBAReal { float red, green, blue, alpha; } RwRGBAReal;
+typedef struct RwObject RwObject;
+typedef struct RwFrame RwFrame;
+typedef struct RwCamera RwCamera;
+typedef struct RwRaster RwRaster;
+typedef struct RwImage RwImage;
+typedef struct RwTexture RwTexture;
+typedef struct RwTexDictionary RwTexDictionary;
+typedef struct RwStream RwStream;
+typedef struct RwMatrix { RwV3d right; RwUInt32 flags; RwV3d up; RwUInt32 pad1; RwV3d at; RwUInt32 pad2; RwV3d pos; RwUInt32 pad3; } RwMatrix; // librw's rw::Matrix layout, checked in RwHelper_native.cpp
+typedef struct RwMemoryFunctions RwMemoryFunctions;
+// Immediate mode vertices with the layout of librw's device, checked in RwHelper_native.cpp
+#ifdef RW_GL3
+typedef struct RwIm2DVertex { float x, y, z, w; uint8_t r, g, b, a; float u, v; } RwIm2DVertex;
+typedef struct RwIm3DVertex { RwV3d position; uint8_t r, g, b, a; float u, v; } RwIm3DVertex;
+#else
+typedef struct RwIm2DVertex { float x, y, z, w; uint32_t color; float u, v; } RwIm2DVertex;
+typedef struct RwIm3DVertex { RwV3d position; uint32_t color; float u, v; } RwIm3DVertex;
+#endif
+typedef struct RpWorld RpWorld;
+typedef struct RpClump RpClump;
+typedef struct RpAtomic RpAtomic;
+typedef struct RpGeometry RpGeometry;
+typedef struct RpMaterial RpMaterial;
+typedef struct RpLight RpLight;
+typedef struct RpHAnimHierarchy RpHAnimHierarchy;
+typedef struct RpSkin RpSkin;
+//- rouz edit (Claude)
+#include "RwConstants.h" // rouz edit (Claude)
+#include <rwcore.h> // rouz edit (Claude): the RenderWare API, with C linkage
+#include <rpworld.h> // rouz edit (Claude)
 #endif // rouz edit (Claude)
 
 // gotta put this somewhere
 #ifdef LIBRW
+#ifdef __cplusplus // rouz edit (Claude)
 #define STREAMPOS(str) ((str)->tell())
+#else // rouz edit (Claude)
+#define STREAMPOS(str) RwStreamTell(str) // rouz edit (Claude)
+#endif // rouz edit (Claude)
 #define STREAMFILE(str) (((rw::StreamFile*)(str))->file)
 #define HIERNODEINFO(hier) ((hier)->nodeInfo)
 #define HIERNODEID(hier, i) ((hier)->nodeInfo[i].id)
@@ -169,9 +222,7 @@ static inline uint32 ldb(uint32 p, uint32 s, uint32 w)
 	return w>>p & (1<<s)-1;
 }
 
-#ifdef __cplusplus // rouz edit (Claude)
 #include "skeleton.h"
-#endif // rouz edit (Claude)
 #include "Draw.h"
 
 //+ rouz edit (ChatGPT)
@@ -238,8 +289,8 @@ static inline uint32 ldb(uint32 p, uint32 s, uint32 w)
 #include "RGBA.h" // rouz edit (Claude)
 
 #if (defined(_MSC_VER))
-extern int strcasecmp(const char *str1, const char *str2);
-extern int strncasecmp(const char *str1, const char *str2, size_t len);
+COMMON_EXTERN_C int strcasecmp(const char *str1, const char *str2); // rouz edit (Claude): C linkage, C calls them too
+COMMON_EXTERN_C int strncasecmp(const char *str1, const char *str2, size_t len); // rouz edit (Claude)
 #endif
 
 COMMON_EXTERN_C wchar *AllocUnicode(const char *src); // rouz edit (ChatGPT)
@@ -362,7 +413,7 @@ typedef struct
 	xyz_t world_offset;
 } rouz_t;
 
-extern rouz_t rouz;
+COMMON_EXTERN_C rouz_t rouz; // rouz edit (Claude)
 
-extern double get_game_time();
+COMMON_EXTERN_C double get_game_time(void); // rouz edit (Claude)
 //- rouz edit (ChatGPT)

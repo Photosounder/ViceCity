@@ -1,5 +1,9 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntryInfoList CEntryInfoList;
+typedef struct CPtrNode CPtrNode;
+#endif // rouz edit (Claude)
 #include <stdint.h>
 #include "Lists.h"
 

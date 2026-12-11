@@ -37,14 +37,24 @@ void FileLoader_ReloadPaths(const char *filename);
 void FileLoader_ReloadObjectTypes(const char *filename);
 void FileLoader_ReloadObject(const char *line);
 void FileLoader_ReLoadScene(const char *filename); // unused mobile function
+bool FileLoader_LoadCollisionFileBuf(uint8 *buffer, uint32 size, uint8 colSlot); // rouz edit (Claude)
+//+ rouz edit (Claude): C names of the overloads and pointer versions of the reference ones
+void FileLoader_LoadCollisionFileName(const char *filename, uint8 colSlot);
+void FileLoader_LoadCollisionModelP(uint8 *buf, struct CColModel *model, char *name);
+void FileLoader_LoadClumpFileName(const char *filename);
+bool FileLoader_LoadClumpFileStream(RwStream *stream, uint32 id);
+int FileLoader_LoadPathHeaderP(const char *line, int *type);
+//- rouz edit (Claude)
 #ifdef __cplusplus
 }
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-void FileLoader_LoadCollisionFile(const char *filename, uint8 colSlot);
-bool FileLoader_LoadCollisionFile(uint8 *buffer, uint32 size, uint8 colSlot);
-void FileLoader_LoadCollisionModel(uint8 *buf, struct CColModel &model, char *name);
-void FileLoader_LoadClumpFile(const char *filename);
-bool FileLoader_LoadClumpFile(RwStream *stream, uint32 id);
-int FileLoader_LoadPathHeader(const char *line, int &type);
+//+ rouz edit (Claude)
+// The overloaded and reference versions for the C++ files, calling the C implementations
+static inline void FileLoader_LoadCollisionFile(const char *filename, uint8 colSlot) { FileLoader_LoadCollisionFileName(filename, colSlot); }
+static inline bool FileLoader_LoadCollisionFile(uint8 *buffer, uint32 size, uint8 colSlot) { return FileLoader_LoadCollisionFileBuf(buffer, size, colSlot); }
+static inline void FileLoader_LoadCollisionModel(uint8 *buf, struct CColModel &model, char *name) { FileLoader_LoadCollisionModelP(buf, &model, name); }
+static inline void FileLoader_LoadClumpFile(const char *filename) { FileLoader_LoadClumpFileName(filename); }
+static inline bool FileLoader_LoadClumpFile(RwStream *stream, uint32 id) { return FileLoader_LoadClumpFileStream(stream, id); }
+static inline int FileLoader_LoadPathHeader(const char *line, int &type) { return FileLoader_LoadPathHeaderP(line, &type); }
+//- rouz edit (Claude)
 #endif
 //- rouz edit (Claude)

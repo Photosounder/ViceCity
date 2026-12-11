@@ -3,6 +3,7 @@
 #ifdef LIBRW
 #ifdef EXTENDED_PIPELINES
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CVehicle; // rouz edit (ChatGPT)
 class CEntity; // rouz edit (ChatGPT)
 class CHeli; // rouz edit (ChatGPT)
@@ -145,14 +146,33 @@ void AttachRimPipe(rw::Atomic *atomic);
 void AttachRimPipe(rw::Clump *clump);
 
 }
+#endif // rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// C entry points into the environment map state
+#ifdef __cplusplus
+extern "C" {
+#endif
+bool CustomPipes_IsRenderingEnvMap(void);
+RwCamera *CustomPipes_GetEnvMapCam(void);
+void CustomPipes_AttachWorldPipe(RpAtomic *atomic);
+void CustomPipes_AttachGlossPipe(RpAtomic *atomic);
+void CustomPipes_AttachRimPipeClump(RpClump *clump);
+void CustomPipes_AttachVehiclePipeClump(RpClump *clump);
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 
 #endif
 
+#ifdef __cplusplus // rouz edit (Claude)
 namespace WorldRender{
 extern int numBlendInsts[3];
 void AtomicFirstPass(RpAtomic *atomic, int pass);
 void AtomicFullyTransparent(RpAtomic *atomic, int pass, int fadeAlpha);
 void RenderBlendPass(int pass);
 }
+#endif // rouz edit (Claude)
 
 #endif

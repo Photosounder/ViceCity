@@ -1,10 +1,18 @@
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CAutomobile CAutomobile;
+typedef struct CEntity CEntity;
+typedef struct CStoredCar CStoredCar;
+typedef struct CVehicle CVehicle;
+#endif // rouz edit (Claude)
 #include "audio_enums.h"
 #include "Camera.h"
 #include "config.h"
 #include "Lists.h"
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CVehicle;
+#endif // rouz edit (Claude)
 
 //+ rouz edit (ChatGPT)
 #include "GarageTypes.h"
@@ -26,6 +34,7 @@ VALIDATE_SIZE(CStoredCar, 0x28);
 
 #define SWITCH_GARAGE_DISTANCE_CLOSE 40.0f
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CGarage : public CGarageData
 {
 public:
@@ -90,6 +99,7 @@ public:
 	int32 FindMaxNumStoredCarsForGarage() { return Min(NUM_GARAGE_STORED_CARS, m_nMaxStoredCars); }
 
 };
+#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CGarages, now C globals and functions shared with C
@@ -151,6 +161,12 @@ bool Garages_IsCarSprayable(CVehicle*);
 float Garages_FindDoorHeightForMI(int32);
 void Garages_CloseHideOutGaragesBeforeSave(void);
 int32 Garages_CountCarsInHideoutGarage(uint8);
+void Garages_SetMaxNumStoredCars(int16 garage, uint8 num); // rouz edit (Claude): C version of SetMaxNumStoredCarsForGarage
+//+ rouz edit (Claude): C versions of the inline garage helpers
+void Garages_OpenGarageC(int16 garage);
+void Garages_CloseGarageC(int16 garage);
+void Garages_SetFreeRespraysC(bool bValue);
+//- rouz edit (Claude)
 #ifdef __cplusplus
 }
 // Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage

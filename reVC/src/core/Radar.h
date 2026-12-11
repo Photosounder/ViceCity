@@ -42,6 +42,15 @@ enum eBlipType
 	BLIP_COORD,
 	BLIP_CONTACT_POINT
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eBlipType eBlipType;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eBlipDisplay eBlipDisplay;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eRadarSprite eRadarSprite;
+#endif // rouz edit (Claude)
 
 enum eBlipDisplay
 {
@@ -101,6 +110,9 @@ enum eRadarSprite
 
 	RADAR_SPRITE_COUNT
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct sRadarTraceSave sRadarTraceSave;
+#endif // rouz edit (Claude)
 
 #include "RadarTrace.h"
 #include "RadarTraceData.h"
@@ -112,9 +124,11 @@ enum
 	BLIP_MODE_SQUARE,
 };
 
+#ifdef __cplusplus // rouz edit (Claude)
 struct sRadarTrace : public sRadarTraceData
 {
 };
+#endif // rouz edit (Claude)
 
 // Either that was a thing while saving/loading blips, or they added sizes of each field one by one. I want to do the former.
 #pragma pack(push,1)
@@ -169,7 +183,9 @@ struct sRadarTraceSave
 extern "C" {
 #endif
 extern float Radar_m_radarRange;
+#ifdef __cplusplus // rouz edit (Claude)
 extern sRadarTrace Radar_ms_RadarTrace[NUMRADARBLIPS];
+#endif // rouz edit (Claude)
 extern Sprite2d Radar_CentreSprite;
 extern Sprite2d Radar_MapHereSprite;
 extern Sprite2d Radar_NorthSprite;

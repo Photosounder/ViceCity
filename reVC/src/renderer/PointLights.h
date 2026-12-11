@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
+#include "VectorFwd.h" // rouz edit (Claude)
 typedef struct PointLightsVector { float x,y,z; } PointLightsVector;
 typedef struct PointLight {
     PointLightsVector coors,dir;
@@ -35,10 +36,9 @@ void PointLights_RenderFogEffect(void);
 void PointLights_RenderFogEffectForEnvMap(void *camera);
 void PointLights_RenderFogEffectForEnvMapLights(void *camera, PointLight *lights, int32_t lightCount);
 bool PointLights_ProcessVerticalLineUsingCache(PointLightsVector coors,float *groundZ);
+void PointLights_AddLightLegacy(uint8_t type,CVector coors,CVector dir,float radius,float red,float green,float blue,uint8_t fogType,bool castExtraShadows); // rouz edit (Claude): C linkage, defined in C
+CVector PointLights_VectorToLegacy(PointLightsVector value); // rouz edit (Claude)
 #ifdef __cplusplus
 }
-class CVector;
-void PointLights_AddLightLegacy(uint8_t type,CVector coors,CVector dir,float radius,float red,float green,float blue,uint8_t fogType,bool castExtraShadows);
-CVector PointLights_VectorToLegacy(PointLightsVector value);
 #endif
 //- rouz edit (ChatGPT)

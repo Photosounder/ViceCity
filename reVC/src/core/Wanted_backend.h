@@ -1,5 +1,11 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CCopPed CCopPed;
+typedef struct CPed CPed;
+typedef struct CPool CPool;
+typedef struct CVehicle CVehicle;
+#endif // rouz edit (Claude)
 #include "Wanted.h"
 #include "Pool.h"
 #ifdef __cplusplus

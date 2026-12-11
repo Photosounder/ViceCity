@@ -94,6 +94,7 @@
 #include <sys/stat.h>
 #include <cctype>
 
+#ifdef __cplusplus // rouz edit (Claude)
 namespace mINI
 {
 	namespace INIStringUtil
@@ -757,5 +758,6 @@ namespace mINI
 		}
 	};
 }
+#endif // rouz edit (Claude)
 
 #endif // MINI_INI_H_

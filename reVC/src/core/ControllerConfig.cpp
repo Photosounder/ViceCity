@@ -4,6 +4,7 @@
 #include "platform.h"
 #include "crossplatform.h"
 #include "ControllerConfig.h"
+#include "InputState.h" // rouz edit (Claude)
 #include "InputConfigLogic.h"
 #include "Pad.h"
 #include "FileMgr.h"
@@ -2020,3 +2021,67 @@ wchar *CControllerConfigManager::GetButtonComboText(e_ControllerAction action)
 
 
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+void *
+ControllerConfig_GetActionNames(void)
+{
+	// The whole action-name array, as wchar[MAX_CONTROLLERACTIONS][ACTIONNAME_LENGTH]
+	return &ControlsManager.m_aActionNames;
+}
+
+void
+ControllerConfig_GetWideStringOfCommandKeys(uint16 action, wchar *text, uint16 length)
+{
+	ControlsManager.GetWideStringOfCommandKeys(action, text, length);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+const bool *
+ControllerConfig_GetButtonStates(void)
+{
+	return ControlsManager.m_aButtonStates;
+}
+
+int32
+ControllerConfig_GetControllerKeyAssociatedWithAction(int32 action, int32 type)
+{
+	return Input_GetControllerKeyAssociatedWithAction(ControlsManager.m_aSettings, action, type);
+}
+
+bool
+ControllerConfig_IsAnyVehicleActionAssignedToMouseKey(int32 key)
+{
+	return ControlsManager.IsAnyVehicleActionAssignedToMouseKey(key);
+}
+
+// The input event callbacks of InputState.c, formerly in events.cpp
+void InputEvents_UpdateJoyButtons(int32_t padNumber)
+{
+    // Update the original live controller button array
+    ControlsManager.UpdateJoyButtonState(padNumber);
+}
+bool InputEvents_MenuActive(void)
+{
+    // Read the live menu flag for each button
+    return FrontEndMenuManager.m_bMenuActive;
+}
+void InputEvents_DispatchJoyButton(int32_t button, int32_t padNumber, bool menu, bool release)
+{
+    // Invoke the original menu or gameplay operation
+    if (release) {
+        // Preserve the release dispatch targets
+        if (menu)
+            ControlsManager.UpdateJoyInConfigMenus_ButtonUp(button, padNumber);
+        else
+            ControlsManager.AffectControllerStateOn_ButtonUp(button, JOYSTICK);
+    } else {
+        // Preserve the press dispatch targets
+        if (menu)
+            ControlsManager.UpdateJoyInConfigMenus_ButtonDown(button, padNumber);
+        else
+            ControlsManager.AffectControllerStateOn_ButtonDown(button, JOYSTICK);
+    }
+}
+//- rouz edit (Claude)

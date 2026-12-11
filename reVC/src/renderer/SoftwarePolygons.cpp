@@ -5053,6 +5053,91 @@ void Present()
 }
 
 }
+//+ rouz edit (Claude)
+bool
+SoftwarePolygons_CapturingWorldEffects(void)
+{
+	return SoftwarePolygons::CapturingWorldEffects();
+}
+
+bool
+SoftwarePolygons_FramePending(void)
+{
+	return SoftwarePolygons::FramePending();
+}
+
+bool
+SoftwarePolygons_BeginScreenTextureSampling(void)
+{
+	return SoftwarePolygons::BeginScreenTextureSampling();
+}
+
+void
+SoftwarePolygons_RenderScreenRefraction(float left, float top, float right, float bottom, int screenWidth, int screenHeight, void *maskRaster, float leftUOffset, float topVOffset, float rightUOffset, float bottomVOffset, int strength)
+{
+	SoftwarePolygons::RenderScreenRefraction(left, top, right, bottom, screenWidth, screenHeight, (rw::Raster *)maskRaster, leftUOffset, topVOffset, rightUOffset, bottomVOffset, strength);
+}
+
+void
+SoftwarePolygons_RenderScreenTexture(float left, float top, float right, float bottom, int screenWidth, int screenHeight, void *raster, int red, int green, int blue, int alpha, bool additive)
+{
+	SoftwarePolygons::RenderScreenTexture(left, top, right, bottom, screenWidth, screenHeight, (rw::Raster *)raster, red, green, blue, alpha, additive);
+}
+
+bool
+SoftwarePolygons_BeginOffscreenFrameClear(void *camera, const RwRGBA *clearColour)
+{
+	return SoftwarePolygons::BeginOffscreenFrame((RwCamera *)camera, *clearColour);
+}
+
+bool
+SoftwarePolygons_BeginOffscreenFrameRaster(void *camera, void *raster)
+{
+	return SoftwarePolygons::BeginOffscreenFrame((RwCamera *)camera, (RwRaster *)raster);
+}
+
+void
+SoftwarePolygons_EndOffscreenFrame(void *raster)
+{
+	SoftwarePolygons::EndOffscreenFrame((RwRaster *)raster);
+}
+
+void
+SoftwarePolygons_Attach(void *atomic, bool gloss)
+{
+	SoftwarePolygons::Attach((rw::Atomic *)atomic, gloss);
+}
+
+void
+SoftwarePolygons_AttachRimlightClump(void *clump)
+{
+	SoftwarePolygons::AttachRimlightClump((rw::Clump *)clump);
+}
+
+void
+SoftwarePolygons_RenderAtomic(void *atomic)
+{
+	SoftwarePolygons::RenderAtomic((rw::Atomic *)atomic);
+}
+
+void
+SoftwarePolygons_RenderClump(void *clump)
+{
+	SoftwarePolygons::RenderClump((rw::Clump *)clump);
+}
+
+void
+SoftwarePolygons_AttachVehicleClump(void *clump)
+{
+	SoftwarePolygons::AttachVehicleClump((rw::Clump *)clump);
+}
+
+void
+SoftwarePolygons_AttachVehicleAtomic(void *atomic)
+{
+	SoftwarePolygons::Attach((rw::Atomic *)atomic, false, false, true);
+}
+//- rouz edit (Claude)
 #endif
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)

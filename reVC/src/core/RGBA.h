@@ -63,6 +63,18 @@ struct CRGBA
 #endif
 };
 
+// Colour value from its four bytes, for C (C++ code can use the constructor)
+static inline CRGBA RGBA_Make(uint8_t r, uint8_t g, uint8_t b, uint8_t a)
+{
+	CRGBA c;
+
+	c.r = r;
+	c.g = g;
+	c.b = b;
+	c.a = a;
+	return c;
+}
+
 #ifdef __cplusplus
 static_assert(sizeof(CRGBA) == 4, "CRGBA must stay four bytes so C sees the same layout");
 #endif

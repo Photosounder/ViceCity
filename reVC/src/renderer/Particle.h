@@ -1,7 +1,12 @@
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntity CEntity;
+typedef struct CParticle CParticle; // rouz edit (Claude)
+#endif // rouz edit (Claude)
 #include "ParticleMgr.h"
 
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CEntity;
 
 class CParticle
@@ -99,13 +104,34 @@ public:
 	static void HandleShipsAtHorizonStuff();
 	static void HandleShootableBirdsStuff(CEntity *entity, CVector const&camPos);
 };
+#endif // rouz edit (Claude)
 
-extern bool clearWaterDrop;
-extern int32 numWaterDropOnScreen;
-extern RwRaster *gpCarSplashRaster[];
-extern RwRaster *gpHeatHazeRaster;
-extern RwRaster *gpDotRaster;
-extern RwRaster *gpRainDripRaster[];
-extern RwRaster *gpRainDripDarkRaster[];
+COMMON_EXTERN_C bool clearWaterDrop; // rouz edit (Claude): C linkage, GameLogic.c sets it
+COMMON_EXTERN_C int32 numWaterDropOnScreen; // rouz edit (Claude): C linkage, Boat.c reads it
+COMMON_EXTERN_C RwRaster *gpCarSplashRaster[]; // rouz edit (Claude): C linkage, MBlur_native.c reads it
+COMMON_EXTERN_C RwRaster *gpHeatHazeRaster; // rouz edit (Claude): C linkage, MBlur_native.c reads it
+COMMON_EXTERN_C RwRaster *gpDotRaster; // rouz edit (Claude): C linkage, MBlur_native.c reads it
+COMMON_EXTERN_C RwRaster *gpRainDripRaster[]; // rouz edit (Claude): C linkage, MBlur_native.c reads it
+COMMON_EXTERN_C RwRaster *gpRainDripDarkRaster[]; // rouz edit (Claude): C linkage, MBlur_native.c reads it
 
 VALIDATE_SIZE(CParticle, 0x58);
+
+//+ rouz edit (Claude)
+// C entry point: the coloured AddParticle overload
+#ifdef __cplusplus
+extern "C" {
+#endif
+CParticle *Particle_AddParticle(int32 type, const CVector *pos, const CVector *dir, CEntity *entity, float size, int32 rotationSpeed, int32 rotation, int32 curFrame, int32 lifeSpan);
+void Particle_Initialise(void); // rouz edit (Claude)
+void Particle_AddParticlesAlongLine(int32 type, const CVector *start, const CVector *end, const CVector *dir, float power, CEntity *entity, float size, int32 rotationSpeed, int32 rotation, int32 curFrame, int32 lifeSpan);
+void Particle_AddJetExplosion(const CVector *pos, float power, float size);
+void Particle_RemovePSystem(int32 type); // rouz edit (Claude)
+const float *Particle_GetCosTable(void); // rouz edit (Claude)
+const float *Particle_GetSinTable(void); // rouz edit (Claude)
+CParticle *Particle_AddParticleColour(int32 type, const CVector *pos, const CVector *dir, CEntity *entity, float size, const CRGBA *color, int32 rotationSpeed, int32 rotation, int32 curFrame, int32 lifeSpan);
+const CVector *Particle_GetPosition(const CParticle *particle); // rouz edit (Claude)
+void Particle_ReloadConfig(void); // rouz edit (Claude)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)

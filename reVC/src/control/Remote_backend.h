@@ -1,5 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CVehicle CVehicle;
+#endif // rouz edit (Claude)
 #include "Remote.h"
 #ifdef __cplusplus
 class CVehicle;

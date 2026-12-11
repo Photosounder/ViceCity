@@ -1,4 +1,7 @@
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CReference CReference;
+#endif // rouz edit (Claude)
 //+ rouz edit (ChatGPT)
 
 #include "Pool.h"
@@ -16,7 +19,9 @@
 #endif
 #endif
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CVehicle;
+#endif // rouz edit (Claude)
 struct CReference;
 
 struct CAddressInReplayBuffer
@@ -25,6 +30,12 @@ struct CAddressInReplayBuffer
 	uint8 *m_pBase;
 	uint8 m_bSlot;
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CAddressInReplayBuffer CAddressInReplayBuffer;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CStoredAnimationState CStoredAnimationState;
+#endif // rouz edit (Claude)
 
 struct CStoredAnimationState
 {
@@ -48,6 +59,9 @@ enum {
 	NUM_MAIN_ANIMS_IN_REPLAY = 3,
 	NUM_PARTIAL_ANIMS_IN_REPLAY = 6
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CStoredDetailedAnimationState CStoredDetailedAnimationState;
+#endif // rouz edit (Claude)
 
 struct CStoredDetailedAnimationState
 {
@@ -75,6 +89,7 @@ struct CStoredDetailedAnimationState
 #define REPLAY_STUB {}
 #endif
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CReplay
 {
 	enum {
@@ -402,3 +417,16 @@ private:
 	static void GoToNextBlock(void);
 #endif
 };
+#endif // rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// C entry points into CReplay
+#ifdef __cplusplus
+extern "C" {
+#endif
+void Replay_DisableReplays(void);
+void Replay_EnableReplays(void);
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)

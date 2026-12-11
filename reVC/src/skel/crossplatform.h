@@ -23,7 +23,15 @@
 #if defined RW_D3D9 || defined RWLIBS
 #include "win.h"
 #endif
+//+ rouz edit (Claude): C linkage, TexRead_native.c reads it
+#ifdef __cplusplus
+extern "C" {
+#endif
 extern DWORD _dwOperatingSystemVersion;
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 #define fcaseopen fopen
 #define caserename rename
 #else
@@ -42,7 +50,15 @@ enum {
 	SUBLANG_ENGLISH_AUS
 };
 
+//+ rouz edit (Claude): C linkage, TexRead_native.c reads it
+#ifdef __cplusplus
+extern "C" {
+#endif
 extern long _dwOperatingSystemVersion;
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 #include "CasePath.h" // rouz edit (ChatGPT)
 #define fcaseopen _fcaseopen
 #define caserename _caserename
@@ -84,7 +100,15 @@ enum eGameState
     GS_INIT_PLAYING_GAME,
     GS_PLAYING_GAME,
 };
+//+ rouz edit (Claude): C linkage, TexRead_native.c reads it
+#ifdef __cplusplus
+extern "C" {
+#endif
 extern RwUInt32 gGameState;
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 
 RwBool IsForegroundApp();
 

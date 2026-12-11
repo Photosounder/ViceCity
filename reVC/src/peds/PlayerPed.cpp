@@ -55,7 +55,7 @@ GetPadFromPlayer(CPlayerPed*)
 }
 
 CPlayerPed::~CPlayerPed()
-{
+{ m_entClass = ENTCLASS_PLAYERPED; /* rouz edit (Claude) */
 	// Release the plain wanted record through the original allocator
 	if(m_pWanted){
 		free(m_pWanted);
@@ -64,7 +64,7 @@ CPlayerPed::~CPlayerPed()
 }
 
 CPlayerPed::CPlayerPed(void) : CPed(PEDTYPE_PLAYER1)
-{
+{ m_entClass = ENTCLASS_PLAYERPED; /* rouz edit (Claude) */
 	m_fMoveSpeed = 0.0f;
 	SetModelIndex(MI_PLAYER);
 #ifdef FIX_BUGS
@@ -371,7 +371,7 @@ CPlayerPed::SetRealMoveAnim(void)
 				curRunStopRAssoc->blendAmount = 1.0f;
 				curRunStopRAssoc->blendDelta = -8.0f;
 			}
-			
+
 			RestoreHeadingRate();
 			if (!curIdleAssoc) {
 				if (m_fCurrentStamina < 0.0f && !bIsAimingGun && !World_TestSphereAgainstWorld(GetPosition(), 0.5f,
@@ -394,7 +394,7 @@ CPlayerPed::SetRealMoveAnim(void)
 						nil, true, false, false, false, false, false)) {
 					// Use the complete C animation manager at the original call boundary
 					curIdleAssoc = AnimManager_BlendAnimation(GetClump(), ASSOCGRP_STD, ANIM_STD_IDLE_TIRED, 4.0f);
-					
+
 				} else {
 					// Use the complete C animation manager at the original call boundary
 					curIdleAssoc = AnimManager_BlendAnimation(GetClump(), m_animGroup, ANIM_STD_IDLE, 4.0f);
@@ -765,7 +765,7 @@ CPlayerPed::PlayerControlSniper(CPad *padUsed)
 		m_nPadDownPressedInMilliseconds = (*Timer_GetTimeInMilliseconds());
 	} else if ((*Timer_GetTimeInMilliseconds()) > m_nPadDownPressedInMilliseconds + firingRate &&
 		(*Timer_GetTimeInMilliseconds()) - Timer_GetTimeStepInMilliseconds() < m_nPadDownPressedInMilliseconds + firingRate && padUsed->GetWeapon()) {
-		
+
 		if (GetWeapon()->m_nAmmoTotal > 0) {
 			DMAudio_PlayFrontEndSound(SOUND_WEAPON_AK47_BULLET_ECHO, GetWeapon()->m_eWeaponType);
 		}
@@ -822,7 +822,7 @@ CPlayerPed::ProcessWeaponSwitch(CPad *padUsed)
 
 					if (HasWeaponSlot(m_nSelectedWepSlot) && GetWeapon(m_nSelectedWepSlot).HasWeaponAmmoToBeUsed())
 						break;
-					
+
 					--m_nSelectedWepSlot;
 				} while (m_nSelectedWepSlot != WEAPONSLOT_UNARMED);
 #ifdef FIX_BUGS
@@ -832,7 +832,7 @@ CPlayerPed::ProcessWeaponSwitch(CPad *padUsed)
 			}
 		}
 	}
-	
+
 spentAmmoCheck:
 	if (WeaponInfo_GetWeaponInfo(GetWeapon()->m_eWeaponType)->m_eWeaponFire != WEAPON_FIRE_MELEE
 		&& (!padUsed->GetWeapon() || GetWeapon()->m_eWeaponType != WEAPONTYPE_MINIGUN)) {
@@ -1429,7 +1429,7 @@ CPlayerPed::ProcessPlayerWeapon(CPad *padUsed)
 				m_cachedCamSource = TheCamera.Cams[TheCamera.ActiveCam].Source;
 				m_cachedCamFront = TheCamera.Cams[TheCamera.ActiveCam].Front;
 				m_cachedCamUp = TheCamera.Cams[TheCamera.ActiveCam].Up;
-				
+
 				// On this one we can rotate arm.
 				if (CAN_AIM_WITH_ARM) {
 					pointedGun = 2;
@@ -1488,7 +1488,7 @@ CPlayerPed::ProcessPlayerWeapon(CPad *padUsed)
 				|| (!CCamera::bFreeCam && CCamera::m_bUseMouse3rdPerson)
 #else
 				|| CCamera::m_bUseMouse3rdPerson
-#endif		
+#endif
 			) {
 				ClearWeaponTarget();
 				return;
@@ -1502,7 +1502,7 @@ CPlayerPed::ProcessPlayerWeapon(CPad *padUsed)
 				ClearWeaponTarget();
 				return;
 			}
-			if (CPlayerPed::DoesTargetHaveToBeBroken(m_pPointGunAt->GetPosition(), GetWeapon()) || 
+			if (CPlayerPed::DoesTargetHaveToBeBroken(m_pPointGunAt->GetPosition(), GetWeapon()) ||
 				(!bCanPointGunAtTarget && !WeaponInfo_IsFlagSet(weaponInfo,WEAPONFLAG_CANAIM_WITHARM))) { // this line isn't on Mobile, idk why
 				ClearWeaponTarget();
 				return;
@@ -1734,7 +1734,7 @@ CPlayerPed::FindNewAttackPoints(void)
 }
 
 void
-CPlayerPed::ProcessControl(void)
+CPlayerPed::ProcessControl_Impl(void)
 {
 	// Mobile has some debug/abandoned cheat thing in here: "gbFrankenTommy"
 
@@ -1746,7 +1746,7 @@ CPlayerPed::ProcessControl(void)
 
 	if (Wanted_GetWantedLevel(m_pWanted) > 0)
 		FindNewAttackPoints();
-	
+
 	UpdateMeleeAttackers();
 
 	// rouz edit, glue to veh
@@ -1814,7 +1814,7 @@ CPlayerPed::ProcessControl(void)
 		// Use the complete C motion-blur owner and its live shared state
 		MBlur_SetDrunkBlur(m_nDrunkenness / 255.f);
 	}
-	CPed::ProcessControl();
+	CPed::ProcessControl_Impl();
 	SetNearbyPedsToInteractWithPlayer();
 	if (bWasPostponed)
 		return;
@@ -2324,9 +2324,9 @@ CPlayerPed::FindMeleeAttackPoint(CPed *victim, CVector &dist, uint32 &endOfAttac
 #define CopyFromBuf(buf, data) ReadSaveBuf(&(data), &(buf), sizeof(data));
 #define CopyToBuf(buf, data) WriteSaveBuf(&(buf), &(data), sizeof(data));
 void
-CPlayerPed::Save(uint8*& buf)
+CPlayerPed::Save_Impl(uint8*& buf)
 {
-	CPed::Save(buf);
+	CPed::Save_Impl(buf);
 		// Transfer save data through the C buffer API with explicit sizes
 	ZeroSaveBuf(&buf, 16);
 		CopyToBuf(buf, m_fMaxStamina);
@@ -2341,9 +2341,9 @@ CPlayerPed::Save(uint8*& buf)
 	}
 
 void
-CPlayerPed::Load(uint8*& buf)
+CPlayerPed::Load_Impl(uint8*& buf)
 {
-	CPed::Load(buf);
+	CPed::Load_Impl(buf);
 		// Transfer save data through the C buffer API with explicit sizes
 	SkipSaveBuf(&buf, 16);
 		CopyFromBuf(buf, m_fMaxStamina);
@@ -2367,3 +2367,101 @@ CPlayerPed::Load(uint8*& buf)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+CPed *
+PlayerPed_AsPed(CPlayerPed *player)
+{
+	return player;
+}
+
+CWanted *
+PlayerPed_GetWanted(CPlayerPed *player)
+{
+	return player->m_pWanted;
+}
+
+void
+PlayerPed_SetWantedLevelNoDrop(CPlayerPed *player, int32 level)
+{
+	player->SetWantedLevelNoDrop(level);
+}
+
+void
+PlayerPed_SetWantedLevel(CPlayerPed *player, int32 level)
+{
+	player->SetWantedLevel(level);
+}
+
+bool
+PlayerPed_DoesPlayerWantNewWeapon(CPlayerPed *player, int32 weaponType, bool inCar)
+{
+	return player->DoesPlayerWantNewWeapon((eWeaponType)weaponType, inCar);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+PlayerPed_DoStuffToGoOnFire(CPlayerPed *player)
+{
+	player->DoStuffToGoOnFire();
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+PlayerPed_MakeChangesForNewWeaponSlot(CPlayerPed *player, int32 slot)
+{
+	player->MakeChangesForNewWeapon(slot);
+}
+
+void
+PlayerPed_ClearWeaponTarget(CPlayerPed *player)
+{
+	player->ClearWeaponTarget();
+}
+
+//+ rouz edit (Claude)
+void
+PlayerPed_Undress(CPlayerPed *player, const char *name)
+{
+	player->Undress(name);
+}
+
+void
+PlayerPed_Dress(CPlayerPed *player)
+{
+	player->Dress();
+}
+
+void
+PlayerPed_MakeObjectTargettable(CPlayerPed *player, int32 handle)
+{
+	player->MakeObjectTargettable(handle);
+}
+
+void
+PlayerPed_ClearAdrenaline(CPlayerPed *player)
+{
+	player->ClearAdrenaline();
+}
+
+struct CPlayerInfo *
+PlayerPed_GetPlayerInfoForThisPlayerPed(CPlayerPed *player)
+{
+	return player->GetPlayerInfoForThisPlayerPed();
+}
+
+void
+PlayerPed_SetInitialState(CPlayerPed *player)
+{
+	player->SetInitialState();
+}
+//- rouz edit (Claude)
+
+int8 *
+PlayerPed_GetSelectedWepSlotPtr(CPlayerPed *player)
+{
+	return &player->m_nSelectedWepSlot;
+}
+//- rouz edit (Claude)

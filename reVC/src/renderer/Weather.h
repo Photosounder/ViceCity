@@ -61,6 +61,6 @@ typedef rw::Texture WeatherTexture;
 #else
 typedef struct RwTexture WeatherTexture;
 #endif
-extern WeatherTexture *gpRainDropTex;
+extern "C" WeatherTexture *gpRainDropTex; // rouz edit (Claude): C linkage, Weather_native.c reads it
 #endif
 //- rouz edit (ChatGPT)

@@ -1,5 +1,12 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CColLine CColLine;
+typedef struct CColPoint CColPoint;
+typedef struct CColSphere CColSphere;
+typedef struct CColTriangle CColTriangle;
+typedef struct CColTrianglePlane CColTrianglePlane;
+#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "ColLine.h"
 #include "ColPoint.h"

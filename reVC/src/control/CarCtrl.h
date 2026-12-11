@@ -1,5 +1,12 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CAutomobile CAutomobile;
+typedef struct CEntity CEntity;
+typedef struct CPhysical CPhysical;
+typedef struct CVehicle CVehicle;
+typedef struct CZoneInfo CZoneInfo;
+#endif // rouz edit (Claude)
 #include "PopulationLimits.h" // rouz edit (ChatGPT)
 #include "CarClasses.h"
 #include "PathFind.h"
@@ -12,7 +19,9 @@
 #define TIME_COPS_WAIT_TO_EXIT_AFTER_STOPPING 2500
 
 struct CZoneInfo;
+#ifdef __cplusplus // rouz edit (Claude)
 class CAutomobile;
+#endif // rouz edit (Claude)
 
 enum{
 	MAX_CARS_TO_KEEP = 2,

@@ -89,7 +89,7 @@ GetRelativeMatrix(RwMatrix *mat, RwFrame *frm, RwFrame *end)
 
 CBike::CBike(int32 id, uint8 CreatedBy)
  : CVehicle(CreatedBy)
-{
+{ m_entClass = ENTCLASS_BIKE; /* rouz edit (Claude) */
 	int i;
 	CVehicleModelInfo *mi = (CVehicleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(id)); // rouz edit (ChatGPT)
 	switch(id){
@@ -215,9 +215,9 @@ CBike::CBike(int32 id, uint8 CreatedBy)
 }
 
 void
-CBike::SetModelIndex(uint32 id)
+CBike::SetModelIndex_Impl(uint32 id)
 {
-	CVehicle::SetModelIndex(id);
+	CVehicle::SetModelIndex_Impl(id);
 	SetupModelNodes();
 }
 
@@ -232,7 +232,7 @@ float fFlySpeedMult = -0.6f;
 #pragma optimize("", off) // a workaround for another compiler bug =P, original had optimize off for this function too though
 
 void
-CBike::ProcessControl(void)
+CBike::ProcessControl_Impl(void)
 {
 	int i;
 	float wheelRot;
@@ -336,7 +336,7 @@ CBike::ProcessControl(void)
 
 	case STATUS_SIMPLE:
 		CarAI_UpdateCarAI(this);
-		CPhysical::ProcessControl();
+		CPhysical::ProcessControl_Impl();
 		CarCtrl_UpdateCarOnRails(this);
 
 		m_nWheelsOnGround = 2;
@@ -377,7 +377,7 @@ CBike::ProcessControl(void)
 		m_fBrakePedal = 0.0f;
 		if(m_vecMoveSpeed.MagnitudeSqr() < SQR(0.1f) || bIsStanding)
 			bIsHandbrakeOn = true;
-		else	
+		else
 			bIsHandbrakeOn = false;
 
 		m_fGasPedal = 0.0f;
@@ -588,7 +588,7 @@ CBike::ProcessControl(void)
 				ApplyTurnSpeed();
 			}
 			bIsInSafePosition = true;
-			bIsStuck = false;			
+			bIsStuck = false;
 		}
 
 		if(!(bBalancedByRider || bIsBeingPickedUp || bIsStanding)){
@@ -615,7 +615,7 @@ CBike::ProcessControl(void)
 			}
 		}
 
-		CPhysical::ProcessControl();
+		CPhysical::ProcessControl_Impl();
 		m_fAirResistance = savedAirResistance;
 
 		ProcessBuoyancy();
@@ -1199,7 +1199,7 @@ CBike::ProcessControl(void)
 #pragma optimize("", on)
 
 void
-CBike::Teleport(CVector pos)
+CBike::Teleport_Impl(CVector pos)
 {
 	World_Remove(this);
 
@@ -1214,7 +1214,7 @@ CBike::Teleport(CVector pos)
 }
 
 void
-CBike::PreRender(void)
+CBike::PreRender_Impl(void)
 {
 	int i;
 	CVehicleModelInfo *mi = (CVehicleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(GetModelIndex())); // rouz edit (ChatGPT)
@@ -1663,17 +1663,17 @@ CBike::PreRender(void)
 }
 
 void
-CBike::Render(void)
+CBike::Render_Impl(void)
 {
 	CVehicleModelInfo *mi = (CVehicleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(GetModelIndex())); // rouz edit (ChatGPT)
 
 	m_nSetPieceExtendedRangeTime = (*Timer_GetTimeInMilliseconds()) + 3000;
 	mi->SetVehicleColour(m_currentColour1, m_currentColour2);
-	CEntity::Render();
+	CEntity::Render_Impl();
 }
 
 int32
-CBike::ProcessEntityCollision(CEntity *ent, CColPoint *colpoints)
+CBike::ProcessEntityCollision_Impl(CEntity *ent, CColPoint *colpoints)
 {
 	int i;
 	CColModel *colModel;
@@ -1743,7 +1743,7 @@ static float fMouseCentreMult = 0.975f;
 extern float get_horizon_angle_of_attack(void *p_ptr);
 
 void
-CBike::ProcessControlInputs(uint8 pad)
+CBike::ProcessControlInputs_Impl(uint8 pad)
 {
 	float speed = DotProduct(m_vecMoveSpeed, GetForward());
 
@@ -2160,7 +2160,7 @@ CBike::AddWheelDirtAndWater(CColPoint *colpoint, uint32 belowEffectSpeed)
 				nil,
 				General_GetRandomNumberInRangeFloat(0.1f, 0.5f), waterCol);
 			return 0;
-		}	
+		}
 		return 1;
 	}
 
@@ -2168,7 +2168,7 @@ CBike::AddWheelDirtAndWater(CColPoint *colpoint, uint32 belowEffectSpeed)
 }
 
 void
-CBike::GetComponentWorldPosition(int32 component, CVector &pos)
+CBike::GetComponentWorldPosition_Impl(int32 component, CVector &pos)
 {
 	if(m_aBikeNodes[component] == nil){
 		printf("BikeNode missing: %d %d\n", GetModelIndex(), component);
@@ -2179,14 +2179,14 @@ CBike::GetComponentWorldPosition(int32 component, CVector &pos)
 }
 
 bool
-CBike::IsComponentPresent(int32 component)
+CBike::IsComponentPresent_Impl(int32 component)
 {
 	// Delegate to the C implementation
 	return Bike_IsComponentPresent(this, component);
 }
 
 void
-CBike::SetComponentRotation(int32 component, CVector rotation)
+CBike::SetComponentRotation_Impl(int32 component, CVector rotation)
 {
 	CMatrix mat(RwFrameGetMatrix(m_aBikeNodes[component]));
 	CVector pos = mat.GetPosition();
@@ -2199,38 +2199,38 @@ CBike::SetComponentRotation(int32 component, CVector rotation)
 }
 
 bool
-CBike::IsDoorReady(eDoors door)
+CBike::IsDoorReady_Impl(eDoors door)
 {
 	return true;
 }
 
 bool
-CBike::IsDoorFullyOpen(eDoors door)
+CBike::IsDoorFullyOpen_Impl(eDoors door)
 {
 	return false;
 }
 
 bool
-CBike::IsDoorClosed(eDoors door)
+CBike::IsDoorClosed_Impl(eDoors door)
 {
 	return false;
 }
 
 bool
-CBike::IsDoorMissing(eDoors door)
+CBike::IsDoorMissing_Impl(eDoors door)
 {
 	return true;
 }
 
 void
-CBike::RemoveRefsToVehicle(CEntity *ent)
+CBike::RemoveRefsToVehicle_Impl(CEntity *ent)
 {
 	// Delegate to the C implementation
 	Bike_RemoveRefsToVehicle(this, ent);
 }
 
 void
-CBike::BlowUpCar(CEntity *culprit)
+CBike::BlowUpCar_Impl(CEntity *culprit)
 {
 	if(!bCanBeDamaged)
 		return;
@@ -2265,7 +2265,7 @@ CBike::BlowUpCar(CEntity *culprit)
 }
 
 bool
-CBike::SetUpWheelColModel(CColModel *colModel)
+CBike::SetUpWheelColModel_Impl(CColModel *colModel)
 {
 	RwMatrix *mat = RwMatrixCreate();
 	CVehicleModelInfo *mi = (CVehicleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(GetModelIndex())); // rouz edit (ChatGPT)
@@ -2298,7 +2298,7 @@ float fBikeBurstFallSpeed = 0.3f;
 float fBikeBurstFallSpeedPlayer = 0.55f;
 
 void
-CBike::BurstTyre(uint8 wheel, bool applyForces)
+CBike::BurstTyre_Impl(uint8 wheel, bool applyForces)
 {
 	if(bTyresDontBurst)
 		return;
@@ -2355,7 +2355,7 @@ CBike::BurstTyre(uint8 wheel, bool applyForces)
 }
 
 bool
-CBike::IsRoomForPedToLeaveCar(uint32 component, CVector *doorOffset)
+CBike::IsRoomForPedToLeaveCar_Impl(uint32 component, CVector *doorOffset)
 {
 	CColPoint colpoint;
 	CEntity *ent;
@@ -2408,13 +2408,13 @@ CBike::IsRoomForPedToLeaveCar(uint32 component, CVector *doorOffset)
 }
 
 float
-CBike::GetHeightAboveRoad(void)
+CBike::GetHeightAboveRoad_Impl(void)
 {
 	return m_fHeightAboveRoad;
 }
 
 void
-CBike::PlayCarHorn(void)
+CBike::PlayCarHorn_Impl(void)
 {
 	// The honking is decided in C, the driver shouts here
 	if (VehicleLogic_PlayCarHorn(this, IsAlarmOn(), General_GetRandomNumber) && pDriver)
@@ -2790,17 +2790,17 @@ CBike::ReduceHornCounter(void)
 
 #ifdef COMPATIBLE_SAVES
 void
-CBike::Save(uint8*& buf)
+CBike::Save_Impl(uint8*& buf)
 {
-	CVehicle::Save(buf);
+	CVehicle::Save_Impl(buf);
 		// Transfer save data through the C buffer API with explicit sizes
 	ZeroSaveBuf(&buf, 1260 - 672);
 	}
 
 void
-CBike::Load(uint8*& buf)
+CBike::Load_Impl(uint8*& buf)
 {
-	CVehicle::Load(buf);
+	CVehicle::Load_Impl(buf);
 		// Transfer save data through the C buffer API with explicit sizes
 	SkipSaveBuf(&buf, 1260 - 672);
 	}

@@ -1,12 +1,23 @@
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CBuilding CBuilding;
+typedef struct CEntity CEntity;
+typedef struct CObject CObject;
+typedef struct CPed CPed;
+typedef struct CPlayerInfo CPlayerInfo;
+typedef struct CStoredLine CStoredLine;
+typedef struct CVehicle CVehicle;
+typedef struct CRunningScript CRunningScript;
+#endif // rouz edit (Claude)
 #include "Font.h"
 #include "PedType.h"
 #include "Text.h"
 #include "Sprite2d.h"
 #include "ScriptBytecode.h"
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CEntity;
 class CBuilding;
 class CPhysical;
@@ -16,10 +27,19 @@ class CObject;
 class CPlayerInfo;
 
 class CRunningScript;
+#endif // rouz edit (Claude)
 
+//+ rouz edit (Claude)
+#ifdef __cplusplus
+extern "C" {
+#endif
 extern int32 ScriptParams[32];
 
 void FlushLog();
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 #define script_assert(_Expression) FlushLog(); assert(_Expression);
 
 #define PICKUP_PLACEMENT_OFFSET (0.5f)
@@ -52,6 +72,7 @@ void FlushLog();
 
 //#define GTA_SCRIPT_COLLECTIVE
 
+#ifdef __cplusplus // rouz edit (Claude)
 struct intro_script_rectangle 
 {
 	bool m_bIsUsed;
@@ -66,6 +87,72 @@ struct intro_script_rectangle
     }
 	~intro_script_rectangle() { }
 };
+#else // rouz edit (Claude)
+//+ rouz edit (Claude): the same data for C
+typedef struct intro_script_rectangle
+{
+	bool m_bIsUsed;
+	bool m_bBeforeFade;
+	int16 m_nTextureId;
+	CRect m_sRect;
+	CRGBA m_sColor;
+} intro_script_rectangle;
+//- rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct cleanup_entity_struct cleanup_entity_struct;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct upsidedown_car_data upsidedown_car_data;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct tCollectiveData tCollectiveData;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct tUsedObject tUsedObject;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct tBuildingSwap tBuildingSwap;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct cleanup_entity_struct cleanup_entity_struct;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct upsidedown_car_data upsidedown_car_data;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct tUsedObject tUsedObject;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct tBuildingSwap tBuildingSwap;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct cleanup_entity_struct cleanup_entity_struct;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct upsidedown_car_data upsidedown_car_data;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct tUsedObject tUsedObject;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct tBuildingSwap tBuildingSwap;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CStoredLine CStoredLine;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct cleanup_entity_struct cleanup_entity_struct;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct upsidedown_car_data upsidedown_car_data;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct tUsedObject tUsedObject;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct tBuildingSwap tBuildingSwap;
+#endif // rouz edit (Claude)
+#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(intro_script_rectangle, 0x18);
 
@@ -73,6 +160,7 @@ enum {
 	SCRIPT_TEXT_MAX_LENGTH = 100
 };
 
+#ifdef __cplusplus // rouz edit (Claude)
 struct intro_text_line 
 {
 	float m_fScaleX;
@@ -117,9 +205,34 @@ struct intro_text_line
 		memset(&m_Text, 0, sizeof(m_Text));
 	}
 };
+#else // rouz edit (Claude)
+//+ rouz edit (Claude): the same data for C
+typedef struct intro_text_line
+{
+	float m_fScaleX;
+	float m_fScaleY;
+	CRGBA m_sColor;
+	bool m_bJustify;
+	bool m_bCentered;
+	bool m_bBackground;
+	bool m_bBackgroundOnly;
+	float m_fWrapX;
+	float m_fCenterSize;
+	CRGBA m_sBackgroundColor;
+	bool m_bTextProportional;
+	bool m_bTextBeforeFade;
+	bool m_bRightJustify;
+	int32 m_nFont;
+	float m_fAtX;
+	float m_fAtY;
+	wchar m_Text[SCRIPT_TEXT_MAX_LENGTH];
+} intro_text_line;
+//- rouz edit (Claude)
+#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(intro_text_line, 0x414);
 
+#ifdef __cplusplus // rouz edit (Claude)
 struct script_sphere_struct
 {
 	bool m_bInUse;
@@ -130,6 +243,18 @@ struct script_sphere_struct
 	
 	script_sphere_struct() { }
 };
+#else // rouz edit (Claude)
+//+ rouz edit (Claude): the same data for C
+typedef struct script_sphere_struct
+{
+	bool m_bInUse;
+	uint16 m_Index;
+	uint32 m_Id;
+	CVector m_vecCenter;
+	float m_fRadius;
+} script_sphere_struct;
+//- rouz edit (Claude)
+#endif // rouz edit (Claude)
 
 struct CStoredLine
 {
@@ -158,6 +283,7 @@ enum {
 	MAX_STUCK_CAR_CHECKS = 16
 };
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CMissionCleanup
 {
 public:
@@ -173,6 +299,7 @@ public:
 	void Process();
 	void CheckIfCollisionHasLoadedForMissionObjects();
 };
+#endif // rouz edit (Claude)
 
 struct upsidedown_car_data
 {
@@ -180,6 +307,7 @@ struct upsidedown_car_data
 	uint32 m_nUpsideDownTimer;
 };
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CUpsideDownCarCheck
 {
 	upsidedown_car_data m_sCars[MAX_UPSIDEDOWN_CAR_CHECKS];
@@ -219,6 +347,7 @@ public:
 	void RemoveCarFromCheck(int32);
 	bool HasCarBeenStuckForAWhile(int32);
 };
+#endif // rouz edit (Claude)
 
 enum {
 	ARGUMENT_END = 0,
@@ -260,7 +389,113 @@ enum {
 	NUM_TIMERS = 2
 };
 
-class CRunningScript
+//+ rouz edit (Claude)
+// The fields of a running script, shared with C
+typedef struct CRunningScriptData {
+	CRunningScript* next;
+	CRunningScript* prev;
+	char m_abScriptName[8];
+	uint32 m_nIp;
+	uint32 m_anStack[MAX_STACK_DEPTH];
+	uint16 m_nStackPointer;
+	int32 m_anLocalVariables[NUM_LOCAL_VARS + NUM_TIMERS];
+	bool m_bIsActive;
+	bool m_bCondResult;
+	bool m_bIsMissionScript;
+	bool m_bSkipWakeTime;
+	uint32 m_nWakeTime;
+	uint16 m_nAndOrState;
+	bool m_bNotFlag;
+	bool m_bDeatharrestEnabled;
+	bool m_bDeatharrestExecuted;
+	bool m_bMissionFlag;
+} CRunningScriptData;
+
+// Running script members that C files call, defined in Script.cpp and the ScriptN files
+#ifdef __cplusplus
+extern "C" {
+#endif
+void RunningScript_CollectParameters(CRunningScript *self, uint32 *pIp, int16 total);
+void RunningScript_StoreParameters(CRunningScript *self, uint32 *pIp, int16 number);
+void RunningScript_UpdateCompareFlag(CRunningScript *self, bool flag);
+bool RunningScript_ThisIsAValidRandomPed(CRunningScript *self, uint32 pedtype, int civ, int gang, int criminal);
+//+ rouz edit (Claude)
+bool RunningScript_ThisIsAValidRandomCop(CRunningScript *self, uint32 mi, int cop, int swat, int fbi, int army, int miami);
+int8 RunningScript_ProcessCommands800To899(CRunningScript *self, int32 command); // rouz edit (Claude)
+int8 RunningScript_ProcessCommands900To999(CRunningScript *self, int32 command); // rouz edit (Claude)
+int8 RunningScript_ProcessCommands1000To1099(CRunningScript *self, int32 command);
+int8 RunningScript_ProcessCommands1100To1199(CRunningScript *self, int32 command);
+void RunningScript_RemoveScriptFromList(CRunningScript *self, CRunningScript **list);
+void RunningScript_AddScriptToList(CRunningScript *self, CRunningScript **list);
+void RunningScript_LocateCharObjectCommand(CRunningScript *self, int32 command, uint32 *pIp);
+//- rouz edit (Claude)
+int8 RunningScript_ProcessCommands1400To1499(CRunningScript *self, int32 command);
+int8 RunningScript_ProcessCommands1200To1299(CRunningScript *self, int32 command); // rouz edit (Claude)
+int8 RunningScript_ProcessCommands1300To1399(CRunningScript *self, int32 command); // rouz edit (Claude)
+int32 RunningScript_CollectNextParameterWithoutIncreasingPC(CRunningScript *self, uint32 ip); // rouz edit (Claude)
+int32 *RunningScript_GetPointerToScriptVariable(CRunningScript *self, uint32 *pIp, int16 type); // rouz edit (Claude)
+void RunningScript_LocateObjectCommand(CRunningScript *self, int32 command, uint32 *pIp); // rouz edit (Claude)
+void RunningScript_ObjectInAreaCheckCommand(CRunningScript *self, int32 command, uint32 *pIp); // rouz edit (Claude)
+void TheScripts_MissionCleanUpAddEntityToList(int32 id, uint8 type);
+//+ rouz edit (Claude)
+void TheScripts_MissionCleanUpRemoveEntityFromList(int32 id, uint8 type);
+void TheScripts_UpsideDownCarsAddCarToCheck(int32 id);
+void TheScripts_UpsideDownCarsRemoveCarFromCheck(int32 id);
+bool TheScripts_UpsideDownCarsHasCarBeenUpsideDownForAWhile(int32 id);
+void TheScripts_StuckCarsAddCarToCheck(int32 id, float radius, uint32 time); // rouz edit (Claude)
+void TheScripts_StuckCarsRemoveCarFromCheck(int32 id); // rouz edit (Claude)
+bool TheScripts_StuckCarsHasCarBeenStuckForAWhile(int32 id); // rouz edit (Claude)
+int8 RunningScript_ProcessCommands300To399(CRunningScript *self, int32 command);
+int8 RunningScript_ProcessCommands400To499(CRunningScript *self, int32 command);
+void RunningScript_PlayerInAreaCheckCommand(CRunningScript *self, int32 command, uint32 *pIp);
+//+ rouz edit (Claude)
+void RunningScript_LocatePlayerCarCommand(CRunningScript *self, int32 command, uint32 *pIp);
+void RunningScript_LocateCharCarCommand(CRunningScript *self, int32 command, uint32 *pIp);
+void RunningScript_PlayerInAngledAreaCheckCommand(CRunningScript *self, int32 command, uint32 *pIp);
+bool RunningScript_CheckDamagedWeaponType(CRunningScript *self, int32 actual, int32 type);
+int8 RunningScript_ProcessCommands500To599(CRunningScript *self, int32 command);
+int8 RunningScript_ProcessCommands600To699(CRunningScript *self, int32 command);
+int8 RunningScript_ProcessCommands700To799(CRunningScript *self, int32 command);
+//- rouz edit (Claude)
+void RunningScript_CharInAreaCheckCommand(CRunningScript *self, int32 command, uint32 *pIp);
+void RunningScript_CarInAreaCheckCommand(CRunningScript *self, int32 command, uint32 *pIp);
+void RunningScript_LocateCarCommand(CRunningScript *self, int32 command, uint32 *pIp);
+//+ rouz edit (Claude)
+void RunningScript_LocatePlayerCommand(CRunningScript *self, int32 command, uint32 *pIp);
+void RunningScript_LocatePlayerCharCommand(CRunningScript *self, int32 command, uint32 *pIp);
+void RunningScript_LocateCharCommand(CRunningScript *self, int32 command, uint32 *pIp);
+void RunningScript_LocateCharCharCommand(CRunningScript *self, int32 command, uint32 *pIp);
+void RunningScript_LocateSniperBulletCommand(CRunningScript *self, int32 command, uint32 *pIp);
+#ifdef GTA_SCRIPT_COLLECTIVE
+void RunningScript_LocateCollectiveCommand(CRunningScript *self, int32 command, uint32 *pIp);
+void RunningScript_LocateCollectiveCharCommand(CRunningScript *self, int32 command, uint32 *pIp);
+void RunningScript_LocateCollectiveCarCommand(CRunningScript *self, int32 command, uint32 *pIp);
+void RunningScript_LocateCollectivePlayerCommand(CRunningScript *self, int32 command, uint32 *pIp);
+void RunningScript_CollectiveInAreaCheckCommand(CRunningScript *self, int32 command, uint32 *pIp);
+#endif
+void RunningScript_DoDeatharrestCheck(CRunningScript *self);
+int16 RunningScript_GetPadState(CRunningScript *self, uint16 pad, uint16 button);
+void RunningScript_Save(CRunningScript *self, uint8 **pbuf);
+void RunningScript_Load(CRunningScript *self, uint8 **pbuf);
+#ifdef MISSION_REPLAY
+bool RunningScript_CanAllowMissionReplay(CRunningScript *self);
+#endif
+int8 RunningScript_ProcessOneCommand(CRunningScript *self);
+int32 TheScripts_GetScriptIndex(CRunningScript *script);
+#ifdef USE_ADVANCED_SCRIPT_DEBUG_OUTPUT
+void RunningScript_LogOnStartProcessing(CRunningScript *self);
+void RunningScript_LogBeforeProcessingCommand(CRunningScript *self, int32 command);
+void RunningScript_LogAfterProcessingCommand(CRunningScript *self, int32 command);
+#endif
+//- rouz edit (Claude)
+//- rouz edit (Claude)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
+
+#ifdef __cplusplus // rouz edit (Claude)
+class CRunningScript : public CRunningScriptData // rouz edit (Claude)
 {
 	enum {
 		ANDOR_NONE = 0,
@@ -283,30 +518,12 @@ class CRunningScript
 	};
 
 public:
-	CRunningScript* next;
-	CRunningScript* prev;
-	char m_abScriptName[8];
-	uint32 m_nIp;
-	uint32 m_anStack[MAX_STACK_DEPTH];
-	uint16 m_nStackPointer;
-	int32 m_anLocalVariables[NUM_LOCAL_VARS + NUM_TIMERS];
-	bool m_bIsActive;
-	bool m_bCondResult;
-	bool m_bIsMissionScript;
-	bool m_bSkipWakeTime;
-	uint32 m_nWakeTime;
-	uint16 m_nAndOrState;
-	bool m_bNotFlag;
-	bool m_bDeatharrestEnabled;
-	bool m_bDeatharrestExecuted;
-	bool m_bMissionFlag;
-
-public:
+	// The fields are in CRunningScriptData // rouz edit (Claude)
 	void SetIP(uint32 ip) { m_nIp = ip; }
 	CRunningScript* GetNext() const { return next; }
 
-	void Save(uint8*& buf);
-	void Load(uint8*& buf);
+	void Save(uint8*& buf) { RunningScript_Save(this, &buf); } // rouz edit (Claude)
+	void Load(uint8*& buf) { RunningScript_Load(this, &buf); } // rouz edit (Claude)
 
 	void UpdateTimers(float timeStep) {
 		m_anLocalVariables[NUM_LOCAL_VARS] += timeStep;
@@ -327,48 +544,48 @@ public:
 	void StoreParameters(uint32*, int16);
 
 	int8 ProcessOneCommand();
-	void DoDeatharrestCheck();
-	void UpdateCompareFlag(bool);
-	int16 GetPadState(uint16, uint16);
+	void DoDeatharrestCheck() { RunningScript_DoDeatharrestCheck(this); } // rouz edit (Claude)
+	void UpdateCompareFlag(bool flag) { RunningScript_UpdateCompareFlag(this, flag); } // rouz edit (Claude)
+	int16 GetPadState(uint16 pad, uint16 button) { return RunningScript_GetPadState(this, pad, button); } // rouz edit (Claude)
 
 	int8 ProcessCommands0To99(int32);
 	int8 ProcessCommands100To199(int32);
 	int8 ProcessCommands200To299(int32);
-	int8 ProcessCommands300To399(int32);
-	int8 ProcessCommands400To499(int32);
-	int8 ProcessCommands500To599(int32);
-	int8 ProcessCommands600To699(int32);
-	int8 ProcessCommands700To799(int32);
-	int8 ProcessCommands800To899(int32);
-	int8 ProcessCommands900To999(int32);
-	int8 ProcessCommands1000To1099(int32);
-	int8 ProcessCommands1100To1199(int32);
-	int8 ProcessCommands1200To1299(int32);
-	int8 ProcessCommands1300To1399(int32);
-	int8 ProcessCommands1400To1499(int32);
+	int8 ProcessCommands300To399(int32 command) { return RunningScript_ProcessCommands300To399(this, command); } // rouz edit (Claude)
+	int8 ProcessCommands400To499(int32 command) { return RunningScript_ProcessCommands400To499(this, command); } // rouz edit (Claude)
+	int8 ProcessCommands500To599(int32 command) { return RunningScript_ProcessCommands500To599(this, command); } // rouz edit (Claude)
+	int8 ProcessCommands600To699(int32 command) { return RunningScript_ProcessCommands600To699(this, command); } // rouz edit (Claude)
+	int8 ProcessCommands700To799(int32 command) { return RunningScript_ProcessCommands700To799(this, command); } // rouz edit (Claude)
+	int8 ProcessCommands800To899(int32 command) { return RunningScript_ProcessCommands800To899(this, command); } // rouz edit (Claude)
+	int8 ProcessCommands900To999(int32 command) { return RunningScript_ProcessCommands900To999(this, command); } // rouz edit (Claude)
+	int8 ProcessCommands1000To1099(int32 command) { return RunningScript_ProcessCommands1000To1099(this, command); } // rouz edit (Claude)
+	int8 ProcessCommands1100To1199(int32 command) { return RunningScript_ProcessCommands1100To1199(this, command); } // rouz edit (Claude)
+	int8 ProcessCommands1200To1299(int32 command) { return RunningScript_ProcessCommands1200To1299(this, command); } // rouz edit (Claude)
+	int8 ProcessCommands1300To1399(int32 command) { return RunningScript_ProcessCommands1300To1399(this, command); } // rouz edit (Claude)
+	int8 ProcessCommands1400To1499(int32 command) { return RunningScript_ProcessCommands1400To1499(this, command); } // rouz edit (Claude)
 
-	void LocatePlayerCommand(int32, uint32*);
-	void LocatePlayerCharCommand(int32, uint32*);
-	void LocatePlayerCarCommand(int32, uint32*);
-	void LocateCharCommand(int32, uint32*);
-	void LocateCharCharCommand(int32, uint32*);
-	void LocateCharCarCommand(int32, uint32*);
-	void LocateCharObjectCommand(int32, uint32*);
-	void LocateCarCommand(int32, uint32*);
-	void LocateSniperBulletCommand(int32, uint32*);
-	void PlayerInAreaCheckCommand(int32, uint32*);
-	void PlayerInAngledAreaCheckCommand(int32, uint32*);
-	void CharInAreaCheckCommand(int32, uint32*);
-	void CarInAreaCheckCommand(int32, uint32*);
-	void LocateObjectCommand(int32, uint32*);
-	void ObjectInAreaCheckCommand(int32, uint32*);
+	void LocatePlayerCommand(int32 command, uint32 *pIp) { RunningScript_LocatePlayerCommand(this, command, pIp); } // rouz edit (Claude)
+	void LocatePlayerCharCommand(int32 command, uint32 *pIp) { RunningScript_LocatePlayerCharCommand(this, command, pIp); } // rouz edit (Claude)
+	void LocatePlayerCarCommand(int32 command, uint32 *pIp) { RunningScript_LocatePlayerCarCommand(this, command, pIp); } // rouz edit (Claude)
+	void LocateCharCommand(int32 command, uint32 *pIp) { RunningScript_LocateCharCommand(this, command, pIp); } // rouz edit (Claude)
+	void LocateCharCharCommand(int32 command, uint32 *pIp) { RunningScript_LocateCharCharCommand(this, command, pIp); } // rouz edit (Claude)
+	void LocateCharCarCommand(int32 command, uint32 *pIp) { RunningScript_LocateCharCarCommand(this, command, pIp); } // rouz edit (Claude)
+	void LocateCharObjectCommand(int32 command, uint32 *pIp) { RunningScript_LocateCharObjectCommand(this, command, pIp); } // rouz edit (Claude)
+	void LocateCarCommand(int32 command, uint32 *pIp) { RunningScript_LocateCarCommand(this, command, pIp); } // rouz edit (Claude)
+	void LocateSniperBulletCommand(int32 command, uint32 *pIp) { RunningScript_LocateSniperBulletCommand(this, command, pIp); } // rouz edit (Claude)
+	void PlayerInAreaCheckCommand(int32 command, uint32 *pIp) { RunningScript_PlayerInAreaCheckCommand(this, command, pIp); } // rouz edit (Claude)
+	void PlayerInAngledAreaCheckCommand(int32 command, uint32 *pIp) { RunningScript_PlayerInAngledAreaCheckCommand(this, command, pIp); } // rouz edit (Claude)
+	void CharInAreaCheckCommand(int32 command, uint32 *pIp) { RunningScript_CharInAreaCheckCommand(this, command, pIp); } // rouz edit (Claude)
+	void CarInAreaCheckCommand(int32 command, uint32 *pIp) { RunningScript_CarInAreaCheckCommand(this, command, pIp); } // rouz edit (Claude)
+	void LocateObjectCommand(int32 command, uint32 *pIp) { RunningScript_LocateObjectCommand(this, command, pIp); } // rouz edit (Claude)
+	void ObjectInAreaCheckCommand(int32 command, uint32 *pIp) { RunningScript_ObjectInAreaCheckCommand(this, command, pIp); } // rouz edit (Claude)
 
 #ifdef GTA_SCRIPT_COLLECTIVE
-	void LocateCollectiveCommand(int32, uint32*);
-	void LocateCollectiveCharCommand(int32, uint32*);
-	void LocateCollectiveCarCommand(int32, uint32*);
-	void LocateCollectivePlayerCommand(int32, uint32*);
-	void CollectiveInAreaCheckCommand(int32, uint32*);
+	void LocateCollectiveCommand(int32 command, uint32 *pIp) { RunningScript_LocateCollectiveCommand(this, command, pIp); } // rouz edit (Claude)
+	void LocateCollectiveCharCommand(int32 command, uint32 *pIp) { RunningScript_LocateCollectiveCharCommand(this, command, pIp); } // rouz edit (Claude)
+	void LocateCollectiveCarCommand(int32 command, uint32 *pIp) { RunningScript_LocateCollectiveCarCommand(this, command, pIp); } // rouz edit (Claude)
+	void LocateCollectivePlayerCommand(int32 command, uint32 *pIp) { RunningScript_LocateCollectivePlayerCommand(this, command, pIp); } // rouz edit (Claude)
+	void CollectiveInAreaCheckCommand(int32 command, uint32 *pIp) { RunningScript_CollectiveInAreaCheckCommand(this, command, pIp); } // rouz edit (Claude)
 #endif
 
 #ifdef MISSION_REPLAY
@@ -376,25 +593,24 @@ public:
 #endif
 
 #ifdef USE_ADVANCED_SCRIPT_DEBUG_OUTPUT
-	int CollectParameterForDebug(char* buf, bool& var);
-	void GetStoredParameterForDebug(char* buf);
-	void LogOnStartProcessing();
-	void LogBeforeProcessingCommand(int32 command);
-	void LogAfterProcessingCommand(int32 command);
-
-	static char commandInfo[];
-	static uint32 storedIp;
+	//+ rouz edit (Claude)
+	// Defined in ScriptDebug.c
+	void LogOnStartProcessing() { RunningScript_LogOnStartProcessing(this); }
+	void LogBeforeProcessingCommand(int32 command) { RunningScript_LogBeforeProcessingCommand(this, command); }
+	void LogAfterProcessingCommand(int32 command) { RunningScript_LogAfterProcessingCommand(this, command); }
+	//- rouz edit (Claude)
 
 #endif
 
 	float LimitAngleOnCircle(float angle) { return angle < 0.0f ? angle + 360.0f : angle; }
 
-	bool ThisIsAValidRandomCop(uint32 mi, int cop, int swat, int fbi, int army, int miami);
-	bool ThisIsAValidRandomPed(uint32 pedtype, int civ, int gang, int criminal);
+	bool ThisIsAValidRandomCop(uint32 mi, int cop, int swat, int fbi, int army, int miami) { return RunningScript_ThisIsAValidRandomCop(this, mi, cop, swat, fbi, army, miami); } // rouz edit (Claude)
+	bool ThisIsAValidRandomPed(uint32 pedtype, int civ, int gang, int criminal) { return RunningScript_ThisIsAValidRandomPed(this, pedtype, civ, gang, criminal); } // rouz edit (Claude)
 
-	bool CheckDamagedWeaponType(int32 actual, int32 type);
+	bool CheckDamagedWeaponType(int32 actual, int32 type) { return RunningScript_CheckDamagedWeaponType(this, actual, type); } // rouz edit (Claude)
 	
 };
+#endif // rouz edit (Claude)
 
 
 enum {
@@ -436,6 +652,24 @@ typedef struct CRunningScript CRunningScript;
 extern "C" {
 #endif
 extern uint8 TheScripts_ScriptSpace[SIZE_SCRIPT_SPACE];
+#ifdef __cplusplus // rouz edit (Claude)
+}
+#endif // rouz edit (Claude)
+//+ rouz edit (Claude)
+// Script space readers, plain C so C files can use them
+static inline int32 TheScripts_Read4BytesFromScript(uint32* pIp) { return ScriptBC_Read4(TheScripts_ScriptSpace, pIp); }
+static inline int16 TheScripts_Read2BytesFromScript(uint32* pIp) { return ScriptBC_Read2(TheScripts_ScriptSpace, pIp); }
+static inline int8 TheScripts_Read1ByteFromScript(uint32* pIp) { return ScriptBC_Read1(TheScripts_ScriptSpace, pIp); }
+static inline int32 TheScripts_GetSizeOfVariableSpace(void)
+{
+	uint32 tmp = 3;
+	return TheScripts_Read4BytesFromScript(&tmp);
+}
+static inline int32* TheScripts_GetPointerToScriptVariable(int32 offset) { assert(offset >= 8 && offset < TheScripts_GetSizeOfVariableSpace()); return (int32*)&TheScripts_ScriptSpace[offset]; }
+//- rouz edit (Claude)
+#ifdef __cplusplus // rouz edit (Claude)
+extern "C" {
+#endif // rouz edit (Claude)
 extern intro_text_line TheScripts_IntroTextLines[MAX_NUM_INTRO_TEXT_LINES];
 extern intro_script_rectangle TheScripts_IntroRectangles[MAX_NUM_INTRO_RECTANGLES];
 extern Sprite2d TheScripts_ScriptSprites[MAX_NUM_SCRIPT_SRPITES];
@@ -460,6 +694,7 @@ extern uint32 TheScripts_LargestMissionScriptSize;
 extern uint32 TheScripts_MainScriptSize;
 extern uint8 TheScripts_FailCurrentMission;
 extern uint16 TheScripts_NumScriptDebugLines;
+extern CStoredLine TheScripts_aStoredLines[MAX_NUM_STORED_LINES]; // rouz edit (Claude)
 extern uint16 TheScripts_NumberOfIntroRectanglesThisFrame;
 extern uint16 TheScripts_NumberOfIntroTextLinesThisFrame;
 extern uint8 TheScripts_UseTextCommands;
@@ -534,11 +769,15 @@ void TheScripts_LogAfterScriptInitializing();
 void TheScripts_LogBeforeScriptProcessing();
 void TheScripts_LogAfterScriptProcessing();
 #endif
+struct cleanup_entity_struct *TheScripts_GetMissionCleanupEntity(int32 i); // rouz edit (Claude)
+//+ rouz edit (Claude)
+void TheScripts_ClearSpaceForMissionEntityP(const CVector *pos, CEntity *entity);
+const char *TheScripts_GetActiveScriptName(void);
+//- rouz edit (Claude)
 #ifdef __cplusplus
 }
 // Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
 extern CRunningScript TheScripts_ScriptsArray[MAX_NUM_SCRIPTS];
-extern CStoredLine TheScripts_aStoredLines[MAX_NUM_STORED_LINES];
 extern CMissionCleanup TheScripts_MissionCleanUp;
 extern CStuckCarCheck TheScripts_StuckCars;
 extern CUpsideDownCarCheck TheScripts_UpsideDownCars;
@@ -549,17 +788,12 @@ extern CUpsideDownCarCheck TheScripts_UpsideDownCars;
 #define CARDS_IN_DECK (CARDS_IN_SUIT * NUM_SUITS)
 #define CARDS_IN_STACK (CARDS_IN_DECK * MAX_DECKS)
 #endif
-void TheScripts_ClearSpaceForMissionEntity(const CVector&, CEntity*);
+static inline void TheScripts_ClearSpaceForMissionEntity(const CVector &pos, CEntity *pEntity) { TheScripts_ClearSpaceForMissionEntityP(&pos, pEntity); } // rouz edit (Claude)
 static inline bool TheScripts_IsDebugOn();
 static inline void TheScripts_InvertDebugFlag();
-static inline int32* TheScripts_GetPointerToScriptVariable(int32 offset);
-static inline int32 TheScripts_Read4BytesFromScript(uint32* pIp);
-static inline int16 TheScripts_Read2BytesFromScript(uint32* pIp);
-static inline int8 TheScripts_Read1ByteFromScript(uint32* pIp);
 static inline float TheScripts_ReadFloatFromScript(uint32* pIp);
 static inline void TheScripts_ReadTextLabelFromScript(uint32* pIp, char* buf);
 static inline wchar* TheScripts_GetTextByKeyFromScript(uint32* pIp);
-static inline int32 TheScripts_GetSizeOfVariableSpace();
 static inline uint32& TheScripts_GetLastMissionPassedTime();
 #ifdef MISSION_SWITCHER
 #endif
@@ -571,19 +805,12 @@ void TheScripts_SetObjectiveForAllPedsInCollective(int, eObjective, CVector);
 void TheScripts_SetObjectiveForAllPedsInCollective(int, eObjective, void*);
 void TheScripts_SetObjectiveForAllPedsInCollective(int, eObjective);
 #endif
-#ifdef USE_MISSION_REPLAY_OVERRIDE_FOR_NON_MOBILE_SCRIPT
-static inline bool TheScripts_MissionSupportsMissionReplay(int index);
-#endif
 #ifdef USE_DEBUG_SCRIPT_LOADER
 #endif
 #ifdef USE_ADVANCED_SCRIPT_DEBUG_OUTPUT
 #endif
 static inline bool TheScripts_IsDebugOn() { return TheScripts_DbgFlag; };
 static inline void TheScripts_InvertDebugFlag() { TheScripts_DbgFlag = !TheScripts_DbgFlag; }
-static inline int32* TheScripts_GetPointerToScriptVariable(int32 offset) { assert(offset >= 8 && offset < TheScripts_GetSizeOfVariableSpace()); return (int32*)&TheScripts_ScriptSpace[offset]; }
-static inline int32 TheScripts_Read4BytesFromScript(uint32* pIp) { return ScriptBC_Read4(TheScripts_ScriptSpace, pIp); }
-static inline int16 TheScripts_Read2BytesFromScript(uint32* pIp) { return ScriptBC_Read2(TheScripts_ScriptSpace, pIp); }
-static inline int8 TheScripts_Read1ByteFromScript(uint32* pIp) { return ScriptBC_Read1(TheScripts_ScriptSpace, pIp); }
 static inline float TheScripts_ReadFloatFromScript(uint32* pIp) {
 		return TheScripts_Read2BytesFromScript(pIp) / 16.0f;
 	}
@@ -595,11 +822,6 @@ static inline wchar* TheScripts_GetTextByKeyFromScript(uint32* pIp) {
 		*pIp += KEY_LENGTH_IN_SCRIPT;
 		return text;
 	}
-static inline int32 TheScripts_GetSizeOfVariableSpace()
-	{
-		uint32 tmp = 3;
-		return TheScripts_Read4BytesFromScript(&tmp);
-	}
 static inline uint32& TheScripts_GetLastMissionPassedTime() { return TheScripts_LastMissionPassedTime; }
 #ifdef GTA_SCRIPT_COLLECTIVE
 static inline void TheScripts_AdvanceCollectiveIndex()
@@ -610,16 +832,24 @@ static inline void TheScripts_AdvanceCollectiveIndex()
 			TheScripts_NextFreeCollectiveIndex++;
 	}
 #endif
+#endif
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// Whether a mission supports replays, visible to C as well
 #ifdef USE_MISSION_REPLAY_OVERRIDE_FOR_NON_MOBILE_SCRIPT
 static inline bool TheScripts_MissionSupportsMissionReplay(int index)
 	{
 		return index >= 3 && index <= 35 || index >= 51 && index <= 65 || index >= 67 && index <= 74 || index >= 83 && index <= 87;
 	}
 #endif
-#endif
 //- rouz edit (Claude)
 
 #ifdef MISSION_REPLAY
+//+ rouz edit (Claude): C linkage for all of these
+#ifdef __cplusplus
+extern "C" {
+#endif
 extern int AllowMissionReplay;
 extern uint32 WaitForMissionActivate;
 extern uint32 WaitForSave;
@@ -634,9 +864,21 @@ extern int MissionSkipLevel;
 extern bool UsingMobileScript;
 extern bool AlreadySavedGame;
 #endif
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 
-uint32 AddExtraDeathDelay();
+#ifdef __cplusplus
+extern "C" {
+#endif
+uint32 AddExtraDeathDelay(void); // rouz edit (Claude): C linkage
+#ifdef __cplusplus
+}
+#endif
+#ifdef __cplusplus // rouz edit (Claude)
 void RetryMission(int, int unk = 0);
+#endif // rouz edit (Claude)
 
 enum {
 	MISSION_RETRY_TYPE_SUGGEST_TO_PLAYER = 0,

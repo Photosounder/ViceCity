@@ -4015,3 +4015,390 @@ CCamPathSplines::CCamPathSplines(void)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+bool
+Camera_GetWideScreenOn(void)
+{
+	return TheCamera.m_WideScreenOn;
+}
+
+CVector *Camera_GetActiveCamFrontPtr(void) { return &TheCamera.Cams[TheCamera.ActiveCam].Front; }
+CVector *Camera_GetActiveCamSourcePtr(void) { return &TheCamera.Cams[TheCamera.ActiveCam].Source; }
+void Camera_SetActiveCamResetStatics(bool reset) { TheCamera.Cams[TheCamera.ActiveCam].ResetStatics = reset; }
+void Camera_SetActiveCamMode(int16 mode) { TheCamera.Cams[TheCamera.ActiveCam].Mode = mode; }
+CEntity *Camera_GetActiveCamTargetEntity(void) { return TheCamera.Cams[TheCamera.ActiveCam].CamTargetEntity; }
+void Camera_SetActiveCamTargetEntity(CEntity *entity) { TheCamera.Cams[TheCamera.ActiveCam].CamTargetEntity = entity; }
+
+float Camera_GetCarZoomIndicator(void) { return TheCamera.CarZoomIndicator; }
+bool Camera_GetActiveCamLookingLRB(void) { CCam &cam = TheCamera.Cams[TheCamera.ActiveCam]; return cam.LookingLeft || cam.LookingRight || cam.LookingBehind; }
+int Camera_GetActiveCamLookBits(void) { CCam &cam = TheCamera.Cams[TheCamera.ActiveCam]; return (cam.LookingLeft ? 1 : 0) | (cam.LookingRight ? 2 : 0) | (cam.LookingBehind ? 4 : 0); } // rouz edit (Claude)
+int Camera_GetLookDirection(void) { return TheCamera.GetLookDirection(); } // rouz edit (Claude)
+bool Camera_GetObbeCinematicCarCamOn(void) { return TheCamera.m_bObbeCinematicCarCamOn; } // rouz edit (Claude)
+#ifdef FREE_CAM
+bool Camera_GetFreeCam(void) { return CCamera::bFreeCam; } // rouz edit (Claude)
+#endif
+bool Camera_ActiveCamUsing3rdPersonMouseCam(void) { return TheCamera.Cams[TheCamera.ActiveCam].Using3rdPersonMouseCam(); }
+bool Camera_GetPlayerIsInGarage(void) { return TheCamera.m_bPlayerIsInGarage; }
+float Camera_Get3rdPersonCHairMultX(void) { return TheCamera.m_f3rdPersonCHairMultX; }
+float Camera_Get3rdPersonCHairMultY(void) { return TheCamera.m_f3rdPersonCHairMultY; }
+float Camera_GetScreenReductionPercentage(void) { return TheCamera.m_ScreenReductionPercentage; }
+float Camera_GetPedZoomIndicator(void) { return TheCamera.PedZoomIndicator; }
+void Camera_SetCarZoomIndicator(float f) { TheCamera.CarZoomIndicator = f; }
+void Camera_SetPedZoomIndicator(float f) { TheCamera.PedZoomIndicator = f; }
+
+void
+Camera_SetTargetEntityNotPlayer(CEntity *entity)
+{
+	TheCamera.pTargetEntity = entity;
+	TheCamera.m_bLookingAtPlayer = false;
+}
+
+void
+Camera_GetPosition(CVector *out)
+{
+	*out = TheCamera.GetPosition();
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+int32
+Camera_GetBlurType(void)
+{
+	return TheCamera.m_BlurType;
+}
+
+void
+Camera_SetMotionBlur(int32 r, int32 g, int32 b, int32 a, int32 type)
+{
+	TheCamera.SetMotionBlur(r, g, b, a, type);
+}
+
+float
+Camera_GetForwardZ(void)
+{
+	return TheCamera.GetForward().z;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Camera_GetForward(CVector *out)
+{
+	*out = TheCamera.GetForward();
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Camera_GetGameCamPosition(CVector *out)
+{
+	*out = TheCamera.GetGameCamPosition();
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Camera_TakeControl(CEntity *target, int16 mode, int16 typeOfSwitch, int32 controller)
+{
+	TheCamera.TakeControl(target, mode, typeOfSwitch, controller);
+}
+
+void
+Camera_SetZoomValueCamStringScript(int16 dist)
+{
+	TheCamera.SetZoomValueCamStringScript(dist);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Camera_DrawBordersForWideScreen(void)
+{
+	TheCamera.DrawBordersForWideScreen();
+}
+
+void
+Camera_SetWideScreenOn(void)
+{
+	TheCamera.SetWideScreenOn();
+}
+
+void
+Camera_SetWideScreenOff(void)
+{
+	TheCamera.SetWideScreenOff();
+}
+
+void Camera_LoadPathSplines(int file) { TheCamera.LoadPathSplines(file); }
+uint32 Camera_GetCutSceneFinishTime(void) { return TheCamera.GetCutSceneFinishTime(); }
+void Camera_FinishCutscene(void) { TheCamera.FinishCutscene(); }
+void Camera_SetCamCutSceneOffSet(const CVector *pos) { TheCamera.SetCamCutSceneOffSet(*pos); }
+void Camera_TakeControlWithSpline(int16 typeOfSwitch) { TheCamera.TakeControlWithSpline(typeOfSwitch); }
+void Camera_RestoreWithJumpCut(void) { TheCamera.RestoreWithJumpCut(); }
+void Camera_DeleteCutSceneCamDataMemory(void) { TheCamera.DeleteCutSceneCamDataMemory(); }
+float Camera_GetPositionAlongSpline(void) { return TheCamera.GetPositionAlongSpline(); }
+const CVector *Camera_GetPositionPtr(void) { return &TheCamera.GetPosition(); }
+bool Camera_IsWorldViewerBeingUsed(void) { return TheCamera.WorldViewerBeingUsed; } // rouz edit (Claude)
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+bool
+Camera_IsSphereVisible(const CVector *center, float radius)
+{
+	return TheCamera.IsSphereVisible(*center, radius);
+}
+
+// Whether the camera is in a first person weapon mode, for the C files
+bool
+Camera_Using1stPersonWeaponMode(void)
+{
+	return TheCamera.Using1stPersonWeaponMode();
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Camera_CamShake(float strength, float x, float y, float z)
+{
+	TheCamera.CamShake(strength, x, y, z);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Camera_GetActiveCamFrontUp(CVector *front, CVector *up)
+{
+	*front = TheCamera.Cams[TheCamera.ActiveCam].Front;
+	*up = TheCamera.Cams[TheCamera.ActiveCam].Up;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+float
+Camera_GetLODDistMultiplier(void)
+{
+	return TheCamera.LODDistMultiplier;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+const CMatrix *
+Camera_GetMatrixPtr(void)
+{
+	return &TheCamera.GetMatrix();
+}
+
+float
+Camera_GetOrientation(void)
+{
+	return TheCamera.Orientation;
+}
+
+int16
+Camera_GetActiveCamMode(void)
+{
+	return TheCamera.Cams[TheCamera.ActiveCam].Mode;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Camera_GetCamFrontNorm(float *x, float *y)
+{
+	*x = TheCamera.CamFrontXNorm;
+	*y = TheCamera.CamFrontYNorm;
+}
+
+const CMatrix *
+Camera_GetViewMatrixPtr(void)
+{
+	return &TheCamera.m_viewMatrix;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+bool
+Camera_GetLookingForwardFirstPerson(void)
+{
+	return TheCamera.GetLookingForwardFirstPerson();
+}
+
+bool
+Camera_GetLookingLRBFirstPerson(void)
+{
+	return TheCamera.GetLookingLRBFirstPerson();
+}
+
+float
+Camera_GetCameraAverageSpeed(void)
+{
+	return TheCamera.m_CameraAverageSpeed;
+}
+
+//+ rouz edit (Claude)
+bool
+Camera_GetJustSwitchedStatus(void)
+{
+	return TheCamera.Get_Just_Switched_Status();
+}
+
+float
+Camera_GetGenerationDistMultiplier(void)
+{
+	return TheCamera.GenerationDistMultiplier;
+}
+//- rouz edit (Claude)
+
+CEntity *
+Camera_GetTargetEntity(void)
+{
+	return TheCamera.pTargetEntity;
+}
+
+//+ rouz edit (Claude)
+float
+Camera_GetDistanceToWater(void)
+{
+	return TheCamera.DistanceToWater;
+}
+
+//+ rouz edit (Claude)
+void
+Camera_SetFadeColour(uint8 r, uint8 g, uint8 b)
+{
+	TheCamera.SetFadeColour(r, g, b);
+}
+
+void
+Camera_Fade(float timeout, int16 direction)
+{
+	TheCamera.Fade(timeout, direction);
+}
+
+//+ rouz edit (Claude)
+void
+Camera_ProcessFade(void)
+{
+	TheCamera.ProcessFade();
+}
+
+void Camera_Init(void) { TheCamera.Init(); }
+void Camera_Process(void) { TheCamera.Process(); }
+void Camera_SetRwCamera(RwCamera *camera) { TheCamera.SetRwCamera(camera); }
+void Camera_SetActiveCamDistance(float distance) { TheCamera.Cams[TheCamera.ActiveCam].Distance = distance; }
+//- rouz edit (Claude)
+
+void
+Camera_SetCamShakeForce(float force)
+{
+	TheCamera.m_fCamShakeForce = force;
+}
+
+void
+Camera_SetCameraDirectlyInFrontForFollowPed_CamOnAString(void)
+{
+	TheCamera.SetCameraDirectlyInFrontForFollowPed_CamOnAString();
+}
+
+//+ rouz edit (Claude)
+void
+Camera_SetCameraDirectlyBehindForFollowPed_CamOnAString(void)
+{
+	TheCamera.SetCameraDirectlyBehindForFollowPed_CamOnAString();
+}
+
+void
+Camera_SetZoomValueFollowPedScript(int16 dist)
+{
+	TheCamera.SetZoomValueFollowPedScript(dist);
+}
+
+bool
+Camera_GetUseMouse3rdPerson(void)
+{
+	return CCamera::m_bUseMouse3rdPerson;
+}
+//- rouz edit (Claude)
+
+void
+Camera_Restore(void)
+{
+	TheCamera.Restore();
+}
+
+//+ rouz edit (Claude)
+void
+Camera_TakeControlNoEntity(const CVector *position, int16 typeOfSwitch, int32 controller)
+{
+	TheCamera.TakeControlNoEntity(*position, typeOfSwitch, controller);
+}
+
+void
+Camera_SetCamPositionForFixedMode(const CVector *source, const CVector *upOffset)
+{
+	TheCamera.SetCamPositionForFixedMode(*source, *upOffset);
+}
+
+bool
+Camera_GetFading(void)
+{
+	return TheCamera.GetFading();
+}
+
+void
+Camera_SetNearClipScript(float clip)
+{
+	TheCamera.SetNearClipScript(clip);
+}
+
+void
+Camera_SetIgnoreFadingStuffForMusic(bool ignore)
+{
+	TheCamera.m_bIgnoreFadingStuffForMusic = ignore;
+}
+
+void
+Camera_SetParametersForScriptInterpolation(float stopMoving, float catchUp, int32 time)
+{
+	TheCamera.SetParametersForScriptInterpolation(stopMoving, catchUp, time);
+}
+
+void
+Camera_GetDebugCamSourceFront(CVector *source, CVector *front)
+{
+	*source = TheCamera.Cams[2].Source;
+	*front = TheCamera.Cams[2].Front;
+}
+//- rouz edit (Claude)
+//- rouz edit (Claude)
+//- rouz edit (Claude)
+
+void
+Camera_GetRealPreviousCameraPosition(CVector *out)
+{
+	*out = TheCamera.m_RealPreviousCameraPosition;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+int32
+Camera_GetScreenFadeStatus(void)
+{
+	return TheCamera.GetScreenFadeStatus();
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+const void *
+Camera_GetFrustumNormals(void)
+{
+	return TheCamera.m_vecFrustumNormals;
+}
+
+const void *
+Camera_GetCameraMatrixF(void)
+{
+	return TheCamera.GetCameraMatrix().f;
+}
+//- rouz edit (Claude)

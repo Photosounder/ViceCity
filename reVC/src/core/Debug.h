@@ -25,7 +25,5 @@ void Debug_AddLine(Debug_Vector p1,Debug_Vector p2,uint32_t c1,uint32_t c2);
 void Debug_DrawLines(void);
 #ifdef __cplusplus
 }
-class CVector;
-Debug_Vector Debug_FromVector(CVector value);
 #endif
 //- rouz edit (ChatGPT)

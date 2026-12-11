@@ -20,6 +20,9 @@ enum eVarConsoleEntryType
 	VCE_TYPE_BOOL32,
 	VCE_TYPE_FUNCTION,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eVarConsoleEntryType eVarConsoleEntryType;
+#endif // rouz edit (Claude)
 
 typedef struct VarConsoleEntry
 {

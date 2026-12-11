@@ -2,7 +2,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 
-#if !defined FINAL && defined __cplusplus // rouz edit (Claude)
+#ifndef FINAL
 #include "RwHelper.h"
 #define PUSH_RENDERGROUP(str) PushRendergroup(str)
 #define POP_RENDERGROUP() PopRendergroup()

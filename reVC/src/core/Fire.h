@@ -44,7 +44,16 @@ void FireManager_RemoveScriptFire(CFireManager *manager,int16_t index);
 void FireManager_SetScriptFireAudio(CFireManager *manager,int16_t index,bool state);
 #ifdef __cplusplus
 }
-FireVector Fire_VectorFromNative(const CVector &position);
-CVector Fire_VectorToNative(FireVector position);
+//+ rouz edit (Claude)
+static inline FireVector Fire_VectorFromNative(const CVector &position)
+{
+	FireVector result = { position.x, position.y, position.z };
+	return result;
+}
+static inline CVector Fire_VectorToNative(FireVector position)
+{
+	return CVector(position.x, position.y, position.z);
+}
+//- rouz edit (Claude)
 #endif
 //- rouz edit (ChatGPT)

@@ -285,3 +285,6 @@ enum AnimationId
 	ANIM_STRIP_F,
 	ANIM_STRIP_G,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum AnimationId AnimationId;
+#endif // rouz edit (Claude)

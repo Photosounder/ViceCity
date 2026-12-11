@@ -1,5 +1,11 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntityData CEntityData;
+typedef struct CPlaceableData CPlaceableData;
+typedef struct CPtrList CPtrList;
+typedef struct CSector CSector;
+#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "PlaceableData.h"
 #include "EntityData.h"

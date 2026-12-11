@@ -1,7 +1,15 @@
 #pragma once
+//+ rouz edit (Claude)
+// C linkage for the RenderWare API, so C files call it through these same declarations
+#ifdef __cplusplus
+extern "C" {
+#endif
+//- rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude): C takes these from RwConstants.h
 #define rpATOMIC rw::Atomic::ID
 #define rpCLUMP rw::Clump::ID
+#endif // rouz edit (Claude)
 
 /*
  ***********************************************
@@ -12,7 +20,9 @@
  */
 
 //struct RpMaterial;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Material RpMaterial;
+#endif // rouz edit (Claude)
 
 typedef RpMaterial *(*RpMaterialCallBack)(RpMaterial *material, void *data);
 
@@ -46,7 +56,9 @@ const RpMaterial *RpMaterialStreamWrite(const RpMaterial *material, RwStream *st
  */
 
 //struct RpLight;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Light RpLight;
+#endif // rouz edit (Claude)
 
 enum RpLightType
 {
@@ -57,12 +69,18 @@ enum RpLightType
 	rpLIGHTSPOT,
 	rpLIGHTSPOTSOFT,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum RpLightType RpLightType;
+#endif // rouz edit (Claude)
 
 enum RpLightFlag
 {
 	rpLIGHTLIGHTATOMICS = 0x01,
 	rpLIGHTLIGHTWORLD = 0x02,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum RpLightFlag RpLightFlag;
+#endif // rouz edit (Claude)
 
 typedef RpLight    *(*RpLightCallBack) (RpLight * light, void *data);
 
@@ -97,13 +115,24 @@ RwBool RpLightValidatePlugins(const RpLight * light);
  ***********************************************
  */
 
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Triangle RpTriangle;
+#else // rouz edit (Claude)
+typedef struct RpTriangle RpTriangle;
+#endif // rouz edit (Claude)
 
 //struct RpGeometry;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Geometry RpGeometry;
+#endif // rouz edit (Claude)
 //struct RpMorphTarget;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::MorphTarget RpMorphTarget;
+#else // rouz edit (Claude)
+typedef struct RpMorphTarget RpMorphTarget;
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 enum RpGeometryFlag
 {
 	rpGEOMETRYTRISTRIP  = rw::Geometry::TRISTRIP,
@@ -119,7 +148,11 @@ enum RpGeometryFlag
 	rpGEOMETRYFLAGSMASK         = 0x000000FF,
 	rpGEOMETRYNATIVEFLAGSMASK   = 0x0F000000,
 };
+#else // rouz edit (Claude)
+typedef int RpGeometryFlag; // rouz edit (Claude): constants in RwConstants.h
+#endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude)
 enum RpGeometryLockMode
 {
 	rpGEOMETRYLOCKPOLYGONS     = rw::Geometry::LOCKPOLYGONS,
@@ -138,6 +171,9 @@ enum RpGeometryLockMode
 	rpGEOMETRYLOCKTEXCOORDSALL = rw::Geometry::LOCKTEXCOORDSALL,
 	rpGEOMETRYLOCKALL          = rw::Geometry::LOCKALL
 };
+#else // rouz edit (Claude)
+typedef int RpGeometryLockMode; // rouz edit (Claude): constants in RwConstants.h
+#endif // rouz edit (Claude)
 
 RpGeometry  *RpGeometryCreate(RwInt32 numVert, RwInt32 numTriangles, RwUInt32 format);
 RwBool RpGeometryDestroy(RpGeometry *geometry);
@@ -194,13 +230,21 @@ RpGeometry *_rpGeometrySetSurfaceProperties(RpGeometry *geometry, const RwSurfac
  */
 
 //struct RpAtomic;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Atomic RpAtomic;
+#endif // rouz edit (Claude)
 
 enum RpAtomicFlag
 {
 	rpATOMICCOLLISIONTEST = 0x01,
 	rpATOMICRENDER = 0x04,
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum RpAtomicFlag RpAtomicFlag;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum RpAtomicSetGeomFlag RpAtomicSetGeomFlag;
+#endif // rouz edit (Claude)
 
 enum RpAtomicSetGeomFlag
 {
@@ -212,7 +256,9 @@ typedef RpAtomic   *(*RpAtomicCallBackRender) (RpAtomic * atomic);
 
 
 //struct RpClump;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Clump RpClump;
+#endif // rouz edit (Claude)
 
 struct RpClumpChunkInfo
 {
@@ -307,7 +353,9 @@ RpClump *RwCameraGetClump(const RwCamera *camera);
  */
 
 //struct RpWorld;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::World RpWorld;
+#endif // rouz edit (Claude)
 
 RwBool       RpWorldDestroy(RpWorld * world);
 RpWorld     *RpWorldCreate(RwBBox * boundingBox);
@@ -334,3 +382,9 @@ RwCamera *RwCameraForAllClumpsNotInFrustum(RwCamera *camera, RwInt32 numClumps, 
 //RpWorldSector *RpWorldSectorForAllAtomics(RpWorldSector *sector, RpAtomicCallBack callback, void *data);
 //RpWorldSector *RpWorldSectorForAllCollisionAtomics(RpWorldSector *sector, RpAtomicCallBack callback, void *data);
 //RpWorldSector *RpWorldSectorForAllLights(RpWorldSector *sector, RpLightCallBack callback, void *data);
+
+//+ rouz edit (Claude)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)

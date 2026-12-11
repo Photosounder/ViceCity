@@ -22,4 +22,7 @@ enum eAreaName {
 	AREA_MALIBU_CLUB,
 	AREA_PRINT_WORKS
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eAreaName eAreaName;
+#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

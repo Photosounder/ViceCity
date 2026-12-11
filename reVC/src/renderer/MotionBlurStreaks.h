@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
+#include "VectorFwd.h" // rouz edit (Claude)
 typedef struct MotionBlurStreakVector { float x,y,z; } MotionBlurStreakVector;
 typedef struct MotionBlurStreak {
     uintptr_t m_id;
@@ -21,10 +22,9 @@ void MotionBlurStreaks_Update(void);
 void MotionBlurStreaks_RegisterStreak(uintptr_t id,uint8_t r,uint8_t g,uint8_t b,MotionBlurStreakVector p1,MotionBlurStreakVector p2);
 bool MotionBlurStreaks_IsRegisteredForCurrentFrame(uintptr_t id);
 void MotionBlurStreaks_Render(void);
+MotionBlurStreakVector MotionBlurStreaks_FromVector(CVector value); // rouz edit (Claude): C linkage, defined in C
+void MotionBlurStreaks_RegisterStreakLegacy(uintptr_t id,uint8_t r,uint8_t g,uint8_t b,CVector p1,CVector p2); // rouz edit (Claude)
 #ifdef __cplusplus
 }
-class CVector;
-MotionBlurStreakVector MotionBlurStreaks_FromVector(CVector value);
-void MotionBlurStreaks_RegisterStreakLegacy(uintptr_t id,uint8_t r,uint8_t g,uint8_t b,CVector p1,CVector p2);
 #endif
 //- rouz edit (ChatGPT)

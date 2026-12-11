@@ -2,6 +2,7 @@
 
 #include "ClumpModelInfo.h"
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CMloModelInfo : public CClumpModelInfo
 {
 public:
@@ -12,3 +13,4 @@ public:
 	CMloModelInfo(void) : CClumpModelInfo(MITYPE_MLO) {}
 	void ConstructClump();
 };
+#endif // rouz edit (Claude)

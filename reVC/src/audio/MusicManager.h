@@ -56,11 +56,6 @@ typedef struct cMusicManager {
 	uint8_t m_bEarlyFrontendTrack;
 	float aListenTimeArray[NUM_RADIOS];
 	float m_nLastTrackServiceTime;
-
-#ifdef __cplusplus
-	cMusicManager();
-
-#endif
 } cMusicManager;
 
 #ifdef __cplusplus

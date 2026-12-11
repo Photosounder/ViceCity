@@ -7108,3 +7108,104 @@ CMenuManager::LoadController(int8 type)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+#ifndef PS2_MENU
+int8
+Frontend_GetPrefsUseWideScreen(void)
+{
+	return FrontEndMenuManager.m_PrefsUseWideScreen;
+}
+
+int32
+Frontend_GetPrefsLanguage(void)
+{
+	return FrontEndMenuManager.m_PrefsLanguage;
+}
+
+bool
+Frontend_GetPrefsMarketing(void)
+{
+	return CMenuManager::m_PrefsMarketing;
+}
+
+bool
+Frontend_GetPrefsDisableTutorials(void)
+{
+	return CMenuManager::m_PrefsDisableTutorials;
+}
+
+bool
+Frontend_GetMenuActive(void)
+{
+	return FrontEndMenuManager.m_bMenuActive;
+}
+
+//+ rouz edit (Claude)
+bool
+Frontend_GetActivateSaveMenu(void)
+{
+	return FrontEndMenuManager.m_bActivateSaveMenu;
+}
+
+void
+Frontend_SetActivateSaveMenu(bool b)
+{
+	FrontEndMenuManager.m_bActivateSaveMenu = b;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Frontend_MessageScreen(const char *str, bool b)
+{
+	FrontEndMenuManager.MessageScreen(str, b);
+}
+
+void
+Frontend_SwitchToNewScreen(int32 screen)
+{
+	FrontEndMenuManager.SwitchToNewScreen(screen);
+}
+//- rouz edit (Claude)
+
+#ifdef CUTSCENE_BORDERS_SWITCH
+bool
+Frontend_GetPrefsCutsceneBorders(void)
+{
+	return CMenuManager::m_PrefsCutsceneBorders;
+}
+#endif
+#endif
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+int32
+Frontend_GetPrefsBrightness(void)
+{
+	return FrontEndMenuManager.m_PrefsBrightness;
+}
+
+//+ rouz edit (Claude)
+int32 Frontend_GetCurrSaveSlot(void) { return FrontEndMenuManager.m_nCurrSaveSlot; }
+int8 Frontend_GetPrefsMusicVolume(void) { return FrontEndMenuManager.m_PrefsMusicVolume; }
+int8 Frontend_GetPrefsSfxVolume(void) { return FrontEndMenuManager.m_PrefsSfxVolume; }
+bool Frontend_GetPrefsShowHud(void) { return FrontEndMenuManager.m_PrefsShowHud; }
+int32 Frontend_GetPrefsRadarMode(void) { return FrontEndMenuManager.m_PrefsRadarMode; }
+int8 Frontend_GetPrefsShowSubtitles(void) { return FrontEndMenuManager.m_PrefsShowSubtitles; }
+//- rouz edit (Claude)
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+int8 *
+Frontend_GetPrefsVsyncPtr(void)
+{
+	return &FrontEndMenuManager.m_PrefsVsync;
+}
+
+int8 *
+Frontend_GetPrefsFrameLimiterPtr(void)
+{
+	return &FrontEndMenuManager.m_PrefsFrameLimiter;
+}
+//- rouz edit (Claude)

@@ -9,6 +9,7 @@ enum {
 	NUM_PAGE_WIDGETS = 10,
 };
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CTriggerCaller
 {
 	bool bHasTrigger;
@@ -44,6 +45,9 @@ public:
 		return bHasTrigger;
 	}
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct FEC_MOVETAB FEC_MOVETAB;
+#endif // rouz edit (Claude)
 
 class CPlaceableText
 {
@@ -417,6 +421,7 @@ public:
 	virtual void SelectCurrentOptionUnderCursor(void);
 	virtual void SelectDefaultCancelAction(void);
 };
+#endif // rouz edit (Claude)
 
 struct FEC_MOVETAB
 {
@@ -426,6 +431,7 @@ struct FEC_MOVETAB
 	int8 up;
 };
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CMenuMultiChoicePicturedTriggeredAnyMove : public CMenuMultiChoicePicturedTriggered
 {
 public:
@@ -748,4 +754,5 @@ public:
 	virtual void GoDownMenuOnPage(void);
 	virtual void GoLeftMenuOnPage(void);
 	virtual void GoRightMenuOnPage(void);
-};//- rouz edit (ChatGPT)
+};
+#endif // rouz edit (Claude)//- rouz edit (ChatGPT)

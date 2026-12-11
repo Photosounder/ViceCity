@@ -42,6 +42,15 @@ typedef wchar* (*DrawFunc)(bool* disabled, bool userHovering); // you must retur
 															// you can also set *disabled if you want to gray it out.
 typedef void (*ButtonPressFunc)(int8 action); // see FEOPTION_ACTIONs above
 
+//+ rouz edit (Claude)
+#ifdef __cplusplus
+extern "C" {
+#define FEOPTION_DEFAULT(x) = x
+#else
+#define FEOPTION_DEFAULT(x)
+#endif
+//- rouz edit (Claude)
+
 // -- Internal things
 void CustomFrontendOptionsPopulate();
 extern int lastOgScreen; // for reloading
@@ -76,13 +85,19 @@ uint8 GetNumberOfMenuOptions(int screen);
 //					if negative, cursor will be placed on bottom-(pos+1), so -1 means the very bottom, -2 means before the back button etc.
 // Overwrite:		Use to overwrite the options, not appending a new one. AddOption calls will still progress the cursor.
 
-void FrontendOptionSetCursor(int screen, int8 option, bool overwrite = false);
+//+ rouz edit (Claude)
+void FrontendOptionSetCursor(int screen, int8 option, bool overwrite FEOPTION_DEFAULT(false));
 
 // var is optional in AddDynamic, enables you to save them in an INI file(also needs passing char array to saveCat and saveKey param. obv), otherwise pass nil/0
-void FrontendOptionAddBuiltinAction(const char* gxtKey, uint16 x, uint16 y, uint8 align, int action, int targetMenu = MENUPAGE_NONE, int saveSlot = SAVESLOT_NONE);
-void FrontendOptionAddSelect(const char* gxtKey, uint16 x, uint16 y, uint8 align, const char** rightTexts, int8 numRightTexts, int8 *var, bool onlyApplyOnEnter, ChangeFunc changeFunc, const char* saveCat = nil, const char* saveKey = nil, bool disableIfGameLoaded = false);
-void FrontendOptionAddDynamic(const char* gxtKey, uint16 x, uint16 y, uint8 align, DrawFunc rightTextDrawFunc, int8 *var, ButtonPressFunc buttonPressFunc, const char* saveCat = nil, const char* saveKey = nil);
+void FrontendOptionAddBuiltinAction(const char* gxtKey, uint16 x, uint16 y, uint8 align, int action, int targetMenu FEOPTION_DEFAULT(MENUPAGE_NONE), int saveSlot FEOPTION_DEFAULT(SAVESLOT_NONE));
+void FrontendOptionAddSelect(const char* gxtKey, uint16 x, uint16 y, uint8 align, const char** rightTexts, int8 numRightTexts, int8 *var, bool onlyApplyOnEnter, ChangeFunc changeFunc, const char* saveCat FEOPTION_DEFAULT(nil), const char* saveKey FEOPTION_DEFAULT(nil), bool disableIfGameLoaded FEOPTION_DEFAULT(false));
+void FrontendOptionAddDynamic(const char* gxtKey, uint16 x, uint16 y, uint8 align, DrawFunc rightTextDrawFunc, int8 *var, ButtonPressFunc buttonPressFunc, const char* saveCat FEOPTION_DEFAULT(nil), const char* saveKey FEOPTION_DEFAULT(nil));
 
 // lineHeight = 0 means game will use MENU_DEFAULT_LINE_HEIGHT
-uint8 FrontendScreenAdd(const char* gxtKey, int prevPage, int lineHeight, bool showLeftRightHelper, ReturnPrevPageFunc returnPrevPageFunc = nil);
+uint8 FrontendScreenAdd(const char* gxtKey, int prevPage, int lineHeight, bool showLeftRightHelper, ReturnPrevPageFunc returnPrevPageFunc FEOPTION_DEFAULT(nil));
+#undef FEOPTION_DEFAULT
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 #endif

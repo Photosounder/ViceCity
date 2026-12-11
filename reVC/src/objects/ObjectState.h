@@ -22,6 +22,9 @@ enum CollisionSpecialResponseCase
 	COLLRESPONSE_FENCEPART,
 	COLLRESPONSE_UNKNOWN5
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum CollisionSpecialResponseCase CollisionSpecialResponseCase;
+#endif // rouz edit (Claude)
 
 // The matrix keeps its engine type in C++ and the plain data layout in C
 #ifdef __cplusplus

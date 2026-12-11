@@ -27,6 +27,8 @@ void DestroyDebugFont(void);
 void ObrsPrintfString(const char *str, short x, short y);
 void FlushObrsPrintfs(void);
 void DefinedState(void);
+void *RwHelper_Malloc(size_t size); // rouz edit (Claude)
+void RwHelper_Free(void *mem); // rouz edit (Claude)
 void SetCullMode(uint32_t mode);
 void *RwHelper_GetFirstChild(void *frame);
 void *GetFirstObject(void *frame);
@@ -72,11 +74,14 @@ void RestoreAlphaTest(void);
 void PushRendergroup(const char *name);
 void PopRendergroup(void);
 void *RwHelper_ConvertPlatformAtomic(void *atomic,void *data);
-#ifdef __cplusplus
-}
+//+ rouz edit (Claude)
+// C linkage, C has the RenderWare types too
 #ifdef RWCORE_H
 RpAtomic *AtomicRemoveAnimFromSkinCB(RpAtomic *atomic, void *data);
 RpAtomic *ConvertPlatformAtomic(RpAtomic *atomic, void *data);
 #endif
+//- rouz edit (Claude)
+#ifdef __cplusplus
+}
 #endif
 //- rouz edit (ChatGPT)

@@ -58,6 +58,9 @@ bool Explosion_HostIsVehicle(CEntity *entity);
 bool Explosion_HostIsBoat(CEntity *entity);
 void Explosion_HostCreationVehicleComponents(uint32_t index);
 enum ExplosionVehiclePart { EXPLOSION_PART_BUMPER,EXPLOSION_PART_WHEEL,EXPLOSION_PART_BOOT,EXPLOSION_PART_BIKE_FORK };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum ExplosionVehiclePart ExplosionVehiclePart;
+#endif // rouz edit (Claude)
 void Explosion_CreateVehicleComponents(CEntity *victim,CVector *position);
 bool Explosion_HostVehicleHasPart(CEntity *victim,enum ExplosionVehiclePart part);
 void Explosion_HostVehicleComponentPosition(CEntity *victim,enum ExplosionVehiclePart part,CVector *position);

@@ -3,13 +3,29 @@
 #include "rtquat.h"
 
 //struct RpHAnimHierarchy;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::HAnimHierarchy RpHAnimHierarchy;
+#endif // rouz edit (Claude)
+//+ rouz edit (Claude)
+// C linkage for the RenderWare API, so C files call it through these same declarations
+#ifdef __cplusplus
+extern "C" {
+#endif
+//- rouz edit (Claude)
 //struct RpHAnimAnimation;
+#ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Animation RpHAnimAnimation;
+#else // rouz edit (Claude)
+typedef struct RpHAnimAnimation RpHAnimAnimation;
+#endif // rouz edit (Claude)
 
 #define rpHANIMSTDKEYFRAMETYPEID 0x1
 
 // same as rw::HAnimKeyFrame, but we need RtQuat in this one
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct RpHAnimStdKeyFrame RpHAnimStdKeyFrame;
+typedef struct RpHAnimStdInterpFrame RpHAnimStdInterpFrame;
+#endif // rouz edit (Claude)
 struct RpHAnimStdKeyFrame
 {
 	RpHAnimStdKeyFrame *prevFrame;
@@ -27,6 +43,7 @@ struct RpHAnimStdInterpFrame
 	RwV3d            t;
 };
 
+#ifdef __cplusplus // rouz edit (Claude)
 enum RpHAnimHierarchyFlag
 {
 	rpHANIMHIERARCHYSUBHIERARCHY =              rw::HAnimHierarchy::SUBHIERARCHY,
@@ -36,6 +53,9 @@ enum RpHAnimHierarchyFlag
 	rpHANIMHIERARCHYUPDATELTMS =              rw::HAnimHierarchy::UPDATELTMS,
 	rpHANIMHIERARCHYLOCALSPACEMATRICES =      rw::HAnimHierarchy::LOCALSPACEMATRICES
 };
+#else // rouz edit (Claude)
+typedef int RpHAnimHierarchyFlag; // rouz edit (Claude): constants in RwConstants.h
+#endif // rouz edit (Claude)
 
 #define rpHANIMPOPPARENTMATRIX      rw::HAnimHierarchy::POP
 #define rpHANIMPUSHPARENTMATRIX     rw::HAnimHierarchy::PUSH
@@ -60,6 +80,9 @@ RwBool RpHAnimHierarchyAddAnimTime(RpHAnimHierarchy *hierarchy, RwReal time);
 
 RwMatrix *RpHAnimHierarchyGetMatrixArray(RpHAnimHierarchy *hierarchy);
 RwBool RpHAnimHierarchyUpdateMatrices(RpHAnimHierarchy *hierarchy);
+RwInt32 RpHAnimHierarchyGetNodeID(RpHAnimHierarchy *hierarchy, RwInt32 index); // rouz edit (Claude): HIERNODEID for C
+void RpHAnimHierarchyDestroyCurrentAnim(RpHAnimHierarchy *hierarchy); // rouz edit (Claude): destroys and clears the interpolator's current animation
+void *RpHAnimHierarchyGetInterpFrame(RpHAnimHierarchy *hierarchy, RwInt32 index); // rouz edit (Claude): rpHANIMHIERARCHYGETINTERPFRAME for C
 
 #define rpHANIMHIERARCHYGETINTERPFRAME( hierarchy, nodeIndex )    \
         ( (void *)( ( (RwUInt8 *)&(hierarchy->interpolator[1]) +                \
@@ -70,3 +93,9 @@ RwBool RpHAnimHierarchyUpdateMatrices(RpHAnimHierarchy *hierarchy);
 RpHAnimAnimation *RpHAnimAnimationCreate(RwInt32 typeID, RwInt32 numFrames, RwInt32 flags, RwReal duration);
 RpHAnimAnimation  *RpHAnimAnimationDestroy(RpHAnimAnimation *animation);
 RpHAnimAnimation  *RpHAnimAnimationStreamRead(RwStream *stream);
+
+//+ rouz edit (Claude)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)

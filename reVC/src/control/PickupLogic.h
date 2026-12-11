@@ -1,5 +1,8 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CPickupData CPickupData;
+#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "PickupData.h"
 

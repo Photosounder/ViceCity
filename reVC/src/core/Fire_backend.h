@@ -1,5 +1,9 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CEntity CEntity;
+typedef struct CFire CFire;
+#endif // rouz edit (Claude)
 #include "Fire.h"
 #ifdef __cplusplus
 extern "C" {

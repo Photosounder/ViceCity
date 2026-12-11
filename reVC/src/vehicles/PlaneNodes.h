@@ -8,6 +8,9 @@
 #define PLANE_VEC3 CVector
 #else
 typedef struct PlaneVec3 {float x,y,z;} PlaneVec3;
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum ePlaneNodes ePlaneNodes;
+#endif // rouz edit (Claude)
 #define PLANE_VEC3 PlaneVec3
 #endif
 

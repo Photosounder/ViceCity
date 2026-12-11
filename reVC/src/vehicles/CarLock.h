@@ -11,4 +11,7 @@ enum eCarLock {
 	CARLOCK_FORCE_SHUT_DOORS,
 	CARLOCK_LOCKED_BUT_CAN_BE_DAMAGED
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eCarLock eCarLock;
+#endif // rouz edit (Claude)
 //- rouz edit (Claude)

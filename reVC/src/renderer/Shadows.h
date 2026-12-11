@@ -9,13 +9,19 @@
 
 
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CEntity;
+#endif // rouz edit (Claude)
 struct CPtrList;
+#ifdef __cplusplus // rouz edit (Claude)
 class CAutomobile;
 class CVehicle;
 class CPed;
+#endif // rouz edit (Claude)
 struct CutsceneShadow;
+#ifdef __cplusplus // rouz edit (Claude)
 class CCutsceneObject;
+#endif // rouz edit (Claude)
 
 enum eShadowType
 {
@@ -24,6 +30,15 @@ enum eShadowType
 	SHADOWTYPE_ADDITIVE,
 	SHADOWTYPE_INVCOLOR
 };
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eShadowType eShadowType;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum eShadowTextureType eShadowTextureType;
+#endif // rouz edit (Claude)
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum VEH_SHD_TYPE VEH_SHD_TYPE;
+#endif // rouz edit (Claude)
 
 enum eShadowTextureType
 {
@@ -46,6 +61,7 @@ enum VEH_SHD_TYPE
 };
 
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CStoredShadow
 {
 public:
@@ -72,9 +88,11 @@ public:
     CStoredShadow()
 	{  }
 };
+#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(CStoredShadow, 0x30);
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CPolyBunch
 {
 public:
@@ -87,9 +105,11 @@ public:
     CPolyBunch()
 	{  }
 };
+#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(CPolyBunch, 0x6C);
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CStaticShadow
 {
 public:
@@ -117,9 +137,11 @@ public:
 
 	void Free();
 };
+#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(CStaticShadow, 0x40);
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CPermanentShadow
 {
 public:
@@ -140,9 +162,11 @@ public:
 	CPermanentShadow()
 	{  }
 };
+#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(CPermanentShadow, 0x38);
 
+#ifdef __cplusplus // rouz edit (Claude)
 class CShadows
 {
 public:
@@ -196,7 +220,13 @@ public:
 	static void TidyUpShadows                  (void);
 	static void RenderIndicatorShadow          (uint32 nID, uint8 ShadowType, RwTexture *pTexture,  CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity);
 };
+#endif // rouz edit (Claude)
 
+//+ rouz edit (Claude)
+#ifdef __cplusplus
+extern "C" {
+#endif
+//- rouz edit (Claude)
 extern RwTexture *gpShadowCarTex;
 extern RwTexture *gpShadowPedTex;
 extern RwTexture *gpShadowHeliTex;
@@ -213,5 +243,29 @@ extern RwTexture *gpWalkDontTex;
 extern RwTexture *gpCrackedGlassTex;
 extern RwTexture *gpPostShadowTex;
 extern RwTexture *gpGoalTex;
+//+ rouz edit (Claude)
+// C entry point into CShadows::StoreStaticShadow
+void Shadows_AddPermanentShadow(uint8 ShadowType, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance, uint32 nTime, float fScale);
+bool Shadows_StoreStaticShadow(uint32 nID, uint8 ShadowType, RwTexture *pTexture, const CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance, float fScale, float fDrawDistance, bool bTempShadow, float fUpDistance);
+void Shadows_RenderIndicatorShadow(uint32 nID, uint8 ShadowType, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity); // rouz edit (Claude)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+// C entry points into CShadows' ped object shadows
+#ifdef __cplusplus
+extern "C" {
+#endif
+void Shadows_StoreShadowForVehicle(void *pCar, int type); // rouz edit (Claude)
+void Shadows_StoreShadowToBeRenderedTex(uint8 ShadowType, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance, bool bDrawOnWater, float fScale, void *pShadow, bool bDrawOnBuildings);
+void Shadows_StoreShadowForPole(CEntity *pPole, float fOffsetX, float fOffsetY, float fOffsetZ, float fPoleHeight, float fPoleWidth, uint32 nID);
+void Shadows_StoreShadowForPedObject(CEntity *pPedObject, float fDisplacementX, float fDisplacementY, float fFrontX, float fFrontY, float fSideX, float fSideY);
+void Shadows_StoreShadowForCutscenePedObject(CEntity *pObject, float fDisplacementX, float fDisplacementY, float fFrontX, float fFrontY, float fSideX, float fSideY);
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)

@@ -1,5 +1,9 @@
 //+ rouz edit (ChatGPT)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CZone CZone;
+typedef struct CZoneInfo CZoneInfo;
+#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>

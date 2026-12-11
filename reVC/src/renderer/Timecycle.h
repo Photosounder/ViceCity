@@ -197,7 +197,12 @@ float TimeCycle_GetShadowDisplacementX(void);
 float TimeCycle_GetShadowDisplacementY(void);
 #ifdef __cplusplus
 }
-class CVector;
-CVector TimeCycle_ToNativeVector(TimeCycleVector value);
+//+ rouz edit (Claude)
+// Native vector for C++ callers (formerly in Timecycle.cpp)
+static inline CVector TimeCycle_ToNativeVector(TimeCycleVector value)
+{
+	return CVector(value.x, value.y, value.z);
+}
+//- rouz edit (Claude)
 #endif
 //- rouz edit (ChatGPT)

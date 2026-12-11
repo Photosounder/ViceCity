@@ -1003,7 +1003,7 @@ bool CReplay::PlayBackThisFrameInterpolation(CAddressInReplayBuffer *buffer, flo
 				/* Removing vehicles not present in this frame. */
 				World_Remove(v);
 				// Destroy and release the missing replay vehicle without invoking C++ delete.
-				v->~CVehicle();
+				v->DestructEntity();
 								// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetVehiclePool(), v);
 							}
@@ -1084,7 +1084,7 @@ bool CReplay::PlayBackThisFrameInterpolation(CAddressInReplayBuffer *buffer, flo
 				/* Removing vehicles not present in this frame. */
 				World_Remove(v);
 				// Destroy and release the missing replay bike without invoking C++ delete.
-				v->~CVehicle();
+				v->DestructEntity();
 								// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetVehiclePool(), v);
 							}
@@ -1157,7 +1157,7 @@ bool CReplay::PlayBackThisFrameInterpolation(CAddressInReplayBuffer *buffer, flo
 				/* Removing peds not present in this frame. */
 				World_Remove(p);
 				// Destroy and release the missing replay ped without invoking C++ delete.
-				p->~CPed();
+				p->DestructEntity();
 								// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetPedPool(), p);
 							}
@@ -1266,7 +1266,7 @@ bool CReplay::PlayBackThisFrameInterpolation(CAddressInReplayBuffer *buffer, flo
 		/* Removing vehicles not present in this frame. */
 		World_Remove(v);
 		// Destroy and release the trailing replay vehicle without invoking C++ delete.
-		v->~CVehicle();
+		v->DestructEntity();
 				// Access raw storage through the C store or pool API
 		CPool_Delete(Pools_GetVehiclePool(), v);
 			}
@@ -1279,7 +1279,7 @@ bool CReplay::PlayBackThisFrameInterpolation(CAddressInReplayBuffer *buffer, flo
 		/* Removing peds not present in this frame. */
 		World_Remove(p);
 		// Destroy and release the trailing replay ped without invoking C++ delete.
-		p->~CPed();
+		p->DestructEntity();
 				// Access raw storage through the C store or pool API
 		CPool_Delete(Pools_GetPedPool(), p);
 			}
@@ -1787,7 +1787,7 @@ void CReplay::EmptyPedsAndVehiclePools(void)
 			continue;
 		World_Remove(v);
 		// Destroy and release the replay vehicle without invoking C++ delete.
-		v->~CVehicle();
+		v->DestructEntity();
 				// Access raw storage through the C store or pool API
 		CPool_Delete(Pools_GetVehiclePool(), v);
 			}
@@ -1800,7 +1800,7 @@ void CReplay::EmptyPedsAndVehiclePools(void)
 			continue;
 		World_Remove(p);
 		// Destroy and release the replay ped without invoking C++ delete.
-		p->~CPed();
+		p->DestructEntity();
 				// Access raw storage through the C store or pool API
 		CPool_Delete(Pools_GetPedPool(), p);
 			}
@@ -1818,7 +1818,7 @@ void CReplay::EmptyAllPools(void)
 			continue;
 		World_Remove(o);
 		// Destroy and release the replay object without invoking C++ delete.
-		o->~CObject();
+		o->DestructEntity();
 				// Access raw storage through the C store or pool API
 		CPool_Delete(Pools_GetObjectPool(), o);
 			}
@@ -1831,7 +1831,7 @@ void CReplay::EmptyAllPools(void)
 			continue;
 		World_Remove(d);
 		// Destroy and release the replay dummy without invoking C++ delete.
-		d->~CDummy();
+		d->DestructEntity();
 				// Access raw storage through the C store or pool API
 		CPool_Delete(Pools_GetDummyPool(), d);
 			}
@@ -2072,3 +2072,8 @@ void CReplay::Display()
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+void Replay_DisableReplays(void) { CReplay::DisableReplays(); }
+void Replay_EnableReplays(void) { CReplay::EnableReplays(); }
+//- rouz edit (Claude)

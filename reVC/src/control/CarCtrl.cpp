@@ -475,7 +475,7 @@ if (CarCtrl_NumRandomCars < 4) preferredDistance *= fabsf(sq(General_GetRandomNu
 		/* Do not create vehicle if there is nowhere to go. */
 //+ rouz edit (ChatGPT)
 		// Destroy and release the generated vehicle without invoking C++ delete.
-		pVehicle->~CVehicle();
+		pVehicle->DestructEntity();
 		//+ rouz edit (ChatGPT)
 		// Access raw storage through the C store or pool API
 		CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -632,7 +632,7 @@ if (CarCtrl_NumRandomCars < 4) preferredDistance *= fabsf(sq(General_GetRandomNu
 		if (!WaterLevel_GetWaterLevel(finalPosition, &groundZ, true)) {
 //+ rouz edit (ChatGPT)
 			// Destroy and release the generated vehicle without invoking C++ delete.
-			pVehicle->~CVehicle();
+			pVehicle->DestructEntity();
 			//+ rouz edit (ChatGPT)
 			// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -654,7 +654,7 @@ if (CarCtrl_NumRandomCars < 4) preferredDistance *= fabsf(sq(General_GetRandomNu
 		/* Failed to find ground or too far from expected position. */
 //+ rouz edit (ChatGPT)
 		// Destroy and release the generated vehicle without invoking C++ delete.
-		pVehicle->~CVehicle();
+		pVehicle->DestructEntity();
 		//+ rouz edit (ChatGPT)
 		// Access raw storage through the C store or pool API
 		CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -692,7 +692,7 @@ if (CarCtrl_NumRandomCars < 4) preferredDistance *= fabsf(sq(General_GetRandomNu
 			/* Too far away cars that are not visible aren't needed. */
 //+ rouz edit (ChatGPT)
 			// Destroy and release the generated vehicle without invoking C++ delete.
-			pVehicle->~CVehicle();
+			pVehicle->DestructEntity();
 			//+ rouz edit (ChatGPT)
 			// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -706,7 +706,7 @@ if (CarCtrl_NumRandomCars < 4) preferredDistance *= fabsf(sq(General_GetRandomNu
 			if (debug_cargen) debug("Car gen stopped because car too far on screen\n");
 //+ rouz edit (ChatGPT)
 			// Destroy and release the generated vehicle without invoking C++ delete.
-			pVehicle->~CVehicle();
+			pVehicle->DestructEntity();
 			//+ rouz edit (ChatGPT)
 			// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -718,7 +718,7 @@ if (CarCtrl_NumRandomCars < 4) preferredDistance *= fabsf(sq(General_GetRandomNu
 			if (debug_cargen) debug("Car gen stopped because car too far from camera (%.2f)\n", (TheCamera.GetPosition() - pVehicle->GetPosition()).Magnitude2D());
 //+ rouz edit (ChatGPT)
 			// Destroy and release the generated vehicle without invoking C++ delete.
-			pVehicle->~CVehicle();
+			pVehicle->DestructEntity();
 			//+ rouz edit (ChatGPT)
 			// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -729,7 +729,7 @@ if (CarCtrl_NumRandomCars < 4) preferredDistance *= fabsf(sq(General_GetRandomNu
 		if (pVehicle->GetModelIndex() == MI_MARQUIS) { // so marquis can only spawn if player doesn't see it?
 //+ rouz edit (ChatGPT)
 			// Destroy and release the generated vehicle without invoking C++ delete.
-			pVehicle->~CVehicle();
+			pVehicle->DestructEntity();
 			//+ rouz edit (ChatGPT)
 			// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -746,7 +746,7 @@ if (CarCtrl_NumRandomCars < 4) preferredDistance *= fabsf(sq(General_GetRandomNu
 			if (debug_cargen) debug("Car gen stopped because extended model sphere colliding\n");
 //+ rouz edit (ChatGPT)
 			// Destroy and release the generated vehicle without invoking C++ delete.
-			pVehicle->~CVehicle();
+			pVehicle->DestructEntity();
 			//+ rouz edit (ChatGPT)
 			// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -760,7 +760,7 @@ if (CarCtrl_NumRandomCars < 4) preferredDistance *= fabsf(sq(General_GetRandomNu
 		if (debug_cargen) debug("Car gen stopped because model sphere colliding\n");
 //+ rouz edit (ChatGPT)
 		// Destroy and release the generated vehicle without invoking C++ delete.
-		pVehicle->~CVehicle();
+		pVehicle->DestructEntity();
 		//+ rouz edit (ChatGPT)
 		// Access raw storage through the C store or pool API
 		CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -773,7 +773,7 @@ if (CarCtrl_NumRandomCars < 4) preferredDistance *= fabsf(sq(General_GetRandomNu
 		if (debug_cargen) debug("Car gen stopped because speed difference (%.2f)\n", speedDifferenceWithTarget.x * distanceToTarget.x + speedDifferenceWithTarget.y * distanceToTarget.y);
 //+ rouz edit (ChatGPT)
 		// Destroy and release the generated vehicle without invoking C++ delete.
-		pVehicle->~CVehicle();
+		pVehicle->DestructEntity();
 		//+ rouz edit (ChatGPT)
 		// Access raw storage through the C store or pool API
 		CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -1072,7 +1072,7 @@ CarCtrl_RemoveCarsIfThePoolGetsFull(void)
 		World_Remove(pClosestVehicle);
 //+ rouz edit (ChatGPT)
 		// Destroy and release the closest vehicle without invoking C++ delete.
-		pClosestVehicle->~CVehicle();
+		pClosestVehicle->DestructEntity();
 		//+ rouz edit (ChatGPT)
 		// Access raw storage through the C store or pool API
 		CPool_Delete(Pools_GetVehiclePool(), pClosestVehicle);
@@ -1096,7 +1096,7 @@ CarCtrl_PossiblyRemoveVehicle(CVehicle* pVehicle)
 			World_Remove(pVehicle);
 //+ rouz edit (ChatGPT)
 			// Destroy and release the vehicle without invoking C++ delete.
-			pVehicle->~CVehicle();
+			pVehicle->DestructEntity();
 			//+ rouz edit (ChatGPT)
 			// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -1131,7 +1131,7 @@ CarCtrl_PossiblyRemoveVehicle(CVehicle* pVehicle)
 				World_Remove(pVehicle);
 //+ rouz edit (ChatGPT)
 				// Destroy and release the vehicle without invoking C++ delete.
-				pVehicle->~CVehicle();
+				pVehicle->DestructEntity();
 				//+ rouz edit (ChatGPT)
 				// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -1155,7 +1155,7 @@ CarCtrl_PossiblyRemoveVehicle(CVehicle* pVehicle)
 		World_Remove(pVehicle);
 //+ rouz edit (ChatGPT)
 		// Destroy and release the vehicle without invoking C++ delete.
-		pVehicle->~CVehicle();
+		pVehicle->DestructEntity();
 		//+ rouz edit (ChatGPT)
 		// Access raw storage through the C store or pool API
 		CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -1173,7 +1173,7 @@ CarCtrl_PossiblyRemoveVehicle(CVehicle* pVehicle)
 						World_Remove(pVehicle);
 //+ rouz edit (ChatGPT)
 						// Destroy and release the vehicle without invoking C++ delete.
-						pVehicle->~CVehicle();
+						pVehicle->DestructEntity();
 						//+ rouz edit (ChatGPT)
 						// Access raw storage through the C store or pool API
 						CPool_Delete(Pools_GetVehiclePool(), pVehicle);
@@ -3172,7 +3172,7 @@ bool CarCtrl_GenerateOneEmergencyServicesCar(uint32 mi, CVector vecPos)
 	if (groundZ == INFINITE_Z) {
 //+ rouz edit (ChatGPT)
 		// Destroy and release the emergency automobile without invoking C++ delete.
-		pVehicle->~CAutomobile();
+		pVehicle->DestructEntity();
 		//+ rouz edit (ChatGPT)
 		// Access raw storage through the C store or pool API
 		CPool_Delete(Pools_GetVehiclePool(), pVehicle);

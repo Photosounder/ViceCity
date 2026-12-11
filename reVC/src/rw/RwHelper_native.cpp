@@ -370,7 +370,7 @@ void RwHelper_HostMaterialEffects(void *atomic)
 void RwHelper_HostForMaterials(void *geometry,int32_t *effects)
 {
     // Forward one original SDK operation or access its actual typed metadata
-    RpGeometryForAllMaterials((RpGeometry*)geometry,CVehicleModelInfo::GetMatFXEffectMaterialCB,effects);
+    RpGeometryForAllMaterials((RpGeometry*)geometry,VehicleModelInfo_GetMatFXEffectMaterialCB,effects);
 }
 uint32_t RwHelper_HostGeometryFlags(void *geometry)
 {
@@ -732,3 +732,35 @@ extern "C" void RwHelper_SetTextureRaster(void *raster)
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER,raster);
 }
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+// RenderWare memory for C callers (RwMalloc and RwFree have C++ linkage)
+void *
+RwHelper_Malloc(size_t size)
+{
+	return RwMalloc(size);
+}
+
+void
+RwHelper_Free(void *mem)
+{
+	RwFree(mem);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// Check that the literal RenderWare constants C uses match the real RenderWare headers
+#include "RwConstants.h"
+#define RWCONSTANTS_CHECK(name, value) static_assert((int)name == value, #name " differs from RwConstants.h");
+RWCONSTANTS_LIST(RWCONSTANTS_CHECK)
+#undef RWCONSTANTS_CHECK
+#ifdef LIBRW
+static_assert(rwSTENCILKEEP == rw::STENCILKEEP && rwSTENCILREPLACE == rw::STENCILREPLACE && rwSTENCILDEC == rw::STENCILDEC, "librw stencil operations differ from RwConstants.h"); // rouz edit (Claude)
+static_assert(rwSTENCILEQUAL == rw::STENCILEQUAL && rwSTENCILALWAYS == rw::STENCILALWAYS, "librw stencil comparisons differ from RwConstants.h"); // rouz edit (Claude)
+#endif
+static_assert(rpGEOMETRYMODULATEMATERIALCOLOR == 0x40, "MARKERS3D_GEOMETRY_MODULATE_MATERIAL_COLOR in Markers3D_backend.h");
+// The C view of RwMatrix in common.h has librw's layout
+static_assert(sizeof(RwIm2DVertex) == 28 && offsetof(RwIm2DVertex, u) == 20 && sizeof(RwIm3DVertex) == 24 && offsetof(RwIm3DVertex, u) == 16, "Immediate mode vertex layout differs from common.h");
+static_assert(sizeof(RwMatrix) == 64 && offsetof(RwMatrix, flags) == 12 && offsetof(RwMatrix, up) == 16 && offsetof(RwMatrix, at) == 32 && offsetof(RwMatrix, pos) == 48, "RwMatrix layout differs from common.h");
+static_assert(sizeof(rwFrameList) == sizeof(void *) * 2 && offsetof(rwFrameList, numFrames) == 0 && offsetof(rwFrameList, frames) == sizeof(void *), "rwFrameList layout differs from rwcore.h"); // rouz edit (Claude)
+//- rouz edit (Claude)

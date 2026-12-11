@@ -1,5 +1,7 @@
 //+ rouz edit (ChatGPT)
+#include "common.h" // rouz edit (Claude)
 #include "Clock.h"
+#include "Pad.h" // rouz edit (Claude)
 #include "Timer.h"
 #include "Stats.h"
 #include "VarConsole.h"
@@ -175,3 +177,12 @@ Clock_GetMinutesRef(void)
 }
 
 //- rouz edit (ChatGPT)
+
+//+ rouz edit (Claude)
+bool
+ClockHost_RightShoulder(void)
+{
+    // Preserve the original second-pad lookup and shoulder-button query (formerly in Clock.cpp)
+    return Pad_GetRightShoulder1(Pad_GetPad(1));
+}
+//- rouz edit (Claude)

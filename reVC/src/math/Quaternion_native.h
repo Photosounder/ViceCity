@@ -1,6 +1,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "Quaternion.h"
+#ifdef __cplusplus // rouz edit (Claude)
 static inline QuaternionVectorRef Quaternion_VectorRef(const RwV3d &value)
 {
     // Borrow the original native coordinates for ordered C reads
@@ -21,4 +22,5 @@ static inline QuaternionMatrixOut Quaternion_MatrixOut(RwMatrix &value)
     // Preserve the original nine matrix writes through actual native field addresses
     const QuaternionMatrixOut result={Quaternion_VectorOut(value.right),Quaternion_VectorOut(value.up),Quaternion_VectorOut(value.at)};return result;
 }
+#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

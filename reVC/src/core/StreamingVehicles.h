@@ -1,5 +1,8 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CZoneInfo CZoneInfo;
+#endif // rouz edit (Claude)
 #include <stdint.h>
 #include "ZoneRecords.h"
 

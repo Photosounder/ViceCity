@@ -1,5 +1,9 @@
 //+ rouz edit (Claude)
 #pragma once
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CBoatData CBoatData;
+typedef struct CVehicleStruct CVehicleStruct;
+#endif // rouz edit (Claude)
 #include "EntityLayout.h"
 #include "BoatData.h"
 

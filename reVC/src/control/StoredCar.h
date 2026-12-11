@@ -3,6 +3,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 typedef struct StoredCarVector { float x, y, z; } StoredCarVector;
+#ifndef __cplusplus // rouz edit (Claude)
+typedef enum StoredCarFlags StoredCarFlags;
+#endif // rouz edit (Claude)
 enum StoredCarFlags {
 		STORED_CAR_FLAG_BULLETPROOF = 0x1,
 		STORED_CAR_FLAG_FIREPROOF = 0x2,
