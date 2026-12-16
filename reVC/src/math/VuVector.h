@@ -35,5 +35,13 @@ inline void TransformPoint(CVuVector &out, const CMatrix &mat, const RwV3d &in);
 inline void TransformPoints(CVuVector *out, int n, const CMatrix &mat, const RwV3d *in, int stride);
 inline void TransformPoints(CVuVector *out, int n, const CMatrix &mat, const CVuVector *in);
 //- rouz edit (Claude)
+#else // rouz edit (Claude)
+//+ rouz edit (Claude)
+// C layout of CVuVector, matching the C++ class (CVector plus w, 16-byte aligned)
+typedef struct TYPEALIGN(16) CVuVector
+{
+	float x, y, z, w;
+} CVuVector;
+//- rouz edit (Claude)
 #endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

@@ -701,6 +701,26 @@ RpAtomic *ConvertPlatformAtomic(RpAtomic *atomic,void *data)
 #endif
 //- rouz edit (ChatGPT)
 
+//+ rouz edit (Claude)
+#ifdef LIBRW
+// Sets the librw MatFX environment map state, moved here from Game.cpp
+extern "C" void RwHelper_SetupMatFXEnvMap(void)
+{
+#ifdef PS2_MATFX
+	rw::MatFX::envMapApplyLight = true;
+	rw::MatFX::envMapUseMatColor = true;
+	rw::MatFX::envMapFlipU = true;
+#else
+	rw::MatFX::envMapApplyLight = false;
+	rw::MatFX::envMapUseMatColor = false;
+	rw::MatFX::envMapFlipU = false;
+#endif
+	rw::RGBA envcol = { 64, 64, 64, 255 };
+	rw::MatFX::envMapColor = envcol;
+}
+#endif
+//- rouz edit (Claude)
+
 //+ rouz edit (ChatGPT)
 extern "C" void RwHelper_DestroyTexture(void *texture)
 {

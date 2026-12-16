@@ -11,6 +11,7 @@ typedef struct CEntity CEntity;
 
 struct CReference;
 struct CPtrList;
+typedef struct CAnimBlendAssociation CAnimBlendAssociation; // rouz edit (Claude)
 
 #include "EntityTypes.h"
 
@@ -44,6 +45,7 @@ bool Entity_IsEntityOccluded(CEntity *entity); // rouz edit (Claude): in Occlusi
 void Entity_Teleport(CEntity *entity, const CVector *pos); // rouz edit (Claude): in EntityDispatch.cpp
 void Entity_FlagToDestroyWhenNextProcessed(CEntity *entity); // rouz edit (Claude): in EntityDispatch.cpp
 void Entity_Render(CEntity *entity); // rouz edit (Claude): in EntityDispatch.cpp
+CRect Entity_GetBoundRectDispatch(CEntity *entity); // rouz edit (Claude): in EntityDispatch.cpp
 void Boat_ConstructInSlot(void *slot, int32 mi, uint8 createdBy); // rouz edit (Claude): in EntityDispatch.cpp
 void Bike_ConstructInSlot(void *slot, int32 mi, uint8 createdBy); // rouz edit (Claude): in EntityDispatch.cpp
 void Ped_ConstructInSlot(void *slot, uint32 pedType); // rouz edit (Claude): in EntityDispatch.cpp
@@ -56,6 +58,19 @@ void DummyObject_ConstructFromObjectInSlot(void *slot, CEntity *obj);
 void DummyObject_ConstructInSlot(void *slot);
 void Building_ConstructInSlot(void *slot);
 void Treadable_ConstructInSlot(void *slot);
+//- rouz edit (Claude)
+//+ rouz edit (Claude): in EntityDispatch.cpp, for Replay.c
+void Automobile_ConstructInSlot(void *slot, int32 mi, uint8 createdBy);
+void Train_ConstructInSlot(void *slot, int32 mi, uint8 createdBy);
+void Heli_ConstructInSlot(void *slot, int32 mi, uint8 createdBy);
+void Plane_ConstructInSlot(void *slot, int32 mi, uint8 createdBy);
+void Stinger_ConstructInSlot(void *slot);
+void Automobile_SetPanelDamage(CEntity *car, int32 component, int32 panel, bool noFlyingComponents);
+void Automobile_SetDoorDamage(CEntity *car, int32 component, int32 door, bool noFlyingComponents);
+void Bike_UpdateLeanMatrix(CEntity *bike);
+void PlayerPed_ReApplyMoveAnims(CEntity *player);
+uint8 Ped_FindReplayAnimCallbackID(void (*cb)(CAnimBlendAssociation*, void*));
+void (*Ped_GetReplayAnimCallback(uint8 id))(CAnimBlendAssociation*, void*);
 //- rouz edit (Claude)
 bool Entity_IsVisibleComplexImpl(CEntity *entity);
 bool Entity_IsOnScreen(CEntity *entity);
@@ -72,6 +87,7 @@ void References_CleanUpOldReference(CEntity *entity, CEntity **pent);
 void References_ResolveReferences(CEntity *entity);
 void References_PruneReferences(CEntity *entity);
 void Entity_SetRwObjectAlpha(CEntity *entity, int32 alpha);
+void Entity_AddSteamsFromGround(CEntity *entity, CVector *unused); // rouz edit (Claude): in Particle.c
 #ifdef __cplusplus
 }
 #endif
@@ -178,7 +194,7 @@ public:
 	void UpdateRpHAnim(void) { Entity_UpdateRpHAnimImpl(this); } // rouz edit (Claude)
 
 	void PreRenderForGlassWindow(void) { Entity_PreRenderForGlassWindow(this); } // rouz edit (Claude)
-	void AddSteamsFromGround(CVector *unused);
+	void AddSteamsFromGround(CVector *unused) { Entity_AddSteamsFromGround(this, unused); } // rouz edit (Claude)
 	void ModifyMatrixForTreeInWind(void) { Entity_ModifyMatrixForTreeInWind(this); } // rouz edit (Claude)
 	void ModifyMatrixForBannerInWind(void) { Entity_ModifyMatrixForBannerInWind(this); } // rouz edit (Claude)
 	void ProcessLightsForEntity(void) { Entity_ProcessLightsForEntity(this); } // rouz edit (Claude)
@@ -210,6 +226,14 @@ void Entity_SetModelIndexBase(CEntity *entity, uint32 id); // rouz edit (Claude)
 void Entity_UpdateRpHAnim(CEntity *entity);
 void Physical_ProcessControlBase(CEntity *entity); // rouz edit (Claude): CPhysical::ProcessControl_Impl
 void Object_RenderBase(CEntity *entity); // rouz edit (Claude): CObject::Render_Impl
+//+ rouz edit (Claude): more dispatched methods, in EntityDispatch.cpp
+void Entity_Add(CEntity *entity);
+void Entity_Remove(CEntity *entity);
+void Entity_ProcessControl(CEntity *entity);
+void Entity_ProcessCollision(CEntity *entity);
+void Entity_ProcessShift(CEntity *entity);
+bool Building_GetIsATreadable(CEntity *building);
+//- rouz edit (Claude)
 #ifdef __cplusplus
 }
 #endif

@@ -2818,5 +2818,7 @@ Garages_SetMaxNumStoredCars(int16 garage, uint8 num)
 void Garages_OpenGarageC(int16 garage) { Garages_OpenGarage(garage); }
 void Garages_CloseGarageC(int16 garage) { Garages_CloseGarage(garage); }
 void Garages_SetFreeRespraysC(bool bValue) { Garages_SetFreeResprays(bValue); }
+CGarageData *Garages_GetGarageData(int32 index) { return &Garages_aGarages[index]; }
+size_t Garages_GetGarageArraySize(void) { return sizeof(Garages_aGarages); } // rouz edit (Claude)
 //- rouz edit (Claude)
 //- rouz edit (Claude)

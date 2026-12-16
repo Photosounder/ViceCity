@@ -7142,6 +7142,13 @@ Frontend_GetMenuActive(void)
 }
 
 //+ rouz edit (Claude)
+int8 Frontend_GetControlMethod(void) { return FrontEndMenuManager.m_ControlMethod; }
+#ifdef GAMEPAD_MENU
+int8 Frontend_GetPrefsControllerType(void) { return FrontEndMenuManager.m_PrefsControllerType; }
+#endif
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
 bool
 Frontend_GetActivateSaveMenu(void)
 {
@@ -7190,8 +7197,22 @@ Frontend_GetPrefsBrightness(void)
 int32 Frontend_GetCurrSaveSlot(void) { return FrontEndMenuManager.m_nCurrSaveSlot; }
 int8 Frontend_GetPrefsMusicVolume(void) { return FrontEndMenuManager.m_PrefsMusicVolume; }
 int8 Frontend_GetPrefsSfxVolume(void) { return FrontEndMenuManager.m_PrefsSfxVolume; }
+bool Frontend_WaitForUserCD(void) { FrontEndMenuManager.WaitForUserCD(); return FrontEndMenuManager.m_bQuitGameNoCD; }
+//+ rouz edit (Claude)
+void Frontend_Process(void) { FrontEndMenuManager.Process(); }
+void Frontend_UnloadTextures(void) { FrontEndMenuManager.UnloadTextures(); }
+int8 *Frontend_GetPrefsAudio3DProviderIndexPtr(void) { return &FrontEndMenuManager.m_nPrefsAudio3DProviderIndex; }
+int8 *Frontend_GetPrefsSpeakersPtr(void) { return &FrontEndMenuManager.m_PrefsSpeakers; }
+int8 Frontend_GetPrefsDMA(void) { return FrontEndMenuManager.m_PrefsDMA; }
+bool *Frontend_GetWantToLoadPtr(void) { return &FrontEndMenuManager.m_bWantToLoad; }
+bool Frontend_GetGameNotLoaded(void) { return FrontEndMenuManager.m_bGameNotLoaded; }
+int8 Frontend_GetLastWorking3DAudioProvider(void) { return FrontEndMenuManager.m_lastWorking3DAudioProvider; }
+void Frontend_SetStartUpFrontEndRequested(bool b) { FrontEndMenuManager.m_bStartUpFrontEndRequested = b; }
+//- rouz edit (Claude)
 bool Frontend_GetPrefsShowHud(void) { return FrontEndMenuManager.m_PrefsShowHud; }
 int32 Frontend_GetPrefsRadarMode(void) { return FrontEndMenuManager.m_PrefsRadarMode; }
+bool Frontend_GetMenuMapActive(void) { return FrontEndMenuManager.m_bMenuMapActive; } // rouz edit (Claude)
+void Frontend_GetMapGeometry(float *centerX, float *centerY, float *size) { *centerX = FrontEndMenuManager.m_fMapCenterX; *centerY = FrontEndMenuManager.m_fMapCenterY; *size = FrontEndMenuManager.m_fMapSize; } // rouz edit (Claude)
 int8 Frontend_GetPrefsShowSubtitles(void) { return FrontEndMenuManager.m_PrefsShowSubtitles; }
 //- rouz edit (Claude)
 //- rouz edit (Claude)

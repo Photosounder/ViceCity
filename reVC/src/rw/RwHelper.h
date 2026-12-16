@@ -23,6 +23,7 @@ void *RwHelper_ReadTexture(const char *name,const char *mask); // rouz edit (Cha
 void RwHelper_DestroyTexture(void *texture); // rouz edit (ChatGPT)
 void OpenCharsetSafe(void);
 void CreateDebugFont(void);
+void RwHelper_SetupMatFXEnvMap(void); // rouz edit (Claude): librw only
 void DestroyDebugFont(void);
 void ObrsPrintfString(const char *str, short x, short y);
 void FlushObrsPrintfs(void);

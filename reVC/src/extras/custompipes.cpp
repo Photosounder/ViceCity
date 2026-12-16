@@ -125,9 +125,9 @@ void
 CaptureStoredShadowsForEnvMap(void)
 {
 	// Copy the frame's temporary shadows before the main pass clears them
-	EnvMapStoredShadowCount = CShadows::ShadowsStoredToBeRendered;
+	EnvMapStoredShadowCount = Shadows_ShadowsStoredToBeRendered;
 	for(int16 i = 0; i < EnvMapStoredShadowCount; i++)
-		EnvMapStoredShadows[i] = CShadows::asShadowsStored[i];
+		EnvMapStoredShadows[i] = Shadows_asShadowsStored[i];
 	EnvMapAdditionalShadowCount = 0;
 }
 
@@ -150,19 +150,19 @@ StoreVehicleShadowForEnvMap(CVehicle *vehicle, int32 shadowType)
 	//+ rouz edit (ChatGPT)
 	const uint32 shadowId = (uint32)((uintptr)vehicle + 1);
 	for(int i = 0; i < MAX_STATICSHADOWS; i++)
-		if(CShadows::aStaticShadows[i].m_nId == shadowId && CShadows::aStaticShadows[i].m_pPolyBunch != nil){
-			CVector staticShadowOffset = CShadows::aStaticShadows[i].m_vecPosn - vehicle->GetPosition();
+		if(Shadows_aStaticShadows[i].m_nId == shadowId && Shadows_aStaticShadows[i].m_pPolyBunch != nil){
+			CVector staticShadowOffset = Shadows_aStaticShadows[i].m_vecPosn - vehicle->GetPosition();
 			if(staticShadowOffset.MagnitudeSqr2D() < 25.0f)
 				return;
 		}
 	//- rouz edit (ChatGPT)
 
 	// Temporarily isolate the reflection shadow registration from the main pass queue
-	int16 savedCount = CShadows::ShadowsStoredToBeRendered;
+	int16 savedCount = Shadows_ShadowsStoredToBeRendered;
 	CStoredShadow savedFirstShadow;
 	if(savedCount > 0)
-		savedFirstShadow = CShadows::asShadowsStored[0];
-	CShadows::ShadowsStoredToBeRendered = 0;
+		savedFirstShadow = Shadows_asShadowsStored[0];
+	Shadows_ShadowsStoredToBeRendered = 0;
 	// Register the shadow using the reflection camera and keep it out of static main-view state
 	//+ rouz edit (ChatGPT)
 	CVector shadowCameraPosition(envMapMatrix->pos);
@@ -170,16 +170,16 @@ StoreVehicleShadowForEnvMap(CVehicle *vehicle, int32 shadowType)
 	//- rouz edit (ChatGPT)
 
 	// Keep a new temporary shadow only when the main view did not already add it
-	if(CShadows::ShadowsStoredToBeRendered > 0){
-		CStoredShadow shadow = CShadows::asShadowsStored[0];
+	if(Shadows_ShadowsStoredToBeRendered > 0){
+		CStoredShadow shadow = Shadows_asShadowsStored[0];
 		if(!IsDuplicateEnvMapShadow(shadow))
 			EnvMapAdditionalShadows[EnvMapAdditionalShadowCount++] = shadow;
 	}
 
 	// Restore the queue contents so the reflection cannot alter the main scene
 	if(savedCount > 0)
-		CShadows::asShadowsStored[0] = savedFirstShadow;
-	CShadows::ShadowsStoredToBeRendered = savedCount;
+		Shadows_asShadowsStored[0] = savedFirstShadow;
+	Shadows_ShadowsStoredToBeRendered = savedCount;
 }
 
 //+ rouz edit (ChatGPT)
@@ -192,11 +192,11 @@ StoreHeliSearchLightShadowForEnvMap(CHeli *heli)
 		return;
 
 	CVector shadowPosition(heli->m_fSearchLightX, heli->m_fSearchLightY, heli->GetPosition().z);
-	int16 savedCount = CShadows::ShadowsStoredToBeRendered;
+	int16 savedCount = Shadows_ShadowsStoredToBeRendered;
 	CStoredShadow savedFirstShadow;
 	if(savedCount > 0)
-		savedFirstShadow = CShadows::asShadowsStored[0];
-	CShadows::ShadowsStoredToBeRendered = 0;
+		savedFirstShadow = Shadows_asShadowsStored[0];
+	Shadows_ShadowsStoredToBeRendered = 0;
 	CShadows::StoreShadowToBeRendered(SHADOWTYPE_ADDITIVE, gpShadowExplosionTex, &shadowPosition,
 		6.0f, 0.0f, 0.0f, -6.0f,
 		80*heli->m_fSearchLightIntensity, 80*heli->m_fSearchLightIntensity,
@@ -204,14 +204,14 @@ StoreHeliSearchLightShadowForEnvMap(CHeli *heli)
 		50.0f, true, 1.0f, nil, false);
 
 	// Keep the generated shadow only when it is not already present in the reflection set
-	if(CShadows::ShadowsStoredToBeRendered > 0){
-		CStoredShadow shadow = CShadows::asShadowsStored[0];
+	if(Shadows_ShadowsStoredToBeRendered > 0){
+		CStoredShadow shadow = Shadows_asShadowsStored[0];
 		if(!IsDuplicateEnvMapShadow(shadow))
 			EnvMapAdditionalShadows[EnvMapAdditionalShadowCount++] = shadow;
 	}
 	if(savedCount > 0)
-		CShadows::asShadowsStored[0] = savedFirstShadow;
-	CShadows::ShadowsStoredToBeRendered = savedCount;
+		Shadows_asShadowsStored[0] = savedFirstShadow;
+	Shadows_ShadowsStoredToBeRendered = savedCount;
 }
 //- rouz edit (ChatGPT)
 
@@ -241,27 +241,27 @@ StorePedShadowForEnvMap(CEntity *ped)
 	shadowPosition.y += TimeCycle_GetShadowDisplacementY();
 
 	// Isolate the generated shadow so it cannot change the main scene queue
-	int16 savedCount = CShadows::ShadowsStoredToBeRendered;
+	int16 savedCount = Shadows_ShadowsStoredToBeRendered;
 	CStoredShadow savedFirstShadow;
 	if(savedCount > 0)
-		savedFirstShadow = CShadows::asShadowsStored[0];
-	CShadows::ShadowsStoredToBeRendered = 0;
+		savedFirstShadow = Shadows_asShadowsStored[0];
+	Shadows_ShadowsStoredToBeRendered = 0;
 	CShadows::StoreShadowToBeRendered(SHADOWTYPE_DARK, gpShadowPedTex, &shadowPosition,
 		TimeCycle_GetShadowFrontX(), TimeCycle_GetShadowFrontY(),
 		TimeCycle_GetShadowSideX(), TimeCycle_GetShadowSideY(),
 		intensity, intensity, intensity, intensity, 4.0f, false, 1.0f, nil, false);
 
 	// Keep the new shadow only when it does not duplicate an existing reflection entry
-	if(CShadows::ShadowsStoredToBeRendered > 0){
-		CStoredShadow shadow = CShadows::asShadowsStored[0];
+	if(Shadows_ShadowsStoredToBeRendered > 0){
+		CStoredShadow shadow = Shadows_asShadowsStored[0];
 		if(!IsDuplicateEnvMapShadow(shadow))
 			EnvMapAdditionalShadows[EnvMapAdditionalShadowCount++] = shadow;
 	}
 
 	// Restore the main queue after capturing the reflection shadow
 	if(savedCount > 0)
-		CShadows::asShadowsStored[0] = savedFirstShadow;
-	CShadows::ShadowsStoredToBeRendered = savedCount;
+		Shadows_asShadowsStored[0] = savedFirstShadow;
+	Shadows_ShadowsStoredToBeRendered = savedCount;
 }
 
 //+ rouz edit (ChatGPT)
@@ -274,26 +274,26 @@ StoreBeachBallShadowForEnvMap(CEntity *beachBall)
 		return;
 	CVector shadowPosition = beachBall->GetPosition();
 	// Isolate registration so this reflection effect does not consume the main queue
-	int16 savedCount = CShadows::ShadowsStoredToBeRendered;
+	int16 savedCount = Shadows_ShadowsStoredToBeRendered;
 	CStoredShadow savedFirstShadow;
 	if(savedCount > 0)
-		savedFirstShadow = CShadows::asShadowsStored[0];
-	CShadows::ShadowsStoredToBeRendered = 0;
+		savedFirstShadow = Shadows_asShadowsStored[0];
+	Shadows_ShadowsStoredToBeRendered = 0;
 	CShadows::StoreShadowToBeRendered(SHADOWTYPE_DARK, gpShadowPedTex, &shadowPosition,
 		0.4f, 0.0f, 0.0f, 0.4f,
 		TimeCycle_GetShadowStrength(), TimeCycle_GetShadowStrength(),
 		TimeCycle_GetShadowStrength(), TimeCycle_GetShadowStrength(),
 		20.0f, false, 1.0f, nil, false);
 	// Keep the shadow only when the reflection queue does not already contain it
-	if(CShadows::ShadowsStoredToBeRendered > 0){
-		CStoredShadow shadow = CShadows::asShadowsStored[0];
+	if(Shadows_ShadowsStoredToBeRendered > 0){
+		CStoredShadow shadow = Shadows_asShadowsStored[0];
 		if(!IsDuplicateEnvMapShadow(shadow))
 			EnvMapAdditionalShadows[EnvMapAdditionalShadowCount++] = shadow;
 	}
 	// Restore the pending main-view shadow after capturing the reflection entry
 	if(savedCount > 0)
-		CShadows::asShadowsStored[0] = savedFirstShadow;
-	CShadows::ShadowsStoredToBeRendered = savedCount;
+		Shadows_asShadowsStored[0] = savedFirstShadow;
+	Shadows_ShadowsStoredToBeRendered = savedCount;
 }
 //- rouz edit (ChatGPT)
 
@@ -305,24 +305,24 @@ RenderStoredShadowsForEnvMap(void)
 		return;
 
 	// Preserve any live queue while swapping in the cached reflection shadows
-	int16 savedCount = CShadows::ShadowsStoredToBeRendered;
+	int16 savedCount = Shadows_ShadowsStoredToBeRendered;
 	CStoredShadow savedShadows[MAX_STOREDSHADOWS];
 	for(int16 i = 0; i < savedCount; i++)
-		savedShadows[i] = CShadows::asShadowsStored[i];
+		savedShadows[i] = Shadows_asShadowsStored[i];
 	for(int16 i = 0; i < EnvMapStoredShadowCount; i++)
-		CShadows::asShadowsStored[i] = EnvMapStoredShadows[i];
+		Shadows_asShadowsStored[i] = EnvMapStoredShadows[i];
 	int16 reflectionShadowCount = EnvMapStoredShadowCount;
 	for(int16 i = 0; i < EnvMapAdditionalShadowCount && reflectionShadowCount < MAX_STOREDSHADOWS; i++)
-		CShadows::asShadowsStored[reflectionShadowCount++] = EnvMapAdditionalShadows[i];
-	CShadows::ShadowsStoredToBeRendered = reflectionShadowCount;
+		Shadows_asShadowsStored[reflectionShadowCount++] = EnvMapAdditionalShadows[i];
+	Shadows_ShadowsStoredToBeRendered = reflectionShadowCount;
 
 	// Render the cached shadows through the existing software-compatible path
 	CShadows::RenderStoredShadows();
 
 	// Restore the main pass queue and discard this frame's reflection snapshot
 	for(int16 i = 0; i < savedCount; i++)
-		CShadows::asShadowsStored[i] = savedShadows[i];
-	CShadows::ShadowsStoredToBeRendered = savedCount;
+		Shadows_asShadowsStored[i] = savedShadows[i];
+	Shadows_ShadowsStoredToBeRendered = savedCount;
 	EnvMapStoredShadowCount = 0;
 	EnvMapAdditionalShadowCount = 0;
 }
@@ -1011,6 +1011,10 @@ SetTxdFindCallback(void)
 
 //+ rouz edit (Claude)
 #if defined(LIBRW) && defined(EXTENDED_PIPELINES)
+void CustomPipes_CustomPipeInit(void) { CustomPipes::CustomPipeInit(); }
+void CustomPipes_CustomPipeShutdown(void) { CustomPipes::CustomPipeShutdown(); }
+void CustomPipes_SetTxdFindCallback(void) { CustomPipes::SetTxdFindCallback(); }
+
 bool
 CustomPipes_IsRenderingEnvMap(void)
 {

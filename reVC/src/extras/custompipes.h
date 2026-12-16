@@ -159,6 +159,9 @@ void CustomPipes_AttachWorldPipe(RpAtomic *atomic);
 void CustomPipes_AttachGlossPipe(RpAtomic *atomic);
 void CustomPipes_AttachRimPipeClump(RpClump *clump);
 void CustomPipes_AttachVehiclePipeClump(RpClump *clump);
+void CustomPipes_CustomPipeInit(void);
+void CustomPipes_CustomPipeShutdown(void);
+void CustomPipes_SetTxdFindCallback(void);
 #ifdef __cplusplus
 }
 #endif

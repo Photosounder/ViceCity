@@ -166,6 +166,8 @@ void Garages_SetMaxNumStoredCars(int16 garage, uint8 num); // rouz edit (Claude)
 void Garages_OpenGarageC(int16 garage);
 void Garages_CloseGarageC(int16 garage);
 void Garages_SetFreeRespraysC(bool bValue);
+CGarageData *Garages_GetGarageData(int32 index);
+size_t Garages_GetGarageArraySize(void); // rouz edit (Claude)
 //- rouz edit (Claude)
 #ifdef __cplusplus
 }

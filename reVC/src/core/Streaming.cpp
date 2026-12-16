@@ -1596,7 +1596,7 @@ Streaming_LoadBigBuildingsWhenNeeded(void)
 		Streaming_RemoveUnusedModelsInLoadedList();
 		Game_TidyUpMemory(true, true);
 	}
-	CReplay::EmptyReplayBuffer();
+	Replay_EmptyReplayBuffer(); // rouz edit (Claude)
 	if(Game_currLevel != LEVEL_GENERIC)
 		LoadSplash(GetLevelSplashScreen(Game_currLevel));
 
@@ -2766,6 +2766,12 @@ void
 Streaming_StreamZoneModelsP(const CVector *pos)
 {
 	Streaming_StreamZoneModels(*pos);
+}
+
+void
+Streaming_RequestBigBuildingsLevel(int32 level)
+{
+	Streaming_RequestBigBuildings((eLevelName)level);
 }
 
 void

@@ -3967,6 +3967,14 @@ Pad_GetPCTempKeyState(CPad *pad)
 }
 
 //+ rouz edit (Claude)
+CControllerState *Pad_GetPCTempJoyState(CPad *pad) { return &pad->PCTempJoyState; }
+CControllerState *Pad_GetPCTempMouseState(CPad *pad) { return &pad->PCTempMouseState; }
+
+// Constructs ControlsManager (now a C struct) during static initialisation
+static struct ControlsManagerConstructor { ControlsManagerConstructor() { ControllerConfig_Construct(&ControlsManager); } } sControlsManagerConstructor;
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
 CControllerState *
 Pad_GetNewState(CPad *pad)
 {
@@ -4033,6 +4041,14 @@ Pad_UpdatePads(void)
 	CPad::UpdatePads();
 }
 
+//+ rouz edit (Claude)
+void
+Pad_DoCheats(void)
+{
+	CPad::DoCheats();
+}
+//- rouz edit (Claude)
+
 void
 Pad_StartShakeDistance(CPad *pad, int16 duration, uint8 frequency, float x, float y, float z)
 {
@@ -4089,6 +4105,24 @@ void Pad_FixPadsAfterSave(void) { CPad::FixPadsAfterSave(); } // rouz edit (Clau
 void Pad_ResetCheats(void) { CPad::ResetCheats(); } // rouz edit (Claude)
 bool Pad_GetStartJustDown(CPad *pad) { return pad->GetStartJustDown(); }
 bool Pad_GetLookBehindForPed(CPad *pad) { return pad->GetLookBehindForPed(); } // rouz edit (Claude)
+bool Pad_WeaponJustDown(CPad *pad) { return pad->WeaponJustDown(); } // rouz edit (Claude)
+//+ rouz edit (Claude)
+int16 Pad_GetPedWalkLeftRight(CPad *pad) { return pad->GetPedWalkLeftRight(); }
+int16 Pad_GetPedWalkUpDown(CPad *pad) { return pad->GetPedWalkUpDown(); }
+int32 Pad_GetWeapon(CPad *pad) { return pad->GetWeapon(); }
+bool Pad_CycleWeaponLeftJustDown(CPad *pad) { return pad->CycleWeaponLeftJustDown(); }
+bool Pad_CycleWeaponRightJustDown(CPad *pad) { return pad->CycleWeaponRightJustDown(); }
+bool Pad_GetTarget(CPad *pad) { return pad->GetTarget(); }
+bool Pad_TargetJustDown(CPad *pad) { return pad->TargetJustDown(); }
+bool Pad_DuckJustDown(CPad *pad) { return pad->DuckJustDown(); }
+bool Pad_JumpJustDown(CPad *pad) { return pad->JumpJustDown(); }
+bool Pad_GetSprint(CPad *pad) { return pad->GetSprint(); }
+bool Pad_ShiftTargetLeftJustDown(CPad *pad) { return pad->ShiftTargetLeftJustDown(); }
+bool Pad_ShiftTargetRightJustDown(CPad *pad) { return pad->ShiftTargetRightJustDown(); }
+bool Pad_GetLeftStickXJustDown(CPad *pad) { return pad->GetLeftStickXJustDown(); }
+bool Pad_GetLeftStickYJustDown(CPad *pad) { return pad->GetLeftStickYJustDown(); }
+int32 Pad_GetLastTimeTouched(CPad *pad) { return pad->LastTimeTouched; }
+//- rouz edit (Claude)
 //- rouz edit (Claude)
 
 bool
@@ -4168,6 +4202,8 @@ Pad_Clear(CPad *pad, bool resetPlayerControls)
 bool Pad_GetExitVehicle(CPad *pad) { return pad->GetExitVehicle(); }
 bool Pad_ExitVehicleJustDown(CPad *pad) { return pad->ExitVehicleJustDown(); }
 bool Pad_GetCarGunFired(CPad *pad) { return pad->GetCarGunFired(); } // rouz edit (Claude)
+int16 Pad_GetCarGunLeftRight(CPad *pad) { return pad->GetCarGunLeftRight(); } // rouz edit (Claude)
+bool Pad_GetHorn(CPad *pad) { return pad->GetHorn(); } // rouz edit (Claude)
 //+ rouz edit (Claude)
 int16 Pad_GetHandBrake(CPad *pad) { return pad->GetHandBrake(); }
 int16 Pad_GetBrake(CPad *pad) { return pad->GetBrake(); }

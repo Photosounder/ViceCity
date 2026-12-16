@@ -257,6 +257,8 @@ void Pad_StopShaking(CPad *pad, int16 n);
 void Pad_SetDisablePlayerControlsRaw(CPad *pad, uint16 value);
 //- rouz edit (Claude)
 CControllerState *Pad_GetPCTempKeyState(CPad *pad); // rouz edit (Claude)
+CControllerState *Pad_GetPCTempJoyState(CPad *pad); // rouz edit (Claude)
+CControllerState *Pad_GetPCTempMouseState(CPad *pad); // rouz edit (Claude)
 CControllerState *Pad_GetNewState(CPad *pad); // rouz edit (Claude)
 void Pad_SetEnablePlayerControls(CPad *pad, uint16 who); // rouz edit (Claude)
 void Pad_SetDisablePlayerControls(CPad *pad, uint16 who); // rouz edit (Claude)
@@ -269,6 +271,7 @@ void Pad_AddToPCCheatString(CPad *pad, char c); // rouz edit (Claude)
 bool Pad_GetRightShoulder1(CPad *pad);
 bool Pad_GetCrossJustDown(CPad *pad);
 void Pad_UpdatePads(void);
+void Pad_DoCheats(void); // rouz edit (Claude)
 void Pad_StartShakeDistance(CPad *pad, int16 duration, uint8 frequency, float x, float y, float z);
 bool Pad_GetDPadDownJustDown(CPad *pad);
 bool Pad_GetAnaloguePadDown(CPad *pad);
@@ -305,6 +308,8 @@ void Pad_Clear(CPad *pad, bool resetPlayerControls); // rouz edit (Claude)
 bool Pad_GetExitVehicle(CPad *pad);
 bool Pad_ExitVehicleJustDown(CPad *pad);
 bool Pad_GetCarGunFired(CPad *pad); // rouz edit (Claude)
+int16 Pad_GetCarGunLeftRight(CPad *pad); // rouz edit (Claude)
+bool Pad_GetHorn(CPad *pad); // rouz edit (Claude)
 //+ rouz edit (Claude)
 int16 Pad_GetHandBrake(CPad *pad);
 int16 Pad_GetBrake(CPad *pad);
@@ -314,6 +319,25 @@ int16 Pad_GetSteeringUpDown(CPad *pad);
 int16 Pad_GetCarGunUpDown(CPad *pad);
 //- rouz edit (Claude)
 void Pad_StopPadsShaking(void);
+//+ rouz edit (Claude)
+// The on foot controls that PlayerPed.c reads
+int16 Pad_GetPedWalkLeftRight(CPad *pad);
+int16 Pad_GetPedWalkUpDown(CPad *pad);
+int32 Pad_GetWeapon(CPad *pad);
+bool Pad_WeaponJustDown(CPad *pad);
+bool Pad_CycleWeaponLeftJustDown(CPad *pad);
+bool Pad_CycleWeaponRightJustDown(CPad *pad);
+bool Pad_GetTarget(CPad *pad);
+bool Pad_TargetJustDown(CPad *pad);
+bool Pad_DuckJustDown(CPad *pad);
+bool Pad_JumpJustDown(CPad *pad);
+bool Pad_GetSprint(CPad *pad);
+bool Pad_ShiftTargetLeftJustDown(CPad *pad);
+bool Pad_ShiftTargetRightJustDown(CPad *pad);
+bool Pad_GetLeftStickXJustDown(CPad *pad);
+bool Pad_GetLeftStickYJustDown(CPad *pad);
+int32 Pad_GetLastTimeTouched(CPad *pad);
+//- rouz edit (Claude)
 //- rouz edit (Claude)
 #ifdef __cplusplus
 }

@@ -102,6 +102,13 @@
 #include "Occlusion.h"
 #include "debugmenu.h"
 #include "Ropes.h"
+#include "AnimManager.h" // rouz edit (Claude)
+#include "PlaceableData.h" // rouz edit (Claude)
+#include "PhysicalLayout.h" // rouz edit (Claude)
+#include "Dummy.h" // rouz edit (Claude)
+#include "PlayerInfo.h" // rouz edit (Claude)
+#include "Camera.h" // rouz edit (Claude)
+#include "Ped.h" // rouz edit (Claude)
 #include "WindModifiers.h"
 #include "WaterCreatures.h"
 #include "postfx.h"
@@ -144,7 +151,7 @@ void MessageScreen(char *msg)
 	//TODO: stretch_screen
 	
 	CRect rect = Rect_Make(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-	CRGBA color(255, 255, 255, 255);
+	CRGBA color = RGBA_Make(255, 255, 255, 255); // rouz edit (Claude)
 
 	DoRWStuffStartOfFrame(50, 50, 50, 0, 0, 0, 255);
 	
@@ -184,10 +191,10 @@ Game_InitialiseOnceBeforeRW(void)
 	FileMgr_Initialise();
 	CdStreamInit(MAX_CDCHANNELS);
 	debug("size of matrix %d\n", sizeof(CMatrix));
-	debug("size of placeable %d\n", sizeof(CPlaceable));
-	debug("size of entity %d\n", sizeof(CEntity));
-	debug("size of building %d\n", sizeof(CBuilding));
-	debug("size of dummy %d\n", sizeof(CDummy));
+	debug("size of placeable %d\n", sizeof(CPlaceableData)); // rouz edit (Claude)
+	debug("size of entity %d\n", sizeof(CEntityStruct)); // rouz edit (Claude)
+	debug("size of building %d\n", sizeof(CEntityStruct)); // rouz edit (Claude): CBuilding adds no members
+	debug("size of dummy %d\n", sizeof(CDummyStruct)); // rouz edit (Claude)
 #ifdef EXTENDED_COLOURFILTER
 	// Use the complete C post-processing owner and its live shared state
 	PostFX_InitOnce();
@@ -220,7 +227,7 @@ Game_InitialiseRenderWare(void)
 
 	// Use the complete C texture dictionary owner with the original live arguments
 	TxdStore_Initialise();
-	CVisibilityPlugins::Initialise();
+	VisibilityPlugins_Initialise(); // rouz edit (Claude)
 
 #ifdef GTA_PS2
 	RpSkySelectTrueTSClipper(TRUE);
@@ -269,17 +276,7 @@ Game_InitialiseRenderWare(void)
 	CreateDebugFont();
 
 #ifdef LIBRW
-#ifdef PS2_MATFX
-	rw::MatFX::envMapApplyLight = true;
-	rw::MatFX::envMapUseMatColor = true;
-	rw::MatFX::envMapFlipU = true;
-#else
-	rw::MatFX::envMapApplyLight = false;
-	rw::MatFX::envMapUseMatColor = false;
-	rw::MatFX::envMapFlipU = false;
-#endif
-	rw::RGBA envcol = { 64, 64, 64, 255 };
-	rw::MatFX::envMapColor = envcol;
+	RwHelper_SetupMatFXEnvMap(); // rouz edit (Claude)
 #else
 #ifdef PS2_MATFX
 	ReplaceMatFxCallback();
@@ -296,7 +293,7 @@ Game_InitialiseRenderWare(void)
 	POP_MEMID();
 
 #ifdef EXTENDED_PIPELINES
-	CustomPipes::CustomPipeInit();	// need Scene.world for this
+	CustomPipes_CustomPipeInit();	// need Scene.world for this // rouz edit (Claude)
 #endif
 #ifdef SCREEN_DROPLETS
 	ScreenDroplets::InitDraw();
@@ -311,7 +308,7 @@ void Game_ShutdownRenderWare(void)
 	ScreenDroplets::Shutdown();
 #endif
 #ifdef EXTENDED_PIPELINES
-	CustomPipes::CustomPipeShutdown();
+	CustomPipes_CustomPipeShutdown(); // rouz edit (Claude)
 #endif
 
 	DestroySplashScreen();
@@ -319,7 +316,7 @@ void Game_ShutdownRenderWare(void)
 	Font_Shutdown();
 	
 	for ( int32 i = 0; i < NUMPLAYERS; i++ )
-		World_Players[i].DeletePlayerSkin();
+		PlayerInfo_DeletePlayerSkin(&World_Players[i]); // rouz edit (Claude)
 
 	PlayerSkin_Shutdown(); // rouz edit (ChatGPT)
 	
@@ -337,7 +334,7 @@ void Game_ShutdownRenderWare(void)
 	Scene.world = nil;
 	Scene.camera = nil;
 	
-	CVisibilityPlugins::Shutdown();
+	VisibilityPlugins_Shutdown(); // rouz edit (Claude)
 	
 #ifdef USE_TEXTURE_POOL
 	// Use the complete C texture and palette pool owner
@@ -350,7 +347,7 @@ bool Game_InitialiseOnceAfterRW(void)
 	Text_Load(&TheText);
 	Timer_Initialise();
 	TempColModels_Initialise();
-	mod_HandlingManager.Initialise();
+	HandlingMgr_Initialise(&mod_HandlingManager); // rouz edit (Claude)
 	SurfaceTable_Initialise("DATA\\SURFACE.DAT"); // rouz edit (ChatGPT)
 	PedStats_Initialise();
 	TimeCycle_Initialise();
@@ -362,20 +359,20 @@ bool Game_InitialiseOnceAfterRW(void)
 #ifndef GTA_PS2
 #ifdef EXTERNAL_3D_SOUND
 	if ( DMAudio_GetNum3DProvidersAvailable() == 0 )
-		FrontEndMenuManager.m_nPrefsAudio3DProviderIndex = NO_AUDIO_PROVIDER;
+		*Frontend_GetPrefsAudio3DProviderIndexPtr() = NO_AUDIO_PROVIDER; // rouz edit (Claude)
 
-	if ( FrontEndMenuManager.m_nPrefsAudio3DProviderIndex == AUDIO_PROVIDER_NOT_DETERMINED || FrontEndMenuManager.m_nPrefsAudio3DProviderIndex == -2 )
+	if ( *Frontend_GetPrefsAudio3DProviderIndexPtr() == AUDIO_PROVIDER_NOT_DETERMINED || *Frontend_GetPrefsAudio3DProviderIndexPtr() == -2 ) // rouz edit (Claude)
 	{
-		FrontEndMenuManager.m_PrefsSpeakers = 0;
-		FrontEndMenuManager.m_nPrefsAudio3DProviderIndex = DMAudio_AutoDetect3DProviders();
+		*Frontend_GetPrefsSpeakersPtr() = 0; // rouz edit (Claude)
+		*Frontend_GetPrefsAudio3DProviderIndexPtr() = DMAudio_AutoDetect3DProviders(); // rouz edit (Claude)
 	}
 
-	DMAudio_SetCurrent3DProvider(FrontEndMenuManager.m_nPrefsAudio3DProviderIndex);
-	DMAudio_SetSpeakerConfig(FrontEndMenuManager.m_PrefsSpeakers);
+	DMAudio_SetCurrent3DProvider(*Frontend_GetPrefsAudio3DProviderIndexPtr()); // rouz edit (Claude)
+	DMAudio_SetSpeakerConfig(*Frontend_GetPrefsSpeakersPtr()); // rouz edit (Claude)
 #endif
-	DMAudio_SetDynamicAcousticModelingStatus(FrontEndMenuManager.m_PrefsDMA);
-	DMAudio_SetMusicMasterVolume(FrontEndMenuManager.m_PrefsMusicVolume);
-	DMAudio_SetEffectsMasterVolume(FrontEndMenuManager.m_PrefsSfxVolume);
+	DMAudio_SetDynamicAcousticModelingStatus(Frontend_GetPrefsDMA()); // rouz edit (Claude)
+	DMAudio_SetMusicMasterVolume(Frontend_GetPrefsMusicVolume()); // rouz edit (Claude)
+	DMAudio_SetEffectsMasterVolume(Frontend_GetPrefsSfxVolume()); // rouz edit (Claude)
 	DMAudio_SetEffectsFadeVol(127);
 	DMAudio_SetMusicFadeVol(127);
 #endif
@@ -426,7 +423,7 @@ bool Game_Initialise(const char* datFile)
 
 #ifdef EXTENDED_PIPELINES
 	// for generic fallback
-	CustomPipes::SetTxdFindCallback();
+	CustomPipes_SetTxdFindCallback(); // rouz edit (Claude)
 #endif
 
 	LoadingScreen("Loading the Game", "Loading particles", nil);
@@ -447,11 +444,11 @@ bool Game_Initialise(const char* datFile)
 
 	GameLogic_InitAtStartOfGame();
 	References_Init();
-	TheCamera.Init();
-	TheCamera.SetRwCamera(Scene.camera);
+	Camera_Init(); // rouz edit (Claude)
+	Camera_SetRwCamera(Scene.camera); // rouz edit (Claude)
 	Debug_DebugInitTextBuffer();
-	ThePaths.Init();
-	ThePaths.AllocatePathFindInfoMem(4500);
+	PathFind_Init(); // rouz edit (Claude)
+	PathFind_AllocatePathFindInfoMem(4500); // rouz edit (Claude)
 	// Enter the C scripted-path operation at the original call point
 	ScriptPaths_Init();
 	Weather_Init();
@@ -471,7 +468,7 @@ bool Game_Initialise(const char* datFile)
 	POP_MEMID();
 
 	PUSH_MEMID(MEMID_TEXTURES);
-	CParticle::Initialise();
+	Particle_Initialise(); // rouz edit (Claude)
 	POP_MEMID();
 
 	PUSH_MEMID(MEMID_ANIMATION);
@@ -497,16 +494,16 @@ bool Game_Initialise(const char* datFile)
 
 	LoadingScreen("Loading the Game", "Add Particles", nil);
 	World_AddParticles();
-	CVehicleModelInfo::LoadVehicleColours();
-	CVehicleModelInfo::LoadEnvironmentMaps();
+	VehicleModelInfo_LoadVehicleColours(); // rouz edit (Claude)
+	VehicleModelInfo_LoadEnvironmentMaps(); // rouz edit (Claude)
 	Zones_PostZoneCreation();
 	POP_MEMID();
 
 	LoadingScreen("Loading the Game", "Setup paths", nil);
-	ThePaths.PreparePathData();
+	PathFind_PreparePathData(); // rouz edit (Claude)
 	for (int i = 0; i < NUMPLAYERS; i++)
-		World_Players[i].Clear();
-	World_Players[0].LoadPlayerSkin();
+		PlayerInfo_Clear(&World_Players[i]); // rouz edit (Claude)
+	PlayerInfo_LoadPlayerSkin(&World_Players[0]); // rouz edit (Claude)
 	TestModelIndices();
 
 	LoadingScreen("Loading the Game", "Setup water", nil);
@@ -519,7 +516,7 @@ bool Game_Initialise(const char* datFile)
 	LoadingScreen("Loading the Game", "Setup streaming", nil);
 	Streaming_LoadInitialVehicles();
 	Streaming_LoadInitialPeds();
-	Streaming_RequestBigBuildings(LEVEL_GENERIC);
+	Streaming_RequestBigBuildingsLevel(LEVEL_GENERIC); // rouz edit (Claude)
 	Streaming_LoadAllRequestedModels(false);
 	Streaming_RemoveIslandsNotUsed(Game_currLevel);
 	printf("Streaming uses %zuK of its memory", Streaming_memoryUsed / 1024); // original modifier was %d // rouz edit (ChatGPT)
@@ -532,7 +529,7 @@ bool Game_Initialise(const char* datFile)
 
 	Streaming_LoadInitialWeapons();
 	Streaming_LoadAllRequestedModels(0);
-	CPed::Initialise();
+	Ped_Initialise(); // rouz edit (Claude)
 	PedRoutes_Initialise();
 	Events_Initialise();
 #ifdef SCREEN_DROPLETS
@@ -544,7 +541,7 @@ bool Game_Initialise(const char* datFile)
 	LoadingScreen("Loading the Game", "Setup game variables", nil);
 	Radar_Initialise();
 	Radar_LoadTextures();
-	CWeapon::InitialiseWeapons();
+	Weapon_InitialiseWeapons(); // rouz edit (Claude)
 
 	LoadingScreen("Loading the Game", "Setup traffic lights", nil);
 	TrafficLights_ScanForLightsOnMap();
@@ -553,8 +550,8 @@ bool Game_Initialise(const char* datFile)
 	LoadingScreen("Loading the Game", "Setup game variables", nil);
 	Population_Initialise(); // rouz edit (ChatGPT)
 	World_PlayerInFocus = 0;
-	CCoronas::Init();
-	CShadows::Init();
+	Coronas_Init(); // rouz edit (Claude)
+	Shadows_Init(); // rouz edit (Claude)
 	// Enter the complete C weapon effect operation
 	WeaponEffects_Init();
 	// Enter the C skidmark algorithm with the original owner expressions
@@ -562,7 +559,7 @@ bool Game_Initialise(const char* datFile)
 	// Initialize the C antenna pool
 	Antennas_Init();
 	Glass_Init();
-	gPhoneInfo.Initialise();
+	PhoneInfo_Initialise(&gPhoneInfo); // rouz edit (Claude)
 #ifdef GTA_SCENE_EDIT
 	SceneEdit_Initialise();
 #endif
@@ -575,7 +572,7 @@ bool Game_Initialise(const char* datFile)
 
 	LoadingScreen("Loading the Game", "Setup game variables", nil);
 	Clock_Initialise(1000);
-	CHeli::InitHelis();
+	Heli_InitHelis(); // rouz edit (Claude)
 	Cranes_InitCranes();
 	// Enter the C moving-scenery algorithm at the original call point
 	MovingThings_Init();
@@ -598,12 +595,12 @@ bool Game_Initialise(const char* datFile)
 	LoadingScreen("Loading the Game", "Position dynamic objects", nil);
 	LoadingScreen("Loading the Game", "Initialise vehicle paths", nil);
 
-	CTrain::InitTrains();
-	CPlane::InitPlanes();
+	Train_InitTrains(); // rouz edit (Claude)
+	Plane_InitPlanes(); // rouz edit (Claude)
 	// Enter the complete C credits implementation with the original arguments
 	Credits_Init();
 	RecordChase_Init(); // rouz edit (ChatGPT)
-	CReplay::Init();
+	Replay_Init(); // rouz edit (Claude)
 
 	LoadingScreen("Loading the Game", "Start script", nil);
 #ifdef PS2_MENU
@@ -612,19 +609,19 @@ bool Game_Initialise(const char* datFile)
 	{
 		TheScripts_StartTestScript();
 		TheScripts_Process();
-		TheCamera.Process();
+		Camera_Process(); // rouz edit (Claude)
 	}
 
 	LoadingScreen("Loading the Game", "Load scene", nil);
 	Collision_ms_collisionInMemory = Game_currLevel;
 	for (int i = 0; i < MAX_PADS; i++)
-		CPad::GetPad(i)->Clear(true);
+		Pad_Clear(Pad_GetPad(i), true); // rouz edit (Claude)
 #ifdef USE_TEXTURE_POOL
 	_TexturePoolsUnknown(true);
 #endif
 
 #ifndef MASTER
-	Game_PlayerCoords = FindPlayerCoors();
+	PlayerInfo_GetPlayerCoors(&Game_PlayerCoords); // rouz edit (Claude)
 	VarConsole_AddFloat(&VarConsole,"X PLAYER COORD", &Game_PlayerCoords.x, 10.0f, -10000.0f, 10000.0f, true); // rouz edit (ChatGPT)
 	VarConsole_AddFloat(&VarConsole,"Y PLAYER COORD", &Game_PlayerCoords.y, 10.0f, -10000.0f, 10000.0f, true); // rouz edit (ChatGPT)
 	VarConsole_AddFloat(&VarConsole,"Z PLAYER COORD", &Game_PlayerCoords.z, 10.0f, -10000.0f, 10000.0f, true); // rouz edit (ChatGPT)
@@ -642,10 +639,10 @@ bool Game_ShutDown(void)
 #ifdef USE_TEXTURE_POOL
 	_TexturePoolsUnknown(false);
 #endif
-	CReplay::FinishPlayback();
-	CReplay::EmptyReplayBuffer();
-	CPlane::Shutdown();
-	CTrain::Shutdown();
+	Replay_FinishPlayback(); // rouz edit (Claude)
+	Replay_EmptyReplayBuffer(); // rouz edit (Claude)
+	Plane_Shutdown(); // rouz edit (Claude)
+	Train_Shutdown(); // rouz edit (Claude)
 	// Enter the C scripted-path operation at the original call point
 	ScriptPaths_Shutdown();
 	WaterCreatures_RemoveAll(); // rouz edit (ChatGPT)
@@ -654,23 +651,23 @@ bool Game_ShutDown(void)
 	Garages_Shutdown();
 	// Enter the C moving-scenery algorithm at the original call point
 	MovingThings_Shutdown();
-	gPhoneInfo.Shutdown();
-	CWeapon::ShutdownWeapons();
+	PhoneInfo_Shutdown(&gPhoneInfo); // rouz edit (Claude)
+	Weapon_ShutdownWeapons(); // rouz edit (Claude)
 	PedType_Shutdown();
 	
 	for (int32 i = 0; i < NUMPLAYERS; i++)
 	{
 		if ( World_Players[i].m_pPed )
 		{
-			World_Remove(World_Players[i].m_pPed);
+			World_Remove((CEntity *)World_Players[i].m_pPed); // rouz edit (Claude)
 			// Destroy and release the player ped without invoking C++ delete.
-			World_Players[i].m_pPed->DestructEntity();
+			Entity_DestructEntity((CEntity *)World_Players[i].m_pPed); // rouz edit (Claude)
 						// Access raw storage through the C store or pool API
 			CPool_Delete(Pools_GetPedPool(), World_Players[i].m_pPed);
 						World_Players[i].m_pPed = nil;
 		}
 		
-		World_Players[i].Clear();
+		PlayerInfo_Clear(&World_Players[i]); // rouz edit (Claude)
 	}
 	
 	Renderer_Shutdown();
@@ -680,8 +677,8 @@ bool Game_ShutDown(void)
 	// Use the complete C animation manager at the original call boundary
 	AnimManager_Shutdown();
 	CutsceneMgr_Shutdown();
-	CVehicleModelInfo::DeleteVehicleColourTextures();
-	CVehicleModelInfo::ShutdownEnvironmentMaps();
+	VehicleModelInfo_DeleteVehicleColourTextures(); // rouz edit (Claude)
+	VehicleModelInfo_ShutdownEnvironmentMaps(); // rouz edit (Claude)
 	Radar_Shutdown();
 	Streaming_Shutdown();
 	// Use the complete C texture dictionary owner with the original live arguments
@@ -692,13 +689,13 @@ bool Game_ShutDown(void)
 	Rubbish_Shutdown();
 	// Enter the complete C cloud effect with the original arguments
 	Clouds_Shutdown();
-	CShadows::Shutdown();
-	CCoronas::Shutdown();
+	Shadows_Shutdown(); // rouz edit (Claude)
+	Coronas_Shutdown(); // rouz edit (Claude)
 	// Enter the C skidmark algorithm with the original owner expressions
 	Skidmarks_Shutdown();
 	// Enter the complete C weapon effect operation
 	WeaponEffects_Shutdown();
-	CParticle::Shutdown();
+	Particle_Shutdown(); // rouz edit (Claude)
 	Pools_ShutDown();
 	Hud_ReInitialise();
 	// Use the complete C texture dictionary owner with the original live arguments
@@ -719,8 +716,8 @@ void Game_ReInitGameObjectVariables(void)
 	if ( !TheMemoryCard.m_bWantToLoad )
 #endif
 	{
-		TheCamera.Init();
-		TheCamera.SetRwCamera(Scene.camera);
+		Camera_Init(); // rouz edit (Claude)
+		Camera_SetRwCamera(Scene.camera); // rouz edit (Claude)
 	}
 	Debug_DebugInitTextBuffer();
 	Weather_Init();
@@ -734,27 +731,27 @@ void Game_ReInitGameObjectVariables(void)
 	TimeCycle_Initialise();
 	Draw_SetFOV(120.0f);
 	Draw_ms_fLODDistance = 500.0f;
-	Streaming_RequestBigBuildings(LEVEL_GENERIC);
+	Streaming_RequestBigBuildingsLevel(LEVEL_GENERIC); // rouz edit (Claude)
 	Streaming_RemoveIslandsNotUsed(LEVEL_BEACH);
 	Streaming_RemoveIslandsNotUsed(LEVEL_MAINLAND);
 	Streaming_LoadAllRequestedModels(false);
 	Game_currArea = AREA_MAIN_MAP;
-	CPed::Initialise();
+	Ped_Initialise(); // rouz edit (Claude)
 	Events_Initialise();
 #ifdef SCREEN_DROPLETS
 	ScreenDroplets::Initialise();
 #endif
-	CWeapon::InitialiseWeapons();
+	Weapon_InitialiseWeapons(); // rouz edit (Claude)
 	Population_Initialise(); // rouz edit (ChatGPT)
 	
 	for (int i = 0; i < NUMPLAYERS; i++)
-		World_Players[i].Clear();
+		PlayerInfo_Clear(&World_Players[i]); // rouz edit (Claude)
 	
 	World_PlayerInFocus = 0;
 	// Initialize the C antenna pool
 	Antennas_Init();
 	Glass_Init();
-	gPhoneInfo.Initialise();
+	PhoneInfo_Initialise(&gPhoneInfo); // rouz edit (Claude)
 
 	PUSH_MEMID(MEMID_SCRIPT);
 	TheScripts_Init();
@@ -764,7 +761,7 @@ void Game_ReInitGameObjectVariables(void)
 	Timer_Initialise();
 	Clock_Initialise(1000);
 	TheCarGenerators_Init();
-	CHeli::InitHelis();
+	Heli_InitHelis(); // rouz edit (Claude)
 	// Enter the C moving-scenery algorithm at the original call point
 	MovingThings_Init();
 	Darkel_Init();
@@ -780,24 +777,24 @@ void Game_ReInitGameObjectVariables(void)
 	WaterCannons_Init();
 	// Enter the C scripted-path operation at the original call point
 	ScriptPaths_Init();
-	CParticle::ReloadConfig();
+	Particle_ReloadConfig(); // rouz edit (Claude)
 
 #ifdef PS2_MENU
 	if ( !TheMemoryCard.m_bWantToLoad )
 #else
-	if ( !FrontEndMenuManager.m_bWantToLoad )
+	if ( !*Frontend_GetWantToLoadPtr() ) // rouz edit (Claude)
 #endif
 	{
 		Cranes_InitCranes();
 		TheScripts_StartTestScript();
 		TheScripts_Process();
-		TheCamera.Process();
-		CTrain::InitTrains();
-		CPlane::InitPlanes();
+		Camera_Process(); // rouz edit (Claude)
+		Train_InitTrains(); // rouz edit (Claude)
+		Plane_InitPlanes(); // rouz edit (Claude)
 	}
 	
 	for (int32 i = 0; i < MAX_PADS; i++)
-		CPad::GetPad(i)->Clear(true);
+		Pad_Clear(Pad_GetPad(i), true); // rouz edit (Claude)
 }
 
 void Game_ReloadIPLs(void)
@@ -810,14 +807,14 @@ void Game_ShutDownForRestart(void)
 #ifdef USE_TEXTURE_POOL
 	_TexturePoolsUnknown(false);
 #endif
-	CReplay::FinishPlayback();
-	CReplay::EmptyReplayBuffer();
+	Replay_FinishPlayback(); // rouz edit (Claude)
+	Replay_EmptyReplayBuffer(); // rouz edit (Claude)
 	DMAudio_DestroyAllGameCreatedEntities();
 	// Enter the C moving-scenery algorithm at the original call point
 	MovingThings_Shutdown();
 	
 	for (int i = 0; i < NUMPLAYERS; i++)
-		World_Players[i].Clear();
+		PlayerInfo_Clear(&World_Players[i]); // rouz edit (Claude)
 
 	Garages_SetAllDoorsBackToOriginalHeight();
 	TheScripts_UndoBuildingSwaps();
@@ -827,8 +824,8 @@ void Game_ShutDownForRestart(void)
 	Timer_Shutdown();
 	Streaming_ReInit();
 	Radar_RemoveRadarSections();
-	FrontEndMenuManager.UnloadTextures();
-	CParticleObject::RemoveAllExpireableParticleObjects();
+	Frontend_UnloadTextures(); // rouz edit (Claude)
+	ParticleObject_RemoveAllExpireableParticleObjects(); // rouz edit (Claude)
 	WaterCreatures_RemoveAll();  // rouz edit (ChatGPT)
 	SetPieces_Init(); // rouz edit (ChatGPT)
 	PedType_Shutdown();
@@ -839,26 +836,26 @@ void Game_ShutDownForRestart(void)
 void Game_InitialiseWhenRestarting(void)
 {
 	CRect rect = Rect_Make(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
-	CRGBA color(255, 255, 255, 255);
+	CRGBA color = RGBA_Make(255, 255, 255, 255); // rouz edit (Claude)
 	
 	Timer_Initialise();
 	// Preserve the original operation through the C sprite interface
 	Sprite2d_SetRecipNearClip();
 
-	if (b_FoundRecentSavedGameWantToLoad || FrontEndMenuManager.m_bWantToLoad)
+	if (b_FoundRecentSavedGameWantToLoad || *Frontend_GetWantToLoadPtr()) // rouz edit (Claude)
 	{
 		LoadSplash("splash1");
 #ifndef XBOX_MESSAGE_SCREEN
-		if (FrontEndMenuManager.m_bWantToLoad)
-			FrontEndMenuManager.MessageScreen("FELD_WR", true);
+		if (*Frontend_GetWantToLoadPtr()) // rouz edit (Claude)
+			Frontend_MessageScreen("FELD_WR", true); // rouz edit (Claude)
 #endif
 	}
 
 	b_FoundRecentSavedGameWantToLoad = false;
 	
-	TheCamera.Init();
+	Camera_Init(); // rouz edit (Claude)
 	
-	if ( FrontEndMenuManager.m_bWantToLoad == true )
+	if ( *Frontend_GetWantToLoadPtr() == true ) // rouz edit (Claude)
 	{
 #ifdef XBOX_MESSAGE_SCREEN
 		FrontEndMenuManager.SetDialogTimer(1000);
@@ -874,29 +871,29 @@ void Game_InitialiseWhenRestarting(void)
 	
 	Game_ReInitGameObjectVariables();
 	
-	if ( FrontEndMenuManager.m_bWantToLoad == true )
+	if ( *Frontend_GetWantToLoadPtr() == true ) // rouz edit (Claude)
 	{
-		FrontEndMenuManager.m_bWantToLoad = false;
+		*Frontend_GetWantToLoadPtr() = false; // rouz edit (Claude)
 		InitRadioStationPositionList();
 		if ( GenericLoad() == true )
 		{
 			DMAudio_ResetTimers((*Timer_GetTimeInMilliseconds()));
-			CTrain::InitTrains();
-			CPlane::InitPlanes();
+			Train_InitTrains(); // rouz edit (Claude)
+			Plane_InitPlanes(); // rouz edit (Claude)
 		}
 		else
 		{
 			for ( int32 i = 0; i < 50; i++ )
 			{
 				HandleExit();
-				FrontEndMenuManager.MessageScreen("FED_LFL", true); // Loading save game has failed. The game will restart now. 
+				Frontend_MessageScreen("FED_LFL", true); // Loading save game has failed. The game will restart now.  // rouz edit (Claude)
 			}
 			
-			TheCamera.SetFadeColour(0, 0, 0);
+			Camera_SetFadeColour(0, 0, 0); // rouz edit (Claude)
 			Game_ShutDownForRestart();
 			Timer_Stop();
 			Timer_Initialise();
-			FrontEndMenuManager.m_bWantToLoad = false;
+			*Frontend_GetWantToLoadPtr() = false; // rouz edit (Claude)
 			Game_ReInitGameObjectVariables();
 			Game_currLevel = LEVEL_GENERIC;
 			Collision_SortOutCollisionAfterLoad();
@@ -916,7 +913,7 @@ void Game_InitialiseWhenRestarting(void)
 
 void Game_Process(void) 
 {
-	CPad::UpdatePads();
+	Pad_UpdatePads(); // rouz edit (Claude)
 #ifdef USE_CUSTOM_ALLOCATOR
 	Game_ProcessTidyUpMemory();
 #endif
@@ -926,7 +923,7 @@ void Game_Process(void)
 	CutsceneMgr_Update();
 
 	if (!Cutscene_IsProcessing() && !Timer_GetIsCodePaused()) // rouz edit (ChatGPT)
-		FrontEndMenuManager.Process();
+		Frontend_Process(); // rouz edit (Claude)
 
 	Zones_Update();
 #ifdef SECUROM
@@ -946,7 +943,7 @@ void Game_Process(void)
 	{
 #ifndef MASTER
 		if (Game_VarUpdatePlayerCoords) {
-			FindPlayerPed()->Teleport(Game_PlayerCoords);
+			Entity_Teleport((CEntity *)FindPlayerPed(), &Game_PlayerCoords); // rouz edit (Claude)
 			Game_VarUpdatePlayerCoords = false;
 		}
 #endif
@@ -957,7 +954,7 @@ void Game_Process(void)
 		Font_InitPerFrame();
 		RecordGame_SaveOrRetrieveDataForThisFrame(); // rouz edit (ChatGPT)
 		RecordChase_SaveOrRetrieveDataForThisFrame(); // rouz edit (ChatGPT)
-		CPad::DoCheats();
+		Pad_DoCheats(); // rouz edit (Claude)
 		Clock_Update();
 		Weather_Update();
 
@@ -968,9 +965,9 @@ void Game_Process(void)
 		Collision_Update();
 		// Enter the C scripted-path operation at the original call point
 		ScriptPaths_Update();
-		CTrain::UpdateTrains();
-		CPlane::UpdatePlanes();
-		CHeli::UpdateHelis();
+		Train_UpdateTrains(); // rouz edit (Claude)
+		Plane_UpdatePlanes(); // rouz edit (Claude)
+		Heli_UpdateHelis(); // rouz edit (Claude)
 		Darkel_Update();
 		// Enter the C skidmark algorithm with the original owner expressions
 		Skidmarks_Update();
@@ -982,7 +979,7 @@ void Game_Process(void)
 #endif
 		SetPieces_Update(); // rouz edit (ChatGPT)
 		Events_Update();
-		CParticle::Update();
+		Particle_Update(); // rouz edit (Claude)
 		FireManager_Update(&gFireManager);
 
 		// Otherwise even on 30 fps most probably you won't see any peds around Ocean View Hospital
@@ -997,7 +994,7 @@ void Game_Process(void)
 			Population_Update(true); // rouz edit (ChatGPT)
 			processTime = Timer_GetCurrentTimeInCycles() / Timer_GetCyclesPerMillisecond() - startTime;
 		}
-		CWeapon::UpdateWeapons();
+		Weapon_UpdateWeapons(); // rouz edit (Claude)
 		if (!Cutscene_IsRunning()) // rouz edit (ChatGPT)
 			TheCarGenerators_Process();
 		if (!Replay_IsPlayingBack()) // rouz edit (ChatGPT)
@@ -1009,7 +1006,7 @@ void Game_Process(void)
 		// Enter the C water-cannon algorithm with the original owner expressions
 		WaterCannons_Update();
 		UserDisplay_Process();
-		CReplay::Update();
+		Replay_Update(); // rouz edit (Claude)
 
 		PUSH_MEMID(MEMID_WORLD);
 		World_Process();
@@ -1027,16 +1024,16 @@ void Game_Process(void)
 		Ropes_Update();
 		TimeCycle_Update();
 		if (Replay_ShouldStandardCameraBeProcessed()) // rouz edit (ChatGPT)
-			TheCamera.Process();
+			Camera_Process(); // rouz edit (Claude)
 		CullZones_Update();
 		if (!Replay_IsPlayingBack()) // rouz edit (ChatGPT)
 			GameLogic_Update();
 		Bridge_Update();
-		CCoronas::DoSunAndMoon();
-		CCoronas::Update();
-		CShadows::UpdateStaticShadows();
-		CShadows::UpdatePermanentShadows();
-		gPhoneInfo.Update();
+		Coronas_DoSunAndMoon(); // rouz edit (Claude)
+		Coronas_Update(); // rouz edit (Claude)
+		Shadows_UpdateStaticShadows(); // rouz edit (Claude)
+		Shadows_UpdatePermanentShadows(); // rouz edit (Claude)
+		PhoneInfo_Update(&gPhoneInfo); // rouz edit (Claude)
 		if (!Replay_IsPlayingBack()) // rouz edit (ChatGPT)
 		{
 			PUSH_MEMID(MEMID_CARS);
@@ -1431,11 +1428,11 @@ void Game_ProcessTidyUpMemory(void)
 void
 Game_InitAfterFocusLoss()
 {
-	FrontEndMenuManager.m_nPrefsAudio3DProviderIndex = FrontEndMenuManager.m_lastWorking3DAudioProvider;
-	DMAudio_SetCurrent3DProvider(FrontEndMenuManager.m_lastWorking3DAudioProvider);
+	*Frontend_GetPrefsAudio3DProviderIndexPtr() = Frontend_GetLastWorking3DAudioProvider(); // rouz edit (Claude)
+	DMAudio_SetCurrent3DProvider(Frontend_GetLastWorking3DAudioProvider()); // rouz edit (Claude)
 
-	if (!FrontEndMenuManager.m_bGameNotLoaded && !FrontEndMenuManager.m_bMenuActive)
-		FrontEndMenuManager.m_bStartUpFrontEndRequested = true;
+	if (!Frontend_GetGameNotLoaded() && !Frontend_GetMenuActive()) // rouz edit (Claude)
+		Frontend_SetStartUpFrontEndRequested(true); // rouz edit (Claude)
 }
 
 bool

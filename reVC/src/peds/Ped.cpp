@@ -9254,6 +9254,83 @@ Ped_SetAttack(CPed *ped, CEntity *target)
 {
 	ped->SetAttack(target);
 }
+
+void
+Ped_ClearPointGunAt(CPed *ped)
+{
+	ped->ClearPointGunAt();
+}
+
+void
+Ped_SetPointGunAt(CPed *ped, CEntity *target)
+{
+	ped->SetPointGunAt(target);
+}
+
+void
+Ped_SetEvasiveDive(CPed *ped, CEntity *reason, uint8 onlyRandomJump)
+{
+	ped->SetEvasiveDive((CPhysical*)reason, onlyRandomJump);
+}
+
+void
+Ped_SetJump(CPed *ped)
+{
+	ped->SetJump();
+}
+
+void
+Ped_ClearAttack(CPed *ped)
+{
+	ped->ClearAttack();
+}
+
+void
+Ped_StartFightAttack(CPed *ped, uint8 buttonPressure)
+{
+	ped->StartFightAttack(buttonPressure);
+}
+
+void
+Ped_SetAimFlagAngle(CPed *ped, float angle)
+{
+	ped->SetAimFlag(angle);
+}
+
+void
+Ped_BuildPedLists(CPed *ped)
+{
+	ped->BuildPedLists();
+}
+
+#ifdef COMPATIBLE_SAVES
+void
+Ped_SaveImpl(CPed *ped, uint8 **buf)
+{
+	ped->CPed::Save_Impl(*buf);
+}
+
+void
+Ped_LoadImpl(CPed *ped, uint8 **buf)
+{
+	ped->CPed::Load_Impl(*buf);
+}
+#endif
+
+void (*Ped_GetRestoreHeadingRateCB(void))(CAnimBlendAssociation*, void*)
+{
+	return CPed::RestoreHeadingRateCB;
+}
+
+void (*Ped_GetFinishJumpCB(void))(CAnimBlendAssociation*, void*)
+{
+	return CPed::FinishJumpCB;
+}
+
+void (*Ped_GetPedAnimDoorCloseRollingCB(void))(CAnimBlendAssociation*, void*)
+{
+	return CPed::PedAnimDoorCloseRollingCB;
+}
 //- rouz edit (Claude)
 
 //+ rouz edit (Claude)

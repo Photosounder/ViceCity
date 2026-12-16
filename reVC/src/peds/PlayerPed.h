@@ -13,6 +13,7 @@ typedef struct CWanted CWanted;
 #ifdef __cplusplus // rouz edit (Claude)
 class CPad;
 class CCopPed;
+class CPlayerPed; // rouz edit (Claude)
 #endif // rouz edit (Claude)
 struct CWanted;
 
@@ -66,80 +67,74 @@ typedef struct CPlayerPedData {
 } CPlayerPedData;
 //- rouz edit (Claude)
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CPlayerPed : public CPed, public CPlayerPedData // rouz edit (Claude)
-{
-public:
-
-	static bool bDontAllowWeaponChange;
+//+ rouz edit (Claude)
+// C implementation of the player ped, in PlayerPed.c
+#ifndef __cplusplus
+typedef struct CPad CPad;
+#endif
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern bool PlayerPed_bDontAllowWeaponChange;
 #ifndef MASTER
-	static bool bDebugPlayerInfo;
+extern bool PlayerPed_bDebugPlayerInfo;
 #endif
-
-	CPlayerPed();
-	~CPlayerPed();
-	void SetMoveAnim_Impl() { };
-
-	void ReApplyMoveAnims(void);
-	void ClearWeaponTarget(void);
-	void SetWantedLevel(int32 level);
-	void SetWantedLevelNoDrop(int32 level);
-	void KeepAreaAroundPlayerClear(void);
-	void AnnoyPlayerPed(bool);
-	void MakeChangesForNewWeapon(int32);
-	void MakeChangesForNewWeapon(eWeaponType);
-	void SetInitialState(void);
-	void ProcessControl_Impl(void);
-	void ClearAdrenaline(void);
-	void UseSprintEnergy(void);
-	class CPlayerInfo *GetPlayerInfoForThisPlayerPed();
-	void SetRealMoveAnim(void);
-	void RestoreSprintEnergy(float);
-	float DoWeaponSmoothSpray(void);
-	void DoStuffToGoOnFire(void);
-	bool DoesTargetHaveToBeBroken(CVector, CWeapon*);
-	void RunningLand(CPad*);
-	bool IsThisPedAnAimingPriority(CPed*);
-	void PlayerControlSniper(CPad*);
-	void PlayerControlM16(CPad*);
-	void PlayerControlFighter(CPad*);
-	void ProcessWeaponSwitch(CPad*);
-	void MakeObjectTargettable(int32);
-	void PlayerControl1stPersonRunAround(CPad *padUsed);
-	void EvaluateNeighbouringTarget(CEntity*, CEntity**, float*, float, float, bool, bool);
-	void EvaluateTarget(CEntity*, CEntity**, float*, float, float, bool);
-	bool FindNextWeaponLockOnTarget(CEntity*, bool);
-	bool FindWeaponLockOnTarget(void);
-	void ProcessAnimGroups(void);
-	void ProcessPlayerWeapon(CPad*);
-	void PlayerControlZelda(CPad*);
-	bool DoesPlayerWantNewWeapon(eWeaponType, bool);
-	void PlayIdleAnimations(CPad*);
-	void RemovePedFromMeleeList(CPed*);
-	void GetMeleeAttackCoords(CVector&, int8, float);
-	int32 FindMeleeAttackPoint(CPed*, CVector&, uint32&);
-	bool CanIKReachThisTarget(CVector, CWeapon*, bool);
-	void RotatePlayerToTrackTarget(void);
-	bool MovementDisabledBecauseOfTargeting(void);
-	void FindNewAttackPoints(void);
-	void SetNearbyPedsToInteractWithPlayer(void);
-	void UpdateMeleeAttackers(void);
-
-	static void SetupPlayerPed(int32);
-	static void DeactivatePlayerPed(int32);
-	static void ReactivatePlayerPed(int32);
-
+extern const uint32 PlayerPed_nSaveStructSize;
+void PlayerPed_Init(CPed *ped);
+void PlayerPed_Destroy(CPed *ped);
+void PlayerPed_ClearWeaponTargetImpl(CPed *ped);
+void PlayerPed_MakeObjectTargettableImpl(CPed *ped, int32 handle);
+void PlayerPed_AnnoyPlayerPed(CPed *ped, bool annoyedByPassingEntity);
+void PlayerPed_ClearAdrenalineImpl(CPed *ped);
+struct CPlayerInfo *PlayerPed_GetPlayerInfo(CPed *ped);
+void PlayerPed_SetupPlayerPed(int32 index);
+void PlayerPed_DeactivatePlayerPed(int32 index);
+void PlayerPed_ReactivatePlayerPed(int32 index);
+void PlayerPed_UseSprintEnergy(CPed *ped);
+void PlayerPed_MakeChangesForNewWeaponType(CPed *ped, int32 weapon);
+void PlayerPed_MakeChangesForNewWeaponSlotImpl(CPed *ped, int32 slot);
+void PlayerPed_ReApplyMoveAnimsImpl(CPed *ped);
+void PlayerPed_SetInitialStateImpl(CPed *ped);
+void PlayerPed_SetRealMoveAnim(CPed *ped);
+void PlayerPed_RestoreSprintEnergy(CPed *ped, float restoreSpeed);
+float PlayerPed_DoWeaponSmoothSpray(CPed *ped);
+void PlayerPed_DoStuffToGoOnFireImpl(CPed *ped);
+bool PlayerPed_DoesTargetHaveToBeBroken(CPed *ped, CVector target, CWeaponData *weaponUsed);
+void PlayerPed_RunningLand(CPed *ped, CPad *padUsed);
+bool PlayerPed_IsThisPedAnAimingPriority(CPed *ped, CPed *suspect);
+void PlayerPed_PlayerControlSniper(CPed *ped, CPad *padUsed);
+void PlayerPed_ProcessWeaponSwitch(CPed *ped, CPad *padUsed);
+void PlayerPed_PlayerControlM16(CPed *ped, CPad *padUsed);
+void PlayerPed_PlayerControlFighter(CPed *ped, CPad *padUsed);
+void PlayerPed_PlayerControl1stPersonRunAround(CPed *ped, CPad *padUsed);
+void PlayerPed_KeepAreaAroundPlayerClear(CPed *ped);
+void PlayerPed_EvaluateNeighbouringTarget(CPed *ped, CEntity *candidate, CEntity **targetPtr, float *lastCloseness, float distLimit, float angleOffset, bool lookToLeft, bool priority);
+void PlayerPed_EvaluateTarget(CPed *ped, CEntity *candidate, CEntity **targetPtr, float *lastCloseness, float distLimit, float angleOffset, bool priority);
+bool PlayerPed_CanIKReachThisTarget(CPed *ped, CVector target, CWeaponData *weapon, bool zRotImportant);
+void PlayerPed_RotatePlayerToTrackTarget(CPed *ped);
+bool PlayerPed_FindNextWeaponLockOnTarget(CPed *ped, CEntity *previousTarget, bool lookToLeft);
+bool PlayerPed_FindWeaponLockOnTarget(CPed *ped);
+void PlayerPed_ProcessAnimGroups(CPed *ped);
+void PlayerPed_ProcessPlayerWeapon(CPed *ped, CPad *padUsed);
+bool PlayerPed_MovementDisabledBecauseOfTargeting(CPed *ped);
+void PlayerPed_PlayerControlZelda(CPed *ped, CPad *padUsed);
+void PlayerPed_FindNewAttackPoints(CPed *ped);
+void PlayerPed_ProcessControl(CPed *ped);
+bool PlayerPed_DoesPlayerWantNewWeaponImpl(CPed *ped, int32 weapon, bool onlyIfSlotIsEmpty);
+void PlayerPed_PlayIdleAnimations(CPed *ped, CPad *padUsed);
+void PlayerPed_SetNearbyPedsToInteractWithPlayer(CPed *ped);
+void PlayerPed_UpdateMeleeAttackers(CPed *ped);
+void PlayerPed_RemovePedFromMeleeList(CPed *ped, CPed *victim);
+void PlayerPed_GetMeleeAttackCoords(CPed *ped, CVector *coords, int8 dir, float dist);
+int32 PlayerPed_FindMeleeAttackPoint(CPed *ped, CPed *victim, CVector *dist, uint32 *endOfAttackOut);
 #ifdef COMPATIBLE_SAVES
-	void Save_Impl(uint8*& buf);
-	void Load_Impl(uint8*& buf);
+void PlayerPed_SaveImpl(CPed *ped, uint8 **buf);
+void PlayerPed_LoadImpl(CPed *ped, uint8 **buf);
 #endif
-
-	static const uint32 nSaveStructSize;
-};
-#endif // rouz edit (Claude)
-
-//VALIDATE_SIZE(CPlayerPed, 0x5F0);
-//- rouz edit (ChatGPT)
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // C entry points into CPlayerPed
@@ -167,3 +162,49 @@ int8 *PlayerPed_GetSelectedWepSlotPtr(CPlayerPed *player);
 }
 #endif
 //- rouz edit (Claude)
+
+#ifdef __cplusplus // rouz edit (Claude)
+//+ rouz edit (Claude)
+// The C++ view of the player ped, forwarding to PlayerPed.c
+class CPlayerPed : public CPed, public CPlayerPedData
+{
+public:
+	CPlayerPed() : CPed(PEDTYPE_PLAYER1) { m_entClass = ENTCLASS_PLAYERPED; PlayerPed_Init(this); }
+	~CPlayerPed() { m_entClass = ENTCLASS_PLAYERPED; PlayerPed_Destroy(this); }
+	void SetMoveAnim_Impl() { };
+
+	void ReApplyMoveAnims(void) { PlayerPed_ReApplyMoveAnimsImpl(this); }
+	void ClearWeaponTarget(void) { PlayerPed_ClearWeaponTargetImpl(this); }
+	void SetWantedLevel(int32 level) { PlayerPed_SetWantedLevel(this, level); }
+	void SetWantedLevelNoDrop(int32 level) { PlayerPed_SetWantedLevelNoDrop(this, level); }
+	void KeepAreaAroundPlayerClear(void) { PlayerPed_KeepAreaAroundPlayerClear(this); }
+	void AnnoyPlayerPed(bool annoyed) { PlayerPed_AnnoyPlayerPed(this, annoyed); }
+	void MakeChangesForNewWeapon(int32 slot) { PlayerPed_MakeChangesForNewWeaponSlotImpl(this, slot); }
+	void MakeChangesForNewWeapon(eWeaponType weapon) { PlayerPed_MakeChangesForNewWeaponType(this, weapon); }
+	void SetInitialState(void) { PlayerPed_SetInitialStateImpl(this); }
+	void ProcessControl_Impl(void) { PlayerPed_ProcessControl(this); }
+	void ClearAdrenaline(void) { PlayerPed_ClearAdrenalineImpl(this); }
+	CPlayerInfo *GetPlayerInfoForThisPlayerPed() { return PlayerPed_GetPlayerInfo(this); }
+	void SetRealMoveAnim(void) { PlayerPed_SetRealMoveAnim(this); }
+	void DoStuffToGoOnFire(void) { PlayerPed_DoStuffToGoOnFireImpl(this); }
+	void MakeObjectTargettable(int32 handle) { PlayerPed_MakeObjectTargettableImpl(this, handle); }
+	bool DoesPlayerWantNewWeapon(eWeaponType weapon, bool onlyIfSlotIsEmpty) { return PlayerPed_DoesPlayerWantNewWeaponImpl(this, weapon, onlyIfSlotIsEmpty); }
+	void RemovePedFromMeleeList(CPed *victim) { PlayerPed_RemovePedFromMeleeList(this, victim); }
+	void GetMeleeAttackCoords(CVector &coords, int8 dir, float dist) { PlayerPed_GetMeleeAttackCoords(this, &coords, dir, dist); }
+	int32 FindMeleeAttackPoint(CPed *victim, CVector &dist, uint32 &endOfAttackOut) { return PlayerPed_FindMeleeAttackPoint(this, victim, &dist, &endOfAttackOut); }
+
+	static void SetupPlayerPed(int32 index) { PlayerPed_SetupPlayerPed(index); }
+	static void DeactivatePlayerPed(int32 index) { PlayerPed_DeactivatePlayerPed(index); }
+	static void ReactivatePlayerPed(int32 index) { PlayerPed_ReactivatePlayerPed(index); }
+
+#ifdef COMPATIBLE_SAVES
+	void Save_Impl(uint8*& buf) { PlayerPed_SaveImpl(this, &buf); }
+	void Load_Impl(uint8*& buf) { PlayerPed_LoadImpl(this, &buf); }
+#endif
+};
+//- rouz edit (Claude)
+#endif // rouz edit (Claude)
+
+//VALIDATE_SIZE(CPlayerPed, 0x5F0);
+//- rouz edit (ChatGPT)
+

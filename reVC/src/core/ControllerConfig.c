@@ -19,25 +19,47 @@
 #include "ModelIndices.h"
 #include "Camera.h"
 #include "GenericGameStorage.h"
+//+ rouz edit (Claude)
+#include "CameraModes.h"
+#include "EntityLayout.h"
+#include "Entity.h"
+#include "HandlingFlags.h"
+
+#define ENT(e) Entity_GetData((CEntity*)(e))
+#define PED(e) (&((CPedStruct*)(e))->ped)
+#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
+
+static void ControllerConfig_AffectControllerStateOn_ButtonDown_Driving(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state);
+static void ControllerConfig_AffectControllerStateOn_ButtonDown_FirstPersonOnly(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state);
+static void ControllerConfig_AffectControllerStateOn_ButtonDown_ThirdPersonOnly(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state);
+static void ControllerConfig_AffectControllerStateOn_ButtonDown_FirstAndThirdPersonOnly(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state);
+static void ControllerConfig_AffectControllerStateOn_ButtonDown_AllStates(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state);
+static void ControllerConfig_AffectControllerStateOn_ButtonDown_VehicleAndThirdPersonOnly(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state);
+static void ControllerConfig_AffectControllerStateOn_ButtonUp_All_Player_States(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state);
+//- rouz edit (Claude)
 
 CControllerConfigManager ControlsManager;
 
-CControllerConfigManager::CControllerConfigManager() : m_aSettings{} // rouz edit (ChatGPT)
+//+ rouz edit (Claude)
+// The former constructor, run at startup from Pad.cpp
+void ControllerConfig_Construct(CControllerConfigManager *self)
 {
-	m_bFirstCapture    = false;
-	m_bMouseAssociated = false;
+	memset(self->m_aSettings, 0, sizeof(self->m_aSettings));
+	self->m_bFirstCapture    = false;
+	self->m_bMouseAssociated = false;
 
-	MakeControllerActionsBlank();
-	InitDefaultControlConfiguration();
-	InitialiseControllerActionNameArray();
+	ControllerConfig_MakeControllerActionsBlank(self);
+	ControllerConfig_InitDefaultControlConfiguration(self);
+	ControllerConfig_InitialiseControllerActionNameArray(self);
 }
+//- rouz edit (Claude)
 
-void CControllerConfigManager::MakeControllerActionsBlank()
+void ControllerConfig_MakeControllerActionsBlank(CControllerConfigManager *self) // rouz edit (Claude)
 {
 #ifdef LOAD_INI_SETTINGS
-	ms_padButtonsInited = 0;
+	ControllerConfig_ms_padButtonsInited = 0;
 #endif
-	Input_BlankControllerActions(m_aSettings); // rouz edit (ChatGPT)
+	Input_BlankControllerActions(self->m_aSettings); // rouz edit (ChatGPT)
 }
 
 #ifdef RW_GL3
@@ -82,29 +104,29 @@ int MapIdToButtonId(int mapId) {
 }
 #endif
 
-int32 CControllerConfigManager::GetJoyButtonJustDown()
+int32 ControllerConfig_GetJoyButtonJustDown(CControllerConfigManager *self) // rouz edit (Claude)
 {
     // Preserve platform-specific state selection and original scan bounds
 #ifdef __DINPUT_INCLUDED__
 #ifdef FIX_BUGS
-    return Input_FindNewDirectButton(m_NewState.rgbButtons, m_OldState.rgbButtons, MAX_BUTTONS);
+    return Input_FindNewDirectButton(self->m_NewState.rgbButtons, self->m_OldState.rgbButtons, MAX_BUTTONS);
 #else
-    return Input_FindNewDirectButton(m_NewState.rgbButtons, m_OldState.rgbButtons, JOY_BUTTONS);
+    return Input_FindNewDirectButton(self->m_NewState.rgbButtons, self->m_OldState.rgbButtons, JOY_BUTTONS);
 #endif
 #elif defined RW_GL3
-    if (m_NewState.isGamepad) {
+    if (self->m_NewState.isGamepad) {
         // Map the first newly pressed gamepad entry, including a zero mapping
-        int32 index = Input_FindNewMappedButton(m_NewState.mappedButtons, m_OldState.mappedButtons, MAX_BUTTONS);
+        int32 index = Input_FindNewMappedButton(self->m_NewState.mappedButtons, self->m_OldState.mappedButtons, MAX_BUTTONS);
         return index < 0 ? 0 : MapIdToButtonId(index);
     }
-    return Input_FindNewRawButton(m_NewState.buttons, m_OldState.buttons,
-        m_NewState.numButtons, MAX_BUTTONS);
+    return Input_FindNewRawButton(self->m_NewState.buttons, self->m_OldState.buttons,
+        self->m_NewState.numButtons, MAX_BUTTONS);
 #else
     return 0;
 #endif
 } // rouz edit (ChatGPT)
 
-void CControllerConfigManager::LoadSettings(int32 file)
+void ControllerConfig_LoadSettings(CControllerConfigManager *self, int32 file) // rouz edit (Claude)
 {
 	bool bValid = true;
 	int nVersion = 0;
@@ -127,210 +149,210 @@ void CControllerConfigManager::LoadSettings(int32 file)
 
 	if (bValid && nVersion >= 3)
 	{
-		ControlsManager.MakeControllerActionsBlank();
+		ControllerConfig_MakeControllerActionsBlank(self);
 #ifdef BIND_VEHICLE_FIREWEAPON
 		skipVehicleFireWeapon = nVersion < 4;
 		// Set the default settings of VEHICLE_FIREWEAPON
 		if (skipVehicleFireWeapon) {
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_FIREWEAPON, rsPADINS, KEYBOARD); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_FIREWEAPON, rsLCTRL, OPTIONAL_EXTRA); // rouz edit (ChatGPT)
-			if (m_bMouseAssociated)
-				Input_SetMouseButtonAssociatedWithAction(m_aSettings, VEHICLE_FIREWEAPON, 1); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_FIREWEAPON, rsPADINS, KEYBOARD); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_FIREWEAPON, rsLCTRL, OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+			if (self->m_bMouseAssociated)
+				Input_SetMouseButtonAssociatedWithAction(self->m_aSettings, VEHICLE_FIREWEAPON, 1); // rouz edit (ChatGPT)
 		}
 #endif
 
 #ifdef BIND_VEHICLE_FIREWEAPON
-        Input_ReadControllerBindings(file, ControlsManager.m_aSettings, skipVehicleFireWeapon); // rouz edit (ChatGPT)
+        Input_ReadControllerBindings(file, self->m_aSettings, skipVehicleFireWeapon); // rouz edit (ChatGPT)
 #else
-        Input_ReadControllerBindings(file, ControlsManager.m_aSettings, false); // rouz edit (ChatGPT)
+        Input_ReadControllerBindings(file, self->m_aSettings, false); // rouz edit (ChatGPT)
 #endif
 	}
 }
 
-void CControllerConfigManager::InitDefaultControlConfiguration()
+void ControllerConfig_InitDefaultControlConfiguration(CControllerConfigManager *self) // rouz edit (Claude)
 {
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_LOOKLEFT,                    rsPADEND,   KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_LOOKLEFT,                    'Q',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_LOOKLEFT,                    rsPADEND,   KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_LOOKLEFT,                    'Q',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 										    						              
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_LOOKRIGHT,                   rsPADDOWN,  KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_LOOKRIGHT,                   'E',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_LOOKRIGHT,                   rsPADDOWN,  KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_LOOKRIGHT,                   'E',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 																              
 	if ( _dwOperatingSystemVersion == OS_WIN98 )											              
-		Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_HORN,                        rsSHIFT,    OPTIONAL_EXTRA); // BUG: must be KEYBOARD ?											               // rouz edit (ChatGPT)
+		Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_HORN,                        rsSHIFT,    OPTIONAL_EXTRA); // BUG: must be KEYBOARD ?											               // rouz edit (ChatGPT)
 	else		
 	{
-		Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_HORN,                        rsLSHIFT,   OPTIONAL_EXTRA); // rouz edit (ChatGPT)
-		Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_HORN,                        rsRSHIFT,   KEYBOARD); // rouz edit (ChatGPT)
+		Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_HORN,                        rsLSHIFT,   OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+		Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_HORN,                        rsRSHIFT,   KEYBOARD); // rouz edit (ChatGPT)
 	}													              
 																	              
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_HANDBRAKE,                   rsRCTRL,    KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_HANDBRAKE,                   ' ',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_HANDBRAKE,                   rsRCTRL,    KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_HANDBRAKE,                   ' ',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 															                      
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_ENTER_EXIT,                  rsENTER,    KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_ENTER_EXIT,                  'F',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_ENTER_EXIT,                  rsENTER,    KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_ENTER_EXIT,                  'F',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 										    					                  
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_ACCELERATE,                  rsUP,       KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_ACCELERATE,                  'W',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_ACCELERATE,                  rsUP,       KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_ACCELERATE,                  'W',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 																		          
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_CHANGE_RADIO_STATION,        rsINS,      KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_CHANGE_RADIO_STATION,        'R',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_CHANGE_RADIO_STATION,        rsINS,      KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_CHANGE_RADIO_STATION,        'R',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 																		          
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_BRAKE,                       rsDOWN,     KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_BRAKE,                       'S',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_BRAKE,                       rsDOWN,     KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_BRAKE,                       'S',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 																		          
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, TOGGLE_SUBMISSIONS,                  rsPLUS,     KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, TOGGLE_SUBMISSIONS,                  rsCAPSLK,   OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, TOGGLE_SUBMISSIONS,                  rsPLUS,     KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, TOGGLE_SUBMISSIONS,                  rsCAPSLK,   OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 																		          
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_LEFT,                             rsLEFT,     KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_LEFT,                             'A',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_LEFT,                             rsLEFT,     KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_LEFT,                             'A',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 																		          
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_RIGHT,                            rsRIGHT,    KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_RIGHT,                            'D',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_RIGHT,                            rsRIGHT,    KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_RIGHT,                            'D',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 																		          
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_FORWARD,                          rsUP,       KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_FORWARD,                          'W',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_FORWARD,                          rsUP,       KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_FORWARD,                          'W',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 																		          
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_BACK,                             rsDOWN,     KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_BACK,                             'S',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_BACK,                             rsDOWN,     KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_BACK,                             'S',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, NETWORK_TALK,                        'T',        KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, NETWORK_TALK,                        'T',        KEYBOARD); // rouz edit (ChatGPT)
 																		          
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_LOOKBEHIND,                      rsPADEND,   KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_LOOKBEHIND,                      rsCAPSLK,   OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_LOOKBEHIND,                      rsPADEND,   KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_LOOKBEHIND,                      rsCAPSLK,   OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_DUCK,                            'C',        KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_DUCK,                            'C',        KEYBOARD); // rouz edit (ChatGPT)
 																		          
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_FIREWEAPON,                      rsPADINS,   KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_FIREWEAPON,                      rsLCTRL,    OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_FIREWEAPON,                      rsPADINS,   KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_FIREWEAPON,                      rsLCTRL,    OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 #ifdef BIND_VEHICLE_FIREWEAPON
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_FIREWEAPON,                  rsPADINS,   KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_FIREWEAPON,                  rsLCTRL,    OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_FIREWEAPON,                  rsPADINS,   KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_FIREWEAPON,                  rsLCTRL,    OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 #endif
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_CYCLE_WEAPON_LEFT,               rsPADDEL,   KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CYCLE_WEAPON_LEFT,               rsPADDEL,   KEYBOARD); // rouz edit (ChatGPT)
 
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_CYCLE_WEAPON_RIGHT,              rsPADENTER, OPTIONAL_EXTRA); // BUG: must be KEYBOARD ? // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CYCLE_WEAPON_RIGHT,              rsPADENTER, OPTIONAL_EXTRA); // BUG: must be KEYBOARD ? // rouz edit (ChatGPT)
 																		          
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_LOCK_TARGET,                     rsDEL,      KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_LOCK_TARGET,                     rsDEL,      KEYBOARD); // rouz edit (ChatGPT)
 																		          
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_JUMPING,                         rsRCTRL,    KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_JUMPING,                         ' ',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_JUMPING,                         rsRCTRL,    KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_JUMPING,                         ' ',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_ANSWER_PHONE,                    rsTAB,      KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_ANSWER_PHONE,                    rsTAB,      KEYBOARD); // rouz edit (ChatGPT)
 																              
 	if ( _dwOperatingSystemVersion == OS_WIN98 )											              
-		Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SPRINT,                          rsSHIFT,    OPTIONAL_EXTRA); // BUG: must be KEYBOARD ?											               // rouz edit (ChatGPT)
+		Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SPRINT,                          rsSHIFT,    OPTIONAL_EXTRA); // BUG: must be KEYBOARD ?											               // rouz edit (ChatGPT)
 	else		
 	{
-		Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SPRINT,                          rsLSHIFT,   OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+		Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SPRINT,                          rsLSHIFT,   OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 #ifndef FIX_BUGS
-		Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SPRINT,                          rsRSHIFT,   OPTIONAL_EXTRA); // BUG: must be KEYBOARD // rouz edit (ChatGPT)
+		Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SPRINT,                          rsRSHIFT,   OPTIONAL_EXTRA); // BUG: must be KEYBOARD // rouz edit (ChatGPT)
 #else
-		Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SPRINT,                          rsRSHIFT,   KEYBOARD); // rouz edit (ChatGPT)
+		Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SPRINT,                          rsRSHIFT,   KEYBOARD); // rouz edit (ChatGPT)
 #endif
 	}
 
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_CYCLE_TARGET_LEFT,               '[',        KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CYCLE_TARGET_LEFT,               '[',        KEYBOARD); // rouz edit (ChatGPT)
 
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_CYCLE_TARGET_RIGHT,              ']',        OPTIONAL_EXTRA); // BUG: must be KEYBOARD ? // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CYCLE_TARGET_RIGHT,              ']',        OPTIONAL_EXTRA); // BUG: must be KEYBOARD ? // rouz edit (ChatGPT)
 																			      
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_CENTER_CAMERA_BEHIND_PLAYER,     '#',        KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CENTER_CAMERA_BEHIND_PLAYER,     '#',        KEYBOARD); // rouz edit (ChatGPT)
 	
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SNIPER_ZOOM_IN,                  rsPGUP,     KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SNIPER_ZOOM_IN,                  'Z',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SNIPER_ZOOM_IN,                  rsPGUP,     KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SNIPER_ZOOM_IN,                  'Z',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 										    
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SNIPER_ZOOM_OUT,                 rsPGDN,     KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SNIPER_ZOOM_OUT,                 'X',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SNIPER_ZOOM_OUT,                 rsPGDN,     KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SNIPER_ZOOM_OUT,                 'X',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 										    
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_1RST_PERSON_LOOK_LEFT,           rsPADLEFT,  KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_1RST_PERSON_LOOK_LEFT,           rsPADLEFT,  KEYBOARD); // rouz edit (ChatGPT)
 
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_1RST_PERSON_LOOK_RIGHT,          rsPADRIGHT, KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_1RST_PERSON_LOOK_RIGHT,          rsPADRIGHT, KEYBOARD); // rouz edit (ChatGPT)
 										    
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_1RST_PERSON_LOOK_UP,             rsPADUP,    KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_1RST_PERSON_LOOK_UP,             rsPADUP,    KEYBOARD); // rouz edit (ChatGPT)
 
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_1RST_PERSON_LOOK_DOWN,           rsPAD5,     KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_1RST_PERSON_LOOK_DOWN,           rsPAD5,     KEYBOARD); // rouz edit (ChatGPT)
 										    
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_TURRETLEFT,                  rsPADLEFT,  KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_TURRETLEFT,                  rsPADLEFT,  KEYBOARD); // rouz edit (ChatGPT)
 
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_TURRETRIGHT,                 rsPAD5,     KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_TURRETRIGHT,                 rsPAD5,     KEYBOARD); // rouz edit (ChatGPT)
 										    
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_TURRETUP,                    rsPADPGUP,  KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_TURRETUP,                    rsPADPGUP,  KEYBOARD); // rouz edit (ChatGPT)
 
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_TURRETDOWN,                  rsPADRIGHT, KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_TURRETDOWN,                  rsPADRIGHT, KEYBOARD); // rouz edit (ChatGPT)
 										    
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, CAMERA_CHANGE_VIEW_ALL_SITUATIONS,   rsHOME,     KEYBOARD); // rouz edit (ChatGPT)
-	Input_SetControllerKeyAssociatedWithAction(m_aSettings, CAMERA_CHANGE_VIEW_ALL_SITUATIONS,   'V',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, CAMERA_CHANGE_VIEW_ALL_SITUATIONS,   rsHOME,     KEYBOARD); // rouz edit (ChatGPT)
+	Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, CAMERA_CHANGE_VIEW_ALL_SITUATIONS,   'V',        OPTIONAL_EXTRA); // rouz edit (ChatGPT)
 
 	for (int32 i = 0; i < MAX_SIMS; i++)
 	{
-		m_aSimCheckers[i][KEYBOARD]       = false;
-		m_aSimCheckers[i][OPTIONAL_EXTRA] = false;
-		m_aSimCheckers[i][MOUSE]          = false;
-		m_aSimCheckers[i][JOYSTICK]       = false;
+		self->m_aSimCheckers[i][KEYBOARD]       = false;
+		self->m_aSimCheckers[i][OPTIONAL_EXTRA] = false;
+		self->m_aSimCheckers[i][MOUSE]          = false;
+		self->m_aSimCheckers[i][JOYSTICK]       = false;
 	}
 }
 
-void CControllerConfigManager::InitDefaultControlConfigMouse(CMouseControllerState const &availableButtons)
+void ControllerConfig_InitDefaultControlConfigMouse(CControllerConfigManager *self, const struct CMouseControllerState *availableButtons) // rouz edit (Claude)
 {
-	if (availableButtons.LMB)
+	if (availableButtons->LMB)
 	{
-		m_bMouseAssociated = true;
-		Input_SetMouseButtonAssociatedWithAction(m_aSettings, PED_FIREWEAPON,               1); // rouz edit (ChatGPT)
+		self->m_bMouseAssociated = true;
+		Input_SetMouseButtonAssociatedWithAction(self->m_aSettings, PED_FIREWEAPON,               1); // rouz edit (ChatGPT)
 #ifdef BIND_VEHICLE_FIREWEAPON	
-		Input_SetMouseButtonAssociatedWithAction(m_aSettings, VEHICLE_FIREWEAPON,           1); // rouz edit (ChatGPT)
+		Input_SetMouseButtonAssociatedWithAction(self->m_aSettings, VEHICLE_FIREWEAPON,           1); // rouz edit (ChatGPT)
 #endif
 	}
 
-	if (availableButtons.RMB)
+	if (availableButtons->RMB)
 	{
-		Input_SetMouseButtonAssociatedWithAction(m_aSettings, PED_LOCK_TARGET,              3); // rouz edit (ChatGPT)
+		Input_SetMouseButtonAssociatedWithAction(self->m_aSettings, PED_LOCK_TARGET,              3); // rouz edit (ChatGPT)
 
-		Input_SetMouseButtonAssociatedWithAction(m_aSettings, VEHICLE_HANDBRAKE,            3); // rouz edit (ChatGPT)
+		Input_SetMouseButtonAssociatedWithAction(self->m_aSettings, VEHICLE_HANDBRAKE,            3); // rouz edit (ChatGPT)
 	}
 
-	if (availableButtons.MMB)
+	if (availableButtons->MMB)
 	{
-		Input_SetMouseButtonAssociatedWithAction(m_aSettings, VEHICLE_LOOKBEHIND,           2); // rouz edit (ChatGPT)
+		Input_SetMouseButtonAssociatedWithAction(self->m_aSettings, VEHICLE_LOOKBEHIND,           2); // rouz edit (ChatGPT)
 
-		Input_SetMouseButtonAssociatedWithAction(m_aSettings, PED_LOOKBEHIND,               2); // rouz edit (ChatGPT)
+		Input_SetMouseButtonAssociatedWithAction(self->m_aSettings, PED_LOOKBEHIND,               2); // rouz edit (ChatGPT)
 	}
 
-	if (availableButtons.WHEELUP || availableButtons.WHEELDN)
+	if (availableButtons->WHEELUP || availableButtons->WHEELDN)
 	{
-		Input_SetMouseButtonAssociatedWithAction(m_aSettings, PED_CYCLE_WEAPON_LEFT,        4); // rouz edit (ChatGPT)
+		Input_SetMouseButtonAssociatedWithAction(self->m_aSettings, PED_CYCLE_WEAPON_LEFT,        4); // rouz edit (ChatGPT)
 
-		Input_SetMouseButtonAssociatedWithAction(m_aSettings, PED_CYCLE_WEAPON_RIGHT,       5); // rouz edit (ChatGPT)
+		Input_SetMouseButtonAssociatedWithAction(self->m_aSettings, PED_CYCLE_WEAPON_RIGHT,       5); // rouz edit (ChatGPT)
 
-		Input_SetMouseButtonAssociatedWithAction(m_aSettings, VEHICLE_CHANGE_RADIO_STATION, 4); // rouz edit (ChatGPT)
+		Input_SetMouseButtonAssociatedWithAction(self->m_aSettings, VEHICLE_CHANGE_RADIO_STATION, 4); // rouz edit (ChatGPT)
 
-		Input_SetMouseButtonAssociatedWithAction(m_aSettings, PED_SNIPER_ZOOM_IN, 4); // rouz edit (ChatGPT)
+		Input_SetMouseButtonAssociatedWithAction(self->m_aSettings, PED_SNIPER_ZOOM_IN, 4); // rouz edit (ChatGPT)
 
-		Input_SetMouseButtonAssociatedWithAction(m_aSettings, PED_SNIPER_ZOOM_OUT, 5); // rouz edit (ChatGPT)
+		Input_SetMouseButtonAssociatedWithAction(self->m_aSettings, PED_SNIPER_ZOOM_OUT, 5); // rouz edit (ChatGPT)
 	}
 }
 
 #ifdef LOAD_INI_SETTINGS
-uint32 CControllerConfigManager::ms_padButtonsInited = 0;
+uint32 ControllerConfig_ms_padButtonsInited = 0; // rouz edit (Claude)
 #endif
 
-void CControllerConfigManager::InitDefaultControlConfigJoyPad(uint32 buttons)
+void ControllerConfig_InitDefaultControlConfigJoyPad(CControllerConfigManager *self, uint32 buttons) // rouz edit (Claude)
 {
 #ifdef XINPUT
 	// No manual bindings for you, honey.
 	return;
 #endif
 
-	m_bFirstCapture = true;
+	self->m_bFirstCapture = true;
 
 	uint32 btn = buttons;
 	if (buttons > 16)
 		btn = 16;
 
 #ifdef LOAD_INI_SETTINGS
-	uint32 buttonMin = ms_padButtonsInited;
+	uint32 buttonMin = ControllerConfig_ms_padButtonsInited;
 	if (buttonMin >= btn)
 		return;
 
-	ms_padButtonsInited = btn;
+	ControllerConfig_ms_padButtonsInited = btn;
 
 	#define IF_BTN_IN_RANGE(n) \
 		case n: \
@@ -343,8 +365,7 @@ void CControllerConfigManager::InitDefaultControlConfigJoyPad(uint32 buttons)
 
 	// Now we use SDL Game Controller DB
 #if defined RW_D3D9 || defined RWLIBS
-	if (   AllValidWinJoys.m_aJoys[JOYSTICK1].m_nVendorID == 0x3427
-		&& AllValidWinJoys.m_aJoys[JOYSTICK1].m_nProductID == 0x1190)
+	if (Win_IsGICJoystick()) // rouz edit (Claude)
 #else
 	if (0)
 #endif
@@ -354,50 +375,50 @@ void CControllerConfigManager::InitDefaultControlConfigJoyPad(uint32 buttons)
 		switch (btn)
 		{
 		IF_BTN_IN_RANGE(16)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_LEFT,                           16, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_LEFT,                           16, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(15)											                        
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_BACK,                           15, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_BACK,                           15, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(14)											                        
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_RIGHT,                          14, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_RIGHT,                          14, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(13)											                        
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_FORWARD,                        13, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_FORWARD,                        13, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(12)													                
 		IF_BTN_IN_RANGE(11)													                
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_LOOKBEHIND,                    11, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, TOGGLE_SUBMISSIONS,                11, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_LOOKBEHIND,                    11, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, TOGGLE_SUBMISSIONS,                11, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(10)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_HORN,                      10, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_DUCK,                          10, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_HORN,                      10, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_DUCK,                          10, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(9)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, CAMERA_CHANGE_VIEW_ALL_SITUATIONS,  9, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, CAMERA_CHANGE_VIEW_ALL_SITUATIONS,  9, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(8)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_HANDBRAKE,                  8, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_LOCK_TARGET,                    8, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_HANDBRAKE,                  8, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_LOCK_TARGET,                    8, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(7)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_ANSWER_PHONE,                   7, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_CHANGE_RADIO_STATION,       7, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_ANSWER_PHONE,                   7, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_CHANGE_RADIO_STATION,       7, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(6)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_CYCLE_WEAPON_RIGHT,             6, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_LOOKRIGHT,                  6, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CYCLE_WEAPON_RIGHT,             6, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_LOOKRIGHT,                  6, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(5)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_CYCLE_WEAPON_LEFT,              5, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_LOOKLEFT,                   5, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CYCLE_WEAPON_LEFT,              5, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_LOOKLEFT,                   5, JOYSTICK); // rouz edit (ChatGPT)
 		/*******************************************************************************************/
 		IF_BTN_IN_RANGE(4)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_BRAKE,                      4, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_JUMPING,                        4, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SNIPER_ZOOM_IN,                 4, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_BRAKE,                      4, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_JUMPING,                        4, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SNIPER_ZOOM_IN,                 4, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(3)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_ACCELERATE,                 3, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SPRINT,                         3, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SNIPER_ZOOM_OUT,                3, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_ACCELERATE,                 3, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SPRINT,                         3, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SNIPER_ZOOM_OUT,                3, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(2)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_FIREWEAPON,                     2, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_FIREWEAPON,                     2, JOYSTICK); // rouz edit (ChatGPT)
 #ifdef BIND_VEHICLE_FIREWEAPON	
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_FIREWEAPON,                 2, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_FIREWEAPON,                 2, JOYSTICK); // rouz edit (ChatGPT)
 #endif
 		IF_BTN_IN_RANGE(1)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_ENTER_EXIT,                 1, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_ENTER_EXIT,                 1, JOYSTICK); // rouz edit (ChatGPT)
 		/*******************************************************************************************/
 		}
 	}
@@ -406,60 +427,60 @@ void CControllerConfigManager::InitDefaultControlConfigJoyPad(uint32 buttons)
 		switch (btn)
 		{
 		IF_BTN_IN_RANGE(16)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_LEFT,                           16, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_LEFT,                           16, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(15)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_BACK,                           15, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_BACK,                           15, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(14)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_RIGHT,                          14, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_RIGHT,                          14, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(13)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, GO_FORWARD,                        13, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, GO_FORWARD,                        13, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(12)
 		IF_BTN_IN_RANGE(11)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_LOOKBEHIND,                    11, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, TOGGLE_SUBMISSIONS,                11, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_LOOKBEHIND,                    11, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, TOGGLE_SUBMISSIONS,                11, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(10)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_HORN,                      10, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_DUCK,                          10, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_HORN,                      10, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_DUCK,                          10, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(9)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, CAMERA_CHANGE_VIEW_ALL_SITUATIONS,  9, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, CAMERA_CHANGE_VIEW_ALL_SITUATIONS,  9, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(8)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_HANDBRAKE,                  8, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_LOCK_TARGET,                    8, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_HANDBRAKE,                  8, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_LOCK_TARGET,                    8, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(7)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_ANSWER_PHONE,                   7, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_CHANGE_RADIO_STATION,       7, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_ANSWER_PHONE,                   7, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_CHANGE_RADIO_STATION,       7, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(6)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_CYCLE_WEAPON_RIGHT,             6, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_LOOKRIGHT,                  6, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CYCLE_WEAPON_RIGHT,             6, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_LOOKRIGHT,                  6, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(5)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_CYCLE_WEAPON_LEFT,              5, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_LOOKLEFT,                   5, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CYCLE_WEAPON_LEFT,              5, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_LOOKLEFT,                   5, JOYSTICK); // rouz edit (ChatGPT)
 		/*******************************************************************************************/
 		IF_BTN_IN_RANGE(4)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_ENTER_EXIT,                 4, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_ENTER_EXIT,                 4, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(3)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_BRAKE,                      3, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_JUMPING,                        3, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SNIPER_ZOOM_IN,                 3, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_BRAKE,                      3, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_JUMPING,                        3, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SNIPER_ZOOM_IN,                 3, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(2)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_ACCELERATE,                 2, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SPRINT,                         2, JOYSTICK); // rouz edit (ChatGPT)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_SNIPER_ZOOM_OUT,                2, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_ACCELERATE,                 2, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SPRINT,                         2, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SNIPER_ZOOM_OUT,                2, JOYSTICK); // rouz edit (ChatGPT)
 		IF_BTN_IN_RANGE(1)
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, PED_FIREWEAPON,                     1, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, PED_FIREWEAPON,                     1, JOYSTICK); // rouz edit (ChatGPT)
 #ifdef BIND_VEHICLE_FIREWEAPON
-			Input_SetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_FIREWEAPON,                 1, JOYSTICK); // rouz edit (ChatGPT)
+			Input_SetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_FIREWEAPON,                 1, JOYSTICK); // rouz edit (ChatGPT)
 #endif
 		/*******************************************************************************************/
 		}
 	}
 }
 
-void CControllerConfigManager::InitialiseControllerActionNameArray()
+void ControllerConfig_InitialiseControllerActionNameArray(CControllerConfigManager *self) // rouz edit (Claude)
 {
 	wchar buf[ACTIONNAME_LENGTH + 2];
 
-#define SETACTIONNAME(name) AsciiToUnicode(#name, buf); Messages_WideStringCopy(m_aActionNames[name], buf, ACTIONNAME_LENGTH);
+#define SETACTIONNAME(name) AsciiToUnicode(#name, buf); Messages_WideStringCopy(self->m_aActionNames[name], buf, ACTIONNAME_LENGTH);
 
 	SETACTIONNAME(PED_LOOKBEHIND);
 	SETACTIONNAME(PED_CYCLE_WEAPON_LEFT);
@@ -511,60 +532,59 @@ void CControllerConfigManager::InitialiseControllerActionNameArray()
 #undef SETACTIONNAME
 }
 
-void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonDown(int32 button, int32 padnumber)
+void ControllerConfig_UpdateJoyInConfigMenus_ButtonDown(CControllerConfigManager *self, int32 button, int32 padnumber) // rouz edit (Claude)
 {
 	if (button != 0)
 	{
-		CPad *pad = CPad::GetPad(padnumber);
+		CPad *pad = Pad_GetPad(padnumber);
 		if (pad != NULL)
 		{
 			switch (button)
 			{
 			case 16:
-				pad->PCTempJoyState.DPadLeft = 255;
+				Pad_GetPCTempJoyState(pad)->DPadLeft = 255;
 				break;
 			case 15:
-				pad->PCTempJoyState.DPadDown = 255;
+				Pad_GetPCTempJoyState(pad)->DPadDown = 255;
 				break;
 			case 14:
-				pad->PCTempJoyState.DPadRight = 255;
+				Pad_GetPCTempJoyState(pad)->DPadRight = 255;
 				break;
 			case 13:
-				pad->PCTempJoyState.DPadUp = 255;
+				Pad_GetPCTempJoyState(pad)->DPadUp = 255;
 				break;
 			case 12:
 #ifndef REGISTER_START_BUTTON
 				if (padnumber == 1)
 #endif
-					pad->PCTempJoyState.Start = 255;
+					Pad_GetPCTempJoyState(pad)->Start = 255;
 				break;
 			case 11:
-				pad->PCTempJoyState.RightShock = 255;
+				Pad_GetPCTempJoyState(pad)->RightShock = 255;
 				break;
 			case 10:
-				pad->PCTempJoyState.LeftShock = 255;
+				Pad_GetPCTempJoyState(pad)->LeftShock = 255;
 				break;
 			case 9:
-				pad->PCTempJoyState.Select = 255;
+				Pad_GetPCTempJoyState(pad)->Select = 255;
 				break;
 			case 8:
-				pad->PCTempJoyState.RightShoulder1 = 255;
+				Pad_GetPCTempJoyState(pad)->RightShoulder1 = 255;
 				break;
 			case 7:
-				pad->PCTempJoyState.LeftShoulder1 = 255;
+				Pad_GetPCTempJoyState(pad)->LeftShoulder1 = 255;
 				break;
 			case 6:
-				pad->PCTempJoyState.RightShoulder2 = 255;
+				Pad_GetPCTempJoyState(pad)->RightShoulder2 = 255;
 				break;
 			case 5:
-				pad->PCTempJoyState.LeftShoulder2 = 255;
+				Pad_GetPCTempJoyState(pad)->LeftShoulder2 = 255;
 				break;
 			}
 
 			// Now we use SDL Game Controller DB
 #if defined RW_D3D9 || defined RWLIBS
-			if (AllValidWinJoys.m_aJoys[JOYSTICK1].m_nVendorID == 0x3427
-				&& AllValidWinJoys.m_aJoys[JOYSTICK1].m_nProductID == 0x1190)
+			if (Win_IsGICJoystick()) // rouz edit (Claude)
 #else
 			if (0)
 #endif
@@ -574,16 +594,16 @@ void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonDown(int32 button, i
 				switch (button)
 				{
 				case 4:
-					pad->PCTempJoyState.Square = 255;
+					Pad_GetPCTempJoyState(pad)->Square = 255;
 					break;
 				case 3:
-					pad->PCTempJoyState.Cross = 255;
+					Pad_GetPCTempJoyState(pad)->Cross = 255;
 					break;
 				case 2:
-					pad->PCTempJoyState.Circle = 255;
+					Pad_GetPCTempJoyState(pad)->Circle = 255;
 					break;
 				case 1:
-					pad->PCTempJoyState.Triangle = 255;
+					Pad_GetPCTempJoyState(pad)->Triangle = 255;
 					break;
 				}
 			}
@@ -592,16 +612,16 @@ void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonDown(int32 button, i
 				switch (button)
 				{
 				case 4:
-					pad->PCTempJoyState.Triangle = 255;
+					Pad_GetPCTempJoyState(pad)->Triangle = 255;
 					break;
 				case 3:
-					pad->PCTempJoyState.Square = 255;
+					Pad_GetPCTempJoyState(pad)->Square = 255;
 					break;
 				case 2:
-					pad->PCTempJoyState.Cross = 255;
+					Pad_GetPCTempJoyState(pad)->Cross = 255;
 					break;
 				case 1:
-					pad->PCTempJoyState.Circle = 255;
+					Pad_GetPCTempJoyState(pad)->Circle = 255;
 					break;
 				}
 			}
@@ -609,7 +629,7 @@ void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonDown(int32 button, i
 	}
 }
 
-void CControllerConfigManager::AffectControllerStateOn_ButtonDown(int32 button, eControllerType type)
+void ControllerConfig_AffectControllerStateOn_ButtonDown(CControllerConfigManager *self, int32 button, int32 type) // rouz edit (Claude)
 {
 	bool process = true;
 	
@@ -622,7 +642,7 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonDown(int32 button, 
 
 	if (process)
 	{
-		CPad *pad = CPad::GetPad(PAD1);
+		CPad *pad = Pad_GetPad(PAD1);
 
 		bool firstPerson = false;
 		bool playerDriving = false;
@@ -632,17 +652,17 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonDown(int32 button, 
 			CPlayerPed *plr = FindPlayerPed();
 			if (plr != NULL)
 			{
-				if (plr->m_nPedState == PED_DRIVING)
+				if (PED(plr)->m_nPedState == PED_DRIVING) // rouz edit (Claude)
 					playerDriving = true;
 			}
 		}
 
-		int16 mode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
-		if (   mode == CCam::MODE_1STPERSON
-			|| mode == CCam::MODE_SNIPER
-			|| mode == CCam::MODE_ROCKETLAUNCHER
-			|| mode == CCam::MODE_CAMERA
-			|| mode == CCam::MODE_M16_1STPERSON)
+		int16 mode = Camera_GetActiveCamMode(); // rouz edit (Claude)
+		if (   mode == CAMERA_MODE_1STPERSON
+			|| mode == CAMERA_MODE_SNIPER
+			|| mode == CAMERA_MODE_ROCKETLAUNCHER
+			|| mode == CAMERA_MODE_CAMERA
+			|| mode == CAMERA_MODE_M16_1STPERSON)
 		{
 			firstPerson = true;
 		}
@@ -653,13 +673,13 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonDown(int32 button, 
 		{
 		case KEYBOARD:
 		case OPTIONAL_EXTRA:
-			state = &CPad::GetPad(PAD1)->PCTempKeyState;
+			state = Pad_GetPCTempKeyState(Pad_GetPad(PAD1));
 			break;
 		case JOYSTICK:
-			state = &CPad::GetPad(PAD1)->PCTempJoyState;
+			state = Pad_GetPCTempJoyState(Pad_GetPad(PAD1));
 			break;
 		case MOUSE:
-			state = &CPad::GetPad(PAD1)->PCTempMouseState;
+			state = Pad_GetPCTempMouseState(Pad_GetPad(PAD1));
 			break;
 		default: break;
 		}
@@ -668,22 +688,22 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonDown(int32 button, 
 		{
 			if (playerDriving)
 			{
-				AffectControllerStateOn_ButtonDown_Driving(button, type, *state);
-				AffectControllerStateOn_ButtonDown_VehicleAndThirdPersonOnly(button, type, *state);
+				ControllerConfig_AffectControllerStateOn_ButtonDown_Driving(self, button, type, state);
+				ControllerConfig_AffectControllerStateOn_ButtonDown_VehicleAndThirdPersonOnly(self, button, type, state);
 			}
 			else
 			{
-				AffectControllerStateOn_ButtonDown_FirstAndThirdPersonOnly(button, type, *state);
+				ControllerConfig_AffectControllerStateOn_ButtonDown_FirstAndThirdPersonOnly(self, button, type, state);
 				if (firstPerson)
-					AffectControllerStateOn_ButtonDown_FirstPersonOnly(button, type, *state);
+					ControllerConfig_AffectControllerStateOn_ButtonDown_FirstPersonOnly(self, button, type, state);
 				else
 				{
-					AffectControllerStateOn_ButtonDown_ThirdPersonOnly(button, type, *state);
-					AffectControllerStateOn_ButtonDown_VehicleAndThirdPersonOnly(button, type, *state);
+					ControllerConfig_AffectControllerStateOn_ButtonDown_ThirdPersonOnly(self, button, type, state);
+					ControllerConfig_AffectControllerStateOn_ButtonDown_VehicleAndThirdPersonOnly(self, button, type, state);
 				}
 			}
 
-			AffectControllerStateOn_ButtonDown_AllStates(button, type, *state);
+			ControllerConfig_AffectControllerStateOn_ButtonDown_AllStates(self, button, type, state);
 
 #ifdef REGISTER_START_BUTTON
 			if (button == 12)
@@ -693,339 +713,341 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonDown(int32 button, 
 	}
 }
 
-void CControllerConfigManager::AffectControllerStateOn_ButtonDown_Driving(int32 button, eControllerType type, CControllerState &state)
+static void ControllerConfig_AffectControllerStateOn_ButtonDown_Driving(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state) // rouz edit (Claude)
 {
 #ifdef BIND_VEHICLE_FIREWEAPON
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_FIREWEAPON, type)) // rouz edit (ChatGPT)
-		state.Circle = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_FIREWEAPON, type)) // rouz edit (ChatGPT)
+		state->Circle = 255;
 #endif
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_LOOKBEHIND, type)) // rouz edit (ChatGPT)
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_LOOKBEHIND, type)) // rouz edit (ChatGPT)
 	{
-		state.LeftShoulder2 = 255;
-		state.RightShoulder2 = 255;
+		state->LeftShoulder2 = 255;
+		state->RightShoulder2 = 255;
 	}
 
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_LOOKLEFT, type)) // rouz edit (ChatGPT)
-		state.LeftShoulder2 = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_LOOKRIGHT, type)) // rouz edit (ChatGPT)
-		state.RightShoulder2 = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_HORN, type)) // rouz edit (ChatGPT)
-		state.LeftShock = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_HANDBRAKE, type)) // rouz edit (ChatGPT)
-		state.RightShoulder1 = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_ACCELERATE, type)) // rouz edit (ChatGPT)
-		state.Cross = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_CHANGE_RADIO_STATION, type)) // rouz edit (ChatGPT)
-		state.LeftShoulder1 = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_BRAKE, type)) // rouz edit (ChatGPT)
-		state.Square = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, TOGGLE_SUBMISSIONS, type)) // rouz edit (ChatGPT)
-		state.RightShock = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_LOOKLEFT, type)) // rouz edit (ChatGPT)
+		state->LeftShoulder2 = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_LOOKRIGHT, type)) // rouz edit (ChatGPT)
+		state->RightShoulder2 = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_HORN, type)) // rouz edit (ChatGPT)
+		state->LeftShock = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_HANDBRAKE, type)) // rouz edit (ChatGPT)
+		state->RightShoulder1 = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_ACCELERATE, type)) // rouz edit (ChatGPT)
+		state->Cross = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_CHANGE_RADIO_STATION, type)) // rouz edit (ChatGPT)
+		state->LeftShoulder1 = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_BRAKE, type)) // rouz edit (ChatGPT)
+		state->Square = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, TOGGLE_SUBMISSIONS, type)) // rouz edit (ChatGPT)
+		state->RightShock = 255;
 	
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_TURRETLEFT, type)) // rouz edit (ChatGPT)
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_TURRETLEFT, type)) // rouz edit (ChatGPT)
 	{
-		if (state.RightStickX == 128 || m_aSimCheckers[SIM_X2][type])
+		if (state->RightStickX == 128 || self->m_aSimCheckers[SIM_X2][type])
 		{
-			state.RightStickX = 0;
-			m_aSimCheckers[SIM_X2][type] = true;
+			state->RightStickX = 0;
+			self->m_aSimCheckers[SIM_X2][type] = true;
 		}
 		else
 		{
-			state.RightStickX = -128;
+			state->RightStickX = -128;
 		}
 	}
 
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_TURRETRIGHT, type)) // rouz edit (ChatGPT)
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_TURRETRIGHT, type)) // rouz edit (ChatGPT)
 	{
-		if (state.RightStickX == -128 || m_aSimCheckers[SIM_X2][type])
+		if (state->RightStickX == -128 || self->m_aSimCheckers[SIM_X2][type])
 		{
-			state.RightStickX = 0;
-			m_aSimCheckers[SIM_X2][type] = true;
+			state->RightStickX = 0;
+			self->m_aSimCheckers[SIM_X2][type] = true;
 		}
 		else
-			state.RightStickX = 128;
+			state->RightStickX = 128;
 	}
 	
 	bool isDodo = false;
-	if (FindPlayerVehicle() && (FindPlayerVehicle()->IsVehicle() && (
-		FindPlayerVehicle()->GetModelIndex() == MI_DODO
+	//+ rouz edit (Claude)
+	CVehicle *playerVeh = FindPlayerVehicle();
+	if (playerVeh && (Entity_IsVehicle(ENT(playerVeh)) && (
+		ENT(playerVeh)->m_modelIndex == MI_DODO
 #ifdef FIX_BUGS
-		|| (CVehicle::bAllDodosCheat && !FindPlayerVehicle()->IsRealHeli())
+		|| (*Vehicle_GetAllDodosCheatPtr() && !(VEH(playerVeh)->pHandling->Flags & HANDLING_IS_HELI))
 #endif
 		)))
+	//- rouz edit (Claude)
 	{
 		isDodo = true;
 	}
 
 	
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_TURRETUP, type)) // rouz edit (ChatGPT)
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_TURRETUP, type)) // rouz edit (ChatGPT)
 	{
 		if (isDodo == true)
 		{
-			if (state.LeftStickY == -128 || m_aSimCheckers[SIM_Y1][type]) // BUG: should be SIM_Y2. SIM_Y1 it's DPAD
+			if (state->LeftStickY == -128 || self->m_aSimCheckers[SIM_Y1][type]) // BUG: should be SIM_Y2. SIM_Y1 it's DPAD
 			{
-				state.LeftStickY = 0;
-				m_aSimCheckers[SIM_Y2][type] = true;
+				state->LeftStickY = 0;
+				self->m_aSimCheckers[SIM_Y2][type] = true;
 			}
 			else
-				state.LeftStickY = 128;
+				state->LeftStickY = 128;
 		}
 
-		else if (state.RightStickY == -128 || m_aSimCheckers[SIM_Y2][type])
+		else if (state->RightStickY == -128 || self->m_aSimCheckers[SIM_Y2][type])
 		{
-			state.RightStickY = 0;
-			m_aSimCheckers[SIM_Y2][type] = true;
+			state->RightStickY = 0;
+			self->m_aSimCheckers[SIM_Y2][type] = true;
 		}
 		else
 		{
-			state.RightStickY = 128;
+			state->RightStickY = 128;
 		}
 	}
 	
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_TURRETDOWN, type)) // rouz edit (ChatGPT)
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_TURRETDOWN, type)) // rouz edit (ChatGPT)
 	{
 		if (isDodo == true)
 		{
-			if (state.LeftStickY == 128 || m_aSimCheckers[SIM_Y1][type]) // BUG: should be SIM_Y2. SIM_Y1 it's DPAD
+			if (state->LeftStickY == 128 || self->m_aSimCheckers[SIM_Y1][type]) // BUG: should be SIM_Y2. SIM_Y1 it's DPAD
 			{
-				state.LeftStickY = 0;
-				m_aSimCheckers[SIM_Y2][type] = true;
+				state->LeftStickY = 0;
+				self->m_aSimCheckers[SIM_Y2][type] = true;
 			}
 			else
-				state.LeftStickY = -128;
+				state->LeftStickY = -128;
 		}
 
-		else if (state.RightStickY == 128 || m_aSimCheckers[SIM_Y2][type])
+		else if (state->RightStickY == 128 || self->m_aSimCheckers[SIM_Y2][type])
 		{
-			state.RightStickY = 0;
-			m_aSimCheckers[SIM_Y2][type] = true;
+			state->RightStickY = 0;
+			self->m_aSimCheckers[SIM_Y2][type] = true;
 		}
 		else
-			state.RightStickY = -128;
+			state->RightStickY = -128;
 	}
 }
 
-void CControllerConfigManager::AffectControllerStateOn_ButtonDown_FirstPersonOnly(int32 button, eControllerType type, CControllerState &state)
+static void ControllerConfig_AffectControllerStateOn_ButtonDown_FirstPersonOnly(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state) // rouz edit (Claude)
 {
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_SNIPER_ZOOM_IN, type)) // rouz edit (ChatGPT)
-		state.Square = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_SNIPER_ZOOM_OUT, type)) // rouz edit (ChatGPT)
-		state.Cross = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_DUCK, type)) // rouz edit (ChatGPT)
-		state.LeftShock = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SNIPER_ZOOM_IN, type)) // rouz edit (ChatGPT)
+		state->Square = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SNIPER_ZOOM_OUT, type)) // rouz edit (ChatGPT)
+		state->Cross = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_DUCK, type)) // rouz edit (ChatGPT)
+		state->LeftShock = 255;
 }
 
-void CControllerConfigManager::AffectControllerStateOn_ButtonDown_ThirdPersonOnly(int32 button, eControllerType type, CControllerState &state)
+static void ControllerConfig_AffectControllerStateOn_ButtonDown_ThirdPersonOnly(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state) // rouz edit (Claude)
 {
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_LOOKBEHIND, type)) // rouz edit (ChatGPT)
-		state.RightShock = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_JUMPING, type)) // rouz edit (ChatGPT)
-		state.Square = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_ANSWER_PHONE, type)) // rouz edit (ChatGPT)
-		state.LeftShoulder1 = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_CYCLE_WEAPON_LEFT, type)) // rouz edit (ChatGPT)
-		state.LeftShoulder2 = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_CYCLE_WEAPON_RIGHT, type)) // rouz edit (ChatGPT)
-		state.RightShoulder2 = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_SPRINT, type)) // rouz edit (ChatGPT)
-		state.Cross = 255;
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_DUCK, type)) // rouz edit (ChatGPT)
-		state.LeftShock = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_LOOKBEHIND, type)) // rouz edit (ChatGPT)
+		state->RightShock = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_JUMPING, type)) // rouz edit (ChatGPT)
+		state->Square = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_ANSWER_PHONE, type)) // rouz edit (ChatGPT)
+		state->LeftShoulder1 = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CYCLE_WEAPON_LEFT, type)) // rouz edit (ChatGPT)
+		state->LeftShoulder2 = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CYCLE_WEAPON_RIGHT, type)) // rouz edit (ChatGPT)
+		state->RightShoulder2 = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_SPRINT, type)) // rouz edit (ChatGPT)
+		state->Cross = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_DUCK, type)) // rouz edit (ChatGPT)
+		state->LeftShock = 255;
 	
-	if (FrontEndMenuManager.m_ControlMethod == CONTROL_CLASSIC)
+	if (Frontend_GetControlMethod() == CONTROL_CLASSIC)
 	{
-		if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_CYCLE_TARGET_LEFT, type)) // rouz edit (ChatGPT)
-			state.LeftShoulder2 = 255;
-		if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_CYCLE_TARGET_RIGHT, type)) // rouz edit (ChatGPT)
-			state.RightShoulder2 = 255;
-		if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_CENTER_CAMERA_BEHIND_PLAYER, type)) // rouz edit (ChatGPT)
-			state.LeftShoulder1 = 255;
+		if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CYCLE_TARGET_LEFT, type)) // rouz edit (ChatGPT)
+			state->LeftShoulder2 = 255;
+		if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CYCLE_TARGET_RIGHT, type)) // rouz edit (ChatGPT)
+			state->RightShoulder2 = 255;
+		if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_CENTER_CAMERA_BEHIND_PLAYER, type)) // rouz edit (ChatGPT)
+			state->LeftShoulder1 = 255;
 	}
 }
 
-void CControllerConfigManager::AffectControllerStateOn_ButtonDown_FirstAndThirdPersonOnly(int32 button, eControllerType type, CControllerState &state)
+static void ControllerConfig_AffectControllerStateOn_ButtonDown_FirstAndThirdPersonOnly(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state) // rouz edit (Claude)
 {
-	CPad *pad = CPad::GetPad(PAD1);
+	CPad *pad = Pad_GetPad(PAD1);
 
 #ifdef BIND_VEHICLE_FIREWEAPON
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_FIREWEAPON, type)) // rouz edit (ChatGPT)
-		state.Circle = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_FIREWEAPON, type)) // rouz edit (ChatGPT)
+		state->Circle = 255;
 #endif
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_LOCK_TARGET, type)) // rouz edit (ChatGPT)
-		state.RightShoulder1 = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_LOCK_TARGET, type)) // rouz edit (ChatGPT)
+		state->RightShoulder1 = 255;
 
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, GO_FORWARD, type)) // rouz edit (ChatGPT)
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, GO_FORWARD, type)) // rouz edit (ChatGPT)
 	{
-		if (state.DPadDown || m_aSimCheckers[SIM_Y1][type])
+		if (state->DPadDown || self->m_aSimCheckers[SIM_Y1][type])
 		{
-			m_aSimCheckers[SIM_Y1][type] = true;
-			state.DPadDown = 0;
-			state.DPadUp = 0;
+			self->m_aSimCheckers[SIM_Y1][type] = true;
+			state->DPadDown = 0;
+			state->DPadUp = 0;
 		}
 		else
-			state.DPadUp = 255;
+			state->DPadUp = 255;
 	}
 
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, GO_BACK, type)) // rouz edit (ChatGPT)
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, GO_BACK, type)) // rouz edit (ChatGPT)
 	{
-		if (state.DPadUp || m_aSimCheckers[SIM_Y1][type])
+		if (state->DPadUp || self->m_aSimCheckers[SIM_Y1][type])
 		{
-			m_aSimCheckers[SIM_Y1][type] = true;
-			state.DPadDown = 0;
-			state.DPadUp = 0;
+			self->m_aSimCheckers[SIM_Y1][type] = true;
+			state->DPadDown = 0;
+			state->DPadUp = 0;
 		}
 		else
-			state.DPadDown = 255;
+			state->DPadDown = 255;
 	}
 
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_1RST_PERSON_LOOK_LEFT, type)) // rouz edit (ChatGPT)
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_1RST_PERSON_LOOK_LEFT, type)) // rouz edit (ChatGPT)
 	{
-		if (state.RightStickX == 128 || m_aSimCheckers[SIM_X2][type])
+		if (state->RightStickX == 128 || self->m_aSimCheckers[SIM_X2][type])
 		{
-			state.RightStickX = 0;
-			m_aSimCheckers[SIM_X2][type] = true;
+			state->RightStickX = 0;
+			self->m_aSimCheckers[SIM_X2][type] = true;
 		}
 		else
 		{
-			state.RightStickX = -128;
+			state->RightStickX = -128;
 		}
 	}
 
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_1RST_PERSON_LOOK_RIGHT, type)) // rouz edit (ChatGPT)
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_1RST_PERSON_LOOK_RIGHT, type)) // rouz edit (ChatGPT)
 	{
-		if (state.RightStickX == -128 || m_aSimCheckers[SIM_X2][type])
+		if (state->RightStickX == -128 || self->m_aSimCheckers[SIM_X2][type])
 		{
-			state.RightStickX = 0;
-			m_aSimCheckers[SIM_X2][type] = true;
+			state->RightStickX = 0;
+			self->m_aSimCheckers[SIM_X2][type] = true;
 		}
 		else
-			state.RightStickX = 128;
+			state->RightStickX = 128;
 	}
 
-	if (FrontEndMenuManager.m_ControlMethod == CONTROL_CLASSIC)
+	if (Frontend_GetControlMethod() == CONTROL_CLASSIC)
 	{
-		if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_1RST_PERSON_LOOK_UP, type)) // rouz edit (ChatGPT)
+		if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_1RST_PERSON_LOOK_UP, type)) // rouz edit (ChatGPT)
 		{
-			if (state.RightStickY == -128 || m_aSimCheckers[SIM_Y2][type])
+			if (state->RightStickY == -128 || self->m_aSimCheckers[SIM_Y2][type])
 			{
-				state.RightStickY = 0;
-				m_aSimCheckers[SIM_Y2][type] = true;
+				state->RightStickY = 0;
+				self->m_aSimCheckers[SIM_Y2][type] = true;
 			}
 			else
-				state.RightStickY = 128;
+				state->RightStickY = 128;
 		}
 
-		if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_1RST_PERSON_LOOK_DOWN, type)) // rouz edit (ChatGPT)
+		if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_1RST_PERSON_LOOK_DOWN, type)) // rouz edit (ChatGPT)
 		{
-			if (state.RightStickY == 128 || m_aSimCheckers[SIM_Y2][type])
+			if (state->RightStickY == 128 || self->m_aSimCheckers[SIM_Y2][type])
 			{
-				state.RightStickY = 0;
-				m_aSimCheckers[SIM_Y2][type] = true;
+				state->RightStickY = 0;
+				self->m_aSimCheckers[SIM_Y2][type] = true;
 			}
 			else
-				state.RightStickY = -128;
+				state->RightStickY = -128;
 		}
 	}
 }
 
-void CControllerConfigManager::AffectControllerStateOn_ButtonDown_AllStates(int32 button, eControllerType type, CControllerState &state)
+static void ControllerConfig_AffectControllerStateOn_ButtonDown_AllStates(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state) // rouz edit (Claude)
 {
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, CAMERA_CHANGE_VIEW_ALL_SITUATIONS, type)) // rouz edit (ChatGPT)
-		state.Select = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, CAMERA_CHANGE_VIEW_ALL_SITUATIONS, type)) // rouz edit (ChatGPT)
+		state->Select = 255;
 
 #ifndef BIND_VEHICLE_FIREWEAPON
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, PED_FIREWEAPON, type)) // rouz edit (ChatGPT)
-		state.Circle = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, PED_FIREWEAPON, type)) // rouz edit (ChatGPT)
+		state->Circle = 255;
 #endif
 
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, GO_LEFT, type)) // rouz edit (ChatGPT)
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, GO_LEFT, type)) // rouz edit (ChatGPT)
 	{
-		if (state.DPadRight || m_aSimCheckers[SIM_X1][type])
+		if (state->DPadRight || self->m_aSimCheckers[SIM_X1][type])
 		{
-			m_aSimCheckers[SIM_X1][type] = true;
-			state.DPadLeft = 0;
-			state.DPadRight = 0;
+			self->m_aSimCheckers[SIM_X1][type] = true;
+			state->DPadLeft = 0;
+			state->DPadRight = 0;
 		}
 		else
-			state.DPadLeft = 255;
+			state->DPadLeft = 255;
 	}
 
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, GO_RIGHT, type)) // rouz edit (ChatGPT)
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, GO_RIGHT, type)) // rouz edit (ChatGPT)
 	{
-		if (state.DPadLeft || m_aSimCheckers[SIM_X1][type])
+		if (state->DPadLeft || self->m_aSimCheckers[SIM_X1][type])
 		{
-			m_aSimCheckers[SIM_X1][type] = true;
-			state.DPadLeft = 0;
-			state.DPadRight = 0;
+			self->m_aSimCheckers[SIM_X1][type] = true;
+			state->DPadLeft = 0;
+			state->DPadRight = 0;
 		}
 		else
-			state.DPadRight = 255;
+			state->DPadRight = 255;
 	}
 
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, NETWORK_TALK, type)) // rouz edit (ChatGPT)
-		state.NetworkTalk = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, NETWORK_TALK, type)) // rouz edit (ChatGPT)
+		state->NetworkTalk = 255;
 }
 
-void CControllerConfigManager::AffectControllerStateOn_ButtonDown_VehicleAndThirdPersonOnly(int32 button, eControllerType type, CControllerState &state)
+static void ControllerConfig_AffectControllerStateOn_ButtonDown_VehicleAndThirdPersonOnly(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state) // rouz edit (Claude)
 {
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, VEHICLE_ENTER_EXIT, type)) // rouz edit (ChatGPT)
-		state.Triangle = 255;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, VEHICLE_ENTER_EXIT, type)) // rouz edit (ChatGPT)
+		state->Triangle = 255;
 }
 
-void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonUp(int32 button, int32 padnumber)
+void ControllerConfig_UpdateJoyInConfigMenus_ButtonUp(CControllerConfigManager *self, int32 button, int32 padnumber) // rouz edit (Claude)
 {
 	if (button!=0)
 	{
-		CPad *pad = CPad::GetPad(padnumber);
+		CPad *pad = Pad_GetPad(padnumber);
 
 		if (pad != NULL)
 		{
 			switch (button)
 			{
 			case 16:
-				pad->PCTempJoyState.DPadLeft = 0;
+				Pad_GetPCTempJoyState(pad)->DPadLeft = 0;
 				break;
 			case 15:
-				pad->PCTempJoyState.DPadDown = 0;
+				Pad_GetPCTempJoyState(pad)->DPadDown = 0;
 				break;
 			case 14:
-				pad->PCTempJoyState.DPadRight = 0;
+				Pad_GetPCTempJoyState(pad)->DPadRight = 0;
 				break;
 			case 13:
-				pad->PCTempJoyState.DPadUp = 0;
+				Pad_GetPCTempJoyState(pad)->DPadUp = 0;
 				break;
 #ifdef REGISTER_START_BUTTON
 			case 12:
-				pad->PCTempJoyState.Start = 0;
+				Pad_GetPCTempJoyState(pad)->Start = 0;
 				break;
 #endif
 			case 11:
-				pad->PCTempJoyState.RightShock = 0;
+				Pad_GetPCTempJoyState(pad)->RightShock = 0;
 				break;
 			case 10:
-				pad->PCTempJoyState.LeftShock = 0;
+				Pad_GetPCTempJoyState(pad)->LeftShock = 0;
 				break;
 			case 9:
-				pad->PCTempJoyState.Select = 0;
+				Pad_GetPCTempJoyState(pad)->Select = 0;
 				break;
 			case 8:
-				pad->PCTempJoyState.RightShoulder1 = 0;
+				Pad_GetPCTempJoyState(pad)->RightShoulder1 = 0;
 				break;
 			case 7:
-				pad->PCTempJoyState.LeftShoulder1 = 0;
+				Pad_GetPCTempJoyState(pad)->LeftShoulder1 = 0;
 				break;
 			case 6:
-				pad->PCTempJoyState.RightShoulder2 = 0;
+				Pad_GetPCTempJoyState(pad)->RightShoulder2 = 0;
 				break;
 			case 5:
-				pad->PCTempJoyState.LeftShoulder2 = 0;
+				Pad_GetPCTempJoyState(pad)->LeftShoulder2 = 0;
 				break;
 			}
 
 			// Now we use SDL Game Controller DB
 #if defined RW_D3D9 || defined RWLIBS
-			if (AllValidWinJoys.m_aJoys[JOYSTICK1].m_nVendorID == 0x3427
-				&& AllValidWinJoys.m_aJoys[JOYSTICK1].m_nProductID == 0x1190)
+			if (Win_IsGICJoystick()) // rouz edit (Claude)
 #else
 			if (0)
 #endif
@@ -1035,16 +1057,16 @@ void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonUp(int32 button, int
 				switch (button)
 				{
 				case 4:
-					pad->PCTempJoyState.Square = 0;
+					Pad_GetPCTempJoyState(pad)->Square = 0;
 					break;
 				case 3:
-					pad->PCTempJoyState.Cross = 0;
+					Pad_GetPCTempJoyState(pad)->Cross = 0;
 					break;
 				case 2:
-					pad->PCTempJoyState.Circle = 0;
+					Pad_GetPCTempJoyState(pad)->Circle = 0;
 					break;
 				case 1:
-					pad->PCTempJoyState.Triangle = 0;
+					Pad_GetPCTempJoyState(pad)->Triangle = 0;
 					break;
 				}
 			}
@@ -1053,16 +1075,16 @@ void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonUp(int32 button, int
 				switch (button)
 				{
 				case 4:
-					pad->PCTempJoyState.Triangle = 0;
+					Pad_GetPCTempJoyState(pad)->Triangle = 0;
 					break;
 				case 3:
-					pad->PCTempJoyState.Square = 0;
+					Pad_GetPCTempJoyState(pad)->Square = 0;
 					break;
 				case 2:
-					pad->PCTempJoyState.Cross = 0;
+					Pad_GetPCTempJoyState(pad)->Cross = 0;
 					break;
 				case 1:
-					pad->PCTempJoyState.Circle = 0;
+					Pad_GetPCTempJoyState(pad)->Circle = 0;
 					break;
 				}
 			}
@@ -1070,7 +1092,7 @@ void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonUp(int32 button, int
 	}
 }
 
-void CControllerConfigManager::AffectControllerStateOn_ButtonUp(int32 button, eControllerType type)
+void ControllerConfig_AffectControllerStateOn_ButtonUp(CControllerConfigManager *self, int32 button, int32 type) // rouz edit (Claude)
 {
 	bool process = true;
 
@@ -1087,25 +1109,25 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonUp(int32 button, eC
 	{
 	case KEYBOARD:
 	case OPTIONAL_EXTRA:
-		state = &CPad::GetPad(PAD1)->PCTempKeyState;
+		state = Pad_GetPCTempKeyState(Pad_GetPad(PAD1));
 		break;
 	case MOUSE:
-		state = &CPad::GetPad(PAD1)->PCTempMouseState;
+		state = Pad_GetPCTempMouseState(Pad_GetPad(PAD1));
 		break;
 	case JOYSTICK:
-		state = &CPad::GetPad(PAD1)->PCTempJoyState;
+		state = Pad_GetPCTempJoyState(Pad_GetPad(PAD1));
 		break;
 	default: break;
 	}
 
 	if (process)
 	{
-		CPad *pad = CPad::GetPad(PAD1);
+		CPad *pad = Pad_GetPad(PAD1);
 		
 		if (pad != NULL)
 		{
-			if (FrontEndMenuManager.GetIsMenuActive())
-				AffectControllerStateOn_ButtonUp_All_Player_States(button, type, *state);
+			if (Frontend_GetMenuActive())
+				ControllerConfig_AffectControllerStateOn_ButtonUp_All_Player_States(self, button, type, state);
 
 #ifdef REGISTER_START_BUTTON
 			if (button == 12)
@@ -1115,10 +1137,10 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonUp(int32 button, eC
 	}
 }
 
-void CControllerConfigManager::AffectControllerStateOn_ButtonUp_All_Player_States(int32 button, eControllerType type, CControllerState &state)
+static void ControllerConfig_AffectControllerStateOn_ButtonUp_All_Player_States(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state) // rouz edit (Claude)
 {
-	if (button == Input_GetControllerKeyAssociatedWithAction(m_aSettings, NETWORK_TALK, type)) // rouz edit (ChatGPT)
-		state.NetworkTalk = 0;
+	if (button == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, NETWORK_TALK, type)) // rouz edit (ChatGPT)
+		state->NetworkTalk = 0;
 }
 
 //+ rouz edit (ChatGPT)
@@ -1131,17 +1153,17 @@ void InputConfig_TranslateShift(void)
 bool InputConfig_MenuActive(void)
 {
     // Query the original menu state at the same decision point
-    return FrontEndMenuManager.GetIsMenuActive();
+    return Frontend_GetMenuActive();
 }
 void InputConfig_ButtonDown(int32_t key, int32_t type)
 {
     // Dispatch the original controller button-down operation
-    ControlsManager.AffectControllerStateOn_ButtonDown(key, (eControllerType)type);
+    ControllerConfig_AffectControllerStateOn_ButtonDown(&ControlsManager, key, type);
 }
 void InputConfig_ButtonUp(int32_t key, int32_t type)
 {
     // Dispatch the original controller button-up operation
-    ControlsManager.AffectControllerStateOn_ButtonUp(key, (eControllerType)type);
+    ControllerConfig_AffectControllerStateOn_ButtonUp(&ControlsManager, key, type);
 }
 //- rouz edit (ChatGPT)
 
@@ -1158,27 +1180,27 @@ void InputConfig_ButtonUp(int32_t key, int32_t type)
 
 #ifdef RADIO_SCROLL_TO_PREV_STATION
 #define CHECK_ACTION(action) \
-if (key == Input_GetControllerKeyAssociatedWithAction(m_aSettings, action, type))\
+if (key == Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, action, type))\
 	return true;
 
-bool CControllerConfigManager::IsAnyVehicleActionAssignedToMouseKey(int32 key)
+bool ControllerConfig_IsAnyVehicleActionAssignedToMouseKeyOf(CControllerConfigManager *self, int32 key) // rouz edit (Claude)
 {
 	// Delegate to the C implementation
-	return InputConfig_IsAnyVehicleActionAssignedToMouseKey(m_aSettings, key);
+	return InputConfig_IsAnyVehicleActionAssignedToMouseKey(self->m_aSettings, key);
 }
 
 #undef CHECK_ACTION
 #endif
 
-void CControllerConfigManager::DeleteMatchingActionInitiators(e_ControllerAction action, int32 key, eControllerType type)
+void ControllerConfig_DeleteMatchingActionInitiators(CControllerConfigManager *self, int32 action, int32 key, int32 type) // rouz edit (Claude)
 {
 	// Delegate to the C implementation
-	InputConfig_DeleteMatchingActionInitiators(m_aSettings, action, key, type, FrontEndMenuManager.m_ControlMethod == CONTROL_CLASSIC);
+	InputConfig_DeleteMatchingActionInitiators(self->m_aSettings, action, key, type, Frontend_GetControlMethod() == CONTROL_CLASSIC);
 }
 
 
 
-e_ControllerActionType CControllerConfigManager::GetActionType(e_ControllerAction action)
+int32 ControllerConfig_GetActionType(CControllerConfigManager *self, int32 action) // rouz edit (Claude)
 {
 	// Delegate to the C implementation
 	return (e_ControllerActionType)InputConfig_GetActionType(action);
@@ -1186,21 +1208,21 @@ e_ControllerActionType CControllerConfigManager::GetActionType(e_ControllerActio
 
 
 
-wchar *CControllerConfigManager::GetControllerSettingTextWithOrderNumber(e_ControllerAction action, eContSetOrder setorder)
+wchar *ControllerConfig_GetControllerSettingTextWithOrderNumber(CControllerConfigManager *self, int32 action, int32 setorder) // rouz edit (Claude)
 {
 	for (int i = 0; i < MAX_CONTROLLERTYPES; i++)
 	{
-		if (m_aSettings[action][i].m_ContSetOrder == setorder)
+		if (self->m_aSettings[action][i].m_ContSetOrder == setorder)
 		{
 			switch (i)
 			{
 			case KEYBOARD:
 			case OPTIONAL_EXTRA:
-				return GetControllerSettingTextKeyBoard(action, (eControllerType)i);
+				return ControllerConfig_GetControllerSettingTextKeyBoard(self, action, (eControllerType)i); // rouz edit (Claude)
 			case MOUSE:
-				return GetControllerSettingTextMouse   (action);
+				return ControllerConfig_GetControllerSettingTextMouse(self, action); // rouz edit (Claude)
 			case JOYSTICK:
-				return GetControllerSettingTextJoystick(action);
+				return ControllerConfig_GetControllerSettingTextJoystick(self, action); // rouz edit (Claude)
 			default: break;
 			}
 		}
@@ -1209,7 +1231,7 @@ wchar *CControllerConfigManager::GetControllerSettingTextWithOrderNumber(e_Contr
 	return NULL;
 }
 
-wchar *CControllerConfigManager::GetControllerSettingTextKeyBoard(e_ControllerAction action, eControllerType type)
+wchar *ControllerConfig_GetControllerSettingTextKeyBoard(CControllerConfigManager *self, int32 action, int32 type) // rouz edit (Claude)
 {
 	static wchar ActionText[50];
 	static wchar NewStringWithNumber[30];
@@ -1217,12 +1239,12 @@ wchar *CControllerConfigManager::GetControllerSettingTextKeyBoard(e_ControllerAc
 	for (int32 i = 0; i < ARRAY_SIZE(ActionText); i++)
 		ActionText[i] = '\0';
 
-	if (Input_GetControllerKeyAssociatedWithAction(m_aSettings, action, type) != rsNULL) // rouz edit (ChatGPT)
+	if (Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, action, type) != rsNULL) // rouz edit (ChatGPT)
 	{
-		if (   Input_GetControllerKeyAssociatedWithAction(m_aSettings, action, type) >= 0 // rouz edit (ChatGPT)
-			&& Input_GetControllerKeyAssociatedWithAction(m_aSettings, action, type) <= 255) // rouz edit (ChatGPT)
+		if (   Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, action, type) >= 0 // rouz edit (ChatGPT)
+			&& Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, action, type) <= 255) // rouz edit (ChatGPT)
 		{
-			char c = Input_GetControllerKeyAssociatedWithAction(m_aSettings, action, type); // rouz edit (ChatGPT)
+			char c = Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, action, type); // rouz edit (ChatGPT)
 			if (c == ' ')
 				return Text_Get(&TheText,"FEC_SPC"); // "SPC"
 			else
@@ -1236,7 +1258,7 @@ wchar *CControllerConfigManager::GetControllerSettingTextKeyBoard(e_ControllerAc
 		}
 		else
 		{
-			switch (Input_GetControllerKeyAssociatedWithAction(m_aSettings, action, type)) // rouz edit (ChatGPT)
+			switch (Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, action, type)) // rouz edit (ChatGPT)
 			{
 				case rsF1:
 				case rsF2:
@@ -1252,7 +1274,7 @@ wchar *CControllerConfigManager::GetControllerSettingTextKeyBoard(e_ControllerAc
 				case rsF12:
 				{
 					Messages_InsertNumberInString(Text_Get(&TheText,"FEC_FNC"), // "F~1~"
-						Input_GetControllerKeyAssociatedWithAction(m_aSettings, action, type) - rsESC, // rouz edit (ChatGPT)
+						Input_GetControllerKeyAssociatedWithAction(self->m_aSettings, action, type) - rsESC, // rouz edit (ChatGPT)
 						-1, -1, -1, -1, -1,
 						NewStringWithNumber);
 					return NewStringWithNumber;
@@ -1553,9 +1575,9 @@ wchar *CControllerConfigManager::GetControllerSettingTextKeyBoard(e_ControllerAc
 	return NULL;
 }
 
-wchar *CControllerConfigManager::GetControllerSettingTextMouse(e_ControllerAction action)
+wchar *ControllerConfig_GetControllerSettingTextMouse(CControllerConfigManager *self, int32 action) // rouz edit (Claude)
 {
-	switch (m_aSettings[action][MOUSE].m_Key)
+	switch (self->m_aSettings[action][MOUSE].m_Key)
 	{
 	case 1:
 		return Text_Get(&TheText,"FEC_MSL");	// LMB
@@ -1584,15 +1606,15 @@ wchar *CControllerConfigManager::GetControllerSettingTextMouse(e_ControllerActio
 	return NULL;
 }
 
-wchar *CControllerConfigManager::GetControllerSettingTextJoystick(e_ControllerAction action)
+wchar *ControllerConfig_GetControllerSettingTextJoystick(CControllerConfigManager *self, int32 action) // rouz edit (Claude)
 {
-	if (m_aSettings[action][JOYSTICK].m_Key == 0) 
+	if (self->m_aSettings[action][JOYSTICK].m_Key == 0) 
 		return NULL;
 
 	static wchar NewStringWithNumber[30];
 
 	Messages_InsertNumberInString(Text_Get(&TheText,"FEC_JBO"),		// JOY ~1~
-		m_aSettings[action][JOYSTICK].m_Key, -1, -1, -1, -1, -1,
+		self->m_aSettings[action][JOYSTICK].m_Key, -1, -1, -1, -1, -1,
 		NewStringWithNumber);
 
 	return NewStringWithNumber;
@@ -1856,7 +1878,7 @@ const char *NintendoSwitchButtons[][MAX_CONTROLLERACTIONS] =
 #undef CONTROLLER_BUTTONS
 #undef VFB
 
-void CControllerConfigManager::GetWideStringOfCommandKeys(uint16 action, wchar *text, uint16 leight)
+void ControllerConfig_GetWideStringOfCommandKeysOf(CControllerConfigManager *self, uint16 action, wchar *text, uint16 leight) // rouz edit (Claude)
 {
 #ifdef DETECT_PAD_INPUT_SWITCH
 	if (Input_affectedByController) { // rouz edit (ChatGPT)
@@ -1866,14 +1888,14 @@ void CControllerConfigManager::GetWideStringOfCommandKeys(uint16 action, wchar *
 
 #ifdef BUTTON_ICONS
 	#ifdef GAMEPAD_MENU
-		switch (FrontEndMenuManager.m_PrefsControllerType)
+		switch (Frontend_GetPrefsControllerType())
 		{
-		case CMenuManager::CONTROLLER_DUALSHOCK2:
-		case CMenuManager::CONTROLLER_DUALSHOCK3:
-		case CMenuManager::CONTROLLER_DUALSHOCK4:
+		case FRONTEND_CONTROLLER_DUALSHOCK2:
+		case FRONTEND_CONTROLLER_DUALSHOCK3:
+		case FRONTEND_CONTROLLER_DUALSHOCK4:
 			Buttons = Font_ButtonsSlot != -1 ? PlayStationButtons : PlayStationButtons_noIcons;
 			break;
-		case CMenuManager::CONTROLLER_NINTENDO_SWITCH:
+		case FRONTEND_CONTROLLER_NINTENDO_SWITCH:
 			Buttons = Font_ButtonsSlot != -1 ? NintendoSwitchButtons : NintendoSwitchButtons_noIcons;
 			break;
 		default:
@@ -1884,14 +1906,14 @@ void CControllerConfigManager::GetWideStringOfCommandKeys(uint16 action, wchar *
 		}
 	#endif
 #else
-		switch (FrontEndMenuManager.m_PrefsControllerType)
+		switch (Frontend_GetPrefsControllerType())
 		{
-		case CMenuManager::CONTROLLER_DUALSHOCK2:
-		case CMenuManager::CONTROLLER_DUALSHOCK3:
-		case CMenuManager::CONTROLLER_DUALSHOCK4:
+		case FRONTEND_CONTROLLER_DUALSHOCK2:
+		case FRONTEND_CONTROLLER_DUALSHOCK3:
+		case FRONTEND_CONTROLLER_DUALSHOCK4:
 			Buttons = PlayStationButtons_noIcons;
 			break;
-		case CMenuManager::CONTROLLER_NINTENDO_SWITCH:
+		case FRONTEND_CONTROLLER_NINTENDO_SWITCH:
 			Buttons = NintendoSwitchButtons_noIcons;
 			break;
 		default:
@@ -1900,21 +1922,21 @@ void CControllerConfigManager::GetWideStringOfCommandKeys(uint16 action, wchar *
 		}
 #endif
 
-		assert(Buttons[CPad::GetPad(0)->Mode][action] != nil); // we cannot use these
-		AsciiToUnicode(Buttons[CPad::GetPad(0)->Mode][action], wstr);
+		assert(Buttons[*Pad_GetModePtr(Pad_GetPad(0))][action] != nil); // we cannot use these
+		AsciiToUnicode(Buttons[*Pad_GetModePtr(Pad_GetPad(0))][action], wstr);
 
 		Messages_WideStringCopy(text, wstr, leight);
 		return;
 	}
 #endif
 
-	int32 nums = Input_GetNumOfSettingsForAction(m_aSettings, (e_ControllerAction)action); // rouz edit (ChatGPT)
+	int32 nums = Input_GetNumOfSettingsForAction(self->m_aSettings, (e_ControllerAction)action); // rouz edit (ChatGPT)
 
 	int32 sets = 0;
 
 	for (int32 i = SETORDER_1; i < MAX_SETORDERS; i++)
 	{
-		wchar *textorder = ControlsManager.GetControllerSettingTextWithOrderNumber((e_ControllerAction)action, (eContSetOrder)i);
+		wchar *textorder = ControllerConfig_GetControllerSettingTextWithOrderNumber(self, (e_ControllerAction)action, (eContSetOrder)i);
 		if (textorder != NULL)
 		{
 			uint16 len = Messages_GetWideStringLength(text);
@@ -1961,23 +1983,23 @@ static int32_t InputController_MapButton(int32_t index)
     return MapIdToButtonId(index);
 }
 #endif
-void CControllerConfigManager::UpdateJoyButtonState(int32 padnumber)
+void ControllerConfig_UpdateJoyButtonState(CControllerConfigManager *self, int32 padnumber) // rouz edit (Claude)
 {
     // Preserve the original reset and platform-specific source selection
-    Input_ResetJoyButtons(m_aButtonStates, MAX_BUTTONS);
+    Input_ResetJoyButtons(self->m_aButtonStates, MAX_BUTTONS);
 #ifdef __DINPUT_INCLUDED__
-    Input_ReadDirectJoyButtons(m_aButtonStates, m_NewState.rgbButtons, MAX_BUTTONS);
+    Input_ReadDirectJoyButtons(self->m_aButtonStates, self->m_NewState.rgbButtons, MAX_BUTTONS);
 #elif defined RW_GL3
-    if (m_NewState.isGamepad)
-        Input_ReadMappedJoyButtons(m_aButtonStates, m_NewState.mappedButtons, MAX_BUTTONS,
+    if (self->m_NewState.isGamepad)
+        Input_ReadMappedJoyButtons(self->m_aButtonStates, self->m_NewState.mappedButtons, MAX_BUTTONS,
             GLFW_GAMEPAD_BUTTON_GUIDE, InputController_MapButton);
     else
-        Input_ReadRawJoyButtons(m_aButtonStates, m_NewState.buttons, m_NewState.numButtons, MAX_BUTTONS);
+        Input_ReadRawJoyButtons(self->m_aButtonStates, self->m_NewState.buttons, self->m_NewState.numButtons, MAX_BUTTONS);
 #endif
 }
 //- rouz edit (ChatGPT)
 
-bool CControllerConfigManager::GetIsActionAButtonCombo(e_ControllerAction action)
+bool ControllerConfig_GetIsActionAButtonCombo(CControllerConfigManager *self, int32 action) // rouz edit (Claude)
 {
 	switch (action)
 	{
@@ -1992,7 +2014,7 @@ bool CControllerConfigManager::GetIsActionAButtonCombo(e_ControllerAction action
 	return false;
 }
 
-wchar *CControllerConfigManager::GetButtonComboText(e_ControllerAction action)
+wchar *ControllerConfig_GetButtonComboText(CControllerConfigManager *self, int32 action) // rouz edit (Claude)
 {
 	switch (action)
 	{
@@ -2033,7 +2055,7 @@ ControllerConfig_GetActionNames(void)
 void
 ControllerConfig_GetWideStringOfCommandKeys(uint16 action, wchar *text, uint16 length)
 {
-	ControlsManager.GetWideStringOfCommandKeys(action, text, length);
+	ControllerConfig_GetWideStringOfCommandKeysOf(&ControlsManager, action, text, length);
 }
 //- rouz edit (Claude)
 
@@ -2053,19 +2075,19 @@ ControllerConfig_GetControllerKeyAssociatedWithAction(int32 action, int32 type)
 bool
 ControllerConfig_IsAnyVehicleActionAssignedToMouseKey(int32 key)
 {
-	return ControlsManager.IsAnyVehicleActionAssignedToMouseKey(key);
+	return ControllerConfig_IsAnyVehicleActionAssignedToMouseKeyOf(&ControlsManager, key);
 }
 
 // The input event callbacks of InputState.c, formerly in events.cpp
 void InputEvents_UpdateJoyButtons(int32_t padNumber)
 {
     // Update the original live controller button array
-    ControlsManager.UpdateJoyButtonState(padNumber);
+    ControllerConfig_UpdateJoyButtonState(&ControlsManager, padNumber);
 }
 bool InputEvents_MenuActive(void)
 {
     // Read the live menu flag for each button
-    return FrontEndMenuManager.m_bMenuActive;
+    return Frontend_GetMenuActive();
 }
 void InputEvents_DispatchJoyButton(int32_t button, int32_t padNumber, bool menu, bool release)
 {
@@ -2073,15 +2095,15 @@ void InputEvents_DispatchJoyButton(int32_t button, int32_t padNumber, bool menu,
     if (release) {
         // Preserve the release dispatch targets
         if (menu)
-            ControlsManager.UpdateJoyInConfigMenus_ButtonUp(button, padNumber);
+            ControllerConfig_UpdateJoyInConfigMenus_ButtonUp(&ControlsManager, button, padNumber);
         else
-            ControlsManager.AffectControllerStateOn_ButtonUp(button, JOYSTICK);
+            ControllerConfig_AffectControllerStateOn_ButtonUp(&ControlsManager, button, JOYSTICK);
     } else {
         // Preserve the press dispatch targets
         if (menu)
-            ControlsManager.UpdateJoyInConfigMenus_ButtonDown(button, padNumber);
+            ControllerConfig_UpdateJoyInConfigMenus_ButtonDown(&ControlsManager, button, padNumber);
         else
-            ControlsManager.AffectControllerStateOn_ButtonDown(button, JOYSTICK);
+            ControllerConfig_AffectControllerStateOn_ButtonDown(&ControlsManager, button, JOYSTICK);
     }
 }
 //- rouz edit (Claude)

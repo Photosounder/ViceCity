@@ -38,6 +38,7 @@ extern RwBool psInstallFileSystem(void);
 extern RwBool psNativeTextureSupport(void);
 
 extern void _InputTranslateShiftKeyUpDown(RsKeyCodes* rs);
+extern bool Win_IsGICJoystick(void); // rouz edit (Claude)
 extern long _InputInitialiseMouse(bool exclusive); // returns HRESULT on Windows actually
 extern void _InputShutdownMouse();
 extern bool _InputMouseNeedsExclusive();

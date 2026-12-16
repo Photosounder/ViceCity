@@ -12,7 +12,7 @@ typedef struct RwRaster ParticleRaster;
 #endif
 #else
 typedef struct CParticle CParticle;
-typedef struct ParticleRaster ParticleRaster;
+typedef struct RwRaster ParticleRaster; // rouz edit (Claude): the same type as in C++
 #endif
 typedef union ParticleSystemColor {
     uint32_t color32;

@@ -49,6 +49,55 @@
 #include "Script.h"
 #include "Wanted.h"
 #include "debugmenu.h"
+//+ rouz edit (Claude)
+#include "EntityLayout.h"
+#include "AutomobileLayout.h"
+#include "BikeLayout.h"
+#include "BoatLayout.h"
+#include "PlayerInfo.h"
+#include "CameraModes.h"
+#include "GarageData.h"
+
+#define ENT(e) Entity_GetData((CEntity*)(e))
+#define MAT(e) (&((CPlaceableData*)(e))->m_matrix)
+#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
+#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
+#define PED(e) (&((CPedStruct*)(e))->ped)
+#define AUTO(e) (&((CAutomobileStruct*)(e))->automobile)
+#define BIKE(e) (&((CBikeStruct*)(e))->bike)
+#define BOAT(e) (&((CBoatStruct*)(e))->boat)
+#define PLANE(e) ((CPlaneData*)((char*)(e) + sizeof(CVehicleStruct)))
+#define TRAIN(e) ((CTrainData*)((char*)(e) + sizeof(CVehicleStruct)))
+
+// Plain copies between game vectors and audio positions
+static AudioSoundPosition
+AudioPos(float x, float y, float z)
+{
+	AudioSoundPosition result;
+	result.x = x;
+	result.y = y;
+	result.z = z;
+	return result;
+}
+
+// Copy a game matrix into the audio camera matrix
+static void
+AudioCopyMatrix(AudioCameraMatrix *matrix, const PlaceableMatrix *value)
+{
+	matrix->rx = value->rx;
+	matrix->ry = value->ry;
+	matrix->rz = value->rz;
+	matrix->fx = value->fx;
+	matrix->fy = value->fy;
+	matrix->fz = value->fz;
+	matrix->ux = value->ux;
+	matrix->uy = value->uy;
+	matrix->uz = value->uz;
+	matrix->px = value->px;
+	matrix->py = value->py;
+	matrix->pz = value->pz;
+}
+//- rouz edit (Claude)
 
 #ifndef GTA_PS2
 #define CHANNEL_PLAYER_VEHICLE_ENGINE m_nActiveSamples
@@ -157,7 +206,7 @@ enum
 #include "AudioVehicleDoorTypes.h"
 
 
-struct tVehicleSampleData {
+typedef struct tVehicleSampleData { // rouz edit (Claude)
 	eSfxSample m_nAccelerationSampleIndex;
 	uint8 m_nBank;
 	eSfxSample m_nHornSample;
@@ -165,7 +214,7 @@ struct tVehicleSampleData {
 	uint8 m_nSirenOrAlarmSample;
 	int32 m_nSirenOrAlarmFrequency;
 	uint8 m_bDoorType;
-};
+} tVehicleSampleData; // rouz edit (Claude)
 
 const tVehicleSampleData aVehicleSettings[MAX_CARS] = {
 	{SFX_CAR_REV_10, SFX_BANK_PATHFINDER, SFX_CAR_HORN_JEEP, 26513, SFX_CAR_HORN_JEEP, 9935, OLD_DOOR},
@@ -450,15 +499,13 @@ const tVehicleSampleData aVehicleSettings[MAX_CARS] = {
 #ifdef DEBUGMENU
 uint32 nDebugPlayPedComment = SAMPLEBANK_PED_START;
 
-void DebugMenuPlayPedComment()
+void DebugMenuPlayPedComment(void) // rouz edit (Claude)
 {
 	// Submit the debug selection through the complete C comment producer
 	AudioPedPlayback_Debug(&AudioManager, nDebugPlayPedComment);
 }
 
-SETTWEAKPATH("Audio");
-TWEAKUINT32N(nDebugPlayPedComment, SAMPLEBANK_PED_START, SAMPLEBANK_PED_END, 1, "Ped Comment ID");
-TWEAKFUNCN(DebugMenuPlayPedComment, "Play Ped Comment");
+// The tweaks registering these are in re3.cpp // rouz edit (Claude)
 
 #endif
 
@@ -569,29 +616,17 @@ void
 AudioGeometryHost_CameraPosition(AudioSoundPosition *position)
 {
     // Copy the existing camera coordinates without assuming the game vector layout
-    const CVector &camera = TheCamera.GetPosition();
-    position->x = camera.x;
-    position->y = camera.y;
-    position->z = camera.z;
+    const CVector *camera = Camera_GetPositionPtr(); // rouz edit (Claude)
+    position->x = camera->x;
+    position->y = camera->y;
+    position->z = camera->z;
 }
 
 void
 AudioGeometryHost_CameraMatrix(AudioCameraMatrix *matrix)
 {
     // Copy only the basis and translation fields used by the original inverse multiply
-    const CMatrix &camera = TheCamera.GetMatrix();
-	matrix->rx = camera.rx;
-	matrix->ry = camera.ry;
-	matrix->rz = camera.rz;
-	matrix->fx = camera.fx;
-	matrix->fy = camera.fy;
-	matrix->fz = camera.fz;
-	matrix->ux = camera.ux;
-	matrix->uy = camera.uy;
-	matrix->uz = camera.uz;
-	matrix->px = camera.px;
-	matrix->py = camera.py;
-	matrix->pz = camera.pz;
+    AudioCopyMatrix(matrix, (const PlaceableMatrix *)Camera_GetMatrixPtr()); // rouz edit (Claude)
 }
 //- rouz edit (ChatGPT)
 #pragma endregion All the mission audio stuff
@@ -601,21 +636,21 @@ uint8_t
 AudioServiceHost_IsPed(CPed *ped)
 {
     // Preserve the original game type test on each physical entity
-    return ped->IsPed();
+    return Entity_IsPed(ENT(ped)); // rouz edit (Claude)
 }
 
 void
 AudioServiceHost_PedLastStart(CPed *ped, uint32_t time)
 {
     // Write the previous sound start before evaluating the randomized next start
-    ped->m_lastSoundStart = time;
+    PED(ped)->m_lastSoundStart = time; // rouz edit (Claude)
 }
 
 void
 AudioServiceHost_PedSoundStart(CPed *ped, uint32_t time)
 {
     // Write the randomized sound start using the original unsigned timer arithmetic
-    ped->m_soundStart = time;
+    PED(ped)->m_soundStart = time; // rouz edit (Claude)
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
@@ -644,7 +679,7 @@ int32_t
 AudioDispatchHost_PhysicalType(void *entity)
 {
     // Query the same base physical object used by the original type switch
-    return ((CPhysical *)entity)->GetType();
+    return ENT(entity)->m_type; // rouz edit (Claude)
 }
 
 
@@ -663,8 +698,8 @@ void
 AudioVehicleRainHost_Counters(CVehicle *vehicle, uint8_t **audioCounter, uint8_t **sampleCounter)
 {
     // Expose the original byte counters without copying or changing the vehicle layout
-    *audioCounter = &vehicle->m_bRainAudioCounter;
-    *sampleCounter = &vehicle->m_bRainSamplesCounter;
+    *audioCounter = &VEH(vehicle)->m_bRainAudioCounter; // rouz edit (Claude)
+    *sampleCounter = &VEH(vehicle)->m_bRainSamplesCounter; // rouz edit (Claude)
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
@@ -672,24 +707,24 @@ uint8_t
 AudioVehicleRoadHost_WheelStatus(CVehicle *vehicle, int32_t type, int32_t wheel)
 {
     // Read each original car damage query or bike wheel status at its loop position
-    if(type == VEHICLE_TYPE_CAR) return Damage_GetWheelStatus(&((CAutomobile *)vehicle)->Damage, wheel);
-    return ((CBike *)vehicle)->m_wheelStatus[wheel];
+    if(type == VEHICLE_TYPE_CAR) return Damage_GetWheelStatus(&AUTO(vehicle)->Damage, wheel);
+    return BIKE(vehicle)->m_wheelStatus[wheel];
 }
 
 float
 AudioVehicleRoadHost_WheelTimer(CVehicle *vehicle, int32_t type, int32_t wheel)
 {
     // Read the wheel contact timer only after the corresponding burst status test
-    if(type == VEHICLE_TYPE_CAR) return ((CAutomobile *)vehicle)->m_aWheelTimer[wheel];
-    return ((CBike *)vehicle)->m_aWheelTimer[wheel];
+    if(type == VEHICLE_TYPE_CAR) return AUTO(vehicle)->m_aWheelTimer[wheel];
+    return BIKE(vehicle)->m_aWheelTimer[wheel];
 }
 
 uint8_t
 AudioVehicleRoadHost_WheelsOnGround(CVehicle *vehicle, int32_t type)
 {
     // Read the original car or bike ground-contact byte in its selected branch
-    if(type == VEHICLE_TYPE_CAR) return ((CAutomobile *)vehicle)->m_nWheelsOnGround;
-    return ((CBike *)vehicle)->m_nWheelsOnGround;
+    if(type == VEHICLE_TYPE_CAR) return AUTO(vehicle)->m_nWheelsOnGround;
+    return BIKE(vehicle)->m_nWheelsOnGround;
 }
 
 
@@ -697,7 +732,7 @@ uint8_t
 AudioVehicleRoadHost_Surface(const CVehicle *vehicle)
 {
     // Read the current vehicle surface before selecting water or road audio
-    return vehicle->m_nSurfaceTouched;
+    return PHYS(vehicle)->m_nSurfaceTouched;
 }
 
 float
@@ -712,49 +747,49 @@ int16_t
 AudioVehicleReverseHost_Model(const CVehicle *vehicle)
 {
     // Query the original model index before the caddy exclusion
-    return vehicle->GetModelIndex();
+    return ENT(vehicle)->m_modelIndex; // rouz edit (Claude)
 }
 
 uint8_t
 AudioVehicleReverseHost_Engine(const CVehicle *vehicle)
 {
     // Read the engine bit on the initially captured vehicle
-    return vehicle->bEngineOn;
+    return VEH(vehicle)->bEngineOn;
 }
 
 float
 AudioVehicleReverseHost_Gas(const CVehicle *vehicle)
 {
     // Read the gas pedal at each original captured or live vehicle check
-    return vehicle->m_fGasPedal;
+    return VEH(vehicle)->m_fGasPedal;
 }
 
 uint8_t
 AudioVehicleReverseHost_Gear(const CVehicle *vehicle)
 {
     // Read the gear only when the captured vehicle's gas pedal did not select reverse
-    return vehicle->m_nCurrentGear;
+    return VEH(vehicle)->m_nCurrentGear;
 }
 
 uint8_t
 AudioVehicleReverseHost_DriveWheels(const CVehicle *vehicle)
 {
     // Read current drive-wheel contact from the later automobile capture
-    return ((const CAutomobile *)vehicle)->m_nDriveWheelsOnGround;
+    return AUTO(vehicle)->m_nDriveWheelsOnGround;
 }
 
 uint8_t
 AudioVehicleReverseHost_PreviousDriveWheels(const CVehicle *vehicle)
 {
     // Read previous drive-wheel contact only on the airborne branch
-    return ((const CAutomobile *)vehicle)->m_nDriveWheelsOnGroundPrev;
+    return AUTO(vehicle)->m_nDriveWheelsOnGroundPrev;
 }
 
 float *
 AudioVehicleReverseHost_GasAudio(CVehicle *vehicle)
 {
     // Expose the original float field so its decay and subsequent read run in C
-    return &((CAutomobile *)vehicle)->m_fGasPedalAudio;
+    return &AUTO(vehicle)->m_fGasPedalAudio;
 }
 
 //- rouz edit (ChatGPT)
@@ -763,42 +798,42 @@ int16_t
 AudioVehicleModelHost_Model(const CVehicle *vehicle)
 {
     // Read the original model field before selecting the RC bandit branch
-    return vehicle->m_modelIndex;
+    return ENT(vehicle)->m_modelIndex;
 }
 
 float
 AudioVehicleModelHost_BrakePedal(const CVehicle *vehicle)
 {
     // Read the current vehicle brake pedal after the non-player gas query
-    return vehicle->m_fBrakePedal;
+    return VEH(vehicle)->m_fBrakePedal;
 }
 
 uint8_t
 AudioVehicleModelHost_Drowning(const CVehicle *vehicle)
 {
     // Read the original drowning bit before emitting-volume attenuation
-    return vehicle->bIsDrowning;
+    return VEH(vehicle)->bIsDrowning;
 }
 
 int16_t
 AudioVehicleModelHost_Brake(void)
 {
     // Query the original primary pad brake at each model-specific control point
-    return Pads[0].GetBrake();
+    return Pad_GetBrake(Pad_GetPad(0));
 }
 
 int16_t
 AudioVehicleModelHost_Accelerate(void)
 {
     // Query the original primary pad accelerator at every macro evaluation
-    return Pads[0].GetAccelerate();
+    return Pad_GetAccelerate(Pad_GetPad(0));
 }
 
 int16_t
 AudioVehicleModelHost_GunUpDown(void)
 {
     // Query the original primary pad gun axis at every helicopter input evaluation
-    return Pads[0].GetCarGunUpDown();
+    return Pad_GetCarGunUpDown(Pad_GetPad(0));
 }
 
 #ifdef THIS_IS_STUPID
@@ -806,14 +841,14 @@ void
 AudioVehicleModelHost_Up(CVehicle *vehicle, AudioSoundPosition *up)
 {
     // Copy the original up vector for the alternate C dot-product expression
-    *up = AudioSoundPosition_FromVector(vehicle->GetUp()); // rouz edit (ChatGPT)
+    *up = AudioPos(MAT(vehicle)->ux, MAT(vehicle)->uy, MAT(vehicle)->uz); // rouz edit (Claude)
 }
 #else
 float
 AudioVehicleModelHost_UpY(CVehicle *vehicle)
 {
     // Read only the original up-vector Y component on the normal branch
-    return vehicle->GetUp().y; // rouz edit (ChatGPT)
+    return MAT(vehicle)->uy; // rouz edit (Claude)
 }
 #endif
 //- rouz edit (ChatGPT)
@@ -822,14 +857,14 @@ int32_t
 AudioVehicleEngineHost_Status(const CVehicle *vehicle)
 {
     // Read the original field at the engine generator access point
-    return vehicle->GetStatus();
+    return ENT(vehicle)->m_status; // rouz edit (Claude)
 }
 
 uint8_t
 AudioVehicleEngineHost_Handbrake(const CVehicle *vehicle)
 {
     // Read the original field at the engine generator access point
-    return vehicle->bIsHandbrakeOn;
+    return VEH(vehicle)->bIsHandbrakeOn;
 }
 
 
@@ -840,35 +875,35 @@ uint8_t
 AudioVehicleEngineHost_BikeWheels(const CVehicle *vehicle)
 {
     // Read the original field at the engine generator access point
-    return ((const CBike *)vehicle)->m_nDriveWheelsOnGround;
+    return BIKE(vehicle)->m_nDriveWheelsOnGround;
 }
 
 uint8_t
 AudioVehicleEngineHost_BikePreviousWheels(const CVehicle *vehicle)
 {
     // Read the original field at the engine generator access point
-    return ((const CBike *)vehicle)->m_nDriveWheelsOnGroundPrev;
+    return BIKE(vehicle)->m_nDriveWheelsOnGroundPrev;
 }
 
 float *
 AudioVehicleEngineHost_BikeGasAudio(CVehicle *vehicle)
 {
     // Read the original field at the engine generator access point
-    return &((CBike *)vehicle)->m_fGasPedalAudio;
+    return &BIKE(vehicle)->m_fGasPedalAudio;
 }
 
 enum tWheelState *
 AudioVehicleEngineHost_CarStates(CVehicle *vehicle)
 {
     // Read the original field at the engine generator access point
-    return ((CAutomobile *)vehicle)->m_aWheelState;
+    return (enum tWheelState *)AUTO(vehicle)->m_aWheelState; // rouz edit (Claude)
 }
 
 enum tWheelState *
 AudioVehicleEngineHost_BikeStates(CVehicle *vehicle)
 {
     // Read the original field at the engine generator access point
-    return ((CBike *)vehicle)->m_aWheelState;
+    return (enum tWheelState *)BIKE(vehicle)->m_aWheelState; // rouz edit (Claude)
 }
 
 uint8_t
@@ -898,35 +933,35 @@ float
 AudioPlayerEngineHost_CarVelocity(const CVehicle *vehicle)
 {
     // Read the original game field at the player engine access point
-    return ((const CAutomobile *)vehicle)->m_fVelocityChangeForAudio;
+    return AUTO(vehicle)->m_fVelocityChangeForAudio;
 }
 
 float
 AudioPlayerEngineHost_BikeVelocity(const CVehicle *vehicle)
 {
     // Read the original game field at the player engine access point
-    return ((const CBike *)vehicle)->m_fVelocityChangeForAudio;
+    return BIKE(vehicle)->m_fVelocityChangeForAudio;
 }
 
 uint8_t
 AudioPlayerEngineHost_ExtraSpeed(const CVehicle *vehicle)
 {
     // Read the original game field at the player engine access point
-    return ((const CBike *)vehicle)->bExtraSpeed;
+    return BIKE(vehicle)->bExtraSpeed;
 }
 
 uint8_t
 AudioPlayerEngineHost_Sand(const CVehicle *vehicle)
 {
     // Read the original game field at the player engine access point
-    return ((const CAutomobile *)vehicle)->bStuckInSand;
+    return AUTO(vehicle)->bStuckInSand;
 }
 
 float
 AudioPlayerEngineHost_SpeedZ(const CVehicle *vehicle)
 {
     // Read the original game field at the player engine access point
-    return vehicle->m_vecMoveSpeed.z;
+    return PHYS(vehicle)->m_vecMoveSpeed.z;
 }
 
 uint32_t
@@ -941,7 +976,7 @@ uint8_t
 AudioPlayerEngineHost_Exiting(void)
 {
     // Query the original player ped only after the replay short circuit
-    return FindPlayerPed()->GetPedState() == PED_EXIT_CAR;
+    return PED(FindPlayerPed())->m_nPedState == PED_EXIT_CAR; // rouz edit (Claude)
 }
 #endif
 
@@ -949,7 +984,7 @@ void
 AudioPlayerEngineHost_ChangingGear(CVehicle *vehicle)
 {
     // Set the original changing-gear bit before channel initialization or cruising
-    vehicle->bAudioChangingGear = TRUE;
+    VEH(vehicle)->bAudioChangingGear = TRUE;
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
@@ -957,21 +992,21 @@ float
 AudioVehicleSkidHost_CarGas(const CVehicle *vehicle)
 {
     // Copy the original automobile gas-audio value after capturing wheel states
-    return ((const CAutomobile *)vehicle)->m_fGasPedalAudio;
+    return AUTO(vehicle)->m_fGasPedalAudio;
 }
 
 float
 AudioVehicleSkidHost_BikeGas(const CVehicle *vehicle)
 {
     // Copy the original bike gas-audio value after capturing wheel states
-    return ((const CBike *)vehicle)->m_fGasPedalAudio;
+    return BIKE(vehicle)->m_fGasPedalAudio;
 }
 
 float
 AudioVehicleSkidHost_TurnZ(const CVehicle *vehicle)
 {
     // Read the original turn-speed component at every skid-value expression evaluation
-    return vehicle->m_vecTurnSpeed.z;
+    return PHYS(vehicle)->m_vecTurnSpeed.z;
 }
 
 void
@@ -986,35 +1021,35 @@ uint8_t
 AudioVehicleHornHost_Enabled(const CVehicle *vehicle)
 {
     // Read the original vehicle predicate or shared sound setting at its access point
-    return vehicle->m_bSirenOrAlarm;
+    return VEH(vehicle)->m_bSirenOrAlarm;
 }
 
 uint8_t
 AudioVehicleHornHost_Alarm(CVehicle *vehicle)
 {
     // Read the original vehicle predicate or shared sound setting at its access point
-    return vehicle->IsAlarmOn();
+    return VEH(vehicle)->m_nAlarmState != 0 && VEH(vehicle)->m_nAlarmState != -1 && ENT(vehicle)->m_status != STATUS_WRECKED; // rouz edit (Claude)
 }
 
 uint8_t
 AudioVehicleHornHost_Uses(CVehicle *vehicle)
 {
     // Read the original vehicle predicate or shared sound setting at its access point
-    return vehicle->UsesSiren();
+    return Vehicle_UsesSiren(vehicle); // rouz edit (Claude)
 }
 
 uint32_t
 AudioVehicleHornHost_Timer(const CVehicle *vehicle)
 {
     // Read the original vehicle predicate or shared sound setting at its access point
-    return vehicle->m_nCarHornTimer;
+    return VEH(vehicle)->m_nCarHornTimer;
 }
 
 uint8_t
 AudioVehicleHornHost_Pattern(const CVehicle *vehicle)
 {
     // Read the original vehicle predicate or shared sound setting at its access point
-    return vehicle->m_nCarHornPattern;
+    return VEH(vehicle)->m_nCarHornPattern;
 }
 
 int32_t
@@ -1049,51 +1084,51 @@ void
 AudioVehicleHornHost_SetTimer(CVehicle *vehicle, uint32_t value)
 {
     // Update the original vehicle field at the horn or alarm assignment point
-    vehicle->m_nCarHornTimer = value;
+    VEH(vehicle)->m_nCarHornTimer = value;
 }
 
 void
 AudioVehicleHornHost_SetPattern(CVehicle *vehicle, uint8_t value)
 {
     // Update the original vehicle field at the horn or alarm assignment point
-    vehicle->m_nCarHornPattern = value;
+    VEH(vehicle)->m_nCarHornPattern = value;
 }
 
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" int32_t
+int32_t
 AudioVehicleDoorsHost_Status(CVehicle *vehicle, uint8_t door)
 {
 	// Query the original damage manager on the captured automobile
-	return Damage_GetDoorStatus(&((CAutomobile *)vehicle)->Damage, door);
+	return Damage_GetDoorStatus(&AUTO(vehicle)->Damage, door);
 }
-extern "C" int8_t
+int8_t
 AudioVehicleDoorsHost_State(const CVehicle *vehicle, uint8_t door)
 {
 	// Read the original signed door state
-	return ((const CAutomobile *)vehicle)->Doors[door].m_nDoorState;
+	return AUTO(vehicle)->Doors[door].m_nDoorState;
 }
-extern "C" float
+float
 AudioVehicleDoorsHost_Velocity(const CVehicle *vehicle, uint8_t door)
 {
 	// Read each original angular velocity expression
-	return ((const CAutomobile *)vehicle)->Doors[door].m_fAngVel;
+	return AUTO(vehicle)->Doors[door].m_fAngVel;
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" float
+float
 AudioVehicleConditionHost_Health(const CVehicle *vehicle)
 {
 	// Read health at each original condition evaluation
-	return vehicle->m_fHealth;
+	return VEH(vehicle)->m_fHealth;
 }
-extern "C" uint8_t
+uint8_t
 AudioVehicleConditionHost_Bomb(const CVehicle *vehicle)
 {
 	// Read the original three-bit bomb type on the current vehicle
-	return vehicle->m_bombType;
+	return VEH(vehicle)->m_bombType;
 }
-extern "C" void
+void
 AudioVehicleConditionHost_Unknown(int32_t type)
 {
 	// Retain the original unsupported vehicle diagnostic
@@ -1101,79 +1136,67 @@ AudioVehicleConditionHost_Unknown(int32_t type)
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" uint8_t
+uint8_t
 AudioBoatHost_Propeller(const CVehicle *vehicle)
 {
 	// Read the captured boat propeller-in-water bit
-	return ((const CBoat *)vehicle)->bPropellerInWater;
+	return BOAT(vehicle)->bPropellerInWater;
 }
-extern "C" uint8_t
+uint8_t
 AudioBoatHost_InWater(const CVehicle *vehicle)
 {
 	// Read the live boat-in-water bit after the velocity threshold
-	return ((const CBoat *)vehicle)->bBoatInWater;
+	return BOAT(vehicle)->bBoatInWater;
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" float
+float
 AudioAircraftHost_MovingSpeed(const CVehicle *vehicle)
 {
 	// Read the original captured rotor speed input
-	return ((const CBoat *)vehicle)->m_fMovingSpeed;
+	return BOAT(vehicle)->m_fMovingSpeed;
 }
-extern "C" float
+float
 AudioAircraftHost_WheelSpeed(const CVehicle *vehicle)
 {
 	// Read the original captured rotor speed input
-	return ((const CAutomobile *)vehicle)->m_aWheelSpeed[1];
+	return AUTO(vehicle)->m_aWheelSpeed[1];
 }
-extern "C" void
+void
 AudioAircraftHost_Forward(CVehicle *vehicle, AudioSoundPosition *forward)
 {
 	// Copy the live vehicle forward vector for the original dot product
-	*forward = AudioSoundPosition_FromVector(vehicle->GetMatrix().GetForward());
+	*forward = AudioPos(MAT(vehicle)->fx, MAT(vehicle)->fy, MAT(vehicle)->fz); // rouz edit (Claude)
 }
-extern "C" void
+void
 AudioAircraftHost_Boot(CVehicle *vehicle, AudioSoundPosition *position)
 {
 	// Resolve the original boot component on the captured automobile
 	CVector point;
-	((CAutomobile *)vehicle)->GetComponentWorldPosition(CAR_BOOT, point);
-	*position = AudioSoundPosition_FromVector(point);
+	Vehicle_GetComponentWorldPosition(vehicle, CAR_BOOT, &point); // rouz edit (Claude)
+	*position = AudioPos(point.x, point.y, point.z); // rouz edit (Claude)
 }
-extern "C" void
+void
 AudioAircraftHost_Matrix(CVehicle *vehicle, AudioCameraMatrix *matrix)
 {
 	// Copy the original vehicle basis and translation for the rear rotor transform
-	const CMatrix &value = vehicle->GetMatrix();
-	matrix->rx = value.rx;
-	matrix->ry = value.ry;
-	matrix->rz = value.rz;
-	matrix->fx = value.fx;
-	matrix->fy = value.fy;
-	matrix->fz = value.fz;
-	matrix->ux = value.ux;
-	matrix->uy = value.uy;
-	matrix->uz = value.uz;
-	matrix->px = value.px;
-	matrix->py = value.py;
-	matrix->pz = value.pz;
+	AudioCopyMatrix(matrix, MAT(vehicle)); // rouz edit (Claude)
 }
-extern "C" uint8_t
+uint8_t
 AudioAircraftHost_FixedCamera(void)
 {
 	// Query the active camera mode only at the original seaplane gate
-	return TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_FIXED;
+	return Camera_GetActiveCamMode() == CAMERA_MODE_FIXED; // rouz edit (Claude)
 }
 //- rouz edit (ChatGPT)
 #ifdef GTA_PS2
 //+ rouz edit (ChatGPT)
-extern "C" void
+void
 AudioAircraftHost_CameraBegin(AudioCameraMatrix *matrix, void **attachment, uint8_t *owned)
 {
 	// Preserve the original PS2 matrix assignment and transfer its cleanup state into C
-	CMatrix copy;
-	copy = TheCamera.GetMatrix();
+	CMatrixData copy; // rouz edit (Claude)
+	Matrix_Assign((CMatrix *)&copy, Camera_GetMatrixPtr()); // rouz edit (Claude)
 	matrix->rx = copy.rx;
 	matrix->ry = copy.ry;
 	matrix->rz = copy.rz;
@@ -1191,7 +1214,7 @@ AudioAircraftHost_CameraBegin(AudioCameraMatrix *matrix, void **attachment, uint
 	copy.m_attachment = nil;
 	copy.m_hasRwMatrix = false;
 }
-extern "C" void
+void
 AudioAircraftHost_CameraEnd(void *attachment, uint8_t owned)
 {
 	// Preserve the original PS2 matrix destructor condition at the generator return
@@ -1200,25 +1223,25 @@ AudioAircraftHost_CameraEnd(void *attachment, uint8_t owned)
 //- rouz edit (ChatGPT)
 #endif
 //+ rouz edit (ChatGPT)
-extern "C" float
+float
 AudioPlaneHost_Speed(const CVehicle *vehicle)
 {
 	// Read the original captured plane speed
-	return ((const CPlane *)vehicle)->m_fSpeed;
+	return PLANE(vehicle)->m_fSpeed;
 }
-extern "C" float
+float
 AudioPlaneHost_Position(const CVehicle *vehicle)
 {
 	// Read the live path position through the original plane ID
-	return PlanePathPosition[((const CPlane *)vehicle)->m_nPlaneId];
+	return PlanePathPosition[PLANE(vehicle)->m_nPlaneId];
 }
-extern "C" float
+float
 AudioPlaneHost_TakeOffPoint(void)
 {
 	// Read the original live takeoff threshold
 	return TakeOffPoint;
 }
-extern "C" float
+float
 AudioPlaneHost_LandingPoint(void)
 {
 	// Read the original live landing threshold
@@ -1226,153 +1249,152 @@ AudioPlaneHost_LandingPoint(void)
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" void *
+void *
 AudioVehicleHost_Handling(CVehicle *vehicle)
 {
     // Read the current handling pointer at each original conditional access
-    return vehicle->pHandling;
+    return VEH(vehicle)->pHandling;
 }
-extern "C" cTransmission *
+cTransmission *
 AudioVehicleHost_Transmission(void *handling)
 {
     // Address the transmission of the selected handling record
     return &((tHandlingData *)handling)->Transmission;
 }
-extern "C" float
+float
 AudioVehicleHost_TrafficSpeed(CVehicle *vehicle)
 {
     // Read the original simple-traffic speed field
-    return vehicle->AutoPilot.m_fMaxTrafficSpeed;
+    return VEH(vehicle)->AutoPilot.m_fMaxTrafficSpeed;
 }
-extern "C" void
+void
 AudioVehicleHost_VelocityVectors(CVehicle *vehicle, AudioSoundPosition *speed, AudioSoundPosition *direction)
 {
     // Resolve the forward reference before copying the current velocity vectors
-    const CVector &forward = vehicle->GetForward();
-    *speed = AudioSoundPosition_FromVector(vehicle->m_vecMoveSpeed);
-    *direction = AudioSoundPosition_FromVector(forward);
+    *speed = AudioPos(PHYS(vehicle)->m_vecMoveSpeed.x, PHYS(vehicle)->m_vecMoveSpeed.y, PHYS(vehicle)->m_vecMoveSpeed.z); // rouz edit (Claude)
+    *direction = AudioPos(MAT(vehicle)->fx, MAT(vehicle)->fy, MAT(vehicle)->fz); // rouz edit (Claude)
 }
-extern "C" int32_t
+int32_t
 AudioVehicleHost_Type(CVehicle *vehicle)
 {
     // Read the original vehicle type before routing generators
-    return vehicle->m_vehType;
+    return VEH(vehicle)->m_vehType;
 }
-extern "C" int32_t
+int32_t
 AudioVehicleHost_Appearance(CVehicle *vehicle)
 {
     // Query the original appearance method at the car routing gate
-    return vehicle->GetVehicleAppearance();
+    return Vehicle_GetAppearanceOf(vehicle); // rouz edit (Claude)
 }
-extern "C" void
+void
 AudioVehicleHost_CarVelocity(CVehicle *vehicle, float velocity)
 {
     // Store the final velocity on the original captured automobile
-    ((CAutomobile *)vehicle)->m_fVelocityChangeForAudio = velocity;
+    AUTO(vehicle)->m_fVelocityChangeForAudio = velocity;
 }
-extern "C" void
+void
 AudioVehicleHost_BikeVelocity(CVehicle *vehicle, float velocity)
 {
     // Store the final velocity on the original captured bike
-    ((CBike *)vehicle)->m_fVelocityChangeForAudio = velocity;
+    BIKE(vehicle)->m_fVelocityChangeForAudio = velocity;
 }
 //- rouz edit (ChatGPT)
 #ifdef GTA_TRAIN
 //+ rouz edit (ChatGPT)
-extern "C" float
+float
 AudioTrainHost_Speed(const CVehicle *vehicle)
 {
     // Read each original speed expression on the captured train
-    return ((const CTrain *)vehicle)->m_fSpeed;
+    return TRAIN(vehicle)->m_fSpeed;
 }
-extern "C" float
+float
 AudioTrainHost_WagonPosition(const CVehicle *vehicle)
 {
     // Read the original captured wagon position for the far-layer gate
-    return ((const CTrain *)vehicle)->m_fWagonPosition;
+    return TRAIN(vehicle)->m_fWagonPosition;
 }
 //- rouz edit (ChatGPT)
 #endif
 //+ rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" CEntity *
+CEntity *
 AudioPedOneShotsHost_Entity(CPed *ped)
 {
     // Convert the pedestrian to its original entity base
-    return ped;
+    return (CEntity *)ped; // rouz edit (Claude)
 }
-extern "C" CWeapon *
+CWeapon *
 AudioPedOneShotsHost_Weapon(CPed *ped)
 {
     // Capture the original selected weapon pointer
-    return ped->GetWeapon();
+    return (CWeapon *)&PED(ped)->m_weapons[PED(ped)->m_currentWeapon]; // rouz edit (Claude)
 }
-extern "C" int32_t
+int32_t
 AudioPedOneShotsHost_WeaponType(const CWeapon *weapon)
 {
     // Read the original captured weapon type
-    return weapon->m_eWeaponType;
+    return ((const CWeaponData *)weapon)->m_eWeaponType; // rouz edit (Claude)
 }
-extern "C" uint8_t
+uint8_t
 AudioPedOneShotsHost_IsPlayer(CPed *ped)
 {
     // Query the live pedestrian player predicate
-    return ped->IsPlayer();
+    return Ped_IsPlayer((CEntity *)ped); // rouz edit (Claude)
 }
-extern "C" CVehicle *
+CVehicle *
 AudioPedOneShotsHost_Vehicle(const CPed *ped)
 {
     // Read the live pedestrian vehicle pointer
-    return ped->m_pMyVehicle;
+    return PED(ped)->m_pMyVehicle;
 }
-extern "C" uint8_t
+uint8_t
 AudioPedOneShotsHost_InAir(const CPed *ped)
 {
     // Read the original airborne bit
-    return ped->bIsInTheAir;
+    return PED(ped)->bIsInTheAir;
 }
-extern "C" uint8_t
+uint8_t
 AudioPedOneShotsHost_Surface(const CPed *ped)
 {
     // Read the original touched surface
-    return ped->m_nSurfaceTouched;
+    return PHYS(ped)->m_nSurfaceTouched;
 }
-extern "C" int32_t
+int32_t
 AudioPedOneShotsHost_MoveState(const CPed *ped)
 {
     // Read the live movement state
-    return ped->m_nMoveState;
+    return PED(ped)->m_nMoveState;
 }
-extern "C" uint32_t
+uint32_t
 AudioPedOneShotsHost_FightMove(const CPed *ped)
 {
     // Read the captured fight-move field
-    return ped->m_curFightMove;
+    return PED(ped)->m_curFightMove;
 }
-extern "C" int32_t
+int32_t
 AudioPedOneShotsHost_State(const CPed *ped)
 {
     // Read the original pedestrian state
-    return ped->m_nPedState;
+    return PED(ped)->m_nPedState;
 }
-extern "C" void *
+void *
 AudioPedOneShotsHost_DamageEntity(const CPed *ped)
 {
     // Capture the original damage entity pointer
-    return ped->m_pDamageEntity;
+    return PHYS(ped)->m_pDamageEntity; // rouz edit (Claude)
 }
-extern "C" uint8_t
+uint8_t
 AudioPedOneShotsHost_EntityType(const void *entity)
 {
     // Read the damage entity type without changing its pointer
-    return ((const CEntity *)entity)->GetType();
+    return ENT(entity)->m_type; // rouz edit (Claude)
 }
-extern "C" CPed *
+CPed *
 AudioPedOneShotsHost_Player(void)
 {
     // Query the original player pedestrian at each step event
-    return FindPlayerPed();
+    return (CPed *)FindPlayerPed(); // rouz edit (Claude)
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
@@ -1390,168 +1412,174 @@ int32_t
 AudioEnvironmentHost_EntityId(const CPlayerPed *player)
 {
     // Read each original player audio-entity field access independently
-    return player->m_audioEntityId;
+    return PHYS(player)->m_audioEntityId; // rouz edit (Claude)
 }
 
 uint8_t
 AudioEnvironmentHost_Entering(CPlayerPed *player)
 {
     // Query entering-car state before reading the in-vehicle flag
-    return player->EnteringCar();
+    return PedLogic_EnteringCar(PED(player)); // rouz edit (Claude)
 }
 
 uint8_t
 AudioEnvironmentHost_InVehicle(const CPlayerPed *player)
 {
     // Read the live in-vehicle flag only after the entering-car test
-    return player->bInVehicle;
+    return PED(player)->bInVehicle; // rouz edit (Claude)
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" uint8_t
+uint8_t
 AudioVehicleOneShotsHost_DoorType(uint32_t index)
 {
     // Read the original audio-table door type at each event's setup point
     return aVehicleSettings[index].m_bDoorType;
 }
-extern "C" int16_t
+int16_t
 AudioVehicleOneShotsHost_HandBrake(void)
 {
     // Query the original first pad handbrake value
-    return Pads[0].GetHandBrake();
+    return Pad_GetHandBrake(Pad_GetPad(0));
 }
-extern "C" CPed *
+CPed *
 AudioVehicleOneShotsHost_Driver(const CVehicle *vehicle)
 {
     // Capture the current driver pointer for the original weapon branch
-    return vehicle->pDriver;
+    return VEH(vehicle)->pDriver;
 }
-extern "C" uint8_t
+uint8_t
 AudioVehicleOneShotsHost_HasWeapon(CPed *ped, uint8_t slot)
 {
     // Query the original captured driver's weapon-slot predicate
-    return ped->HasWeaponSlot(slot);
+    return PED(ped)->m_weapons[slot].m_eWeaponType != WEAPONTYPE_UNARMED; // rouz edit (Claude)
 }
-extern "C" uint8_t
+uint8_t
 AudioVehicleOneShotsHost_DriveBy(CPed *ped)
 {
     // Query the original captured driver's drive-by predicate
-    return ped->IsPedDoingDriveByShooting();
+    return Ped_IsPedDoingDriveByShooting(ped); // rouz edit (Claude)
 }
-extern "C" int32_t
+int32_t
 AudioVehicleOneShotsHost_Weapon(CPed *ped, uint8_t slot)
 {
     // Read the weapon type returned by the original selected slot query
-    return ped->GetWeapon(slot).m_eWeaponType;
+    return PED(ped)->m_weapons[slot].m_eWeaponType; // rouz edit (Claude)
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" void
+void
 AudioPedSpeechHost_SetTalking(CPed *ped, uint8_t status)
 {
     // Write the original boolean talking permission
-    ped->m_canTalk = status;
+    PED(ped)->m_canTalk = status;
 }
-extern "C" uint8_t
+uint8_t
 AudioPedSpeechHost_CanTalk(const CPed *ped)
 {
     // Read talking permission before selecting speech
-    return ped->m_canTalk;
+    return PED(ped)->m_canTalk;
 }
-extern "C" uint8_t
+uint8_t
 AudioPedSpeechHost_LineClear(const AudioSoundPosition *position)
 {
     // Keep both vector arguments and the original visibility flags in the game expression
-    return World_GetIsLineOfSightClear(TheCamera.GetPosition(), AudioSoundPosition_ToVector(position), true, false, false, false, false, false);
+    //+ rouz edit (Claude)
+    CVector target;
+    target.x = position->x;
+    target.y = position->y;
+    target.z = position->z;
+    return World_GetIsLineOfSightClearP(Camera_GetPositionPtr(), &target, true, false, false, false, false, false, false);
+    //- rouz edit (Claude)
 }
-extern "C" uint32_t
+uint32_t
 AudioPedSpeechHost_MissionTime(void)
 {
     // Read each original mission-time expression independently
-    return TheScripts_GetLastMissionPassedTime();
+    return TheScripts_LastMissionPassedTime; // rouz edit (Claude)
 }
-extern "C" void
+void
 AudioPedSpeechHost_SetMissionTime(uint32_t time)
 {
     // Preserve the original reference-returning mission-time assignment
-    TheScripts_GetLastMissionPassedTime() = time;
+    TheScripts_LastMissionPassedTime = time; // rouz edit (Claude)
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" uint32_t
+uint32_t
 AudioPedTalkHost_GetUpTimer(const CPed *ped)
 {
     // Read each original get-up timer expression independently
-    return ped->m_getUpTimer;
+    return PED(ped)->m_getUpTimer;
 }
-extern "C" int16_t
+int16_t
 AudioPedTalkHost_Model(const CPed *ped)
 {
     // Read the same original signed pedestrian model index
-    return ped->GetModelIndex();
+    return ENT(ped)->m_modelIndex; // rouz edit (Claude)
 }
-extern "C" uint32_t *
+uint32_t *
 AudioPedTalkHost_LastComment(CPed *ped)
 {
     // Resolve the original writable previous-comment field before phrase selection
-    return &ped->m_lastComment;
+    return &PED(ped)->m_lastComment;
 }
-extern "C" int32_t
+int32_t
 AudioPedTalkHost_PlayerState(void)
 {
     // Query the original live player before reading its state
-    return FindPlayerPed()->m_nPedState;
+    return PED(FindPlayerPed())->m_nPedState; // rouz edit (Claude)
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" void
+void
 AudioPedPlaybackHost_DebugPosition(PedCommentPosition *position)
 {
     // Copy the original player-zero position after its live game query
-    const CVector &commentPosition = World_Players[0].m_pPed->GetPosition();
-    position->x = commentPosition.x;
-    position->y = commentPosition.y;
-    position->z = commentPosition.z;
+    const PlaceableMatrix *commentMatrix = MAT(World_Players[0].m_pPed); // rouz edit (Claude)
+    position->x = commentMatrix->px;
+    position->y = commentMatrix->py;
+    position->z = commentMatrix->pz;
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" uint8_t
+uint8_t
 AudioFiresHost_Ongoing(uint8_t id)
 {
     // Read the live ongoing flag at the original short-circuit gate
     return gFireManager.m_aFires[id].m_bIsOngoing;
 }
-extern "C" uint8_t
+uint8_t
 AudioFiresHost_AudioSet(uint8_t id)
 {
     // Read the audio flag only after the ongoing gate
     return gFireManager.m_aFires[id].m_bAudioSet;
 }
-extern "C" CEntity *
+CEntity *
 AudioFiresHost_Entity(uint8_t id)
 {
     // Capture the original entity pointer before type and sample queries
     return gFireManager.m_aFires[id].m_pEntity;
 }
-extern "C" void
+void
 AudioFiresHost_Position(uint8_t id, AudioSoundPosition *position)
 {
     // Copy the live fire position at the original sound-vector expression
-    *position = AudioSoundPosition_FromVector(Fire_VectorToNative(gFireManager.m_aFires[id].m_vecPos));
+    *position = AudioPos(gFireManager.m_aFires[id].m_vecPos.x, gFireManager.m_aFires[id].m_vecPos.y, gFireManager.m_aFires[id].m_vecPos.z); // rouz edit (Claude)
 }
-extern "C" uint8_t
+uint8_t
 AudioFiresHost_Water(uint8_t id)
 {
     // Read the live water flag after the burning sound path
     return gFireManager.m_aFires[id].m_bExtinguishedWithWater;
 }
-extern "C" void
+void
 AudioFiresHost_ClearWater(uint8_t id)
 {
     // Clear the original water flag before reading its countdown
     gFireManager.m_aFires[id].m_bExtinguishedWithWater = FALSE;
 }
-extern "C" float
+float
 AudioFiresHost_Countdown(uint8_t id)
 {
     // Read the countdown after clearing the original water flag
@@ -1559,13 +1587,13 @@ AudioFiresHost_Countdown(uint8_t id)
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" int32_t
+int32_t
 AudioWaterCannonHost_Id(uint32_t index)
 {
     // Read the original live cannon identifier at its eligibility gate
     return WaterCannons_aCannons[index].m_nId;
 }
-extern "C" void
+void
 AudioWaterCannonHost_Position(uint32_t index, AudioSoundPosition *position)
 {
     // Preserve the original cannon-zero position and live segment-index expression
@@ -1577,31 +1605,31 @@ AudioWaterCannonHost_Position(uint32_t index, AudioSoundPosition *position)
 //+ rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" float
+float
 AudioWeatherHost_SoundDistUp(void)
 {
     // Read the original camera ceiling distance at the thunder-volume gate
-    return TheCamera.SoundDistUp;
+    return Camera_GetSoundDistUp(); // rouz edit (Claude)
 }
-extern "C" void
+void
 AudioWeatherHost_WindModifier(float *x, float *y)
 {
     // Query the original camera position and wind modifier after rain processing
-    WindModifiers_FindWindModifier(WindModifiers_BackendVector(&TheCamera.GetPosition()), x, y);
+    WindModifiers_FindWindModifier(WindModifiers_BackendVector(Camera_GetPositionPtr()), x, y);
 }
-extern "C" float
+float
 AudioWeatherHost_Wind(void)
 {
     // Read the live wind value at each original comparison or volume expression
     return Weather_Wind;
 }
-extern "C" float
+float
 AudioWeatherHost_NearestTree(void)
 {
     // Read the live tree distance at the original gate or volume expression
     return Object_fDistToNearestTree;
 }
-extern "C" void
+void
 AudioWeatherHost_ResetNearestTree(void)
 {
     // Reset the original tree distance only after submitting the wind sound
@@ -1609,39 +1637,39 @@ AudioWeatherHost_ResetNearestTree(void)
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" uint8_t
+uint8_t
 AudioWorldLoopsHost_ProjectileInUse(uint8_t index)
 {
     // Read the original projectile eligibility flag at each scan step
     return ProjectileInfo_GetProjectileInfo(index)->m_bInUse;
 }
-extern "C" int32_t
+int32_t
 AudioWorldLoopsHost_ProjectileWeapon(uint8_t index)
 {
     // Query the original projectile info again at the weapon-selection point
     return ProjectileInfo_GetProjectileInfo(index)->m_eWeaponType;
 }
-extern "C" void
+void
 AudioWorldLoopsHost_ProjectilePosition(uint8_t index, AudioSoundPosition *position)
 {
     // Read the live projectile pointer and position after sample-frequency queries
-    *position = AudioSoundPosition_FromVector(ProjectileInfo_projectiles[index]->GetPosition());
+    *position = AudioPos(MAT(ProjectileInfo_projectiles[index])->px, MAT(ProjectileInfo_projectiles[index])->py, MAT(ProjectileInfo_projectiles[index])->pz); // rouz edit (Claude)
 }
-extern "C" int32_t
+int32_t
 AudioWorldLoopsHost_EscalatorCount(void)
 {
     // Read the live signed escalator count at every loop condition
     // Enter the C controller or read its canonical count at the original call point
     return Escalators_Num;
 }
-extern "C" uint8_t
+uint8_t
 AudioWorldLoopsHost_EscalatorActive(int32_t index)
 {
     // Query the original escalator activation gate
     // Enter the C controller or read its canonical count at the original call point
     return Escalator_IsActive(index);
 }
-extern "C" void
+void
 AudioWorldLoopsHost_EscalatorPosition(int32_t index, AudioSoundPosition *position)
 {
     // Query the escalator again before copying its live midpoint
@@ -1652,58 +1680,58 @@ AudioWorldLoopsHost_EscalatorPosition(int32_t index, AudioSoundPosition *positio
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" uint32_t
+uint32_t
 AudioGarageHydrantHost_Count(void)
 {
     // Read the original live garage count at each loop condition
     return Garages_NumGarages;
 }
-extern "C" uint8_t
+uint8_t
 AudioGarageHydrantHost_Type(uint32_t index)
 {
     // Read the original live garage type at each eligibility or sample gate
-    return Garages_aGarages[index].m_eGarageType;
+    return Garages_GetGarageData(index)->m_eGarageType;
 }
-extern "C" CEntity *
+CEntity *
 AudioGarageHydrantHost_Door(uint32_t index)
 {
     // Capture the original first-door pointer before position and distance queries
-    return Garages_aGarages[index].m_pDoor1;
+    return Garages_GetGarageData(index)->m_pDoor1;
 }
-extern "C" uint8_t
+uint8_t
 AudioGarageHydrantHost_State(uint32_t index)
 {
     // Read the original live state without caching subsequent crusher-state queries
-    return Garages_aGarages[index].m_eGarageState;
+    return Garages_GetGarageData(index)->m_eGarageState;
 }
-extern "C" void
+void
 AudioGarageHydrantHost_Position(void *entity, AudioSoundPosition *position)
 {
     // Preserve the original particle-object cast and position query for hydrants
-    *position = AudioSoundPosition_FromVector(((CParticleObject *)entity)->GetPosition());
+    *position = AudioPos(MAT(entity)->px, MAT(entity)->py, MAT(entity)->pz); // rouz edit (Claude)
 }
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 #ifdef GTA_BRIDGE
-extern "C" CEntity *
+CEntity *
 AudioBridgeHost_Road(void)
 {
     // Read the original lift-road pointer at each presence or position query
     return Bridge_pLiftRoad;
 }
-extern "C" int32_t
+int32_t
 AudioBridgeHost_State(void)
 {
     // Read the live bridge state separately for each original state-machine gate
     return Bridge_State;
 }
-extern "C" int32_t
+int32_t
 AudioBridgeHost_OldState(void)
 {
     // Read the original previous state only after the matching current-state gate
     return Bridge_OldState;
 }
-extern "C" int32_t
+int32_t
 AudioBridgeHost_CommercialPassed(void)
 {
     // Preserve the original story-progress gate for the warning generator
@@ -1712,7 +1740,7 @@ AudioBridgeHost_CommercialPassed(void)
 #endif
 //- rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-extern "C" void *
+void *
 AudioGameSetupHost_FireManager(void)
 {
     // Return the original global fire-manager address used by entity creation

@@ -2038,7 +2038,7 @@ main(int argc, char *argv[])
 		// At this point InitDefaultControlConfigJoyPad must have set all bindings to default and ms_padButtonsInited to number of detected buttons.
 		// We will load stored bindings below, but let's cache ms_padButtonsInited before LoadINIControllerSettings and LoadSettings clears it,
 		// so we can add new joy bindings **on top of** stored bindings.
-		int connectedPadButtons = ControlsManager.ms_padButtonsInited;
+		int connectedPadButtons = ControllerConfig_ms_padButtonsInited;
 #endif
 
 		int32 gta3set = FileMgr_OpenFile("gta_vc.set", "r");

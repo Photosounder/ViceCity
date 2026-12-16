@@ -105,8 +105,13 @@ void Weapon_CheckForShootingVehicleOccupant(CEntity **victim, CColPoint *point, 
 void Weapon_BlowUpExplosiveThings(CEntity *thing);
 void Weapon_Update(CWeaponData *weapon, int32 audioEntity, CPed *pedToAdjustSound); // rouz edit (Claude)
 void Weapon_InitialiseWeapons(void); // rouz edit (Claude)
+void Weapon_Initialise(CWeaponData *weapon, int32 type, int32 ammo); // rouz edit (Claude)
+void Weapon_DoTankDoomAiming(CEntity *shooter, CEntity *driver, CVector *source, CVector *target); // rouz edit (Claude)
+void Weapon_ShutdownWeapons(void); // rouz edit (Claude)
+void Weapon_UpdateWeapons(void); // rouz edit (Claude)
 bool Weapon_IsTypeMelee(CWeaponData *weapon); // rouz edit (Claude)
 bool Weapon_FireFromCar(CWeaponData *weapon, CEntity *shooter, bool left, bool right); // rouz edit (Claude)
+bool Weapon_Fire(CWeaponData *weapon, CEntity *shooter, CVector *fireSource); // rouz edit (Claude)
 bool Weapon_LaserScopeDot(CWeaponData *weapon, CVector *pOutPos, float *pOutSize); // rouz edit (Claude)
 void Weapon_FireTempInstantHitWithShell(int32 type, int32 ammo, CEntity *shooter, CVector *source, float dirX, float dirY, float shellSize); // rouz edit (Claude)
 #ifdef __cplusplus

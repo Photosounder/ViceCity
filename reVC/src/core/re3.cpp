@@ -54,6 +54,7 @@
 #include "Population.h"
 #include "IniFile.h"
 #include "Zones.h"
+#include "Particle.h" // rouz edit (Claude)
 
 #include "crossplatform.h"
 
@@ -199,6 +200,7 @@ CustomFrontendOptionsPopulate(void)
 #ifdef LOAD_INI_SETTINGS
 #define MINI_CASE_SENSITIVE
 #include "ini.h"
+#include "AudioSamples.h" // rouz edit (Claude)
 
 mINI::INIFile ini("reVC.ini");
 mINI::INIStructure cfg;
@@ -378,8 +380,8 @@ void LoadINIControllerSettings()
 #endif
 #endif
 	// force to default GTA behaviour (never overwrite bindings on joy change/initialization) if user init'ed/set bindings before we introduced that
-	if (!ReadIniIfExists("Controller", "PadButtonsInited", &ControlsManager.ms_padButtonsInited)) {
-		ControlsManager.ms_padButtonsInited = cfg.get("Bindings").size() != 0 ? 16 : 0;
+	if (!ReadIniIfExists("Controller", "PadButtonsInited", &ControllerConfig_ms_padButtonsInited)) {
+		ControllerConfig_ms_padButtonsInited = cfg.get("Bindings").size() != 0 ? 16 : 0;
 	}
 
 	for (int32 i = 0; i < MAX_CONTROLLERACTIONS; i++) {
@@ -480,7 +482,7 @@ void SaveINIControllerSettings()
 	StoreIni("Controller", "JoystickName", gSelectedJoystickName, 128);
 #endif
 #endif
-	StoreIni("Controller", "PadButtonsInited", ControlsManager.ms_padButtonsInited);
+	StoreIni("Controller", "PadButtonsInited", ControllerConfig_ms_padButtonsInited);
 
 	ini.write(cfg);
 }
@@ -929,6 +931,25 @@ static const char *wt[] = {
 SETTWEAKPATH("TEST");		
 TWEAKSWITCH(Weather_NewWeatherType, 0, 3, wt, NULL);
 */
+
+//+ rouz edit (Claude)
+// The particle tweaks, moved here from Particle.cpp when it became C
+namespace ParticleTweaks {
+SETTWEAKPATH("Particle");
+TWEAKINT32(nParticleCreationInterval, 0, 5, 1);
+TWEAKFLOAT(fParticleScaleLimit, 0.0f, 1.0f, 0.1f);
+TWEAKFUNCN(Particle_ReloadConfig, "CParticle::ReloadConfig");
+}
+
+// The ped comment tweaks, moved here from AudioLogic.cpp when it became C
+extern "C" uint32 nDebugPlayPedComment;
+extern "C" void DebugMenuPlayPedComment(void);
+namespace AudioLogicTweaks {
+SETTWEAKPATH("Audio");
+TWEAKUINT32N(nDebugPlayPedComment, SAMPLEBANK_PED_START, SAMPLEBANK_PED_END, 1, "Ped Comment ID");
+TWEAKFUNCN(DebugMenuPlayPedComment, "Play Ped Comment");
+}
+//- rouz edit (Claude)
 
 void
 switchWeather(void)

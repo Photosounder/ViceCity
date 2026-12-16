@@ -78,6 +78,7 @@ void Streaming_PrintStreamingBufferState();
 void Streaming_LoadSceneP(const CVector *pos);
 void Streaming_LoadSceneCollisionP(const CVector *pos);
 void Streaming_StreamZoneModelsP(const CVector *pos);
+void Streaming_RequestBigBuildingsLevel(int32 level);
 void Streaming_DeleteRwObjectsAfterDeathP(const CVector *pos);
 //- rouz edit (Claude)
 #ifdef __cplusplus

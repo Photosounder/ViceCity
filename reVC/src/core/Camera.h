@@ -673,13 +673,16 @@ const CVector *Camera_GetPositionPtr(void); // rouz edit (Claude): the camera po
 bool Camera_IsWorldViewerBeingUsed(void); // rouz edit (Claude)
 //- rouz edit (Claude)
 bool Camera_IsSphereVisible(const CVector *center, float radius);
+bool Camera_IsSphereVisibleMat(const CVector *center, float radius, const CMatrix *mat); // rouz edit (Claude)
 bool Camera_Using1stPersonWeaponMode(void); // rouz edit (Claude)
 void Camera_CamShake(float strength, float x, float y, float z);
 void Camera_GetActiveCamFrontUp(CVector *front, CVector *up);
 float Camera_GetLODDistMultiplier(void);
 const CMatrix *Camera_GetMatrixPtr(void);
+float Camera_GetSoundDistUp(void); // rouz edit (Claude)
 float Camera_GetOrientation(void);
 int16 Camera_GetActiveCamMode(void);
+int Camera_GetActiveCamDirectionWasLooking(void); // rouz edit (Claude)
 void Camera_GetCamFrontNorm(float *x, float *y);
 const CMatrix *Camera_GetViewMatrixPtr(void);
 int32 Camera_GetScreenFadeStatus(void);
@@ -724,6 +727,7 @@ CVector *Camera_GetActiveCamSourcePtr(void);
 void Camera_SetActiveCamResetStatics(bool reset);
 void Camera_SetActiveCamMode(int16 mode);
 CEntity *Camera_GetActiveCamTargetEntity(void);
+const CVector *Camera_GetActiveCamSourceBeforeLookBehindPtr(void); // rouz edit (Claude)
 void Camera_SetActiveCamTargetEntity(CEntity *entity);
 void Camera_SetTargetEntityNotPlayer(CEntity *entity);
 // The zoom indicators converted to and from float, as the saves store them
@@ -745,6 +749,32 @@ float Camera_GetScreenReductionPercentage(void);
 float Camera_GetPedZoomIndicator(void);
 void Camera_SetCarZoomIndicator(float f);
 void Camera_SetPedZoomIndicator(float f);
+//- rouz edit (Claude)
+//+ rouz edit (Claude)
+// The camera state that the replay records, restores and drives, for Replay.c
+CMatrix *Camera_GetMatrixMutable(void);
+void Camera_CopyMatrixToRwFrame(void);
+void Camera_CalculateDerivedValuesAndUpdateRwFrame(void);
+void Camera_SetGameCamPos(const CVector *pos);
+uint32 Camera_GetCamShakeStart(void);
+void Camera_SetCamShakeStart(uint32 start);
+float Camera_GetCamShakeForce(void);
+void Camera_SetCarZoomIndicatorCinematic(void);
+void *Camera_GetInstance(void);
+size_t Camera_GetInstanceSize(void);
+//- rouz edit (Claude)
+//+ rouz edit (Claude)
+// The weapon camera state that PlayerPed.c drives
+float Camera_GetPlayerExhaustion(void);
+void Camera_SetPlayerExhaustion(float f);
+void Camera_ClearPlayerWeaponMode(void);
+void Camera_SetNewPlayerWeaponMode(int16 mode, int16 minZoom, int16 maxZoom);
+int16 Camera_GetPlayerWeaponModeMode(void);
+void Camera_UpdateAimingCoors(const CVector *coors);
+float Camera_Find3rdPersonQuickAimPitch(void);
+bool Camera_GetJustJumpedOutOf1stPersonBecauseOfTarget(void);
+bool Camera_Cam0Using3rdPersonMouseCam(void);
+CVector *Camera_GetActiveCamUpPtr(void);
 //- rouz edit (Claude)
 #ifdef __cplusplus
 }

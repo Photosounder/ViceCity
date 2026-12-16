@@ -29,7 +29,12 @@
 #include "RenderBuffer.h" // rouz edit (ChatGPT)
 #include "soundlist.h"
 #include "SaveBuf.h"
-#include "debugmenu.h"
+#include "PlayerInfo.h"
+#include "Ped.h"
+#include "ModelRegistry.h"
+#include "Entity.h"
+#include "VectorMath.h"
+#include "MatrixMath.h"
 
 #define MAX_PARTICLES_ON_SCREEN   (750)
 
@@ -214,9 +219,9 @@ RwRaster  *gpGungeRaster;
 RwRaster  *gpCollisionSmokeRaster;
 RwRaster  *gpBulletHitRaster;
 RwRaster  *gpGunShellRaster;
-extern "C" { RwRaster *gpPointlightRaster; } // rouz edit (Claude): C linkage, PointLights_native.c reads it
+RwRaster  *gpPointlightRaster;
 
-extern "C" { RwTexture *gpRainDropTex; } // rouz edit (Claude): C linkage, Weather_native.c reads it
+RwTexture *gpRainDropTex;
 RwRaster  *gpRainDropRaster;
 
 RwTexture *gpSparkTex;
@@ -237,10 +242,17 @@ RwRaster *gpBeastieRaster;
 RwRaster *gpRainDripRaster[MAX_RAINDRIP_FILES];
 RwRaster *gpRainDripDarkRaster[MAX_RAINDRIP_FILES];
 
-float      CParticle::ms_afRandTable[CParticle::RAND_TABLE_SIZE];
-CParticle *CParticle::m_pUnusedListHead;
-float      CParticle::m_SinTable[CParticle::SIN_COS_TABLE_SIZE];
-float      CParticle::m_CosTable[CParticle::SIN_COS_TABLE_SIZE]; 
+//+ rouz edit (Claude)
+float      Particle_ms_afRandTable[PARTICLE_RAND_TABLE_SIZE];
+CParticle *Particle_m_pUnusedListHead;
+float      Particle_m_SinTable[PARTICLE_SIN_COS_TABLE_SIZE];
+float      Particle_m_CosTable[PARTICLE_SIN_COS_TABLE_SIZE];
+
+#define RAND_TABLE_SIZE PARTICLE_RAND_TABLE_SIZE
+#define SIN_COS_TABLE_SIZE PARTICLE_SIN_COS_TABLE_SIZE
+#define ms_afRandTable Particle_ms_afRandTable
+#define m_pUnusedListHead Particle_m_pUnusedListHead
+//- rouz edit (Claude)
 
 int32 Randomizer;
 int32 nParticleCreationInterval = 1;
@@ -250,16 +262,73 @@ float fParticleScaleLimit       = 0.5f;
 bool clearWaterDrop;
 int32 numWaterDropOnScreen;
 
-#ifdef DEBUGMENU
-SETTWEAKPATH("Particle");
-TWEAKINT32(nParticleCreationInterval, 0, 5, 1);
-TWEAKFLOAT(fParticleScaleLimit, 0.0f, 1.0f, 0.1f);
-TWEAKFUNC(CParticle::ReloadConfig);
-#endif
+// rouz edit (Claude): the debug menu tweaks of these are in re3.cpp
+
+//+ rouz edit (Claude)
+static float TabSin(int32 value) { return Particle_m_SinTable[value]; }
+static float TabCos(int32 value) { return Particle_m_CosTable[value]; }
+static CVector V3(float x, float y, float z) { CVector v; v.x = x; v.y = y; v.z = z; return v; }
+static CVector VAdd(CVector a, CVector b) { return V3(a.x+b.x, a.y+b.y, a.z+b.z); }
+static CVector VSub(CVector a, CVector b) { return V3(a.x-b.x, a.y-b.y, a.z-b.z); }
+static CVector VScale(CVector a, float f) { return V3(a.x*f, a.y*f, a.z*f); }
+static float VDot(CVector a, CVector b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
+static float VMagSqr(CVector a) { return VDot(a, a); }
+static float VMag(CVector a) { return Sqrt(VMagSqr(a)); }
+static CVector VNormalised(CVector a)
+{
+	// Same as CVector::Normalise, a zero vector becomes (1,0,0)
+	float sq = VMagSqr(a);
+	if ( sq > 0.0f )
+		return VScale(a, 1.0f / Sqrt(sq));
+	return V3(1.0f, 0.0f, 0.0f);
+}
+
+// Project a world position to the screen through the C sprite code
+static bool ParticleCalcScreenCoors(const CVector *in, CVector *out, float *w, float *h, bool farclip)
+{
+	return Sprite_CalcScreenCoors(Sprite_VectorRef(&in->x, &in->y, &in->z), Sprite_VectorOut(&out->x, &out->y, &out->z), w, h, farclip);
+}
+
+static void ParticleRender2DRotate(float x, float y, float w, float h, const RwRGBA *colour, int16_t intens, float rotation, uint8_t alpha)
+{
+	Sprite_RenderBufferedOneXLUSprite2D_Rotate_Dimension(x, y, w, h, Sprite_ColourRef(&colour->red, &colour->green, &colour->blue, &colour->alpha), intens, rotation, alpha);
+}
+
+static void ParticleRender2D(float x, float y, float w, float h, const RwRGBA *colour, int16_t intens, uint8_t alpha)
+{
+	Sprite_RenderBufferedOneXLUSprite2D(x, y, w, h, Sprite_ColourRef(&colour->red, &colour->green, &colour->blue, &colour->alpha), intens, alpha);
+}
+
+// The weapon type the player is holding
+static int32 PlayerWeaponType(void)
+{
+	CPedData *ped = Ped_GetData((CPed *)FindPlayerPed());
+	return ped->m_weapons[ped->m_currentWeapon].m_eWeaponType;
+}
+
+// Step to the next particle of a system, unlinking the current one first if asked
+static void _Next(CParticle **pParticle, CParticle **pPrevParticle, tParticleSystemData *pPSystemData, bool bRemoveParticle)
+{
+	if ( bRemoveParticle )
+	{
+		Particle_RemoveParticle(*pParticle, *pPrevParticle, pPSystemData);
+
+		if ( *pPrevParticle )
+			*pParticle = (*pPrevParticle)->m_pNext;
+		else
+			*pParticle = pPSystemData->m_pParticles;
+	}
+	else
+	{
+		*pPrevParticle = *pParticle;
+		*pParticle = (*pParticle)->m_pNext;
+	}
+}
+//- rouz edit (Claude)
 
 
 
-void CParticle::ReloadConfig()
+void Particle_ReloadConfig(void)
 {
 	debug("Initialising CParticleMgr...");
 	
@@ -279,9 +348,9 @@ void CParticle::ReloadConfig()
 		else
 			gParticleArray[i].m_pNext = &gParticleArray[i + 1];
 		
-		gParticleArray[i].m_vecPosition = CVector(0.0f, 0.0f, 0.0f);
+		gParticleArray[i].m_vecPosition = V3(0.0f, 0.0f, 0.0f);
 
-		gParticleArray[i].m_vecVelocity = CVector(0.0f, 0.0f, 0.0f);
+		gParticleArray[i].m_vecVelocity = V3(0.0f, 0.0f, 0.0f);
 
 		gParticleArray[i].m_nTimeWhenWillBeDestroyed = 0;
 
@@ -317,11 +386,11 @@ void CParticle::ReloadConfig()
 	}
 }
 
-void CParticle::Initialise()
+void Particle_Initialise(void)
 {
-	ReloadConfig();
+	Particle_ReloadConfig();
 
-	CParticleObject::Initialise();
+	ParticleObject_Initialise();
 
 	float randVal = -1.0f;
 	for ( int32 i = 0; i < RAND_TABLE_SIZE; i++ )
@@ -332,10 +401,10 @@ void CParticle::Initialise()
 	
 	for ( int32 i = 0; i < SIN_COS_TABLE_SIZE; i++ )
 	{		
-		float angle = DEGTORAD(float(i) * float(360.0f / SIN_COS_TABLE_SIZE));
+		float angle = DEGTORAD((float)i * (float)(360.0f / SIN_COS_TABLE_SIZE));
 
-		m_SinTable[i] = ::Sin(angle);
-		m_CosTable[i] = ::Cos(angle);
+		Particle_m_SinTable[i] = Sin(angle);
+		Particle_m_CosTable[i] = Cos(angle);
 	}
 	
 	// Use the complete C texture dictionary owner with the original live arguments
@@ -690,7 +759,7 @@ void CParticle::Initialise()
 	debug("CParticle ready");
 }
 
-void CParticle::Shutdown()
+void Particle_Shutdown(void)
 {
 	debug("Shutting down CParticle...");
 
@@ -848,47 +917,54 @@ void CParticle::Shutdown()
 }
 
 
-void CParticle::AddParticlesAlongLine(tParticleType type, CVector const &vecStart, CVector const &vecEnd, CVector const &vecDir, float fPower, CEntity *pEntity, float fSize, int32 nRotationSpeed, int32 nRotation, int32 nCurFrame, int32 nLifeSpan)
+void Particle_AddParticlesAlongLine(int32 type, const CVector *vecStart, const CVector *vecEnd, const CVector *vecDir, float fPower, CEntity *pEntity, float fSize, int32 nRotationSpeed, int32 nRotation, int32 nCurFrame, int32 nLifeSpan)
 {
-	CVector vecDist = vecEnd - vecStart;
-	float fDist = vecDist.Magnitude();
+	CVector vecDist = VSub(*vecEnd, *vecStart);
+	float fDist = VMag(vecDist);
 	// Delegate the number of steps to the C implementation
 	int32 nSteps = Particle_LineSteps(fDist, fPower);
 
-	CVector vecStep = vecDist * (1.0f / (float)nSteps); 
+	CVector vecStep = VScale(vecDist, 1.0f / (float)nSteps); 
 
 	for ( int32 i = 0; i < nSteps; i++ )
 	{
-		CVector vecPos = float(i) * vecStep + vecStart;
-		AddParticle(type, vecPos, vecDir, pEntity, fSize, nRotationSpeed, nRotation, nCurFrame, nLifeSpan);
+		CVector vecPos = VAdd(VScale(vecStep, (float)i), *vecStart);
+		Particle_AddParticle(type, &vecPos, vecDir, pEntity, fSize, nRotationSpeed, nRotation, nCurFrame, nLifeSpan);
 	}
 }
 
-void CParticle::AddParticlesAlongLine(tParticleType type, CVector const &vecStart, CVector const &vecEnd, CVector const &vecDir, float fPower, CEntity *pEntity, float fSize, RwRGBA const &color, int32 nRotationSpeed, int32 nRotation, int32 nCurFrame, int32 nLifeSpan)
+void Particle_AddParticlesAlongLineColour(int32 type, const CVector *vecStart, const CVector *vecEnd, const CVector *vecDir, float fPower, CEntity *pEntity, float fSize, const CRGBA *color, int32 nRotationSpeed, int32 nRotation, int32 nCurFrame, int32 nLifeSpan)
 {
-	CVector vecDist = vecEnd - vecStart;
-	float fDist = vecDist.Magnitude();
+	CVector vecDist = VSub(*vecEnd, *vecStart);
+	float fDist = VMag(vecDist);
 	// Delegate the number of steps to the C implementation
 	int32 nSteps = Particle_LineSteps(fDist, fPower);
 	
-	CVector vecStep = vecDist * (1.0f / (float)nSteps); 
+	CVector vecStep = VScale(vecDist, 1.0f / (float)nSteps); 
 
 	for ( int32 i = 0; i < nSteps; i++ )
 	{		
-		CVector vecPos = float(i) * vecStep + vecStart;
+		CVector vecPos = VAdd(VScale(vecStep, (float)i), *vecStart);
 		
-		AddParticle(type, vecPos, vecDir, pEntity, fSize, color, nRotationSpeed, nRotation, nCurFrame, nLifeSpan);
+		Particle_AddParticleColour(type, &vecPos, vecDir, pEntity, fSize, color, nRotationSpeed, nRotation, nCurFrame, nLifeSpan);
 	}
 }
 
-CParticle *CParticle::AddParticle(tParticleType type, CVector const &vecPos, CVector const &vecDir, CEntity *pEntity, float fSize, int32 nRotationSpeed, int32 nRotation, int32 nCurFrame, int32 nLifeSpan)
+CParticle *Particle_AddParticle(int32 type, const CVector *vecPos, const CVector *vecDir, CEntity *pEntity, float fSize, int32 nRotationSpeed, int32 nRotation, int32 nCurFrame, int32 nLifeSpan)
 {
-	CRGBA color(0, 0, 0, 0);
-	return AddParticle(type, vecPos, vecDir, pEntity, fSize, color, nRotationSpeed, nRotation, nCurFrame, nLifeSpan);
+	CRGBA color = RGBA_Make(0, 0, 0, 0);
+	return Particle_AddParticleColour(type, vecPos, vecDir, pEntity, fSize, &color, nRotationSpeed, nRotation, nCurFrame, nLifeSpan);
 }
 
-CParticle *CParticle::AddParticle(tParticleType type, CVector const &vecPos, CVector const &vecDir, CEntity *pEntity, float fSize, RwRGBA const &color, int32 nRotationSpeed, int32 nRotation, int32 nCurFrame, int32 nLifeSpan)
+CParticle *Particle_AddParticleColour(int32 type, const CVector *pVecPos, const CVector *pVecDir, CEntity *pEntity, float fSize, const CRGBA *pColor, int32 nRotationSpeed, int32 nRotation, int32 nCurFrame, int32 nLifeSpan)
 {
+	//+ rouz edit (Claude)
+	// Local copies stand in for the original reference parameters
+	const CVector vecPos = *pVecPos;
+	const CVector vecDir = *pVecDir;
+	const RwRGBA color = *(const RwRGBA *)pColor;
+	//- rouz edit (Claude)
+
 	if ( Timer_GetIsPaused() )
 		return nil;
 
@@ -906,7 +982,7 @@ CParticle *CParticle::AddParticle(tParticleType type, CVector const &vecPos, CVe
 	}
 
 	if ( !Replay_IsPlayingBack() ) // rouz edit (ChatGPT)
-		CReplay::RecordParticle(type, vecPos, vecDir, fSize, color);
+		Replay_RecordParticle(type, &vecPos, &vecDir, fSize, &color); // rouz edit (Claude)
 	
 	CParticle *pParticle = m_pUnusedListHead;
 	
@@ -915,8 +991,16 @@ CParticle *CParticle::AddParticle(tParticleType type, CVector const &vecPos, CVe
 	
 	tParticleSystemData *psystem = &mod_ParticleSystemManager.m_aParticles[type];
 	
-	if ( psystem->m_fCreateRange != 0.0f && psystem->m_fCreateRange < ( TheCamera.GetPosition() - vecPos ).MagnitudeSqr() )
-		return nil;
+	//+ rouz edit (Claude)
+	// Skip particles further than the creation range from the camera
+	if ( psystem->m_fCreateRange != 0.0f )
+	{
+		CVector camPos;
+		Camera_GetPosition(&camPos);
+		if ( psystem->m_fCreateRange < VMagSqr(VSub(camPos, vecPos)) )
+			return nil;
+	}
+	//- rouz edit (Claude)
 	
 	
 	pParticle->m_fSize = psystem->m_fDefaultInitialRadius;
@@ -962,11 +1046,7 @@ CParticle *CParticle::AddParticle(tParticleType type, CVector const &vecPos, CVe
 		CVector screen;
 		float w, h;
 
-		if ( !([](const RwV3d &spriteInput,RwV3d *spriteOutput,float *spriteWidth,float *spriteHeight,bool spriteFarClip){
-    // Keep actual native input and output subobjects alive through the complete synchronous C projection
-    // Use the complete C sprite operation with the original argument values
-    return Sprite_CalcScreenCoors(Sprite_VectorRef(&spriteInput.x,&spriteInput.y,&spriteInput.z),Sprite_VectorOut(&spriteOutput->x,&spriteOutput->y,&spriteOutput->z),spriteWidth,spriteHeight,spriteFarClip);
-})(vecPos, &screen, &w, &h, true) )
+		if ( !ParticleCalcScreenCoors(&vecPos, &screen, &w, &h, true) )
 			return nil;
 		
 		pParticle->m_vecPosition = screen;
@@ -976,17 +1056,17 @@ CParticle *CParticle::AddParticle(tParticleType type, CVector const &vecPos, CVe
 	
 	pParticle->m_vecVelocity = vecDir;
 	
-	pParticle->m_vecParticleMovementOffset = CVector(0.0f, 0.0f, 0.0f);
+	pParticle->m_vecParticleMovementOffset = V3(0.0f, 0.0f, 0.0f);
 	pParticle->m_nTimeWhenColorWillBeChanged = 0;
 	
 	if ( color.alpha != 0 )
-		RwRGBAAssign(&pParticle->m_Color, &color);
+		pParticle->m_Color = color; // rouz edit (Claude)
 	else
 	{
 		//+ rouz edit (ChatGPT)
 		// Copy the original four C color channels into the native particle color
 		RwRGBA renderColour={psystem->m_RenderColouring.red,psystem->m_RenderColouring.green,psystem->m_RenderColouring.blue,psystem->m_RenderColouring.alpha};
-		RwRGBAAssign(&pParticle->m_Color, &renderColour);
+		pParticle->m_Color = renderColour; // rouz edit (Claude)
 		//- rouz edit (ChatGPT)
 
 		if ( psystem->m_ColorFadeTime != 0 )
@@ -1046,9 +1126,9 @@ CParticle *CParticle::AddParticle(tParticleType type, CVector const &vecPos, CVe
 	{
 		float randVal = ms_afRandTable[General_GetRandomNumber() % RAND_TABLE_SIZE];
 		if ( randVal > 0.0f )
-			pParticle->m_nTimeWhenWillBeDestroyed += int32(float(psystem->m_nLifeSpan) * randVal * float(psystem->m_nLifeSpanErrorShape));
+			pParticle->m_nTimeWhenWillBeDestroyed += (int32)((float)psystem->m_nLifeSpan * randVal * (float)psystem->m_nLifeSpanErrorShape);
 		else
-			pParticle->m_nTimeWhenWillBeDestroyed += int32(float(psystem->m_nLifeSpan) * randVal / float(psystem->m_nLifeSpanErrorShape));
+			pParticle->m_nTimeWhenWillBeDestroyed += (int32)((float)psystem->m_nLifeSpan * randVal / (float)psystem->m_nLifeSpanErrorShape);
 	}
 	
 	if ( psystem->Flags & ZCHECK_FIRST )
@@ -1071,9 +1151,10 @@ CParticle *CParticle::AddParticle(tParticleType type, CVector const &vecPos, CVe
 			CColPoint point;
 			CEntity *entity;
 			
-			if ( !World_ProcessVerticalLine(
-						pParticle->m_vecPosition + CVector(0.0f, 0.0f, 0.5f),
-						-100.0f, point, entity, true, true, false, false, true, false, nil) )
+			CVector lineStart = VAdd(pParticle->m_vecPosition, V3(0.0f, 0.0f, 0.5f)); // rouz edit (Claude)
+			if ( !World_ProcessVerticalLineP(
+						&lineStart,
+						-100.0f, &point, &entity, true, true, false, false, true, false, nil) )
 			{
 				return nil;
 			}
@@ -1145,12 +1226,12 @@ CParticle *CParticle::AddParticle(tParticleType type, CVector const &vecPos, CVe
 	return pParticle;
 }
 
-void CParticle::Update()
+void Particle_Update(void)
 {
 	if ( Timer_GetIsPaused() )
 		return;
 
-	CRGBA color(0, 0, 0, 0);
+	CRGBA color = RGBA_Make(0, 0, 0, 0);
 	
 	float fFricDeccel50 = pow(0.50f, (*Timer_GetTimeStep()));
 	float fFricDeccel80 = pow(0.80f, (*Timer_GetTimeStep()));
@@ -1159,7 +1240,7 @@ void CParticle::Update()
 	float fFricDeccel96 = pow(0.96f, (*Timer_GetTimeStep()));
 	float fFricDeccel99 = pow(0.99f, (*Timer_GetTimeStep()));
 	
-	CParticleObject::UpdateAll();
+	ParticleObject_UpdateAll();
 	
 	// ejaculation at 23:00, 23:15, 23:30, 23:45 
 	if ( Clock_hours == 23 &&
@@ -1168,12 +1249,17 @@ void CParticle::Update()
 			|| Clock_minutes == 30
 			|| Clock_minutes == 45 ) )
 	{
-		AddParticle(PARTICLE_CAR_SPLASH,
-					CVector(557.03f, -4.0f, 151.46f),
-					CVector(0.0f, 0.0f, 2.5f),
+		//+ rouz edit (Claude)
+		CVector splashPos = V3(557.03f, -4.0f, 151.46f);
+		CVector splashDir = V3(0.0f, 0.0f, 2.5f);
+		CRGBA splashColor = RGBA_Make(255, 255, 255, 255);
+		//- rouz edit (Claude)
+		Particle_AddParticleColour(PARTICLE_CAR_SPLASH,
+					&splashPos,
+					&splashDir,
 					NULL,
 					2.0f,
-					CRGBA(255, 255, 255, 255),
+					&splashColor,
 					0,
 					0,
 					1,
@@ -1190,13 +1276,13 @@ void CParticle::Update()
 		if ( particle == nil )
 			continue;
 				
-		for ( ; particle != nil; _Next(particle, prevParticle, psystem, bRemoveParticle) )
+		for ( ; particle != nil; _Next(&particle, &prevParticle, psystem, bRemoveParticle) )
 		{
-			CVector vecWind(0.0f, 0.0f, 0.0f);
+			CVector vecWind = V3(0.0f, 0.0f, 0.0f);
 			
 			bRemoveParticle = false;
 
-			CVector vecMoveStep = particle->m_vecVelocity * (*Timer_GetTimeStep());
+			CVector vecMoveStep = VScale(particle->m_vecVelocity, (*Timer_GetTimeStep()));
 			CVector vecPos = particle->m_vecPosition;
 			
 			if ( numWaterDropOnScreen == 0 )
@@ -1213,7 +1299,7 @@ void CParticle::Update()
 				static uint8 nWaterDropCount;
 				
 				// Delegate to the C implementation
-				if ( Particle_WaterDropStep(&nWaterDropCount, (VectorMath3*)&vecMoveStep, TheCamera.m_CameraAverageSpeed, vecPos.z) )
+				if ( Particle_WaterDropStep(&nWaterDropCount, (VectorMath3*)&vecMoveStep, Camera_GetCameraAverageSpeed(), vecPos.z) )
 					particle->m_nTimeWhenWillBeDestroyed += 1250;
 			}
 			
@@ -1221,26 +1307,28 @@ void CParticle::Update()
 			{
 				// Delegate to the C implementation
 				int32 nSinCosIndex = Particle_SinCosIndex(particle->m_nRotation, SIN_COS_TABLE_SIZE);
-				vecMoveStep.x = Sin(nSinCosIndex);
-				vecMoveStep.y = Sin(nSinCosIndex);
+				vecMoveStep.x = TabSin(nSinCosIndex);
+				vecMoveStep.y = TabSin(nSinCosIndex);
 				
 				if ( psystem->m_Type == PARTICLE_HEATHAZE_IN_DIST )
-					particle->m_nRotation = int16((float)particle->m_nRotation + 0.75f);
+					particle->m_nRotation = (int16)((float)particle->m_nRotation + 0.75f);
 				else
-					particle->m_nRotation = int16((float)particle->m_nRotation + 1.0f);
+					particle->m_nRotation = (int16)((float)particle->m_nRotation + 1.0f);
 			}
 			
 			if ( psystem->m_Type == PARTICLE_BEASTIE )
 			{
 				// Delegate to the C implementation
 				int32 nSinCosIndex = Particle_SinCosIndex(particle->m_nRotation, SIN_COS_TABLE_SIZE);
-				particle->m_vecVelocity.x = 0.50f * Cos(nSinCosIndex);
-				particle->m_vecVelocity.y = Cos(nSinCosIndex);
-				particle->m_vecVelocity.z = 0.25f * Sin(nSinCosIndex);
+				particle->m_vecVelocity.x = 0.50f * TabCos(nSinCosIndex);
+				particle->m_vecVelocity.y = TabCos(nSinCosIndex);
+				particle->m_vecVelocity.z = 0.25f * TabSin(nSinCosIndex);
 				
-				if ( particle->m_vecVelocity.Magnitude() > 2.0f
+				CVector camPos; // rouz edit (Claude)
+				Camera_GetPosition(&camPos); // rouz edit (Claude)
+				if ( VMag(particle->m_vecVelocity) > 2.0f
 						|| vecPos.z > 40.0f
-						|| (TheCamera.GetPosition() - vecPos).Magnitude() < 60.0f
+						|| VMag(VSub(camPos, vecPos)) < 60.0f
 					)
 				{
 					bRemoveParticle = true;
@@ -1248,12 +1336,13 @@ void CParticle::Update()
 				}
 			}
 			
-			vecPos += vecMoveStep;
+			vecPos = VAdd(vecPos, vecMoveStep);
 			
 			if ( psystem->m_Type == PARTICLE_FIREBALL )
 			{
-				  AddParticle(PARTICLE_HEATHAZE, particle->m_vecPosition, CVector(0.0f, 0.0f, 0.0f),
-					nil, particle->m_fSize * 5.0f);
+				  CVector zero = V3(0.0f, 0.0f, 0.0f); // rouz edit (Claude)
+				  Particle_AddParticle(PARTICLE_HEATHAZE, &particle->m_vecPosition, &zero,
+					nil, particle->m_fSize * 5.0f, 0, 0, 0, 0);
 			}
 			
 			if ( psystem->m_Type == PARTICLE_GUNSMOKE2 )
@@ -1261,24 +1350,25 @@ void CParticle::Update()
 				if ( (*Timer_GetFrameCounter()) & 10 )
 				{
 #ifdef FIX_BUGS
-					if ( FindPlayerPed() && FindPlayerPed()->GetWeapon()->m_eWeaponType == WEAPONTYPE_MINIGUN )
+					if ( FindPlayerPed() && PlayerWeaponType() == WEAPONTYPE_MINIGUN )
 #else
-					if ( FindPlayerPed()->GetWeapon()->m_eWeaponType == WEAPONTYPE_MINIGUN )
+					if ( PlayerWeaponType() == WEAPONTYPE_MINIGUN )
 #endif
 					{
-						AddParticle(PARTICLE_HEATHAZE, particle->m_vecPosition, CVector(0.0f, 0.0f, 0.0f));
+						CVector zero = V3(0.0f, 0.0f, 0.0f); // rouz edit (Claude)
+						Particle_AddParticle(PARTICLE_HEATHAZE, &particle->m_vecPosition, &zero, nil, 0.0f, 0, 0, 0, 0);
 					}
 				}
 			}
 			
 			if ( Weather_Wind > 0.0f )
 			{
-				if ( vecMoveStep.Magnitude() != 0.0f )
+				if ( VMag(vecMoveStep) != 0.0f )
 				{
 					vecWind.x = General_GetRandomNumberInRangeFloat(0.75f, 1.25f) * -Weather_Wind;
 					vecWind.y = General_GetRandomNumberInRangeFloat(0.75f, 1.25f) * -Weather_Wind;
-					vecWind *= PARTICLE_WIND_TEST_SCALE * psystem->m_fWindFactor * (*Timer_GetTimeStep());
-					particle->m_vecVelocity += vecWind;
+					vecWind = VScale(vecWind, PARTICLE_WIND_TEST_SCALE * psystem->m_fWindFactor * (*Timer_GetTimeStep()));
+					particle->m_vecVelocity = VAdd(particle->m_vecVelocity, vecWind);
 				}
 			}
 			
@@ -1290,7 +1380,7 @@ void CParticle::Update()
 				|| psystem->m_Type == PARTICLE_BOAT_SPLASH
 				|| psystem->m_Type == PARTICLE_RAINDROP_2D )
 			{
-				int32 nMaxDrops = int32(6.0f * TheCamera.m_CameraAverageSpeed + 1.0f);
+				int32 nMaxDrops = (int32)(6.0f * Camera_GetCameraAverageSpeed() + 1.0f);
 				float fDistToCam = 0.0f;
 				
 				if ( psystem->m_Type == PARTICLE_BOAT_SPLASH || psystem->m_Type == PARTICLE_CAR_SPLASH )
@@ -1301,7 +1391,7 @@ void CParticle::Update()
 						continue;
 					}
 					
-					switch ( TheCamera.GetLookDirection() )
+					switch ( Camera_GetLookDirection() )
 					{
 						case LOOKING_LEFT:
 						case LOOKING_RIGHT:
@@ -1314,7 +1404,9 @@ void CParticle::Update()
 							break;
 					}
 					
-					fDistToCam = (TheCamera.GetPosition() - vecPos).Magnitude();
+					CVector camPos; // rouz edit (Claude)
+					Camera_GetPosition(&camPos); // rouz edit (Claude)
+					fDistToCam = VMag(VSub(camPos, vecPos));
 				}
 
 				if ( numWaterDropOnScreen < nMaxDrops && numWaterDropOnScreen < 63
@@ -1322,35 +1414,33 @@ void CParticle::Update()
 					&& clearWaterDrop == false
 					&& !Game_IsInInterior() )
 				{
-					CVector vecWaterdropTarget
-					(
-						General_GetRandomNumberInRangeFloat(-0.25f, 0.25f),
-						General_GetRandomNumberInRangeFloat(0.1f, 0.75f),
-						-0.01f
-					);
+					CVector vecWaterdropTarget;
+					vecWaterdropTarget.x = General_GetRandomNumberInRangeFloat(-0.25f, 0.25f);
+					vecWaterdropTarget.y = General_GetRandomNumberInRangeFloat(0.1f, 0.75f);
+					vecWaterdropTarget.z = -0.01f;
 					
 					CVector vecWaterdropPos;
 					
-					if ( TheCamera.m_CameraAverageSpeed < 0.35f )
-						vecWaterdropPos.x = (float)General_GetRandomNumberInRangeInt(50, int32(SCREEN_WIDTH) - 50);
+					if ( Camera_GetCameraAverageSpeed() < 0.35f )
+						vecWaterdropPos.x = (float)General_GetRandomNumberInRangeInt(50, (int32)(SCREEN_WIDTH) - 50);
 					else
-						vecWaterdropPos.x = (float)General_GetRandomNumberInRangeInt(200, int32(SCREEN_WIDTH) - 200);
+						vecWaterdropPos.x = (float)General_GetRandomNumberInRangeInt(200, (int32)(SCREEN_WIDTH) - 200);
 					
 					if ( psystem->m_Type == PARTICLE_BOAT_SPLASH || psystem->m_Type == PARTICLE_CAR_SPLASH )
 						vecWaterdropPos.y = (float)General_GetRandomNumberInRangeFloat(SCREEN_HEIGHT / 2, SCREEN_HEIGHT);
 					else
 					{
-						if ( TheCamera.m_CameraAverageSpeed < 0.35f )
-							vecWaterdropPos.y  = (float)General_GetRandomNumberInRangeInt(0, int32(SCREEN_HEIGHT));
+						if ( Camera_GetCameraAverageSpeed() < 0.35f )
+							vecWaterdropPos.y  = (float)General_GetRandomNumberInRangeInt(0, (int32)(SCREEN_HEIGHT));
 						else
-							vecWaterdropPos.y  = (float)General_GetRandomNumberInRangeInt(150, int32(SCREEN_HEIGHT) - 200);
+							vecWaterdropPos.y  = (float)General_GetRandomNumberInRangeInt(150, (int32)(SCREEN_HEIGHT) - 200);
 					}
 					
 					vecWaterdropPos.z = 2.0f;
 
-					if ( AddParticle(PARTICLE_WATERDROP,
-										vecWaterdropPos,
-										vecWaterdropTarget,
+					if ( Particle_AddParticle(PARTICLE_WATERDROP,
+										&vecWaterdropPos,
+										&vecWaterdropTarget,
 										nil,
 										General_GetRandomNumberInRangeFloat(0.1f, 0.15f),
 										0,
@@ -1397,7 +1487,7 @@ void CParticle::Update()
 				bool dropVelZ;
 				
 				// Delegate to the C implementation
-				bool keepParticle = Particle_NextSize(particle->m_fSize, particle->m_fExpansionRate, vecWind.Magnitude(), vecMoveStep.Magnitude(),
+				bool keepParticle = Particle_NextSize(particle->m_fSize, particle->m_fExpansionRate, VMag(vecWind), VMag(vecMoveStep),
 					psystem->m_Type == PARTICLE_EXHAUST_FUMES || psystem->m_Type == PARTICLE_ENGINE_STEAM,
 					psystem->m_Type == PARTICLE_BOAT_SPLASH || psystem->m_Type == PARTICLE_CAR_SPLASH,
 					psystem->m_Type == PARTICLE_WATERDROP, vecMoveStep.x, vecMoveStep.z, &size, &dropVelZ);
@@ -1416,27 +1506,27 @@ void CParticle::Update()
 			switch ( psystem->m_nFrictionDecceleration )
 			{
 				case 50:
-					particle->m_vecVelocity *= fFricDeccel50;
+					particle->m_vecVelocity = VScale(particle->m_vecVelocity, fFricDeccel50);
 					break;
 		
 				case 80:
-					particle->m_vecVelocity *= fFricDeccel80;
+					particle->m_vecVelocity = VScale(particle->m_vecVelocity, fFricDeccel80);
 					break;
 		
 				case 90:
-					particle->m_vecVelocity *= fFricDeccel90;
+					particle->m_vecVelocity = VScale(particle->m_vecVelocity, fFricDeccel90);
 					break;
 		
 				case 95:
-					particle->m_vecVelocity *= fFricDeccel95;
+					particle->m_vecVelocity = VScale(particle->m_vecVelocity, fFricDeccel95);
 					break;
 		
 				case 96:
-					particle->m_vecVelocity *= fFricDeccel96;
+					particle->m_vecVelocity = VScale(particle->m_vecVelocity, fFricDeccel96);
 					break;
 		
 				case 99:
-					particle->m_vecVelocity *= fFricDeccel99;
+					particle->m_vecVelocity = VScale(particle->m_vecVelocity, fFricDeccel99);
 					break;				
 			}
 			
@@ -1455,28 +1545,16 @@ void CParticle::Update()
 							case PARTICLE_RAINDROP_SMALL:
 								{
 									bRemoveParticle = true;
+									CVector splashPos = V3(particle->m_vecPosition.x, particle->m_vecPosition.y, 0.05f + particle->m_fZGround); // rouz edit (Claude)
+									CVector zero = V3(0.0f, 0.0f, 0.0f); // rouz edit (Claude)
 									
 									if ( General_GetRandomNumber() & 1 )
 									{
-										AddParticle(PARTICLE_RAIN_SPLASH,
-													CVector
-													(
-														particle->m_vecPosition.x,
-														particle->m_vecPosition.y,
-														0.05f + particle->m_fZGround
-													),
-													CVector(0.0f, 0.0f, 0.0f), nil, 0.0f, 0, 0, 0, 0);
+										Particle_AddParticle(PARTICLE_RAIN_SPLASH, &splashPos, &zero, nil, 0.0f, 0, 0, 0, 0);
 									}
 									else
 									{
-										AddParticle(PARTICLE_RAIN_SPLASHUP,
-													CVector
-													(
-														particle->m_vecPosition.x,
-														particle->m_vecPosition.y,
-														0.05f + particle->m_fZGround
-													),
-													CVector(0.0f, 0.0f, 0.0f), nil, 0.0f, 0, 0, 0, 0);
+										Particle_AddParticle(PARTICLE_RAIN_SPLASHUP, &splashPos, &zero, nil, 0.0f, 0, 0, 0, 0);
 									}
 									
 									continue;
@@ -1486,6 +1564,8 @@ void CParticle::Update()
 							case PARTICLE_WHEEL_WATER:
 								{
 									bRemoveParticle = true;
+									CVector splashPos = V3(particle->m_vecPosition.x, particle->m_vecPosition.y, 0.05f + particle->m_fZGround); // rouz edit (Claude)
+									CVector zero = V3(0.0f, 0.0f, 0.0f); // rouz edit (Claude)
 									
 									int32 randVal = General_GetRandomNumber();
 									
@@ -1493,25 +1573,11 @@ void CParticle::Update()
 									{
 										if ( (randVal % 5) == 0 )
 										{
-											AddParticle(PARTICLE_RAIN_SPLASH,
-														CVector
-														(
-															particle->m_vecPosition.x,
-															particle->m_vecPosition.y,
-															0.05f + particle->m_fZGround
-														),
-														CVector(0.0f, 0.0f, 0.0f), nil, 0.0f, 0, 0, 0, 0);
+											Particle_AddParticle(PARTICLE_RAIN_SPLASH, &splashPos, &zero, nil, 0.0f, 0, 0, 0, 0);
 										}
 										else
 										{
-											AddParticle(PARTICLE_RAIN_SPLASHUP,
-														CVector
-														(
-															particle->m_vecPosition.x,
-															particle->m_vecPosition.y,
-															0.05f + particle->m_fZGround
-														),
-														CVector(0.0f, 0.0f, 0.0f), nil, 0.0f, 0, 0, 0, 0);
+											Particle_AddParticle(PARTICLE_RAIN_SPLASHUP, &splashPos, &zero, nil, 0.0f, 0, 0, 0, 0);
 										}
 										
 									}
@@ -1528,11 +1594,11 @@ void CParticle::Update()
 									vecPosn.z += 1.0f;
 									
 									Randomizer++;
-									int32 randVal = int32(Randomizer & 7);
+									int32 randVal = (int32)(Randomizer & 7);
 									
 									if ( randVal == 5 )
 									{
-										CShadows::AddPermanentShadow(SHADOWTYPE_DARK, gpBloodPoolTex, &vecPosn,
+										Shadows_AddPermanentShadow(SHADOWTYPE_DARK, gpBloodPoolTex, &vecPosn,
 												0.1f, 0.0f, 0.0f, -0.1f,
 												255,
 												255, 0, 0,
@@ -1540,7 +1606,7 @@ void CParticle::Update()
 									}
 									else if ( randVal == 2 )
 									{
-										CShadows::AddPermanentShadow(SHADOWTYPE_DARK, gpBloodPoolTex, &vecPosn,
+										Shadows_AddPermanentShadow(SHADOWTYPE_DARK, gpBloodPoolTex, &vecPosn,
 												0.2f, 0.0f, 0.0f, -0.2f,
 												255,
 												255, 0, 0,
@@ -1558,7 +1624,7 @@ void CParticle::Update()
 					CColPoint point;
 					CEntity *entity;
 
-					if ( World_ProcessVerticalLine(particle->m_vecPosition, vecPos.z, point, entity, 
+					if ( World_ProcessVerticalLineP(&particle->m_vecPosition, vecPos.z, &point, &entity, 
 														true, true, false, false, true, false, nil) )
 					{
 						if ( vecPos.z <= point.point.z )
@@ -1586,21 +1652,18 @@ void CParticle::Update()
 								{
 									bRemoveParticle = true;
 
-									AddParticle(PARTICLE_GUNSHELL_BUMP1,
-												CVector
-												(
-													particle->m_vecPosition.x,
-													particle->m_vecPosition.y,
-													0.05f + particle->m_fZGround
-												),
-												CVector
-												(
-													General_GetRandomNumberInRangeFloat(-0.02f, 0.02f),
-													General_GetRandomNumberInRangeFloat(-0.02f, 0.02f),
-													General_GetRandomNumberInRangeFloat(0.05f, 0.1f)
-												),
+									//+ rouz edit (Claude)
+									CVector bumpPos = V3(particle->m_vecPosition.x, particle->m_vecPosition.y, 0.05f + particle->m_fZGround);
+									CVector bumpDir;
+									bumpDir.x = General_GetRandomNumberInRangeFloat(-0.02f, 0.02f);
+									bumpDir.y = General_GetRandomNumberInRangeFloat(-0.02f, 0.02f);
+									bumpDir.z = General_GetRandomNumberInRangeFloat(0.05f, 0.1f);
+									//- rouz edit (Claude)
+									Particle_AddParticleColour(PARTICLE_GUNSHELL_BUMP1,
+												&bumpPos,
+												&bumpDir,
 												nil,
-												particle->m_fSize, color, particle->m_nRotationStep, 0, 0, 0);
+												particle->m_fSize, &color, particle->m_nRotationStep, 0, 0, 0);
 									
 									{
 										// Evaluate the game position once before passing its components to C
@@ -1614,16 +1677,15 @@ void CParticle::Update()
 								{
 									bRemoveParticle = true;
 									
-									AddParticle(PARTICLE_GUNSHELL_BUMP2,
-												CVector
-												(
-													particle->m_vecPosition.x,
-													particle->m_vecPosition.y,
-													0.05f + particle->m_fZGround
-												),
-												CVector(0.0f, 0.0f, General_GetRandomNumberInRangeFloat(0.03f, 0.06f)),
+									//+ rouz edit (Claude)
+									CVector bumpPos = V3(particle->m_vecPosition.x, particle->m_vecPosition.y, 0.05f + particle->m_fZGround);
+									CVector bumpDir = V3(0.0f, 0.0f, General_GetRandomNumberInRangeFloat(0.03f, 0.06f));
+									//- rouz edit (Claude)
+									Particle_AddParticleColour(PARTICLE_GUNSHELL_BUMP2,
+												&bumpPos,
+												&bumpDir,
 												nil,
-												particle->m_fSize, color, 0, 0, 0, 0);
+												particle->m_fSize, &color, 0, 0, 0, 0);
 									
 									{
 										// Evaluate the game position once before passing its components to C
@@ -1658,7 +1720,7 @@ void CParticle::Update()
 						CColPoint point;
 						CEntity *entity;
 			
-						if ( World_ProcessVerticalLine(particle->m_vecPosition, vecPos.z, point, entity,
+						if ( World_ProcessVerticalLineP(&particle->m_vecPosition, vecPos.z, &point, &entity,
 														true, false, false, false, true, false, nil) )
 						{
 							if ( vecPos.z <= point.point.z )
@@ -1667,7 +1729,8 @@ void CParticle::Update()
 								if ( psystem->m_Type == PARTICLE_HELI_ATTACK )
 								{
 									bRemoveParticle = true;
-									AddParticle(PARTICLE_STEAM, vecPos, CVector(0.0f, 0.0f, 0.05f), nil, 0.2f, 0, 0, 0, 0);
+									CVector steamDir = V3(0.0f, 0.0f, 0.05f); // rouz edit (Claude)
+									Particle_AddParticle(PARTICLE_STEAM, &vecPos, &steamDir, nil, 0.2f, 0, 0, 0, 0);
 									continue;
 								}
 							}
@@ -1709,15 +1772,15 @@ void CParticle::Update()
 			{
 				int32 nSinCosIndex = particle->m_nCurrentZRotation % SIN_COS_TABLE_SIZE;
 				
-				float fX = (Cos(nSinCosIndex) - Sin(nSinCosIndex)) * particle->m_fCurrentZRadius;
+				float fX = (TabCos(nSinCosIndex) - TabSin(nSinCosIndex)) * particle->m_fCurrentZRadius;
 				
-				float fY = (Sin(nSinCosIndex) + Cos(nSinCosIndex)) * particle->m_fCurrentZRadius;
+				float fY = (TabSin(nSinCosIndex) + TabCos(nSinCosIndex)) * particle->m_fCurrentZRadius;
 
-				vecPos -= particle->m_vecParticleMovementOffset;
+				vecPos = VSub(vecPos, particle->m_vecParticleMovementOffset);
 
-				vecPos += CVector(fX, fY, 0.0f);
+				vecPos = VAdd(vecPos, V3(fX, fY, 0.0f));
 				
-				particle->m_vecParticleMovementOffset = CVector(fX, fY, 0.0f);
+				particle->m_vecParticleMovementOffset = V3(fX, fY, 0.0f);
 			}
 			
 			particle->m_vecPosition = vecPos;
@@ -1725,7 +1788,7 @@ void CParticle::Update()
 	}
 }
 
-void CParticle::Render()
+void Particle_Render(void)
 {
 	PUSH_RENDERGROUP("CParticle::Render");
 
@@ -1863,10 +1926,10 @@ void CParticle::Render()
 					
 					RwRect rect;
 					
-					rect.x = int32(particle->m_vecPosition.x - SCREEN_STRETCH_X(particle->m_fSize * stretchTexW));
-					rect.y = int32(particle->m_vecPosition.y - SCREEN_STRETCH_Y(particle->m_fSize * stretchTexH));
-					rect.w = int32(particle->m_vecPosition.x + SCREEN_STRETCH_X(particle->m_fSize * stretchTexW));
-					rect.h = int32(particle->m_vecPosition.y + SCREEN_STRETCH_Y(particle->m_fSize * stretchTexH));
+					rect.x = (int32)(particle->m_vecPosition.x - SCREEN_STRETCH_X(particle->m_fSize * stretchTexW));
+					rect.y = (int32)(particle->m_vecPosition.y - SCREEN_STRETCH_Y(particle->m_fSize * stretchTexH));
+					rect.w = (int32)(particle->m_vecPosition.x + SCREEN_STRETCH_X(particle->m_fSize * stretchTexW));
+					rect.h = (int32)(particle->m_vecPosition.y + SCREEN_STRETCH_Y(particle->m_fSize * stretchTexH));
 					
 					FxType fxtype;
 
@@ -1890,10 +1953,10 @@ void CParticle::Render()
 
 					RwRect rect;
 
-					rect.x = int32(particle->m_vecPosition.x - SCREEN_STRETCH_X(particle->m_fSize * stretchTexW));
-					rect.y = int32(particle->m_vecPosition.y - SCREEN_STRETCH_Y(particle->m_fSize * stretchTexH));
-					rect.w = int32(particle->m_vecPosition.x + SCREEN_STRETCH_X(particle->m_fSize * stretchTexW));
-					rect.h = int32(particle->m_vecPosition.y + SCREEN_STRETCH_Y(particle->m_fSize * stretchTexH));
+					rect.x = (int32)(particle->m_vecPosition.x - SCREEN_STRETCH_X(particle->m_fSize * stretchTexW));
+					rect.y = (int32)(particle->m_vecPosition.y - SCREEN_STRETCH_Y(particle->m_fSize * stretchTexH));
+					rect.w = (int32)(particle->m_vecPosition.x + SCREEN_STRETCH_X(particle->m_fSize * stretchTexW));
+					rect.h = (int32)(particle->m_vecPosition.y + SCREEN_STRETCH_Y(particle->m_fSize * stretchTexH));
 					
 					FxType fxtype;
 					
@@ -1912,10 +1975,10 @@ void CParticle::Render()
 				{
 					RwRect rect;
 					
-					rect.x = int32(particle->m_vecPosition.x - SCREEN_STRETCH_X(particle->m_fSize * stretchTexW));
-					rect.y = int32(particle->m_vecPosition.y - SCREEN_STRETCH_Y(particle->m_fSize * stretchTexH * 0.15f));
-					rect.w = int32(particle->m_vecPosition.x + SCREEN_STRETCH_X(particle->m_fSize * stretchTexW));
-					rect.h = int32(particle->m_vecPosition.y + SCREEN_STRETCH_Y(particle->m_fSize * stretchTexH * 0.15f));
+					rect.x = (int32)(particle->m_vecPosition.x - SCREEN_STRETCH_X(particle->m_fSize * stretchTexW));
+					rect.y = (int32)(particle->m_vecPosition.y - SCREEN_STRETCH_Y(particle->m_fSize * stretchTexH * 0.15f));
+					rect.w = (int32)(particle->m_vecPosition.x + SCREEN_STRETCH_X(particle->m_fSize * stretchTexW));
+					rect.h = (int32)(particle->m_vecPosition.y + SCREEN_STRETCH_Y(particle->m_fSize * stretchTexH * 0.15f));
 					
 					// Use the complete C motion-blur owner and its live shared state
 					MBlur_AddRenderFx(Scene.camera,MBlur_NativeRect(&rect),screenZ,FXTYPE_HEATHAZE);
@@ -1927,29 +1990,29 @@ void CParticle::Render()
 				{
 					RwRect rect;
 					
-					switch ( TheCamera.GetLookDirection() )
+					switch ( Camera_GetLookDirection() )
 					{
 						case LOOKING_LEFT:
-							rect.x = int32(particle->m_vecPosition.x - SCREEN_STRETCH_X(particle->m_fSize * psystem->m_vecTextureStretch.x * 2.0f));
-							rect.y = int32(particle->m_vecPosition.y - SCREEN_STRETCH_Y(particle->m_fSize * psystem->m_vecTextureStretch.y));
-							rect.w = int32(particle->m_vecPosition.x - SCREEN_STRETCH_X(particle->m_fSize * psystem->m_vecTextureStretch.x));
-							rect.h = int32(particle->m_vecPosition.y + SCREEN_STRETCH_Y(particle->m_fSize * psystem->m_vecTextureStretch.y));
+							rect.x = (int32)(particle->m_vecPosition.x - SCREEN_STRETCH_X(particle->m_fSize * psystem->m_vecTextureStretch.x * 2.0f));
+							rect.y = (int32)(particle->m_vecPosition.y - SCREEN_STRETCH_Y(particle->m_fSize * psystem->m_vecTextureStretch.y));
+							rect.w = (int32)(particle->m_vecPosition.x - SCREEN_STRETCH_X(particle->m_fSize * psystem->m_vecTextureStretch.x));
+							rect.h = (int32)(particle->m_vecPosition.y + SCREEN_STRETCH_Y(particle->m_fSize * psystem->m_vecTextureStretch.y));
 					
 							break;
 
 						case LOOKING_RIGHT:
-							rect.x = int32(particle->m_vecPosition.x + SCREEN_STRETCH_X(particle->m_fSize * psystem->m_vecTextureStretch.x));
-							rect.y = int32(particle->m_vecPosition.y - SCREEN_STRETCH_Y(particle->m_fSize * psystem->m_vecTextureStretch.y));
-							rect.w = int32(particle->m_vecPosition.x + SCREEN_STRETCH_X(particle->m_fSize * psystem->m_vecTextureStretch.x * 4.0f));
-							rect.h = int32(particle->m_vecPosition.y + SCREEN_STRETCH_Y(particle->m_fSize * psystem->m_vecTextureStretch.y));
+							rect.x = (int32)(particle->m_vecPosition.x + SCREEN_STRETCH_X(particle->m_fSize * psystem->m_vecTextureStretch.x));
+							rect.y = (int32)(particle->m_vecPosition.y - SCREEN_STRETCH_Y(particle->m_fSize * psystem->m_vecTextureStretch.y));
+							rect.w = (int32)(particle->m_vecPosition.x + SCREEN_STRETCH_X(particle->m_fSize * psystem->m_vecTextureStretch.x * 4.0f));
+							rect.h = (int32)(particle->m_vecPosition.y + SCREEN_STRETCH_Y(particle->m_fSize * psystem->m_vecTextureStretch.y));
 					
 							break;
 
 						default:
-							rect.x = int32(particle->m_vecPosition.x - SCREEN_STRETCH_X(particle->m_fSize * psystem->m_vecTextureStretch.x));
-							rect.y = int32(particle->m_vecPosition.y - SCREEN_STRETCH_Y(particle->m_fSize * psystem->m_vecTextureStretch.y));
-							rect.w = int32(particle->m_vecPosition.x + SCREEN_STRETCH_X(particle->m_fSize * psystem->m_vecTextureStretch.x));
-							rect.h = int32(particle->m_vecPosition.y + SCREEN_STRETCH_Y(particle->m_fSize * psystem->m_vecTextureStretch.y));
+							rect.x = (int32)(particle->m_vecPosition.x - SCREEN_STRETCH_X(particle->m_fSize * psystem->m_vecTextureStretch.x));
+							rect.y = (int32)(particle->m_vecPosition.y - SCREEN_STRETCH_Y(particle->m_fSize * psystem->m_vecTextureStretch.y));
+							rect.w = (int32)(particle->m_vecPosition.x + SCREEN_STRETCH_X(particle->m_fSize * psystem->m_vecTextureStretch.x));
+							rect.h = (int32)(particle->m_vecPosition.y + SCREEN_STRETCH_Y(particle->m_fSize * psystem->m_vecTextureStretch.y));
 					
 							break;
 					}
@@ -1967,32 +2030,24 @@ void CParticle::Render()
 				{
 					if ( particle->m_nRotation != 0 )
 					{
-						([](float x, float y, float w, float h, const RwRGBA &colour, int16_t intens, float rotation, uint8_t alpha){
-    // Retain the original typed colour reference and argument evaluation at the C operation boundary
-    // Use the complete C sprite operation with the original argument values
-    Sprite_RenderBufferedOneXLUSprite2D_Rotate_Dimension(x,y,w,h,Sprite_ColourRef(&colour.red,&colour.green,&colour.blue,&colour.alpha),intens,rotation,alpha);
-})(
+						ParticleRender2DRotate(
 								particle->m_vecPosition.x,
 								particle->m_vecPosition.y,
 								particle->m_fSize * stretchTexW,
 								particle->m_fSize * stretchTexH,
-								particle->m_Color,
+								&particle->m_Color,
 								particle->m_nColorIntensity,
 								DEGTORAD((float)particle->m_nRotation),
 								particle->m_nAlpha);
 					}
 					else
 					{
-						([](float x, float y, float w, float h, const RwRGBA &colour, int16_t intens, uint8_t alpha){
-    // Retain the original typed colour reference and argument evaluation at the C operation boundary
-    // Use the complete C sprite operation with the original argument values
-    Sprite_RenderBufferedOneXLUSprite2D(x,y,w,h,Sprite_ColourRef(&colour.red,&colour.green,&colour.blue,&colour.alpha),intens,alpha);
-})(
+						ParticleRender2D(
 								particle->m_vecPosition.x,
 								particle->m_vecPosition.y,
 								particle->m_fSize * stretchTexW,
 								particle->m_fSize * stretchTexH,
-								particle->m_Color,
+								&particle->m_Color,
 								particle->m_nColorIntensity,
 								particle->m_nAlpha);
 					}
@@ -2007,11 +2062,7 @@ void CParticle::Render()
 				float w;
 				float h;
 
-				if ( ([](const RwV3d &spriteInput,RwV3d *spriteOutput,float *spriteWidth,float *spriteHeight,bool spriteFarClip){
-    // Keep actual native input and output subobjects alive through the complete synchronous C projection
-    // Use the complete C sprite operation with the original argument values
-    return Sprite_CalcScreenCoors(Sprite_VectorRef(&spriteInput.x,&spriteInput.y,&spriteInput.z),Sprite_VectorOut(&spriteOutput->x,&spriteOutput->y,&spriteOutput->z),spriteWidth,spriteHeight,spriteFarClip);
-})(particle->m_vecPosition, &coors, &w, &h, true) )
+				if ( ParticleCalcScreenCoors(&particle->m_vecPosition, &coors, &w, &h, true) )
 				{
 					
 					if ( i == PARTICLE_ENGINE_STEAM
@@ -2023,7 +2074,7 @@ void CParticle::Render()
 						|| i == PARTICLE_RUBBER_SMOKE
 						|| i == PARTICLE_BURNINGRUBBER_SMOKE )
 					{
-						switch ( TheCamera.GetLookDirection() )
+						switch ( Camera_GetLookDirection() )
 						{
 							case LOOKING_LEFT:
 							case LOOKING_RIGHT:
@@ -2066,24 +2117,24 @@ void CParticle::Render()
 							
 							if ( w > 0.0f )
 							{
-								rect.x = int32(coors.x - SCREEN_STRETCH_X(particle->m_fSize * w));
-								rect.w = int32(coors.x + SCREEN_STRETCH_X(particle->m_fSize * w));
+								rect.x = (int32)(coors.x - SCREEN_STRETCH_X(particle->m_fSize * w));
+								rect.w = (int32)(coors.x + SCREEN_STRETCH_X(particle->m_fSize * w));
 							}
 							else
 							{
-								rect.w = int32(coors.x - SCREEN_STRETCH_X(particle->m_fSize * w));
-								rect.x = int32(coors.x + SCREEN_STRETCH_X(particle->m_fSize * w));
+								rect.w = (int32)(coors.x - SCREEN_STRETCH_X(particle->m_fSize * w));
+								rect.x = (int32)(coors.x + SCREEN_STRETCH_X(particle->m_fSize * w));
 							}
 							
 							if ( h > 0.0f )
 							{
-								rect.y = int32(coors.y - SCREEN_STRETCH_Y(particle->m_fSize * h));
-								rect.h = int32(coors.y + SCREEN_STRETCH_Y(particle->m_fSize * h));
+								rect.y = (int32)(coors.y - SCREEN_STRETCH_Y(particle->m_fSize * h));
+								rect.h = (int32)(coors.y + SCREEN_STRETCH_Y(particle->m_fSize * h));
 							}
 							else
 							{
-								rect.h = int32(coors.y - SCREEN_STRETCH_Y(particle->m_fSize * h));
-								rect.y = int32(coors.y + SCREEN_STRETCH_Y(particle->m_fSize * h));
+								rect.h = (int32)(coors.y - SCREEN_STRETCH_Y(particle->m_fSize * h));
+								rect.y = (int32)(coors.y + SCREEN_STRETCH_Y(particle->m_fSize * h));
 							}
 							
 							float screenZ = (coors.z - Draw_GetNearClipZ())
@@ -2122,11 +2173,9 @@ void CParticle::Render()
 								}
 								else
 								{
-									CVector2D vecDist
-									(
-										coors.x - particle->m_fZGround,
-										coors.y - particle->m_fExpansionRate
-									);
+									CVector2D vecDist;
+									vecDist.x = coors.x - particle->m_fZGround;
+									vecDist.y = coors.y - particle->m_fExpansionRate;
 	
 									// Delegate the length and rotation of the trail to the C implementation
 									float fDist;
@@ -2134,7 +2183,7 @@ void CParticle::Render()
 
 									fTrailLength = fDist;
 									
-									float fSpeed = particle->m_vecVelocity.Magnitude();
+									float fSpeed = VMag(particle->m_vecVelocity);
 									
 									float fNewTrailLength = fSpeed * (*Timer_GetTimeStep()) * w * 2.0f;
 									
@@ -2159,22 +2208,16 @@ void CParticle::Render()
 							}
 							else if ( psystem->Flags & SPEED_TRAIL )
 							{
-								CVector vecPrevPos = particle->m_vecPosition - particle->m_vecVelocity;
+								CVector vecPrevPos = VSub(particle->m_vecPosition, particle->m_vecVelocity);
 								float fRotation;
 								float fTrailLength;
 								CVector vecScreenPosition;
 								
-								if ( ([](const RwV3d &spriteInput,RwV3d *spriteOutput,float *spriteWidth,float *spriteHeight,bool spriteFarClip){
-    // Keep actual native input and output subobjects alive through the complete synchronous C projection
-    // Use the complete C sprite operation with the original argument values
-    return Sprite_CalcScreenCoors(Sprite_VectorRef(&spriteInput.x,&spriteInput.y,&spriteInput.z),Sprite_VectorOut(&spriteOutput->x,&spriteOutput->y,&spriteOutput->z),spriteWidth,spriteHeight,spriteFarClip);
-})(vecPrevPos, &vecScreenPosition, &fTrailLength, &fRotation, true) )
+								if ( ParticleCalcScreenCoors(&vecPrevPos, &vecScreenPosition, &fTrailLength, &fRotation, true) )
 								{
-									CVector2D vecDist
-									(
-										coors.x - vecScreenPosition.x,
-										coors.y - vecScreenPosition.y
-									);
+									CVector2D vecDist;
+									vecDist.x = coors.x - vecScreenPosition.x;
+									vecDist.y = coors.y - vecScreenPosition.y;
 									
 									// Delegate the length and rotation of the trail to the C implementation
 									float fDist;
@@ -2264,7 +2307,7 @@ void CParticle::Render()
 	POP_RENDERGROUP();
 }
 
-void CParticle::RenderForEnvMap(RwCamera *camera)
+void Particle_RenderForEnvMap(RwCamera *camera)
 {
 	// Skip particle reflections when the auxiliary camera has no usable frame
 	if(camera == nil || RwCameraGetFrame(camera) == nil)
@@ -2275,13 +2318,10 @@ void CParticle::RenderForEnvMap(RwCamera *camera)
 		return;
 
 	// Extract the reflection camera basis for camera-facing particle quads
-	CVector cameraPos(cameraMatrix->pos);
-	CVector cameraForward(cameraMatrix->at);
-	CVector cameraRight(cameraMatrix->right);
-	CVector cameraUp(cameraMatrix->up);
-	cameraForward.Normalise();
-	cameraRight.Normalise();
-	cameraUp.Normalise();
+	CVector cameraPos = V3(cameraMatrix->pos.x, cameraMatrix->pos.y, cameraMatrix->pos.z);
+	CVector cameraForward = VNormalised(V3(cameraMatrix->at.x, cameraMatrix->at.y, cameraMatrix->at.z));
+	CVector cameraRight = VNormalised(V3(cameraMatrix->right.x, cameraMatrix->right.y, cameraMatrix->right.z));
+	CVector cameraUp = VNormalised(V3(cameraMatrix->up.x, cameraMatrix->up.y, cameraMatrix->up.z));
 
 	// Preserve queued world geometry before switching the shared buffer to particles
 	// Enter the C shared-buffer algorithm with the original arguments
@@ -2321,7 +2361,7 @@ void CParticle::RenderForEnvMap(RwCamera *camera)
 			RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)rwBLENDSRCALPHA);
 			RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDINVSRCALPHA);
 		}else{
-			RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)((flags & DRAW_DARK) ? rwBLENDSRCALPHA : rwBLENDONE));
+			RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)(intptr_t)((flags & DRAW_DARK) ? rwBLENDSRCALPHA : rwBLENDONE));
 			RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDONE);
 		}
 		// Use the bright additive blend used by the main-view hydrant splash
@@ -2358,7 +2398,7 @@ void CParticle::RenderForEnvMap(RwCamera *camera)
 			}
 
 			// Cull particles outside the reflection camera's near and far planes
-			float cameraDepth = DotProduct(particle->m_vecPosition-cameraPos, cameraForward);
+			float cameraDepth = VDot(VSub(particle->m_vecPosition, cameraPos), cameraForward);
 			if(cameraDepth <= RwCameraGetNearClipPlane(camera) ||
 			   cameraDepth >= RwCameraGetFarClipPlane(camera))
 				continue;
@@ -2374,23 +2414,23 @@ void CParticle::RenderForEnvMap(RwCamera *camera)
 					halfHeight += fabsf(particle->m_vecVelocity.z*10.0f)*system->m_fTrailLengthMultiplier;
 				else if(flags & (SCREEN_TRAIL|SPEED_TRAIL)){
 					// Estimate screen trails from world velocity without updating their history fields
-					CVector screenVelocity = particle->m_vecVelocity - cameraForward*DotProduct(particle->m_vecVelocity, cameraForward);
-					halfHeight += screenVelocity.Magnitude()*(*Timer_GetTimeStep())*system->m_fTrailLengthMultiplier;
-					float rightVelocity = DotProduct(screenVelocity, cameraRight);
-					float upVelocity = DotProduct(screenVelocity, cameraUp);
+					CVector screenVelocity = VSub(particle->m_vecVelocity, VScale(cameraForward, VDot(particle->m_vecVelocity, cameraForward)));
+					halfHeight += VMag(screenVelocity)*(*Timer_GetTimeStep())*system->m_fTrailLengthMultiplier;
+					float rightVelocity = VDot(screenVelocity, cameraRight);
+					float upVelocity = VDot(screenVelocity, cameraUp);
 					rotation = Atan2(-rightVelocity, upVelocity);
 				}
 			}
+			// Real cosine and sine of the angle, in C++ these names picked the integer-indexed particle tables // rouz edit (Claude)
 			float cosine = Cos(rotation);
 			float sine = Sin(rotation);
-			CVector horizontal = cameraRight*(halfWidth*cosine) + cameraUp*(halfWidth*sine);
-			CVector vertical = cameraUp*(halfHeight*cosine) - cameraRight*(halfHeight*sine);
-			CVector corners[4] = {
-				particle->m_vecPosition-horizontal+vertical,
-				particle->m_vecPosition+horizontal+vertical,
-				particle->m_vecPosition-horizontal-vertical,
-				particle->m_vecPosition+horizontal-vertical
-			};
+			CVector horizontal = VAdd(VScale(cameraRight, halfWidth*cosine), VScale(cameraUp, halfWidth*sine));
+			CVector vertical = VSub(VScale(cameraUp, halfHeight*cosine), VScale(cameraRight, halfHeight*sine));
+			CVector corners[4];
+			corners[0] = VAdd(VSub(particle->m_vecPosition, horizontal), vertical);
+			corners[1] = VAdd(VAdd(particle->m_vecPosition, horizontal), vertical);
+			corners[2] = VSub(VSub(particle->m_vecPosition, horizontal), vertical);
+			corners[3] = VSub(VAdd(particle->m_vecPosition, horizontal), vertical);
 			int red = particle->m_Color.red*particle->m_nColorIntensity >> 8;
 			int green = particle->m_Color.green*particle->m_nColorIntensity >> 8;
 			int blue = particle->m_Color.blue*particle->m_nColorIntensity >> 8;
@@ -2428,15 +2468,15 @@ void CParticle::RenderForEnvMap(RwCamera *camera)
 	POP_RENDERGROUP();
 }
 
-void CParticle::RemovePSystem(tParticleType type)
+void Particle_RemovePSystem(int32 type)
 {
 	tParticleSystemData *psystemdata = &mod_ParticleSystemManager.m_aParticles[type];
 	
 	for ( CParticle *particle = psystemdata->m_pParticles; particle; particle = psystemdata->m_pParticles )
-		RemoveParticle(particle, nil, psystemdata);
+		Particle_RemoveParticle(particle, nil, psystemdata);
 }
 
-void CParticle::RemoveParticle(CParticle *pParticle, CParticle *pPrevParticle, tParticleSystemData *pPSystemData)
+void Particle_RemoveParticle(CParticle *pParticle, CParticle *pPrevParticle, tParticleSystemData *pPSystemData)
 {
 	if ( pPSystemData->m_Type == PARTICLE_WATERDROP )
 		--numWaterDropOnScreen;
@@ -2450,70 +2490,83 @@ void CParticle::RemoveParticle(CParticle *pParticle, CParticle *pPrevParticle, t
 	m_pUnusedListHead = pParticle;
 }
 
-void CParticle::AddJetExplosion(CVector const &vecPos, float fPower, float fSize)
+void Particle_AddJetExplosion(const CVector *pVecPos, float fPower, float fSize)
 {
-	CRGBA color(240, 240, 240, 255);
+	CRGBA color = RGBA_Make(240, 240, 240, 255);
+	const CVector vecPos = *pVecPos; // rouz edit (Claude)
 
 	if ( fPower < 1.0f )
 		fPower = 1.0f;
 	
-	CVector vecRandOffset
-	(
-		General_GetRandomNumberInRangeFloat(-0.4f, 0.4f),
-		General_GetRandomNumberInRangeFloat(-0.4f, 0.4f),
-		General_GetRandomNumberInRangeFloat(0.1f, 0.3f)
-	);
+	CVector vecRandOffset;
+	vecRandOffset.x = General_GetRandomNumberInRangeFloat(-0.4f, 0.4f);
+	vecRandOffset.y = General_GetRandomNumberInRangeFloat(-0.4f, 0.4f);
+	vecRandOffset.z = General_GetRandomNumberInRangeFloat(0.1f, 0.3f);
 	
-	vecRandOffset *= 2.0f;
+	vecRandOffset = VScale(vecRandOffset, 2.0f);
 
 	CVector vecStepPos = vecPos;
 
-	for ( int32 i = 0; i < int32(fPower * 4.0f); i++ )
+	for ( int32 i = 0; i < (int32)(fPower * 4.0f); i++ )
 	{
-		AddParticle(PARTICLE_EXPLOSION_MFAST,
-					vecStepPos,
-					CVector
-					(
-						General_GetRandomNumberInRangeFloat(-0.02f, 0.02f),
-						General_GetRandomNumberInRangeFloat(-0.02f, 0.02f),
-						General_GetRandomNumberInRangeFloat(-0.02f, 0.0f)
-					),
+		{
+			// Random direction of this explosion particle // rouz edit (Claude)
+			CVector dir;
+			dir.x = General_GetRandomNumberInRangeFloat(-0.02f, 0.02f);
+			dir.y = General_GetRandomNumberInRangeFloat(-0.02f, 0.02f);
+			dir.z = General_GetRandomNumberInRangeFloat(-0.02f, 0.0f);
+			Particle_AddParticleColour(PARTICLE_EXPLOSION_MFAST,
+					&vecStepPos,
+					&dir,
 					nil,
-					fSize, color, 0, 0, 0, 0);
+					fSize, &color, 0, 0, 0, 0);
+		}
 
-		AddParticle(PARTICLE_EXPLOSION_MFAST,
-					vecStepPos,
-					CVector
-					(
-						General_GetRandomNumberInRangeFloat(-0.04f, 0.04f),
-						General_GetRandomNumberInRangeFloat(-0.04f, 0.04f),
-						General_GetRandomNumberInRangeFloat(0.0f, 0.07f)
-					),
+		{
+			// Random direction of this explosion particle // rouz edit (Claude)
+			CVector dir;
+			dir.x = General_GetRandomNumberInRangeFloat(-0.04f, 0.04f);
+			dir.y = General_GetRandomNumberInRangeFloat(-0.04f, 0.04f);
+			dir.z = General_GetRandomNumberInRangeFloat(0.0f, 0.07f);
+			Particle_AddParticleColour(PARTICLE_EXPLOSION_MFAST,
+					&vecStepPos,
+					&dir,
 					nil,
-					fSize, color, 0, 0, 0, 0);
+					fSize, &color, 0, 0, 0, 0);
+		}
 
-		AddParticle(PARTICLE_EXPLOSION_MFAST,
-					vecStepPos,
-					CVector
-					(
-						General_GetRandomNumberInRangeFloat(-0.04f, 0.04f),
-						General_GetRandomNumberInRangeFloat(-0.04f, 0.04f),
-						General_GetRandomNumberInRangeFloat(0.0f, 0.07f)
-					),
+		{
+			// Random direction of this explosion particle // rouz edit (Claude)
+			CVector dir;
+			dir.x = General_GetRandomNumberInRangeFloat(-0.04f, 0.04f);
+			dir.y = General_GetRandomNumberInRangeFloat(-0.04f, 0.04f);
+			dir.z = General_GetRandomNumberInRangeFloat(0.0f, 0.07f);
+			Particle_AddParticleColour(PARTICLE_EXPLOSION_MFAST,
+					&vecStepPos,
+					&dir,
 					nil,
-					fSize, color, 0, 0, 0, 0);
+					fSize, &color, 0, 0, 0, 0);
+		}
 		
-		vecStepPos += vecRandOffset;
+		vecStepPos = VAdd(vecStepPos, vecRandOffset);
 	}
 }
 
-void CParticle::AddYardieDoorSmoke(CVector const &vecPos, CMatrix const &matMatrix)
+void Particle_AddYardieDoorSmoke(const CVector *pVecPos, const CMatrix *matMatrix)
 {
-	CRGBA color(0, 0, 0, 0);
+	CRGBA color = RGBA_Make(0, 0, 0, 0);
 	
-	CMatrix invMat(Invert(matMatrix));
-	
-	CVector vecBasePos = matMatrix * (invMat * vecPos + CVector(0.0f, -1.0f, 0.5f));
+	//+ rouz edit (Claude)
+	// Move the position one unit back and half a unit up in the door's own space
+	float invMat[4][4];
+	MatrixMath_Invert(invMat, matMatrix->f);
+	VectorMath3 inPos = { pVecPos->x, pVecPos->y, pVecPos->z };
+	VectorMath3 localPos = VectorMath_MatrixTimesVector((const float (*)[4])invMat, inPos);
+	localPos.y += -1.0f;
+	localPos.z += 0.5f;
+	VectorMath3 basePos = VectorMath_MatrixTimesVector((const float (*)[4])matMatrix->f, localPos);
+	CVector vecBasePos = V3(basePos.x, basePos.y, basePos.z);
+	//- rouz edit (Claude)
 	
 	for ( int32 i = 0; i < 5; i++ )
 	{
@@ -2522,23 +2575,24 @@ void CParticle::AddYardieDoorSmoke(CVector const &vecPos, CMatrix const &matMatr
 		pos.x += General_GetRandomNumberInRangeFloat(-0.5f, 0.5f);
 		pos.y += General_GetRandomNumberInRangeFloat(-0.5f, 0.5f);
 		
-		AddParticle(PARTICLE_CARCOLLISION_DUST,
-					pos,
-					CVector(0.0f, 0.0f, 0.0f),
+		CVector zero = V3(0.0f, 0.0f, 0.0f); // rouz edit (Claude)
+		Particle_AddParticleColour(PARTICLE_CARCOLLISION_DUST,
+					&pos,
+					&zero,
 					nil,
-					0.3f, color, 0, 0, 0, 0);
+					0.3f, &color, 0, 0, 0, 0);
 	}
 }
 
-void CParticle::CalWindDir(CVector *vecDirIn, CVector *vecDirOut)
+void Particle_CalWindDir(CVector *vecDirIn, CVector *vecDirOut)
 {
-	vecDirOut->x = (Cos(128) * vecDirIn->x) + (Sin(128) * vecDirIn->y);
+	vecDirOut->x = (TabCos(128) * vecDirIn->x) + (TabSin(128) * vecDirIn->y);
 
-	vecDirOut->x = (Cos(128) * vecDirIn->x) + (Sin(128) * vecDirIn->y) * Weather_Wind;
-	vecDirOut->y = (Sin(128) * vecDirIn->x) - (Cos(128) * vecDirIn->y) * Weather_Wind;
+	vecDirOut->x = (TabCos(128) * vecDirIn->x) + (TabSin(128) * vecDirIn->y) * Weather_Wind;
+	vecDirOut->y = (TabSin(128) * vecDirIn->x) - (TabCos(128) * vecDirIn->y) * Weather_Wind;
 }
 
-void CParticle::HandleShipsAtHorizonStuff()
+void Particle_HandleShipsAtHorizonStuff(void)
 {
 	tParticleSystemData *psystemdata = &mod_ParticleSystemManager.m_aParticles[PARTICLE_SHIP_SIDE];
 
@@ -2549,32 +2603,35 @@ void CParticle::HandleShipsAtHorizonStuff()
 	}
 }
 
-void CParticle::HandleShootableBirdsStuff(CEntity *entity, CVector const&camPos)
+void Particle_HandleShootableBirdsStuff(CEntity *entity, const CVector *pCamPos)
 {
-	float fHeadingRad = entity->GetForward().Heading();
+	//+ rouz edit (Claude)
+	const CVector camPos = *pCamPos;
+	const CMatrix *entityMatrix = (const CMatrix *)&Entity_GetPlaceable(entity)->m_matrix;
+	float fHeadingRad = Atan2(-entityMatrix->fx, entityMatrix->fy); // Heading of the forward vector
+	//- rouz edit (Claude)
 	float fHeading = RADTODEG(fHeadingRad);
-	float fBirdAngle = ::Cos(DEGTORAD(1.5f));
+	float fBirdAngle = Cos(DEGTORAD(1.5f));
 	
 	tParticleSystemData *psystem = &mod_ParticleSystemManager.m_aParticles[PARTICLE_BIRD_FRONT];
 	CParticle *particle = psystem->m_pParticles;
 	CParticle *prevParticle = nil;
 	bool bRemoveParticle;
 			
-	for ( ; particle != nil; _Next(particle, prevParticle, psystem, bRemoveParticle) )
+	for ( ; particle != nil; _Next(&particle, &prevParticle, psystem, bRemoveParticle) )
 	{
 		bRemoveParticle = false;
 		
-		CVector2D vecPos(particle->m_vecPosition.x, particle->m_vecPosition.y);
-		CVector2D vecCamPos(camPos.x, camPos.y);
-
-		CVector2D vecDist = vecPos - vecCamPos;
+		CVector2D vecDist; // rouz edit (Claude)
+		vecDist.x = particle->m_vecPosition.x - camPos.x;
+		vecDist.y = particle->m_vecPosition.y - camPos.y;
 
 		float fHead = DEGTORAD(fHeading);
 
 		// Delegate the test for the line of the shot to the C implementation
 		if ( Particle_BirdIsInLine(fHead, vecDist.x, vecDist.y, fBirdAngle) )
 		{
-			if ( (camPos - particle->m_vecPosition).MagnitudeSqr() < 40000.0f )
+			if ( VMagSqr(VSub(camPos, particle->m_vecPosition)) < 40000.0f )
 			{
 				Stats_SeagullsKilled++;
 				
@@ -2582,17 +2639,18 @@ void CParticle::HandleShootableBirdsStuff(CEntity *entity, CVector const&camPos)
 
 				for ( int32 i = 0; i < 8; i++ )
 				{	
-					CParticle *pBirdDerbis = AddParticle(PARTICLE_BIRD_DEBRIS,
-												particle->m_vecPosition,
-												CVector
-												(
-													General_GetRandomNumberInRangeFloat(-3.0f, 3.0f),
-													General_GetRandomNumberInRangeFloat(-3.0f, 3.0f),
-													General_GetRandomNumberInRangeFloat(-3.0f, 3.0f)
-												),
+					//+ rouz edit (Claude)
+					CVector debrisDir;
+					debrisDir.x = General_GetRandomNumberInRangeFloat(-3.0f, 3.0f);
+					debrisDir.y = General_GetRandomNumberInRangeFloat(-3.0f, 3.0f);
+					debrisDir.z = General_GetRandomNumberInRangeFloat(-3.0f, 3.0f);
+					//- rouz edit (Claude)
+					CParticle *pBirdDerbis = Particle_AddParticleColour(PARTICLE_BIRD_DEBRIS,
+												&particle->m_vecPosition,
+												&debrisDir,
 												nil,
 												0.3f,
-												particle->m_Color,
+												(const CRGBA *)&particle->m_Color,
 												General_GetRandomNumberInRangeInt(20, 40),
 												0,
 												General_GetRandomNumber() & 3,
@@ -2606,110 +2664,90 @@ void CParticle::HandleShootableBirdsStuff(CEntity *entity, CVector const&camPos)
 	
 }
 
+//+ rouz edit (Claude)
+static CVector CollisionVector_ToNative(CollisionVector3 value)
+{
+	return V3(value.x, value.y, value.z);
+}
+
+static void AddSteamObject(uint16 type, const CVector *pos, const CVector *dir, float size)
+{
+	CRGBA color = RGBA_Make(0, 0, 0, 0);
+	ParticleObject_AddObjectFull(type, pos, dir, size, 0, &color, false);
+}
+
 void
-CEntity::AddSteamsFromGround(CVector *unused)
+Entity_AddSteamsFromGround(CEntity *entity, CVector *unused)
 {
 	int i, n;
 	C2dEffect *effect;
-	CVector pos;
+	CVector pos, dir;
+	CVector zero = V3(0.0f, 0.0f, 0.0f);
+	int32 modelIndex = Entity_GetData(entity)->m_modelIndex;
+	const CMatrix *matrix = (const CMatrix *)&Entity_GetPlaceable(entity)->m_matrix;
 
-	n = (*ModelRegistry_EffectCount(ModelRegistry_Get(GetModelIndex()))); // rouz edit (ChatGPT)
+	n = (*ModelRegistry_EffectCount(ModelRegistry_Get(modelIndex)));
 	for(i = 0; i < n; i++){
-		effect = ((C2dEffect*)ModelRegistry_GetEffect(ModelRegistry_Get(GetModelIndex()), i)); // rouz edit (ChatGPT)
+		effect = ((C2dEffect*)ModelRegistry_GetEffect(ModelRegistry_Get(modelIndex), i));
 		if(effect->type != EFFECT_PARTICLE)
 			continue;
 
-		pos = GetMatrix() * CollisionVector_ToNative(effect->pos); // rouz edit (ChatGPT)
+		// Place the effect with the entity matrix
+		{
+			CVector local = CollisionVector_ToNative(effect->pos);
+			VectorMath3 in = { local.x, local.y, local.z };
+			VectorMath3 out = VectorMath_MatrixTimesVector((const float (*)[4])matrix->f, in);
+			pos = V3(out.x, out.y, out.z);
+		}
+		dir = CollisionVector_ToNative(effect->particle.dir);
 		switch(effect->particle.particleType){
 		case 0:
-			CParticleObject::AddObject(POBJECT_PAVEMENT_STEAM, pos, CollisionVector_ToNative(effect->particle.dir), effect->particle.scale, false); // rouz edit (ChatGPT)
+			AddSteamObject(POBJECT_PAVEMENT_STEAM, &pos, &dir, effect->particle.scale);
 			break;
 		case 1:
-			CParticleObject::AddObject(POBJECT_WALL_STEAM, pos, CollisionVector_ToNative(effect->particle.dir), effect->particle.scale, false); // rouz edit (ChatGPT)
+			AddSteamObject(POBJECT_WALL_STEAM, &pos, &dir, effect->particle.scale);
 			break;
 		case 2:
-			CParticleObject::AddObject(POBJECT_DRY_ICE, pos, effect->particle.scale, false);
+			AddSteamObject(POBJECT_DRY_ICE, &pos, &zero, effect->particle.scale);
 			break;
 		case 3:
-			CParticleObject::AddObject(POBJECT_SMALL_FIRE, pos, CollisionVector_ToNative(effect->particle.dir), effect->particle.scale, false); // rouz edit (ChatGPT)
+			AddSteamObject(POBJECT_SMALL_FIRE, &pos, &dir, effect->particle.scale);
 			break;
 		case 4:
-			CParticleObject::AddObject(POBJECT_DARK_SMOKE, pos, CollisionVector_ToNative(effect->particle.dir), effect->particle.scale, false); // rouz edit (ChatGPT)
+			AddSteamObject(POBJECT_DARK_SMOKE, &pos, &dir, effect->particle.scale);
 			break;
 		case 5:
-			CParticleObject::AddObject(POBJECT_WATER_FOUNTAIN_VERT, pos, CollisionVector_ToNative(effect->particle.dir), effect->particle.scale, false); // rouz edit (ChatGPT)
+			AddSteamObject(POBJECT_WATER_FOUNTAIN_VERT, &pos, &dir, effect->particle.scale);
 			break;
 		case 6:
-			CParticleObject::AddObject(POBJECT_WATER_FOUNTAIN_HORIZ, pos, CollisionVector_ToNative(effect->particle.dir), effect->particle.scale, false); // rouz edit (ChatGPT)
+			AddSteamObject(POBJECT_WATER_FOUNTAIN_HORIZ, &pos, &dir, effect->particle.scale);
 			break;
 		}
 	}
 }
-//- rouz edit (ChatGPT)
-
-//- rouz edit (ChatGPT)
-
-//- rouz edit (ChatGPT)
-//- rouz edit (ChatGPT)
-//- rouz edit (ChatGPT)
-//- rouz edit (ChatGPT)
-
-//+ rouz edit (Claude)
-CParticle *
-Particle_AddParticleColour(int32 type, const CVector *pos, const CVector *dir, CEntity *entity, float size, const CRGBA *color, int32 rotationSpeed, int32 rotation, int32 curFrame, int32 lifeSpan)
-{
-	return CParticle::AddParticle((tParticleType)type, *pos, *dir, entity, size, *(CRGBA *)color, rotationSpeed, rotation, curFrame, lifeSpan);
-}
 //- rouz edit (Claude)
 
-//+ rouz edit (Claude)
-void Particle_Initialise(void) { CParticle::Initialise(); }
-//- rouz edit (Claude)
+//- rouz edit (ChatGPT)
+
+//- rouz edit (ChatGPT)
+//- rouz edit (ChatGPT)
+//- rouz edit (ChatGPT)
+//- rouz edit (ChatGPT)
 
 //+ rouz edit (Claude)
-CParticle *
-Particle_AddParticle(int32 type, const CVector *pos, const CVector *dir, CEntity *entity, float size, int32 rotationSpeed, int32 rotation, int32 curFrame, int32 lifeSpan)
-{
-	return CParticle::AddParticle((tParticleType)type, *pos, *dir, entity, size, rotationSpeed, rotation, curFrame, lifeSpan);
-}
-//- rouz edit (Claude)
-
-//+ rouz edit (Claude)
-void
-Particle_AddJetExplosion(const CVector *pos, float power, float size)
-{
-	CParticle::AddJetExplosion(*pos, power, size);
-}
-//- rouz edit (Claude)
-
-//+ rouz edit (Claude)
-void
-Particle_AddParticlesAlongLine(int32 type, const CVector *start, const CVector *end, const CVector *dir, float power, CEntity *entity, float size, int32 rotationSpeed, int32 rotation, int32 curFrame, int32 lifeSpan)
-{
-	CParticle::AddParticlesAlongLine((tParticleType)type, *start, *end, *dir, power, entity, size, rotationSpeed, rotation, curFrame, lifeSpan);
-}
-//- rouz edit (Claude)
-
-//+ rouz edit (Claude)
-void
-Particle_RemovePSystem(int32 type)
-{
-	CParticle::RemovePSystem((tParticleType)type);
-}
-
 #include "Weather_backend.h"
-static_assert(WEATHER_TRIG_TABLE_SIZE==CParticle::SIN_COS_TABLE_SIZE,"Weather_native.c indexes the particle angle tables");
+typedef char Particle_TrigTableSizeCheck[(WEATHER_TRIG_TABLE_SIZE == PARTICLE_SIN_COS_TABLE_SIZE) ? 1 : -1]; // Weather_native.c indexes the particle angle tables
 
 const float *
 Particle_GetCosTable(void)
 {
-	return CParticle::m_CosTable;
+	return Particle_m_CosTable;
 }
 
 const float *
 Particle_GetSinTable(void)
 {
-	return CParticle::m_SinTable;
+	return Particle_m_SinTable;
 }
 
 const CVector *
@@ -2717,8 +2755,4 @@ Particle_GetPosition(const CParticle *particle)
 {
 	return &particle->m_vecPosition;
 }
-//- rouz edit (Claude)
-
-//+ rouz edit (Claude)
-void Particle_ReloadConfig(void) { CParticle::ReloadConfig(); }
 //- rouz edit (Claude)

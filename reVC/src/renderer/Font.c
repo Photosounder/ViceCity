@@ -24,7 +24,6 @@ static int Sprite2d_Start_CFont_Sprite(void)
     // Initialize at the original definition boundary and retain its exit registration position
     Sprite2d_InitArray(Font_Sprite,(size_t)(MAX_FONTS));atexit(Sprite2d_Exit_CFont_Sprite);return 0;
 }
-static const int Sprite2d_Started_CFont_Sprite=Sprite2d_Start_CFont_Sprite();
 CFontRenderState Font_RenderState;
 
 #ifdef MORE_LANGUAGES
@@ -254,17 +253,33 @@ wchar foreign_table[128] = {
 	  0, 174, 165, 166, 167,   0, 168,   0,   0, 169, 170, 171, 172,   0,   0,   0,
 };
 
-union tFontRenderStatePointer
+//+ rouz edit (Claude)
+typedef union tFontRenderStatePointer
 {
 	CFontRenderState *pRenderState;
 	wchar *pStr;
+} tFontRenderStatePointer;
 
-	void Align()
-	{
-		if ((uintptr)pStr % 4)
-			pStr++;
-	}
-};
+static void
+FontRenderStatePointer_Align(tFontRenderStatePointer *p)
+{
+	if ((uintptr)p->pStr % 4)
+		p->pStr++;
+}
+
+// Drawing of sprites and rectangles with colours passed by value
+static void
+FontAddToBuffer(CRect r, CRGBA c, float u0, float v0, float u1, float v1, float u3, float v3, float u2, float v2)
+{
+	Sprite2d_AddToBuffer(&r, Sprite_ColourRef(&c.r, &c.g, &c.b, &c.a), u0, v0, u1, v1, u3, v3, u2, v2);
+}
+
+static void
+FontDrawSolidRect(CRect r, CRGBA col)
+{
+	Sprite2d_DrawSolidRect(&r, Sprite_ColourRef(&col.r, &col.g, &col.b, &col.a));
+}
+//- rouz edit (Claude)
 
 tFontRenderStatePointer FontRenderStatePointer;
 uint8 FontRenderStateBuf[1024];
@@ -281,10 +296,42 @@ static int Sprite2d_Start_fontButtonSprites(void)
     // Initialize at the original definition boundary and retain its exit registration position
     Sprite2d_InitArray(fontButtonSprites,(size_t)(MAX_BUTTON_ICONS));atexit(Sprite2d_Exit_fontButtonSprites);return 0;
 }
-static const int Sprite2d_Started_fontButtonSprites=Sprite2d_Start_fontButtonSprites();
 int Font_PS2Symbol = BUTTON_NONE;
 int Font_ButtonsSlot = -1;
+
+//+ rouz edit (Claude)
+static void
+FontDrawRect(Sprite2d *spriteSelf, CRect rect, CRGBA col)
+{
+	Sprite2d_DrawRect(spriteSelf, &rect, Sprite_ColourRef(&col.r, &col.g, &col.b, &col.a));
+}
+//- rouz edit (Claude)
 #endif // BUTTON_ICONS
+
+//+ rouz edit (Claude)
+// Start the sprites before main like the former static initialisers
+#if !defined(_MSC_VER) && (defined(__GNUC__) || defined(__clang__))
+static void Sprite2d_StartAtLoad_CFont_Sprites(void) __attribute__((constructor));
+#endif
+static void Sprite2d_StartAtLoad_CFont_Sprites(void)
+{
+	Sprite2d_Start_CFont_Sprite();
+#ifdef BUTTON_ICONS
+	Sprite2d_Start_fontButtonSprites();
+#endif
+}
+#if defined(_MSC_VER)
+#pragma section(".CRT$XCU",read)
+__declspec(allocate(".CRT$XCU")) void (__cdecl *const Font_spritesInitializer)(void)=Sprite2d_StartAtLoad_CFont_Sprites;
+#if defined(_M_IX86)
+#pragma comment(linker,"/include:_Font_spritesInitializer")
+#else
+#pragma comment(linker,"/include:Font_spritesInitializer")
+#endif
+#elif !defined(__GNUC__) && !defined(__clang__)
+#error "Register Sprite2d_StartAtLoad_CFont_Sprites with the platform C runtime startup"
+#endif
+//- rouz edit (Claude)
 
 void
 Font_Initialise(void)
@@ -325,36 +372,24 @@ Font_Initialise(void)
 	TxdStore_PushCurrentTxd();
 	// Use the complete C texture dictionary owner with the original live arguments
 	TxdStore_SetCurrentTxd(slot);
-	([](Sprite2d *spriteSelf,const char *name,const char *mask){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTextureMasked(spriteSelf,name,mask);
-})(&(Font_Sprite[0]),"font2", "font2m");
+	Sprite2d_SetTextureMasked(&(Font_Sprite[0]),"font2", "font2m");
 #ifdef MORE_LANGUAGES
 	if (Font_IsJapanese()) {
-		([](Sprite2d *spriteSelf,const char *name,const char *mask){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTextureMasked(spriteSelf,name,mask);
-})(&(Font_Sprite[1]),"FONTJAP", "FONTJAP_mask");
-		([](Sprite2d *spriteSelf,const char *name,const char *mask){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTextureMasked(spriteSelf,name,mask);
-})(&(Font_Sprite[3]),"FONTJAP", "FONTJAP_mask");
+		Sprite2d_SetTextureMasked(&(Font_Sprite[1]),"FONTJAP", "FONTJAP_mask");
+		Sprite2d_SetTextureMasked(&(Font_Sprite[3]),"FONTJAP", "FONTJAP_mask");
 	}
 #endif // MORE_LANGUAGES
-	([](Sprite2d *spriteSelf,const char *name,const char *mask){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTextureMasked(spriteSelf,name,mask);
-})(&(Font_Sprite[1]),"font1", "font1m");
+	Sprite2d_SetTextureMasked(&(Font_Sprite[1]),"font1", "font1m");
 	Font_SetScale(1.0f, 1.0f);
 	Font_SetSlantRefPoint(SCREEN_WIDTH, 0.0f);
 	Font_SetSlant(0.0f);
-	Font_SetColor(CRGBA(255, 255, 255, 0));
+	Font_SetColor(RGBA_Make(255, 255, 255, 0));
 	Font_SetJustifyOff();
 	Font_SetCentreOff();
 	Font_SetWrapx(SCREEN_WIDTH);
 	Font_SetCentreSize(SCREEN_WIDTH);
 	Font_SetBackgroundOff();
-	Font_SetBackgroundColor(CRGBA(128, 128, 128, 128));
+	Font_SetBackgroundColor(RGBA_Make(128, 128, 128, 128));
 	Font_SetBackGroundOnlyTextOff();
 	Font_SetPropOn();
 	Font_SetFontStyle(FONT_BANK);
@@ -374,17 +409,15 @@ Font_Initialise(void)
 void
 Font_LoadButtons(const char *txdPath)
 {
-	if (int file = FileMgr_OpenFileDefault(txdPath)) {
+	int file = FileMgr_OpenFileDefault(txdPath); // rouz edit (Claude)
+	if (file) {
 		FileMgr_CloseFile(file);
 		if (Font_ButtonsSlot == -1)
 			// Use the complete C texture dictionary owner with the original live arguments
 			Font_ButtonsSlot = TxdStore_AddTxdSlot("buttons");
 		else {
 			for (int i = 0; i < MAX_BUTTON_ICONS; i++)
-				([](Sprite2d *spriteSelf){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_Delete(spriteSelf);
-})(&(fontButtonSprites[i]));
+				Sprite2d_Delete(&(fontButtonSprites[i]));
 			// Use the complete C texture dictionary owner with the original live arguments
 			TxdStore_RemoveTxd(Font_ButtonsSlot);
 		}
@@ -396,88 +429,31 @@ Font_LoadButtons(const char *txdPath)
 		TxdStore_PushCurrentTxd();
 		// Use the complete C texture dictionary owner with the original live arguments
 		TxdStore_SetCurrentTxd(Font_ButtonsSlot);
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_UP]),"thumblyu");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_DOWN]),"thumblyd");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_LEFT]),"thumblxl");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_RIGHT]),"thumblxr");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_CROSS]),"cross");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_CIRCLE]),"circle");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_SQUARE]),"square");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_TRIANGLE]),"triangle");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_L1]),"l1");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_L2]),"l2");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_L3]),"l3");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_R1]),"r1");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_R2]),"r2");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_R3]),"r3");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_RSTICK_UP]),"thumbryu");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_RSTICK_DOWN]),"thumbryd");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_RSTICK_LEFT]),"thumbrxl");
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(fontButtonSprites[BUTTON_RSTICK_RIGHT]),"thumbrxr");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_UP]),"thumblyu");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_DOWN]),"thumblyd");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_LEFT]),"thumblxl");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_RIGHT]),"thumblxr");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_CROSS]),"cross");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_CIRCLE]),"circle");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_SQUARE]),"square");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_TRIANGLE]),"triangle");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_L1]),"l1");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_L2]),"l2");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_L3]),"l3");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_R1]),"r1");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_R2]),"r2");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_R3]),"r3");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_RSTICK_UP]),"thumbryu");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_RSTICK_DOWN]),"thumbryd");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_RSTICK_LEFT]),"thumbrxl");
+		Sprite2d_SetTexture(&(fontButtonSprites[BUTTON_RSTICK_RIGHT]),"thumbrxr");
 		// Use the complete C texture dictionary owner with the original live arguments
 		TxdStore_PopCurrentTxd();
 	}
 	else {
 		if (Font_ButtonsSlot != -1) {
 			for (int i = 0; i < MAX_BUTTON_ICONS; i++)
-				([](Sprite2d *spriteSelf){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_Delete(spriteSelf);
-})(&(fontButtonSprites[i]));
+				Sprite2d_Delete(&(fontButtonSprites[i]));
 			// Use the complete C texture dictionary owner with the original live arguments
 			TxdStore_RemoveTxdSlot(Font_ButtonsSlot);
 			Font_ButtonsSlot = -1;
@@ -491,19 +467,10 @@ void
 Font_ReloadFonts(uint8 set)
 {
 	if (Font_Slot != -1 && Font_LanguageSet != set) {
-		([](Sprite2d *spriteSelf){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_Delete(spriteSelf);
-})(&(Font_Sprite[0]));
-		([](Sprite2d *spriteSelf){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_Delete(spriteSelf);
-})(&(Font_Sprite[1]));
+		Sprite2d_Delete(&(Font_Sprite[0]));
+		Sprite2d_Delete(&(Font_Sprite[1]));
 		if (Font_IsJapanese())
-			([](Sprite2d *spriteSelf){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_Delete(spriteSelf);
-})(&(Font_Sprite[2]));
+			Sprite2d_Delete(&(Font_Sprite[2]));
 		// Use the complete C texture dictionary owner with the original live arguments
 		TxdStore_PushCurrentTxd();
 		// Use the complete C texture dictionary owner with the original live arguments
@@ -530,20 +497,11 @@ Font_ReloadFonts(uint8 set)
 		}
 		// Use the complete C texture dictionary owner with the original live arguments
 		TxdStore_SetCurrentTxd(Font_Slot);
-		([](Sprite2d *spriteSelf,const char *name,const char *mask){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTextureMasked(spriteSelf,name,mask);
-})(&(Font_Sprite[0]),"font2", "font2_mask");
+		Sprite2d_SetTextureMasked(&(Font_Sprite[0]),"font2", "font2_mask");
 		if (set == FONT_LANGSET_JAPANESE) {
-			([](Sprite2d *spriteSelf,const char *name,const char *mask){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTextureMasked(spriteSelf,name,mask);
-})(&(Font_Sprite[2]),"FONTJAP", "FONTJAP_mask");
+			Sprite2d_SetTextureMasked(&(Font_Sprite[2]),"FONTJAP", "FONTJAP_mask");
 		}
-		([](Sprite2d *spriteSelf,const char *name,const char *mask){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTextureMasked(spriteSelf,name,mask);
-})(&(Font_Sprite[1]),"font1", "font1_mask");
+		Sprite2d_SetTextureMasked(&(Font_Sprite[1]),"font1", "font1_mask");
 		// Use the complete C texture dictionary owner with the original live arguments
 		TxdStore_PopCurrentTxd();
 	}
@@ -557,29 +515,17 @@ Font_Shutdown(void)
 #ifdef BUTTON_ICONS
 	if (Font_ButtonsSlot != -1) {
 		for (int i = 0; i < MAX_BUTTON_ICONS; i++)
-			([](Sprite2d *spriteSelf){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_Delete(spriteSelf);
-})(&(fontButtonSprites[i]));
+			Sprite2d_Delete(&(fontButtonSprites[i]));
 		// Use the complete C texture dictionary owner with the original live arguments
 		TxdStore_RemoveTxdSlot(Font_ButtonsSlot);
 		Font_ButtonsSlot = -1;
 	}
 #endif
-	([](Sprite2d *spriteSelf){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_Delete(spriteSelf);
-})(&(Font_Sprite[0]));
-	([](Sprite2d *spriteSelf){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_Delete(spriteSelf);
-})(&(Font_Sprite[1]));
+	Sprite2d_Delete(&(Font_Sprite[0]));
+	Sprite2d_Delete(&(Font_Sprite[1]));
 #ifdef MORE_LANGUAGES
 	if (Font_IsJapanese())
-		([](Sprite2d *spriteSelf){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_Delete(spriteSelf);
-})(&(Font_Sprite[3]));
+		Sprite2d_Delete(&(Font_Sprite[3]));
 	// Use the complete C texture dictionary owner with the original live arguments
 	TxdStore_RemoveTxdSlot(Font_Slot);
 	Font_Slot = -1;
@@ -624,17 +570,11 @@ Font_DrawButton(float x, float y)
 		RwRenderStateGet(rwRENDERSTATETEXTURERASTER, &raster);
 		RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
 		if (Font_RenderState.bIsShadow)
-			([](Sprite2d *spriteSelf,const CRect &rect,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawRect(spriteSelf,&rect,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(&(fontButtonSprites[Font_PS2Symbol]),rect, Font_RenderState.color);
+			FontDrawRect(&(fontButtonSprites[Font_PS2Symbol]),rect, Font_RenderState.color);
 		else
-			([](Sprite2d *spriteSelf,const CRect &rect,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawRect(spriteSelf,&rect,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(&(fontButtonSprites[Font_PS2Symbol]),rect, CRGBA(255, 255, 255, Font_RenderState.color.a));
+			FontDrawRect(&(fontButtonSprites[Font_PS2Symbol]),rect, RGBA_Make(255, 255, 255, Font_RenderState.color.a));
 		RwRenderStateSet(rwRENDERSTATETEXTURERASTER, raster);
-		RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)vertexAlphaState);
+		RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)(uintptr)vertexAlphaState); // rouz edit (Claude)
 	}
 }
 #endif
@@ -669,10 +609,7 @@ Font_PrintChar(float x, float y, wchar c)
 #else
 			if (c < 193) {
 #endif
-				([](const CRect &r,const CRGBA &c,float u0,float v0,float u1,float v1,float u3,float v3,float u2,float v2){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_AddToBuffer(&r,Sprite_ColourRef(&c.r,&c.g,&c.b,&c.a),u0,v0,u1,v1,u3,v3,u2,v2);
-})(
+				FontAddToBuffer(
 					Rect_Make(x, y,
 						x + 32.0f * Font_RenderState.scaleX * 1.0f,
 						y + 40.0f * Font_RenderState.scaleY * 0.5f),
@@ -682,10 +619,7 @@ Font_PrintChar(float x, float y, wchar c)
 					xoff / 16.0f, (yoff + 1.0f) / 12.8f - 0.0021f,
 					(xoff + 1.0f) / 16.0f - 0.001f, (yoff + 1.0f) / 12.8f - 0.0021f);
 			} else {
-				([](const CRect &r,const CRGBA &c,float u0,float v0,float u1,float v1,float u3,float v3,float u2,float v2){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_AddToBuffer(&r,Sprite_ColourRef(&c.r,&c.g,&c.b,&c.a),u0,v0,u1,v1,u3,v3,u2,v2);
-})(
+				FontAddToBuffer(
 					Rect_Make(x, y,
 						x + 32.0f * Font_RenderState.scaleX * 1.0f,
 						y + 33.0f * Font_RenderState.scaleY * 0.5f),
@@ -696,10 +630,7 @@ Font_PrintChar(float x, float y, wchar c)
 					(xoff + 1.0f) / 16.0f - 0.001f, (yoff + 1.0f) / 12.8f - 0.017f);
 			}
 		} else
-			([](const CRect &r,const CRGBA &c,float u0,float v0,float u1,float v1,float u3,float v3,float u2,float v2){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_AddToBuffer(&r,Sprite_ColourRef(&c.r,&c.g,&c.b,&c.a),u0,v0,u1,v1,u3,v3,u2,v2);
-})(
+			FontAddToBuffer(
 				Rect_Make(x, y,
 					x + 32.0f * Font_RenderState.scaleX * 1.0f,
 					y + 40.0f * Font_RenderState.scaleY * 0.5f),
@@ -734,10 +665,7 @@ Font_PrintChar(float x, float y, wchar c)
 #endif
 	} else {
 		if (bDontPrint) return;
-		([](const CRect &r,const CRGBA &c,float u0,float v0,float u1,float v1,float u3,float v3,float u2,float v2){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_AddToBuffer(&r,Sprite_ColourRef(&c.r,&c.g,&c.b,&c.a),u0,v0,u1,v1,u3,v3,u2,v2);
-})(
+		FontAddToBuffer(
 			Rect_Make(x, y,
 				x + 32.0f * Font_RenderState.scaleX * w,
 				y + 32.0f * Font_RenderState.scaleY * 0.5f),
@@ -772,7 +700,7 @@ bool Font_IsAnsiCharacter(wchar *s)
 #endif
 
 void
-Font_RenderFontBuffer()
+Font_RenderFontBuffer(void)
 {
 	if (FontRenderStatePointer.pRenderState == (CFontRenderState*)FontRenderStateBuf) return;
 
@@ -782,10 +710,7 @@ Font_RenderFontBuffer()
 	bool bBold = false;
 	bool bFlash = false;
 
-	([](Sprite2d *spriteSelf){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetRenderState(spriteSelf);
-})(&(Font_Sprite[Font_RenderState.style]));
+	Sprite2d_SetRenderState(&(Font_Sprite[Font_RenderState.style]));
 	RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)TRUE);
 	Font_RenderState = *(CFontRenderState*)&FontRenderStateBuf[0];
 	textPosX = Font_RenderState.fTextPosX;
@@ -797,7 +722,7 @@ Font_RenderFontBuffer()
 		if (*pRenderStateBufPointer.pStr == '\0') {
 			tFontRenderStatePointer tmpPointer = pRenderStateBufPointer;
 			tmpPointer.pStr++;
-			tmpPointer.Align();
+			FontRenderStatePointer_Align(&tmpPointer); // rouz edit (Claude)
 			if (tmpPointer.pStr >= FontRenderStatePointer.pStr)
 				break;
 
@@ -813,7 +738,7 @@ Font_RenderFontBuffer()
 #ifdef BUTTON_ICONS
 			Font_PS2Symbol = BUTTON_NONE;
 #endif
-			pRenderStateBufPointer.pStr = Font_ParseToken(pRenderStateBufPointer.pStr, color, bFlash, bBold);
+			pRenderStateBufPointer.pStr = Font_ParseTokenEx(pRenderStateBufPointer.pStr, &color, &bFlash, &bBold); // rouz edit (Claude)
 #ifdef BUTTON_ICONS
 			if(Font_PS2Symbol != BUTTON_NONE) {
 				Font_DrawButton(textPosX, textPosY);
@@ -904,7 +829,7 @@ Font_PrintStringPart(float x, float y, wchar *start, wchar *&end, float spwidth,
 }
 #else
 void
-Font_PrintStringPart(float x, float y, uint32, wchar *start, wchar *end, float spwidth)
+Font_PrintStringPart(float x, float y, uint32 lineLength, wchar *start, wchar *end, float spwidth)
 {
 	wchar *s;
 
@@ -966,7 +891,7 @@ Font_PrintStringPart(float x, float y, uint32, wchar *start, wchar *end, float s
 			*(FontRenderStatePointer.pStr++) = *(s++);
 	}
 	*(FontRenderStatePointer.pStr++) = '\0';
-	FontRenderStatePointer.Align();
+	FontRenderStatePointer_Align(&FontRenderStatePointer); // rouz edit (Claude)
 }
 #endif
 
@@ -1001,10 +926,7 @@ Font_PrintString(float xstart, float ystart, wchar *s)
 		Font_RenderState.color = Font_Details.color;
 		Font_GetNumberLines(xstart, ystart, s);	// BUG: result not used
 		Font_GetTextRect(&rect, xstart, ystart, s);
-		([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(rect, Font_Details.backgroundColor);
+		FontDrawSolidRect(rect, Font_Details.backgroundColor);
 	}
 
 	lineLength = 0.0f;
@@ -1030,7 +952,7 @@ Font_PrintString(float xstart, float ystart, wchar *s)
 				if (Font_IsJapaneseFont())
 					xend -= SCREEN_SCALE_X(21.0f * 2.0f);
 #endif
-				if(x + Font_GetStringWidth(s) > xend && !first){
+				if(x + Font_GetStringWidth(s, false) > xend && !first){
 #ifdef MORE_LANGUAGES
 					if (Font_IsJapanese() && Font_IsJapanesePunctuation(s))
 						s--;
@@ -1072,7 +994,7 @@ Font_PrintString(float xstart, float ystart, wchar *s)
 			if(!first)
 				numSpaces++;
 			first = false;
-			x += Font_GetStringWidth(s) + Font_GetCharacterSize(*t - ' ');
+			x += Font_GetStringWidth(s, false) + Font_GetCharacterSize(*t - ' ');
 #ifdef MORE_LANGUAGES
 			if (Font_IsJapaneseFont() && Font_IsAnsiCharacter(s))
 				x += 21.0f;
@@ -1081,7 +1003,7 @@ Font_PrintString(float xstart, float ystart, wchar *s)
 			s = t+1;
 #if 0 //def MORE_LANGUAGES
 			if (Font_IsJapaneseFont() && !*s) {
-				x += Font_GetStringWidth(s);
+				x += Font_GetStringWidth(s, false);
 				if (Font_IsAnsiCharacter(s))
 					x += 21.0f;
 				float xleft = Font_Details.centre ? xstart - x / 2 :
@@ -1106,7 +1028,7 @@ Font_PrintString(float xstart, float ystart, wchar *s)
 		// print rest
 		if(t[0] == ' ' && t[1] == '\0')
 			t[0] = '\0';
-		x += Font_GetStringWidth(s);
+		x += Font_GetStringWidth(s, false);
 		s = t;
 		float xleft = Font_Details.centre ? xstart - x/2 :
 		              Font_Details.rightJustify ? xstart - x :
@@ -1178,7 +1100,7 @@ Font_GetNumberLines(float xstart, float ystart, wchar *s)
 			f -= SCREEN_SCALE_X(21.0f * 2.0f);
 #endif
 
-		if(x + Font_GetStringWidth(s) > f){
+		if(x + Font_GetStringWidth(s, false) > f){
 #ifdef MORE_LANGUAGES
 			if (Font_IsJapanese())
 			{
@@ -1204,7 +1126,7 @@ Font_GetNumberLines(float xstart, float ystart, wchar *s)
 			t = Font_GetNextSpace(s);
 			if(*t == '\0'){
 				// end of string
-				x += Font_GetStringWidth(s);
+				x += Font_GetStringWidth(s, false);
 #ifdef MORE_LANGUAGES
 				if (Font_IsJapanese() && Font_IsAnsiCharacter(s))
 					x += 21.0f;
@@ -1212,7 +1134,7 @@ Font_GetNumberLines(float xstart, float ystart, wchar *s)
 				n++;
 				s = t;
 			}else{
-				x += Font_GetStringWidth(s);
+				x += Font_GetStringWidth(s, false);
 #ifdef MORE_LANGUAGES
 				if (Font_IsJapanese() && Font_IsAnsiCharacter(s))
 					x += 21.0f;
@@ -1260,7 +1182,7 @@ Font_GetTextRect(CRect *rect, float xstart, float ystart, wchar *s)
 		float xEnd = (Font_Details.centre ? Font_Details.centreSize : Font_Details.wrapX);
 #endif
 		while(*s){
-			if(x + Font_GetStringWidth(s) > xEnd){
+			if(x + Font_GetStringWidth(s, false) > xEnd){
 				// reached end of line
 				if(x > maxlength)
 					maxlength = x;
@@ -1275,13 +1197,13 @@ Font_GetTextRect(CRect *rect, float xstart, float ystart, wchar *s)
 				t = Font_GetNextSpace(s);
 				if(*t == '\0'){
 					// end of string
-					x += Font_GetStringWidth(s);
+					x += Font_GetStringWidth(s, false);
 					if(x > maxlength)
 						maxlength = x;
 					numLines++;
 					s = t;
 				}else{
-					x += Font_GetStringWidth(s);
+					x += Font_GetStringWidth(s, false);
 					x += Font_GetCharacterSize(*t - ' ');
 					s = t+1;
 				}
@@ -1570,7 +1492,7 @@ Font_GetNextSpace(wchar *s)
 }
 
 wchar*
-Font_ParseToken(wchar* str, CRGBA &color, bool &flash, bool &bold)
+Font_ParseTokenEx(wchar* str, CRGBA *color, bool *flash, bool *bold) // rouz edit (Claude)
 {
 	Font_Details.anonymous_23 = false;
 	wchar *s = str + 1;
@@ -1579,78 +1501,78 @@ Font_ParseToken(wchar* str, CRGBA &color, bool &flash, bool &bold)
 		switch (*s)
 		{
 		case 'B':
-			bold = !bold;
+			*bold = !*bold;
 			break;
 		case 'b':
-			color.r = 27;
-			color.g = 89;
-			color.b = 130;
+			color->r = 27;
+			color->g = 89;
+			color->b = 130;
 			break;
 		case 'f':
-			flash = !flash;
+			*flash = !*flash;
 			break;
 		case 'g':
-			color.r = 255;
-			color.g = 150;
-			color.b = 225;
+			color->r = 255;
+			color->g = 150;
+			color->b = 225;
 			break;
 		case 'h':
-			color.r = 225;
-			color.g = 225;
-			color.b = 225;
+			color->r = 225;
+			color->g = 225;
+			color->b = 225;
 			break;
 		case 'l':
-			color.r = 0;
-			color.g = 0;
-			color.b = 0;
+			color->r = 0;
+			color->g = 0;
+			color->b = 0;
 			break;
 		case 'o':
-			color.r = 229;
-			color.g = 125;
-			color.b = 126;
+			color->r = 229;
+			color->g = 125;
+			color->b = 126;
 			break;
 		case 'p':
-			color.r = 168;
-			color.g = 110;
-			color.b = 252;
+			color->r = 168;
+			color->g = 110;
+			color->b = 252;
 			break;
 		case 'q':
-			color.r = 199;
-			color.g = 144;
-			color.b = 203;
+			color->r = 199;
+			color->g = 144;
+			color->b = 203;
 			break;
 		case 'r':
-			color.r = 255;
-			color.g = 150;
-			color.b = 225;
+			color->r = 255;
+			color->g = 150;
+			color->b = 225;
 			break;
 		case 't':
-			color.r = 86;
-			color.g = 212;
-			color.b = 146;
+			color->r = 86;
+			color->g = 212;
+			color->b = 146;
 			break;
 		case 'w':
-			color.r = 175;
-			color.g = 175;
-			color.b = 175;
+			color->r = 175;
+			color->g = 175;
+			color->b = 175;
 			break;
 #ifdef FIX_BUGS
 		case 'x':
-			color.r = 0;
-			color.g = 255;
-			color.b = 255;
+			color->r = 0;
+			color->g = 255;
+			color->b = 255;
 			break;
 #else
 		case 'x':
-			color.r = 132;
-			color.g = 146;
-			color.b = 197;
+			color->r = 132;
+			color->g = 146;
+			color->b = 197;
 			break;
 #endif
 		case 'y':
-			color.r = 255;
-			color.g = 227;
-			color.b = 79;
+			color->r = 255;
+			color->g = 227;
+			color->b = 79;
 			break;
 #ifdef BUTTON_ICONS
 		case 'U': Font_PS2Symbol = BUTTON_UP; break;
@@ -1679,7 +1601,7 @@ Font_ParseToken(wchar* str, CRGBA &color, bool &flash, bool &bold)
 	while (*s != '~')
 		++s;
 	if (*(++s) == '~')
-		s = Font_ParseToken(s, color, flash, bold);
+		s = Font_ParseTokenEx(s, color, flash, bold); // rouz edit (Claude)
 	return s;
 }
 
@@ -1697,14 +1619,14 @@ Font_ParseToken(wchar *s, bool japShit)
 		case 'n':
 			Font_NewLine = true;
 			break;
-		case 'b': Font_SetColor(CRGBA(128, 167, 243, 255)); break;
-		case 'g': Font_SetColor(CRGBA(95, 160, 106, 255)); break;
-		case 'h': Font_SetColor(CRGBA(225, 225, 225, 255)); break;
-		case 'l': Font_SetColor(CRGBA(0, 0, 0, 255)); break;
-		case 'p': Font_SetColor(CRGBA(168, 110, 252, 255)); break;
-		case 'r': Font_SetColor(CRGBA(113, 43, 73, 255)); break;
-		case 'w': Font_SetColor(CRGBA(175, 175, 175, 255)); break;
-		case 'y': Font_SetColor(CRGBA(210, 196, 106, 255)); break;
+		case 'b': Font_SetColor(RGBA_Make(128, 167, 243, 255)); break;
+		case 'g': Font_SetColor(RGBA_Make(95, 160, 106, 255)); break;
+		case 'h': Font_SetColor(RGBA_Make(225, 225, 225, 255)); break;
+		case 'l': Font_SetColor(RGBA_Make(0, 0, 0, 255)); break;
+		case 'p': Font_SetColor(RGBA_Make(168, 110, 252, 255)); break;
+		case 'r': Font_SetColor(RGBA_Make(113, 43, 73, 255)); break;
+		case 'w': Font_SetColor(RGBA_Make(175, 175, 175, 255)); break;
+		case 'y': Font_SetColor(RGBA_Make(210, 196, 106, 255)); break;
 #ifdef BUTTON_ICONS
 		case 'U': Font_PS2Symbol = BUTTON_UP; break;
 		case 'D': Font_PS2Symbol = BUTTON_DOWN; break;

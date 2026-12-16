@@ -3324,6 +3324,10 @@ CPed::IsPedDoingDriveByShooting(void)
 	return false;
 }
 
+//+ rouz edit (Claude)
+bool Ped_IsPedDoingDriveByShooting(CPed *ped) { return ped->IsPedDoingDriveByShooting(); }
+//- rouz edit (Claude)
+
 bool
 CWeapon::ProcessLineOfSight(CVector const &point1, CVector const &point2, CColPoint &point, CEntity *&entity, eWeaponType type, CEntity *shooter, bool checkBuildings, bool checkVehicles, bool checkPeds, bool checkObjects, bool checkDummies, bool ignoreSeeThrough, bool ignoreSomeObjects)
 {
@@ -3478,6 +3482,9 @@ Weapon_BlowUpExplosiveThings(CEntity *thing)
 
 //+ rouz edit (Claude)
 void Weapon_InitialiseWeapons(void) { CWeapon::InitialiseWeapons(); }
+void Weapon_DoTankDoomAiming(CEntity *shooter, CEntity *driver, CVector *source, CVector *target) { CWeapon::DoTankDoomAiming(shooter, driver, source, target); } // rouz edit (Claude)
+void Weapon_ShutdownWeapons(void) { CWeapon::ShutdownWeapons(); }
+void Weapon_UpdateWeapons(void) { CWeapon::UpdateWeapons(); }
 //- rouz edit (Claude)
 
 //+ rouz edit (Claude)
@@ -3485,6 +3492,12 @@ void
 Weapon_Update(CWeaponData *weapon, int32 audioEntity, CPed *pedToAdjustSound)
 {
 	((CWeapon*)weapon)->Update(audioEntity, pedToAdjustSound);
+}
+
+bool
+Weapon_Fire(CWeaponData *weapon, CEntity *shooter, CVector *fireSource)
+{
+	return ((CWeapon*)weapon)->Fire(shooter, fireSource);
 }
 
 bool
@@ -3524,5 +3537,14 @@ void
 Weapon_AddGunFlashBigGuns(const CVector *start, const CVector *end)
 {
 	CWeapon::AddGunFlashBigGuns(*start, *end);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// CWeapon::Initialise for C callers
+void
+Weapon_Initialise(CWeaponData *weapon, int32 type, int32 ammo)
+{
+	((CWeapon*)weapon)->Initialise((eWeaponType)type, ammo);
 }
 //- rouz edit (Claude)

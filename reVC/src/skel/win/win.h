@@ -43,7 +43,7 @@ enum eJoypadState
 
 struct tJoy
 {
-	eJoypadState m_State;
+	int32 m_State; // rouz edit (Claude): eJoypadState, int32 so C can include this
 	bool         m_bInitialised;
 	bool         m_bHasAxisZ;
 	bool         m_bHasAxisR;
@@ -60,9 +60,9 @@ public:
 	CJoySticks();
 	void ClearJoyInfo(int joyID);
 };
-#endif // rouz edit (Claude)
 
 extern CJoySticks AllValidWinJoys;
+#endif // rouz edit (Claude)
 #endif
 
 #ifdef    __cplusplus

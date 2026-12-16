@@ -968,6 +968,11 @@ int32 Frontend_GetPrefsLanguage(void);
 bool Frontend_GetPrefsMarketing(void);
 bool Frontend_GetPrefsDisableTutorials(void);
 bool Frontend_GetMenuActive(void);
+//+ rouz edit (Claude)
+int8 Frontend_GetControlMethod(void);
+int8 Frontend_GetPrefsControllerType(void);
+enum { FRONTEND_CONTROLLER_DUALSHOCK2 = 0, FRONTEND_CONTROLLER_DUALSHOCK3, FRONTEND_CONTROLLER_DUALSHOCK4, FRONTEND_CONTROLLER_XBOX360, FRONTEND_CONTROLLER_XBOXONE, FRONTEND_CONTROLLER_NINTENDO_SWITCH };
+//- rouz edit (Claude)
 bool Frontend_GetActivateSaveMenu(void); // rouz edit (Claude)
 void Frontend_SetActivateSaveMenu(bool b); // rouz edit (Claude)
 void Frontend_SwitchToNewScreen(int32 screen); // rouz edit (Claude)
@@ -979,8 +984,22 @@ int8 *Frontend_GetPrefsFrameLimiterPtr(void);
 int32 Frontend_GetCurrSaveSlot(void);
 int8 Frontend_GetPrefsMusicVolume(void);
 int8 Frontend_GetPrefsSfxVolume(void);
+bool Frontend_WaitForUserCD(void); // rouz edit (Claude): runs the CD prompt, returns m_bQuitGameNoCD
+//+ rouz edit (Claude)
+void Frontend_Process(void);
+void Frontend_UnloadTextures(void);
+int8 *Frontend_GetPrefsAudio3DProviderIndexPtr(void);
+int8 *Frontend_GetPrefsSpeakersPtr(void);
+int8 Frontend_GetPrefsDMA(void);
+bool *Frontend_GetWantToLoadPtr(void);
+bool Frontend_GetGameNotLoaded(void);
+int8 Frontend_GetLastWorking3DAudioProvider(void);
+void Frontend_SetStartUpFrontEndRequested(bool b);
+//- rouz edit (Claude)
 bool Frontend_GetPrefsShowHud(void);
 int32 Frontend_GetPrefsRadarMode(void);
+bool Frontend_GetMenuMapActive(void); // rouz edit (Claude)
+void Frontend_GetMapGeometry(float *centerX, float *centerY, float *size); // rouz edit (Claude)
 int8 Frontend_GetPrefsShowSubtitles(void);
 //- rouz edit (Claude)
 #ifdef CUTSCENE_BORDERS_SWITCH

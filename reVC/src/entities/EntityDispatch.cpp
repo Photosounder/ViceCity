@@ -24,6 +24,7 @@
 #include "Heli.h"
 #include "Plane.h"
 #include "Train.h"
+#include "Phones.h" // rouz edit (Claude)
 
 static_assert(!__is_polymorphic(CEntity), "entities have no vtable");
 
@@ -929,12 +930,60 @@ CVehicle::SetUpWheelColModel(CColModel *colModel)
 	}
 }
 
+//+ rouz edit (Claude)
+// Formerly in Vehicle.cpp: the class statics refer to the C globals in Vehicle.c
+bool &CVehicle::bWheelsOnlyCheat = Vehicle_bWheelsOnlyCheat;
+bool &CVehicle::bAllDodosCheat = Vehicle_bAllDodosCheat;
+bool &CVehicle::bCheat3 = Vehicle_bCheat3;
+bool &CVehicle::bCheat4 = Vehicle_bCheat4;
+bool &CVehicle::bCheat5 = Vehicle_bCheat5;
+bool &CVehicle::bCheat8 = Vehicle_bCheat8;
+bool &CVehicle::bCheat9 = Vehicle_bCheat9;
+bool &CVehicle::bCheat10 = Vehicle_bCheat10;
+bool &CVehicle::bHoverCheat = Vehicle_bHoverCheat;
+bool &CVehicle::bAllTaxisHaveNitro = Vehicle_bAllTaxisHaveNitro;
+bool &CVehicle::m_bDisableMouseSteering = Vehicle_m_bDisableMouseSteering;
+bool &CVehicle::bDisableRemoteDetonation = Vehicle_bDisableRemoteDetonation;
+bool &CVehicle::bDisableRemoteDetonationOnContact = Vehicle_bDisableRemoteDetonationOnContact;
+#ifndef MASTER
+bool &CVehicle::m_bDisplayHandlingInfo = Vehicle_m_bDisplayHandlingInfo;
+#endif
+
+// Formerly in Vehicle.cpp: C entry points into the vehicle dispatch
+uint8 Vehicle_GetTrainTrackId(CVehicle *vehicle) { return ((CTrain *)vehicle)->m_nTrackId; }
+float Vehicle_GetHeightAboveRoad(CVehicle *vehicle) { return vehicle->GetHeightAboveRoad(); }
+bool Vehicle_IsComponentPresent(CVehicle *vehicle, int32 component) { return vehicle->IsComponentPresent(component); }
+void Vehicle_GetComponentWorldPosition(CVehicle *vehicle, int32 component, CVector *pos) { vehicle->GetComponentWorldPosition(component, *pos); }
+void Vehicle_BurstTyre(CVehicle *vehicle, uint8 tyre, bool applyForces) { vehicle->BurstTyre(tyre, applyForces); }
+bool Vehicle_IsClearToDriveAway(CVehicle *vehicle) { return vehicle->IsClearToDriveAway(); }
+void Vehicle_PlayCarHorn(CVehicle *vehicle) { vehicle->PlayCarHorn(); }
+void Vehicle_BlowUpCar(CVehicle *vehicle, CEntity *culprit) { vehicle->BlowUpCar(culprit); }
+void Vehicle_ProcessOpenDoor(CVehicle *vehicle, uint32 door, uint32 anim, float time) { vehicle->ProcessOpenDoor(door, (AnimationId)anim, time); }
+bool Vehicle_IsRoomForPedToLeaveCar(CVehicle *vehicle, uint32 door, CVector *forcedDoorPos) { return vehicle->IsRoomForPedToLeaveCar(door, forcedDoorPos); }
+//- rouz edit (Claude)
+
 // C entry points into the entity dispatch
 void Entity_DeleteRwObject(CEntity *entity) { entity->DeleteRwObject(); }
 void Entity_SetModelIndex(CEntity *entity, uint32 id) { entity->SetModelIndex(id); }
 void Entity_SetModelIndexNoCreate(CEntity *entity, uint32 id) { entity->SetModelIndexNoCreate(id); }
 void Entity_AttachToRwObject(CEntity *entity, void *obj) { entity->AttachToRwObject((RwObject *)obj); }
 void Entity_DetachFromRwObject(CEntity *entity) { entity->DetachFromRwObject(); }
+//+ rouz edit (Claude): for World.c
+void Entity_Add(CEntity *entity) { entity->Add(); }
+void Entity_Remove(CEntity *entity) { entity->Remove(); }
+void Entity_ProcessControl(CEntity *entity) { entity->ProcessControl(); }
+void Entity_ProcessCollision(CEntity *entity) { entity->ProcessCollision(); }
+void Entity_ProcessShift(CEntity *entity) { entity->ProcessShift(); }
+bool Building_GetIsATreadable(CEntity *building) { return ((CBuilding *)building)->GetIsATreadable(); }
+bool Vehicle_SetUpWheelColModel(CVehicle *vehicle, CColModel *colModel) { return vehicle->SetUpWheelColModel(colModel); }
+void Vehicle_RemoveRefsToVehicle(CVehicle *vehicle, CEntity *ent) { vehicle->RemoveRefsToVehicle(ent); }
+void Ped_EnterCar(CPed *ped) { ped->EnterCar(); }
+void Ped_ExitCar(CPed *ped) { ped->ExitCar(); }
+void Ped_BeingDraggedFromCar(CPed *ped) { ped->BeingDraggedFromCar(); }
+void Ped_SetPedPositionInCar(CPed *ped) { ped->SetPedPositionInCar(); }
+void Ped_PositionAttachedPed(CPed *ped) { ped->PositionAttachedPed(); }
+void Ped_RegisterThreatWithGangPeds(CPed *ped, CEntity *attacker) { ped->RegisterThreatWithGangPeds(attacker); }
+//- rouz edit (Claude)
 
 // Formerly in Projectile.cpp: construction and destruction in place
 #include <new>
@@ -1101,6 +1150,12 @@ Entity_Render(CEntity *entity)
 	entity->Render();
 }
 
+CRect
+Entity_GetBoundRectDispatch(CEntity *entity)
+{
+	return entity->GetBoundRect();
+}
+
 // Constructions in raw pool slots, for C callers
 void Boat_ConstructInSlot(void *slot, int32 mi, uint8 createdBy) { std::allocator<CBoat>().construct((CBoat*)slot, mi, createdBy); }
 void Bike_ConstructInSlot(void *slot, int32 mi, uint8 createdBy) { std::allocator<CBike>().construct((CBike*)slot, mi, createdBy); }
@@ -1115,6 +1170,53 @@ void DummyObject_ConstructFromObjectInSlot(void *slot, CEntity *obj) { std::allo
 void DummyObject_ConstructInSlot(void *slot) { std::allocator<CDummyObject>().construct((CDummyObject*)slot); }
 void Building_ConstructInSlot(void *slot) { std::allocator<CBuilding>().construct((CBuilding*)slot); }
 void Treadable_ConstructInSlot(void *slot) { std::allocator<CTreadable>().construct((CTreadable*)slot); }
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// Constructions and member calls that Replay.c needs
+void Automobile_ConstructInSlot(void *slot, int32 mi, uint8 createdBy) { std::allocator<CAutomobile>().construct((CAutomobile*)slot, mi, createdBy); }
+void Train_ConstructInSlot(void *slot, int32 mi, uint8 createdBy) { std::allocator<CTrain>().construct((CTrain*)slot, mi, createdBy); }
+void Heli_ConstructInSlot(void *slot, int32 mi, uint8 createdBy) { std::allocator<CHeli>().construct((CHeli*)slot, mi, createdBy); }
+void Plane_ConstructInSlot(void *slot, int32 mi, uint8 createdBy) { std::allocator<CPlane>().construct((CPlane*)slot, mi, createdBy); }
+void Stinger_ConstructInSlot(void *slot) { std::allocator<CStinger>().construct((CStinger*)slot); }
+void Automobile_SetPanelDamage(CEntity *car, int32 component, int32 panel, bool noFlyingComponents) { ((CAutomobile*)car)->SetPanelDamage(component, (ePanels)panel, noFlyingComponents); }
+void Automobile_SetDoorDamage(CEntity *car, int32 component, int32 door, bool noFlyingComponents) { ((CAutomobile*)car)->SetDoorDamage(component, (eDoors)door, noFlyingComponents); }
+void Bike_UpdateLeanMatrix(CEntity *bike) { ((CBike*)bike)->CalculateLeanMatrix(); }
+// PlayerPed_ReApplyMoveAnims is in PlayerPed.c // rouz edit (Claude)
+
+// The ped animation callbacks that replays store by index
+static void(*ReplayAnimCallbacks[])(CAnimBlendAssociation*, void*) =
+{
+	nil, &CPed::PedGetupCB, &CPed::PedStaggerCB, &CPed::PedEvadeCB, &CPed::FinishDieAnimCB,
+	&CPed::FinishedWaitCB, &CPed::FinishLaunchCB, &CPed::FinishHitHeadCB, &CPed::PedAnimGetInCB, &CPed::PedAnimDoorOpenCB,
+	&CPed::PedAnimPullPedOutCB, &CPed::PedAnimDoorCloseCB, &CPed::PedSetInCarCB, &CPed::PedSetOutCarCB, &CPed::PedAnimAlignCB,
+	&CPed::PedSetDraggedOutCarCB, &CPed::PedAnimStepOutCarCB, &CPed::PedSetInTrainCB,
+#ifdef GTA_TRAIN
+	&CPed::PedSetOutTrainCB,
+#endif
+	&CPed::FinishedAttackCB,
+	&CPed::FinishFightMoveCB, &PhonePutDownCB, &PhonePickUpCB, &CPed::PedAnimDoorCloseRollingCB, &CPed::FinishJumpCB,
+	&CPed::PedLandCB, &CPed::RestoreHeadingRateCB, &CPed::PedSetQuickDraggedOutCarPositionCB, &CPed::PedSetDraggedOutCarPositionCB,
+	&CPed::PedSetPreviousStateCB, &CPed::FinishedReloadCB, &CPed::PedSetGetInCarPositionCB,
+	&CPed::PedAnimShuffleCB, &CPed::DeleteSunbatheIdleAnimCB, &StartTalkingOnMobileCB, &FinishTalkingOnMobileCB
+};
+
+uint8
+Ped_FindReplayAnimCallbackID(void (*cb)(CAnimBlendAssociation*, void*))
+{
+	// Look the callback up in the table
+	for (int i = 0; i < sizeof(ReplayAnimCallbacks) / sizeof(*ReplayAnimCallbacks); i++){
+		if (ReplayAnimCallbacks[i] == cb)
+			return i;
+	}
+
+	return 0;
+}
+
+void (*Ped_GetReplayAnimCallback(uint8 id))(CAnimBlendAssociation*, void*)
+{
+	return ReplayAnimCallbacks[id];
+}
 //- rouz edit (Claude)
 
 // Cop peds in the ped pool, constructed and destroyed without the class operators new and delete
@@ -1156,9 +1258,9 @@ Pools_GetEntrySizes(uint32 *ped, uint32 *vehicle, uint32 *building, uint32 *trea
 	*object = sizeof(CCutsceneObject);
 	*dummy = sizeof(CDummyPed);
 }
-uint32 Pools_PlayerPedSaveSize(void) { return CPlayerPed::nSaveStructSize; }
+uint32 Pools_PlayerPedSaveSize(void) { return PlayerPed_nSaveStructSize; } // rouz edit (Claude)
 uint32 Pools_AutomobileSaveSize(void) { return CAutomobile::nSaveStructSize; }
-uint32 Pools_BoatSaveSize(void) { return CBoat::nSaveStructSize; }
+uint32 Pools_BoatSaveSize(void) { return Boat_nSaveStructSize; } // rouz edit (Claude)
 uint32 Pools_BikeSaveSize(void) { return CBike::nSaveStructSize; }
 void Vehicle_SaveToBuf(CVehicle *vehicle, uint8 **buf) { vehicle->Save(*buf); }
 void Vehicle_LoadFromBuf(CVehicle *vehicle, uint8 **buf) { vehicle->Load(*buf); }

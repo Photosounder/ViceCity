@@ -2304,7 +2304,7 @@ WinMain(HINSTANCE instance,
 		// At this point InitDefaultControlConfigJoyPad must have set all bindings to default and ms_padButtonsInited to number of detected buttons.
 		// We will load stored bindings below, but let's cache ms_padButtonsInited before LoadINIControllerSettings and LoadSettings clears it,
 		// so we can add new joy bindings **on top of** stored bindings.
-		int connectedPadButtons = ControlsManager.ms_padButtonsInited;
+		int connectedPadButtons = ControllerConfig_ms_padButtonsInited;
 #endif
 
 		int32 gta3set = FileMgr_OpenFile("gta_vc.set", "r");
@@ -3540,6 +3540,14 @@ BOOL _InputTranslateKey(RsKeyCodes *rs, UINT flag, UINT key)
 	
 	return *rs != rsNULL;
 }
+
+//+ rouz edit (Claude)
+// Whether the first joystick is the GIC USB Joystick, for ControllerConfig.c
+bool Win_IsGICJoystick(void)
+{
+	return AllValidWinJoys.m_aJoys[JOYSTICK1].m_nVendorID == 0x3427 && AllValidWinJoys.m_aJoys[JOYSTICK1].m_nProductID == 0x1190;
+}
+//- rouz edit (Claude)
 
 void _InputTranslateShiftKeyUpDown(RsKeyCodes *rs)
 {

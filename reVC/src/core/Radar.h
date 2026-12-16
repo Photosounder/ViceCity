@@ -185,6 +185,8 @@ extern "C" {
 extern float Radar_m_radarRange;
 #ifdef __cplusplus // rouz edit (Claude)
 extern sRadarTrace Radar_ms_RadarTrace[NUMRADARBLIPS];
+#else // rouz edit (Claude)
+extern sRadarTraceData Radar_ms_RadarTrace[NUMRADARBLIPS]; // rouz edit (Claude): same layout as sRadarTrace
 #endif // rouz edit (Claude)
 extern Sprite2d Radar_CentreSprite;
 extern Sprite2d Radar_MapHereSprite;

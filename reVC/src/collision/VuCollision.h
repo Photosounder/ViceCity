@@ -1,7 +1,4 @@
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
-typedef struct CVuVector CVuVector;
-#endif // rouz edit (Claude)
 
 
 struct VuTriangle
@@ -30,11 +27,15 @@ extern CVuVector vf02;
 extern CVuVector vf03;
 #endif
 
-#ifdef __cplusplus // rouz edit (Claude)
+//+ rouz edit (Claude)
+#ifdef __cplusplus
 extern "C" {
-void LineToTriangleCollision(const CVuVector &p0, const CVuVector &p1, const CVuVector &v0, const CVuVector &v1, const CVuVector &v2, const CVuVector &plane);
-void LineToTriangleCollisionCompressed(const CVuVector &p0, const CVuVector &p1, VuTriangle &tri);
-void SphereToTriangleCollision(const CVuVector &sph, const CVuVector &v0, const CVuVector &v1, const CVuVector &v2, const CVuVector &plane);
-void SphereToTriangleCollisionCompressed(const CVuVector &sph, VuTriangle &tri);
+#endif
+void LineToTriangleCollision(const CVuVector *p0, const CVuVector *p1, const CVuVector *v0, const CVuVector *v1, const CVuVector *v2, const CVuVector *plane);
+void LineToTriangleCollisionCompressed(const CVuVector *p0, const CVuVector *p1, VuTriangle *tri);
+void SphereToTriangleCollision(const CVuVector *sph, const CVuVector *v0, const CVuVector *v1, const CVuVector *v2, const CVuVector *plane);
+void SphereToTriangleCollisionCompressed(const CVuVector *sph, VuTriangle *tri);
+#ifdef __cplusplus
 }
-#endif // rouz edit (Claude)
+#endif
+//- rouz edit (Claude)

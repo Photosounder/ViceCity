@@ -54,21 +54,20 @@ void CutsceneMgr_AttachObjectToParent(CObject *pObject, CEntity *pAttachTo);
 void CutsceneMgr_AttachObjectToFrame(CObject *pObject, CEntity *pAttachTo, const char *frame);
 void CutsceneMgr_AttachObjectToBone(CObject *pObject, CObject *pAttachTo, int frame);
 void CutsceneMgr_RemoveEverythingFromTheWorldForTheBiggestFuckoffCutsceneEver();
+// Accessors usable from C // rouz edit (Claude)
+static inline bool CutsceneMgr_HasLoaded(void) { return CutsceneMgr_ms_loaded; }
+static inline CCutsceneObject* CutsceneMgr_GetCutsceneObject(int id) { return CutsceneMgr_ms_pCutsceneObjects[id]; }
 #ifdef __cplusplus
 }
 // Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-static inline bool CutsceneMgr_HasLoaded(void);
 static inline bool CutsceneMgr_WasCutsceneSkipped(void);
 static inline bool CutsceneMgr_UseLodMultiplier(void);
-static inline CCutsceneObject* CutsceneMgr_GetCutsceneObject(int id);
 static inline int CutsceneMgr_GetCutsceneTimeInMilleseconds(void);
 static inline char *CutsceneMgr_GetCutsceneName(void);
 static inline void CutsceneMgr_SetCutsceneOffset(const CVector& vec);
 static inline void CutsceneMgr_DisableCutsceneShadows();
-static inline bool CutsceneMgr_HasLoaded(void) { return CutsceneMgr_ms_loaded; }
 static inline bool CutsceneMgr_WasCutsceneSkipped(void) { return CutsceneMgr_ms_wasCutsceneSkipped; }
 static inline bool CutsceneMgr_UseLodMultiplier(void) { return CutsceneMgr_ms_useLodMultiplier; }
-static inline CCutsceneObject* CutsceneMgr_GetCutsceneObject(int id) { return CutsceneMgr_ms_pCutsceneObjects[id]; }
 static inline int CutsceneMgr_GetCutsceneTimeInMilleseconds(void) { return 1000.0f * CutsceneMgr_ms_cutsceneTimer; }
 static inline char *CutsceneMgr_GetCutsceneName(void) { return CutsceneMgr_ms_cutsceneName; }
 static inline void CutsceneMgr_SetCutsceneOffset(const CVector& vec) { CutsceneMgr_ms_cutsceneOffset = vec; }

@@ -1,15 +1,30 @@
-//+ rouz edit (ChatGPT)
+//+ rouz edit (Claude)
+// The road and pavement path finder (ThePaths) and the route search of peds, in C
 #include "common.h"
 
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include "General.h"
 #include "FileMgr.h"	// only needed for empty function
 #include "Camera.h"
 #include "Vehicle.h"
 #include "World.h"
 #include "Lines.h"	// for debug
+#include "Lists.h"
 #include "PathFind.h"
 #include "PathLogic.h"
 #include "WorldLogic.h"
+#include "Entity.h"
+#include "EntityLayout.h"
+#include "EntityLogic.h"
+#include "ModelRegistry.h"
+#include "BaseModelInfo.h"
+#include "ColModel.h"
+#include "VectorMath.h"
+
+#define ENT(e) Entity_GetData((CEntity*)(e))
+#define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
 
 bool gbShowPedPaths;
 bool gbShowCarPaths;
@@ -36,24 +51,77 @@ int32 NumTempExternalNodes;
 int32 NumDetachedPedNodeGroups;
 int32 NumDetachedCarNodeGroups;
 
-bool 
+// Small vector helpers standing in for the CVector operators
+static CVector V3(float x, float y, float z) { CVector v = { x, y, z }; return v; }
+static CVector VAdd(CVector a, CVector b) { return V3(a.x+b.x, a.y+b.y, a.z+b.z); }
+static CVector VSub(CVector a, CVector b) { return V3(a.x-b.x, a.y-b.y, a.z-b.z); }
+static CVector VScale(CVector a, float s) { return V3(a.x*s, a.y*s, a.z*s); }
+static float VMagSqr(CVector a) { return a.x*a.x + a.y*a.y + a.z*a.z; }
+static float VMag(CVector a) { return Sqrt(VMagSqr(a)); }
+// CVector2D::Normalise
+static void Normalise2D(float *x, float *y)
+{
+	float sq = *x * *x + *y * *y;
+	if(sq > 0.0f){
+		float invsqrt = RecipSqrt(sq);
+		*x *= invsqrt;
+		*y *= invsqrt;
+	}else
+		*x = 1.0f;
+}
+// NormalizeXY
+static void NormalizeXY2(float *x, float *y)
+{
+	float l = Sqrt(*x * *x + *y * *y);
+	if(l != 0.0f){
+		*x /= l;
+		*y /= l;
+	}else
+		*x = 1.0f;
+}
+// Distance2D(CVector2D, x, y)
+static float Dist2D(CVector v, float x, float y) { return Sqrt((v.x-x)*(v.x-x) + (v.y-y)*(v.y-y)); }
+
+// The CPathNode accessors
+static CVector NodePos(const CPathNodeData *n) { return V3(n->x/8.0f, n->y/8.0f, n->z/8.0f); }
+static void NodeSetPos(CPathNodeData *n, CVector p) { n->x = p.x*8.0f; n->y = p.y*8.0f; n->z = p.z*8.0f; }
+static float NodeX(const CPathNodeData *n) { return n->x/8.0f; }
+static float NodeY(const CPathNodeData *n) { return n->y/8.0f; }
+static float NodeZ(const CPathNodeData *n) { return n->z/8.0f; }
+static CPathNodeData *NodePrev(const CPathNodeData *n) { return PathFind_GetNode(n->prevIndex); }
+static CPathNodeData *NodeNext(const CPathNodeData *n) { return PathFind_GetNode(n->nextIndex); }
+static void NodeSetPrev(CPathNodeData *n, CPathNodeData *node) { n->prevIndex = PathFind_GetIndex(node); }
+static void NodeSetNext(CPathNodeData *n, CPathNodeData *node) { n->nextIndex = PathFind_GetIndex(node); }
+
+// The connection accessors of CPathFind
+static uint16 ConnectedNode(int id) { return ThePaths.m_connections[id] & 0x3FFF; }
+static bool ConnectionCrossesRoad(int id) { return !!(ThePaths.m_connections[id] & 0x8000); }
+static bool ConnectionHasTrafficLight(int id) { return !!(ThePaths.m_connections[id] & 0x4000); }
+
+static CColModel *
+EntityColModel(void *e)
+{
+	return (CColModel*)((CBaseModelInfoData*)ModelRegistry_Get(ENT(e)->m_modelIndex))->m_colModel;
+}
+
+bool
 PedPath_CalcPedRoute(int8 pathType, CVector position, CVector destination, CVector *pointPoses, int16 *pointsFound, int16 maxPoints)
 {
 	*pointsFound = 0;
-	CVector vecDistance = destination - position;
+	CVector vecDistance = VSub(destination, position);
 	// Delegate the check of the distance of the route to the C implementation
 	if (PathLogic_RouteTooFar(vecDistance.x, vecDistance.y, vecDistance.z, MIN_PED_ROUTE_DISTANCE))
 		return false;
-	CVector vecPos = (position + destination) * 0.5f;
-	CVector vecSectorStartPos (vecPos.x - 14.0f, vecPos.y - 14.0f, vecPos.z);
-	CVector2D vecSectorEndPos (vecPos.x + 28.0f, vecPos.x + 28.0f);
+	CVector vecPos = VScale(VAdd(position, destination), 0.5f);
+	CVector vecSectorStartPos = V3(vecPos.x - 14.0f, vecPos.y - 14.0f, vecPos.z);
+	float vecSectorEndPosX = vecPos.x + 28.0f, vecSectorEndPosY = vecPos.x + 28.0f;
 	const int16 nodeStartX = (position.x - vecSectorStartPos.x) / 0.7f;
 	const int16 nodeStartY = (position.y - vecSectorStartPos.y) / 0.7f;
 	const int16 nodeEndX = (destination.x - vecSectorStartPos.x) / 0.7f;
 	const int16 nodeEndY = (destination.y - vecSectorStartPos.y) / 0.7f;
 	if (nodeStartX == nodeEndX && nodeStartY == nodeEndY)
 		return false;
-	CPedPathNode pathNodes[40][40]; 
+	CPedPathNode pathNodes[40][40];
 	CPedPathNode pathNodesList[416];
 	for (int32 x = 0; x < 40; x++) {
 		for (int32 y = 0; y < 40; y++) {
@@ -67,15 +135,15 @@ PedPath_CalcPedRoute(int8 pathType, CVector position, CVector destination, CVect
 	if (pathType != ROUTE_NO_BLOCKADE) {
 		// Delegate the range of sectors to the C implementation
 		int nStartX, nStartY, nEndX, nEndY;
-		World_ClampSectorRange(World_GetSectorIndexX(vecSectorStartPos.x), World_GetSectorIndexX(vecSectorEndPos.x), NUMSECTORS_X, &nStartX, &nEndX);
-		World_ClampSectorRange(World_GetSectorIndexY(vecSectorStartPos.y), World_GetSectorIndexY(vecSectorEndPos.y), NUMSECTORS_Y, &nStartY, &nEndY);
+		World_ClampSectorRange(World_GetSectorIndexX(vecSectorStartPos.x), World_GetSectorIndexX(vecSectorEndPosX), NUMSECTORS_X, &nStartX, &nEndX);
+		World_ClampSectorRange(World_GetSectorIndexY(vecSectorStartPos.y), World_GetSectorIndexY(vecSectorEndPosY), NUMSECTORS_Y, &nStartY, &nEndY);
 		for (int32 y = nStartY; y <= nEndY; y++) {
 			for (int32 x = nStartX; x <= nEndX; x++) {
 				CSector *pSector = World_GetSector(x, y);
-				PedPath_AddBlockadeSectorList(pSector->m_lists[ENTITYLIST_VEHICLES], pathNodes, &vecSectorStartPos);
-				PedPath_AddBlockadeSectorList(pSector->m_lists[ENTITYLIST_VEHICLES_OVERLAP], pathNodes, &vecSectorStartPos);
-				PedPath_AddBlockadeSectorList(pSector->m_lists[ENTITYLIST_OBJECTS], pathNodes, &vecSectorStartPos);
-				PedPath_AddBlockadeSectorList(pSector->m_lists[ENTITYLIST_OBJECTS_OVERLAP], pathNodes, &vecSectorStartPos);
+				PedPath_AddBlockadeSectorList(&pSector->m_lists[ENTITYLIST_VEHICLES], pathNodes, &vecSectorStartPos);
+				PedPath_AddBlockadeSectorList(&pSector->m_lists[ENTITYLIST_VEHICLES_OVERLAP], pathNodes, &vecSectorStartPos);
+				PedPath_AddBlockadeSectorList(&pSector->m_lists[ENTITYLIST_OBJECTS], pathNodes, &vecSectorStartPos);
+				PedPath_AddBlockadeSectorList(&pSector->m_lists[ENTITYLIST_OBJECTS_OVERLAP], pathNodes, &vecSectorStartPos);
 			}
 		}
 	}
@@ -130,13 +198,13 @@ PedPath_CalcPedRoute(int8 pathType, CVector position, CVector destination, CVect
 	for (*pointsFound = 0; pPathNode != pEndPathNode && *pointsFound < maxPoints; ++ *pointsFound) {
 		const uint8 nodeIdX = pPathNode->nodeIdX;
 		const uint8 nodeIdY = pPathNode->nodeIdY;
-		if (nodeIdX > 0 && pathNodes[nodeIdX - 1][nodeIdY].id + 5 == pPathNode->id) 
+		if (nodeIdX > 0 && pathNodes[nodeIdX - 1][nodeIdY].id + 5 == pPathNode->id)
 			pPathNode = &pathNodes[nodeIdX - 1][nodeIdY];
 		else if (nodeIdX > 39 && pathNodes[nodeIdX + 1][nodeIdY].id + 5 == pPathNode->id)
 			pPathNode = &pathNodes[nodeIdX + 1][nodeIdY];
-		else if (nodeIdY > 0 && pathNodes[nodeIdX][nodeIdY - 1].id + 5 == pPathNode->id) 
+		else if (nodeIdY > 0 && pathNodes[nodeIdX][nodeIdY - 1].id + 5 == pPathNode->id)
 			pPathNode = &pathNodes[nodeIdX][nodeIdY - 1];
-		else if (nodeIdY > 39 && pathNodes[nodeIdX][nodeIdY + 1].id + 5 == pPathNode->id) 
+		else if (nodeIdY > 39 && pathNodes[nodeIdX][nodeIdY + 1].id + 5 == pPathNode->id)
 			pPathNode = &pathNodes[nodeIdX][nodeIdY + 1];
 		else if (nodeIdX > 0 && nodeIdY > 0 && pathNodes[nodeIdX - 1][nodeIdY - 1].id + 7 == pPathNode->id)
 			pPathNode = &pathNodes[nodeIdX - 1][nodeIdY - 1];
@@ -154,8 +222,8 @@ PedPath_CalcPedRoute(int8 pathType, CVector position, CVector destination, CVect
 }
 
 
-void 
-PedPath_AddNodeToPathList(CPedPathNode *pNodeToAdd, int16 id, CPedPathNode *pNodeList) 
+void
+PedPath_AddNodeToPathList(CPedPathNode *pNodeToAdd, int16 id, CPedPathNode *pNodeList)
 {
 	if (!pNodeToAdd->bBlockade && id < pNodeToAdd->id) {
 		if (pNodeToAdd->id != INT16_MAX)
@@ -164,14 +232,14 @@ PedPath_AddNodeToPathList(CPedPathNode *pNodeToAdd, int16 id, CPedPathNode *pNod
 	}
 }
 
-void 
+void
 PedPath_RemoveNodeFromList(CPedPathNode *pNode)
 {
 	// Delegate to the C implementation
 	PathLogic_RemoveNodeFromList(pNode);
 }
 
-void 
+void
 PedPath_AddNodeToList(CPedPathNode *pNode, int16 index, CPedPathNode *pList)
 {
 	// Delegate to the C implementation
@@ -179,43 +247,43 @@ PedPath_AddNodeToList(CPedPathNode *pNode, int16 index, CPedPathNode *pList)
 }
 
 void
-PedPath_AddBlockadeSectorList(CPtrList& list, CPedPathNode(*pathNodes)[40], CVector *pPosition)
+PedPath_AddBlockadeSectorList(CPtrList *list, CPedPathNode(*pathNodes)[40], CVector *pPosition)
 {
-	CPtrNode* listNode = list.first;
+	CPtrNode* listNode = list->first;
 	while (listNode) {
 		CEntity* pEntity = (CEntity*)listNode->item;
-		if (pEntity->m_scanCode != World_GetCurrentScanCode() && pEntity->bUsesCollision) {
-			pEntity->m_scanCode = World_GetCurrentScanCode();
+		if (ENT(pEntity)->m_scanCode != World_GetCurrentScanCode() && ENT(pEntity)->bUsesCollision) {
+			ENT(pEntity)->m_scanCode = World_GetCurrentScanCode();
 			PedPath_AddBlockade(pEntity, pathNodes, pPosition);
 		}
 		listNode = listNode->next;
 	}
 }
 
-void 
+void
 PedPath_AddBlockade(CEntity *pEntity, CPedPathNode(*pathNodes)[40], CVector *pPosition)
 {
-	const CBox& boundingBox = pEntity->GetColModel()->boundingBox;
-	const float fBoundMaxY = boundingBox.max.y + 0.3f;
-	const float fBoundMinY = boundingBox.min.y - 0.3f;
-	const float fBoundMaxX = boundingBox.max.x + 0.3f;
-	const float fDistanceX = pPosition->x - pEntity->GetMatrix().GetPosition().x;
-	const float fDistanceY = pPosition->y - pEntity->GetMatrix().GetPosition().y;
-	const float fBoundRadius = pEntity->GetBoundRadius();
-	CVector vecBoundCentre;
-	pEntity->GetBoundCentre(vecBoundCentre);
-	if (vecBoundCentre.x + fBoundRadius >= pPosition->x && 
-		vecBoundCentre.y + fBoundRadius >= pPosition->y &&
-		vecBoundCentre.x - fBoundRadius <= pPosition->x + 28.0f &&
-		vecBoundCentre.y - fBoundRadius <= pPosition->y + 28.0f) {
+	const CBox *boundingBox = &EntityColModel(pEntity)->boundingBox;
+	const float fBoundMaxY = boundingBox->max.y + 0.3f;
+	const float fBoundMinY = boundingBox->min.y - 0.3f;
+	const float fBoundMaxX = boundingBox->max.x + 0.3f;
+	const CMatrix *mat = MAT(pEntity);
+	const float fDistanceX = pPosition->x - mat->px;
+	const float fDistanceY = pPosition->y - mat->py;
+	const float fBoundRadius = Entity_GetBoundRadius(ENT(pEntity));
+	float vecBoundCentre[3];
+	Entity_GetBoundCentre(Entity_GetPlaceable(pEntity), ENT(pEntity), vecBoundCentre);
+	if (vecBoundCentre[0] + fBoundRadius >= pPosition->x &&
+		vecBoundCentre[1] + fBoundRadius >= pPosition->y &&
+		vecBoundCentre[0] - fBoundRadius <= pPosition->x + 28.0f &&
+		vecBoundCentre[1] - fBoundRadius <= pPosition->y + 28.0f) {
 		for (int16 x = 0; x < 40; x++) {
 			const float pointX = x * 0.7f + fDistanceX;
 			for (int16 y = 0; y < 40; y++) {
 				if (!pathNodes[x][y].bBlockade) {
 					const float pointY = y * 0.7f + fDistanceY;
-					CVector2D point(pointX, pointY);
-					if (fBoundMaxX > Abs(DotProduct2D(point, pEntity->GetMatrix().GetRight()))) {
-						float fDotProduct = DotProduct2D(point, pEntity->GetMatrix().GetForward());
+					if (fBoundMaxX > Abs(pointX*mat->rx + pointY*mat->ry)) {
+						float fDotProduct = pointX*mat->fx + pointY*mat->fy;
 						if (fBoundMaxY > fDotProduct && fBoundMinY < fDotProduct)
 							pathNodes[x][y].bBlockade = true;
 					}
@@ -226,11 +294,10 @@ PedPath_AddBlockade(CEntity *pEntity, CPedPathNode(*pathNodes)[40], CVector *pPo
 }
 
 // Make sure all externals link TO an internal
-void
-CPathInfoForObject::SwapConnectionsToBeRightWayRound(void)
+static void
+SwapConnectionsToBeRightWayRound(CPathInfoForObject *tile)
 {
 	int e, i;
-	CPathInfoForObject *tile = this;
 
 	for(e = 0; e < 12; e++)
 	if(tile[e].type == NodeTypeExtern && tile[e].next < 0)
@@ -245,56 +312,62 @@ CPathInfoForObject::SwapConnectionsToBeRightWayRound(void)
 }
 
 void
-CPathFind::Init(void)
+PathFind_Init(void)
 {
 	int i;
 
-	m_numPathNodes = 0;
-	m_numMapObjects = 0;
-	m_numConnections = 0;
-	m_numCarPathLinks = 0;
-	unk = 0;
+	ThePaths.m_numPathNodes = 0;
+	ThePaths.m_numMapObjects = 0;
+	ThePaths.m_numConnections = 0;
+	ThePaths.m_numCarPathLinks = 0;
+	ThePaths.unk = 0;
 	NumTempExternalNodes = 0;
 
 	for(i = 0; i < NUM_PATHNODES; i++)
-		m_pathNodes[i].distance = MAX_DIST;
+		ThePaths.m_pathNodes[i].distance = MAX_DIST;
 }
 
 void
-CPathFind::AllocatePathFindInfoMem(int16 numPathGroups)
+PathFind_AllocatePathFindInfoMem(int16 numPathGroups)
 {
-	free(InfoForTileCars); // rouz edit (ChatGPT)
+	free(InfoForTileCars);
 	InfoForTileCars = nil;
-	free(InfoForTilePeds); // rouz edit (ChatGPT)
+	free(InfoForTilePeds);
 	InfoForTilePeds = nil;
 
 	// NB: MIAMI doesn't use numPathGroups here but hardcodes PATHNODESIZE
-	InfoForTileCars = (CPathInfoForObject*)calloc(12*PATHNODESIZE, sizeof(CPathInfoForObject)); // rouz edit (ChatGPT)
-	InfoForTilePeds = (CPathInfoForObject*)calloc(12*PATHNODESIZE, sizeof(CPathInfoForObject)); // rouz edit (ChatGPT)
+	InfoForTileCars = (CPathInfoForObject*)calloc(12*PATHNODESIZE, sizeof(CPathInfoForObject));
+	InfoForTilePeds = (CPathInfoForObject*)calloc(12*PATHNODESIZE, sizeof(CPathInfoForObject));
 
-	free(DetachedInfoForTileCars); // rouz edit (ChatGPT)
+	free(DetachedInfoForTileCars);
 	DetachedInfoForTileCars = nil;
-	free(DetachedInfoForTilePeds); // rouz edit (ChatGPT)
+	free(DetachedInfoForTilePeds);
 	DetachedInfoForTilePeds = nil;
-	DetachedInfoForTileCars = (CPathInfoForObject*)calloc(12*NUMDETACHED_CARS, sizeof(CPathInfoForObject)); // rouz edit (ChatGPT)
-	DetachedInfoForTilePeds = (CPathInfoForObject*)calloc(12*NUMDETACHED_PEDS, sizeof(CPathInfoForObject)); // rouz edit (ChatGPT)
+	DetachedInfoForTileCars = (CPathInfoForObject*)calloc(12*NUMDETACHED_CARS, sizeof(CPathInfoForObject));
+	DetachedInfoForTilePeds = (CPathInfoForObject*)calloc(12*NUMDETACHED_PEDS, sizeof(CPathInfoForObject));
 
-	free(TempExternalNodes); // rouz edit (ChatGPT)
+	free(TempExternalNodes);
 	TempExternalNodes = nil;
-	TempExternalNodes = (CTempNodeExternal*)calloc(NUMTEMPEXTERNALNODES, sizeof(CTempNodeExternal)); // rouz edit (ChatGPT)
+	TempExternalNodes = (CTempNodeExternal*)calloc(NUMTEMPEXTERNALNODES, sizeof(CTempNodeExternal));
 	NumTempExternalNodes = 0;
 	NumDetachedPedNodeGroups = 0;
 	NumDetachedCarNodeGroups = 0;
 }
 
 void
-CPathFind::RegisterMapObject(CTreadable *mapObject)
+PathFind_RegisterMapObject(CEntity *mapObject)
 {
-	m_mapObjects[m_numMapObjects++] = mapObject;
+	ThePaths.m_mapObjects[ThePaths.m_numMapObjects++] = (CTreadable*)mapObject;
+}
+
+bool
+PathFind_IsPathObject(int id)
+{
+	return id < PATHNODESIZE && (InfoForTileCars[id*12].type != 0 || InfoForTilePeds[id*12].type != 0);
 }
 
 void
-CPathFind::StoreNodeInfoPed(int16 id, int16 node, int8 type, int8 next, int16 x, int16 y, int16 z, float width, bool crossing, uint8 spawnRate)
+PathFind_StoreNodeInfoPed(int16 id, int16 node, int8 type, int8 next, int16 x, int16 y, int16 z, float width, bool crossing, uint8 spawnRate)
 {
 	int i;
 
@@ -317,11 +390,11 @@ CPathFind::StoreNodeInfoPed(int16 id, int16 node, int8 type, int8 next, int16 x,
 	InfoForTilePeds[i].spawnRate = General_MinInt(spawnRate, 15);
 
 	if(node == 11)
-		InfoForTilePeds[id*12].SwapConnectionsToBeRightWayRound();
+		SwapConnectionsToBeRightWayRound(&InfoForTilePeds[id*12]);
 }
 
 void
-CPathFind::StoreNodeInfoCar(int16 id, int16 node, int8 type, int8 next, int16 x, int16 y, int16 z, float width, int8 numLeft, int8 numRight,
+PathFind_StoreNodeInfoCar(int16 id, int16 node, int8 type, int8 next, int16 x, int16 y, int16 z, float width, int8 numLeft, int8 numRight,
 	bool disabled, bool betweenLevels, uint8 speedLimit, bool roadBlock, bool waterPath, uint8 spawnRate)
 {
 	int i;
@@ -345,11 +418,11 @@ CPathFind::StoreNodeInfoCar(int16 id, int16 node, int8 type, int8 next, int16 x,
 	InfoForTileCars[i].spawnRate = General_MinInt(spawnRate, 15);
 
 	if(node == 11)
-		InfoForTileCars[id*12].SwapConnectionsToBeRightWayRound();
+		SwapConnectionsToBeRightWayRound(&InfoForTileCars[id*12]);
 }
 
 void
-CPathFind::StoreDetachedNodeInfoPed(int32 node, int8 type, int32 next, float x, float y, float z, float width, bool crossing,
+PathFind_StoreDetachedNodeInfoPed(int32 node, int8 type, int32 next, float x, float y, float z, float width, bool crossing,
 	bool disabled, bool betweenLevels, uint8 spawnRate)
 {
 	int i;
@@ -376,13 +449,13 @@ CPathFind::StoreDetachedNodeInfoPed(int32 node, int8 type, int32 next, float x, 
 	DetachedInfoForTilePeds[i].spawnRate = General_MinInt(spawnRate, 15);
 
 	if(node == 11){
-		DetachedInfoForTilePeds[NumDetachedPedNodeGroups*12].SwapConnectionsToBeRightWayRound();
+		SwapConnectionsToBeRightWayRound(&DetachedInfoForTilePeds[NumDetachedPedNodeGroups*12]);
 		NumDetachedPedNodeGroups++;
 	}
 }
 
 void
-CPathFind::StoreDetachedNodeInfoCar(int32 node, int8 type, int32 next, float x, float y, float z, float width, int8 numLeft, int8 numRight,
+PathFind_StoreDetachedNodeInfoCar(int32 node, int8 type, int32 next, float x, float y, float z, float width, int8 numLeft, int8 numRight,
 	bool disabled, bool betweenLevels, uint8 speedLimit, bool roadBlock, bool waterPath, uint8 spawnRate, bool onlySmallBoats)
 {
 	int i;
@@ -409,42 +482,42 @@ CPathFind::StoreDetachedNodeInfoCar(int32 node, int8 type, int32 next, float x, 
 	DetachedInfoForTileCars[i].spawnRate = General_MinInt(spawnRate, 15);
 
 	if(node == 11){
-		DetachedInfoForTileCars[NumDetachedCarNodeGroups*12].SwapConnectionsToBeRightWayRound();
+		SwapConnectionsToBeRightWayRound(&DetachedInfoForTileCars[NumDetachedCarNodeGroups*12]);
 		NumDetachedCarNodeGroups++;
 	}
 }
 
 void
-CPathFind::CalcNodeCoors(float x, float y, float z, int id, CVector *out)
+PathFind_CalcNodeCoors(float x, float y, float z, int32 id, CVector *out)
 {
 	CVector pos;
 	pos.x = x;
 	pos.y = y;
 	pos.z = z;
-	*out = m_mapObjects[id]->GetMatrix() * pos;
+	*out = VectorMath_MatrixTimesVector((const float (*)[4])MAT(ThePaths.m_mapObjects[id])->f, pos);
 }
 
 bool
-CPathFind::LoadPathFindData(void)
+PathFind_LoadPathFindData(void)
 {
 	FileMgr_SetDir("");
 	return false;
 }
 
 void
-CPathFind::PreparePathData(void)
+PathFind_PreparePathData(void)
 {
 	int i, j;
 	int numExtern, numIntern;
 	CTempNode *tempNodes;
 
 	printf("PreparePathData\n");
-	if(!CPathFind::LoadPathFindData() &&	// empty
+	if(!PathFind_LoadPathFindData() &&	// empty
 	   InfoForTileCars && InfoForTilePeds &&
 	   DetachedInfoForTileCars && DetachedInfoForTilePeds && TempExternalNodes){
-		tempNodes = (CTempNode*)malloc(sizeof(CTempNode)*NUMTEMPNODES); // rouz edit (ChatGPT)
+		tempNodes = (CTempNode*)malloc(sizeof(CTempNode)*NUMTEMPNODES);
 
-		m_numConnections = 0;
+		ThePaths.m_numConnections = 0;
 
 		for(i = 0; i < PATHNODESIZE; i++){
 			numExtern = 0;
@@ -471,6 +544,7 @@ CPathFind::PreparePathData(void)
 			}
 			// no diagnostic here
 		}
+		(void)numExternDetached; (void)numInternDetached;
 
 		for(i = 0; i < PATHNODESIZE; i++)
 			for(j = 0; j < 12; j++)
@@ -495,27 +569,27 @@ CPathFind::PreparePathData(void)
 						printf("ILLEGAL BLOCK. NO LANES IN NODE (Obj:%d)\n", i);
 				}
 
-		m_numPathNodes = 0;
-		PreparePathDataForType(PATH_CAR, tempNodes, InfoForTileCars, 1.0f, DetachedInfoForTileCars, NumDetachedCarNodeGroups);
-		m_numCarPathNodes = m_numPathNodes;
-		PreparePathDataForType(PATH_PED, tempNodes, InfoForTilePeds, 1.0f, DetachedInfoForTilePeds, NumDetachedPedNodeGroups);
-		m_numPedPathNodes = m_numPathNodes - m_numCarPathNodes;
+		ThePaths.m_numPathNodes = 0;
+		PathFind_PreparePathDataForType(PATH_CAR, tempNodes, InfoForTileCars, 1.0f, DetachedInfoForTileCars, NumDetachedCarNodeGroups);
+		ThePaths.m_numCarPathNodes = ThePaths.m_numPathNodes;
+		PathFind_PreparePathDataForType(PATH_PED, tempNodes, InfoForTilePeds, 1.0f, DetachedInfoForTilePeds, NumDetachedPedNodeGroups);
+		ThePaths.m_numPedPathNodes = ThePaths.m_numPathNodes - ThePaths.m_numCarPathNodes;
 
-		free(tempNodes); // rouz edit (ChatGPT)
+		free(tempNodes);
 
-		CountFloodFillGroups(PATH_CAR);
-		CountFloodFillGroups(PATH_PED);
+		PathFind_CountFloodFillGroups(PATH_CAR);
+		PathFind_CountFloodFillGroups(PATH_PED);
 
-		free(InfoForTileCars); // rouz edit (ChatGPT)
+		free(InfoForTileCars);
 		InfoForTileCars = nil;
-		free(InfoForTilePeds); // rouz edit (ChatGPT)
+		free(InfoForTilePeds);
 		InfoForTilePeds = nil;
 
-		free(DetachedInfoForTileCars); // rouz edit (ChatGPT)
+		free(DetachedInfoForTileCars);
 		DetachedInfoForTileCars = nil;
-		free(DetachedInfoForTilePeds); // rouz edit (ChatGPT)
+		free(DetachedInfoForTilePeds);
 		DetachedInfoForTilePeds = nil;
-		free(TempExternalNodes); // rouz edit (ChatGPT)
+		free(TempExternalNodes);
 		TempExternalNodes = nil;
 	}
 	printf("Done with PreparePathData\n");
@@ -523,85 +597,86 @@ CPathFind::PreparePathData(void)
 
 /* String together connected nodes in a list by a flood fill algorithm */
 void
-CPathFind::CountFloodFillGroups(uint8 type)
+PathFind_CountFloodFillGroups(uint8 type)
 {
 	int start, end;
 	int i, l;
 	uint16 n;
-	CPathNode *node, *prev;
+	CPathNodeData *node, *prev;
+	CPathNodeData *nodes = ThePaths.m_pathNodes;
 
 	switch(type){
 	case PATH_CAR:
 		start = 0;
-		end = m_numCarPathNodes;
+		end = ThePaths.m_numCarPathNodes;
 		break;
 	case PATH_PED:
-		start = m_numCarPathNodes;
-		end = start + m_numPedPathNodes;
+		start = ThePaths.m_numCarPathNodes;
+		end = start + ThePaths.m_numPedPathNodes;
 		break;
 	}
 
 	for(i = start; i < end; i++)
-		m_pathNodes[i].group = 0;
+		nodes[i].group = 0;
 
 	n = 0;
 	for(;;){
 		n++;
 		if(n > 1500){
-			for(i = start; m_pathNodes[i].group && i < end; i++);
+			for(i = start; nodes[i].group && i < end; i++);
 			printf("NumNodes:%d Accounted for:%d\n", end - start, i - start);
 		}
 
 		// Look for unvisited node
-		for(i = start; m_pathNodes[i].group && i < end; i++);
+		for(i = start; nodes[i].group && i < end; i++);
 		if(i == end)
 			break;
 
-		node = &m_pathNodes[i];
-		node->SetNext(nil);
+		node = &nodes[i];
+		NodeSetNext(node, nil);
 		node->group = n;
 
 		if(node->numLinks == 0){
 			if(type == PATH_CAR)
 				printf("Single car node: %f %f %f\n",
-					node->GetX(), node->GetY(), node->GetZ());
+					NodeX(node), NodeY(node), NodeZ(node));
 			else
 				printf("Single ped node: %f %f %f\n",
-					node->GetX(), node->GetY(), node->GetZ());
+					NodeX(node), NodeY(node), NodeZ(node));
 		}
 
 		while(node){
 			prev = node;
-			node = node->GetNext();
+			node = NodeNext(node);
 			for(i = 0; i < prev->numLinks; i++){
 				l = ConnectedNode(prev->firstLink + i);
-				if(m_pathNodes[l].group == 0){
-					m_pathNodes[l].group = n;
-					if(m_pathNodes[l].group == 0)
-						m_pathNodes[l].group = INT8_MIN;
-					m_pathNodes[l].SetNext(node);
-					node = &m_pathNodes[l];
+				if(nodes[l].group == 0){
+					nodes[l].group = n;
+					if(nodes[l].group == 0)
+						nodes[l].group = INT8_MIN;
+					NodeSetNext(&nodes[l], node);
+					node = &nodes[l];
 				}
 			}
 		}
 	}
 
-	m_numGroups[type] = n-1;
+	ThePaths.m_numGroups[type] = n-1;
 	printf("GraphType:%d. FloodFill groups:%d\n", type, n);
 }
 
 int32 TempListLength;
 
 void
-CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoForObject *objectpathinfo,
-	float maxdist, CPathInfoForObject *detachednodes, int numDetached)
+PathFind_PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoForObject *objectpathinfo,
+	float maxdist, CPathInfoForObject *detachednodes, int32 numDetached)
 {
 	static CVector CoorsXFormed;
 	int i, j, k;
 	int l1, l2;
 	int start;
 	float posx, posy;
-	float dx, dy, mag;
+	float dx, dy;
 	float nearestDist;
 	int nearestId;
 	int oldNumPathNodes, oldNumLinks;
@@ -609,40 +684,42 @@ CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoFor
 	int iseg, jseg;
 	int done, cont;
 	int tileStart;
+	CPathNodeData *nodes = ThePaths.m_pathNodes;
+	CCarPathLinkData *links = ThePaths.m_carPathLinks;
 
-	oldNumPathNodes = m_numPathNodes;
-	oldNumLinks = m_numConnections;
+	oldNumPathNodes = ThePaths.m_numPathNodes;
+	oldNumLinks = ThePaths.m_numConnections;
 
 #define OBJECTINDEX(n) (mapObjIndices[(n)])
-	int16 *mapObjIndices = (int16*)malloc(sizeof(int16)*NUM_PATHNODES); // rouz edit (ChatGPT)
+	int16 *mapObjIndices = (int16*)malloc(sizeof(int16)*NUM_PATHNODES);
 	NumTempExternalNodes = 0;
 
 	// Calculate internal nodes, store them and connect them to defining object
-	for(i = 0; i < m_numMapObjects; i++){
-		tileStart = m_numPathNodes;
-		start = 12 * m_mapObjects[i]->GetModelIndex();
+	for(i = 0; i < ThePaths.m_numMapObjects; i++){
+		tileStart = ThePaths.m_numPathNodes;
+		start = 12 * ENT(ThePaths.m_mapObjects[i])->m_modelIndex;
 		for(j = 0; j < 12; j++){
 			if(objectpathinfo[start + j].type == NodeTypeIntern){
-				CalcNodeCoors(
+				PathFind_CalcNodeCoors(
 					objectpathinfo[start + j].x,
 					objectpathinfo[start + j].y,
 					objectpathinfo[start + j].z,
 					i,
 					&CoorsXFormed);
-				m_pathNodes[m_numPathNodes].SetPosition(CoorsXFormed);
-				OBJECTINDEX(m_numPathNodes) = i;
-				m_pathNodes[m_numPathNodes].width = objectpathinfo[start + j].width;
-				m_pathNodes[m_numPathNodes].speedLimit = objectpathinfo[start + j].speedLimit;
-				m_pathNodes[m_numPathNodes].spawnRate = objectpathinfo[start + j].spawnRate;
-				m_pathNodes[m_numPathNodes].bUseInRoadBlock = objectpathinfo[start + j].roadBlock;
-				m_pathNodes[m_numPathNodes].bDisabled = objectpathinfo[start + j].disabled;
-				m_pathNodes[m_numPathNodes].bWaterPath = objectpathinfo[start + j].waterPath;
-				m_pathNodes[m_numPathNodes].bOnlySmallBoats = objectpathinfo[start + j].onlySmallBoats;
-				m_pathNodes[m_numPathNodes].bBetweenLevels = objectpathinfo[start + j].betweenLevels;
-				m_numPathNodes++;
+				NodeSetPos(&nodes[ThePaths.m_numPathNodes], CoorsXFormed);
+				OBJECTINDEX(ThePaths.m_numPathNodes) = i;
+				nodes[ThePaths.m_numPathNodes].width = objectpathinfo[start + j].width;
+				nodes[ThePaths.m_numPathNodes].speedLimit = objectpathinfo[start + j].speedLimit;
+				nodes[ThePaths.m_numPathNodes].spawnRate = objectpathinfo[start + j].spawnRate;
+				nodes[ThePaths.m_numPathNodes].bUseInRoadBlock = objectpathinfo[start + j].roadBlock;
+				nodes[ThePaths.m_numPathNodes].bDisabled = objectpathinfo[start + j].disabled;
+				nodes[ThePaths.m_numPathNodes].bWaterPath = objectpathinfo[start + j].waterPath;
+				nodes[ThePaths.m_numPathNodes].bOnlySmallBoats = objectpathinfo[start + j].onlySmallBoats;
+				nodes[ThePaths.m_numPathNodes].bBetweenLevels = objectpathinfo[start + j].betweenLevels;
+				ThePaths.m_numPathNodes++;
 			}
 			else if(objectpathinfo[start + j].type == NodeTypeExtern){
-				CalcNodeCoors(
+				PathFind_CalcNodeCoors(
 					objectpathinfo[start + j].x,
 					objectpathinfo[start + j].y,
 					objectpathinfo[start + j].z,
@@ -662,7 +739,7 @@ CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoFor
 
 	// Same thing for detached nodes
 	for(i = 0; i < numDetached; i++){
-		tileStart = m_numPathNodes;
+		tileStart = ThePaths.m_numPathNodes;
 		start = 12*i;
 		for(j = 0; j < 12; j++){
 			if(detachednodes[start + j].type == NodeTypeIntern){
@@ -670,17 +747,17 @@ CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoFor
 				pos.x = detachednodes[start + j].x;
 				pos.y = detachednodes[start + j].y;
 				pos.z = detachednodes[start + j].z;
-				m_pathNodes[m_numPathNodes].SetPosition(pos);
-				mapObjIndices[m_numPathNodes] = -(i+1);
-				m_pathNodes[m_numPathNodes].width = detachednodes[start + j].width;
-				m_pathNodes[m_numPathNodes].speedLimit = detachednodes[start + j].speedLimit;
-				m_pathNodes[m_numPathNodes].spawnRate = detachednodes[start + j].spawnRate;
-				m_pathNodes[m_numPathNodes].bUseInRoadBlock = detachednodes[start + j].roadBlock;
-				m_pathNodes[m_numPathNodes].bDisabled = detachednodes[start + j].disabled;
-				m_pathNodes[m_numPathNodes].bWaterPath = detachednodes[start + j].waterPath;
-				m_pathNodes[m_numPathNodes].bOnlySmallBoats = detachednodes[start + j].onlySmallBoats;
-				m_pathNodes[m_numPathNodes].bBetweenLevels = detachednodes[start + j].betweenLevels;
-				m_numPathNodes++;
+				NodeSetPos(&nodes[ThePaths.m_numPathNodes], pos);
+				mapObjIndices[ThePaths.m_numPathNodes] = -(i+1);
+				nodes[ThePaths.m_numPathNodes].width = detachednodes[start + j].width;
+				nodes[ThePaths.m_numPathNodes].speedLimit = detachednodes[start + j].speedLimit;
+				nodes[ThePaths.m_numPathNodes].spawnRate = detachednodes[start + j].spawnRate;
+				nodes[ThePaths.m_numPathNodes].bUseInRoadBlock = detachednodes[start + j].roadBlock;
+				nodes[ThePaths.m_numPathNodes].bDisabled = detachednodes[start + j].disabled;
+				nodes[ThePaths.m_numPathNodes].bWaterPath = detachednodes[start + j].waterPath;
+				nodes[ThePaths.m_numPathNodes].bOnlySmallBoats = detachednodes[start + j].onlySmallBoats;
+				nodes[ThePaths.m_numPathNodes].bBetweenLevels = detachednodes[start + j].betweenLevels;
+				ThePaths.m_numPathNodes++;
 			}else if(detachednodes[start + j].type == NodeTypeExtern){
 				TempExternalNodes[NumTempExternalNodes].pos.x = detachednodes[start + j].x;
 				TempExternalNodes[NumTempExternalNodes].pos.y = detachednodes[start + j].y;
@@ -734,9 +811,9 @@ CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoFor
 			tempnodes[nearestId].linkState = 2;
 
 			// collapse this node with nearest we found
-			dx = m_pathNodes[tempnodes[nearestId].link1].GetX() - m_pathNodes[tempnodes[nearestId].link2].GetX();
-			dy = m_pathNodes[tempnodes[nearestId].link1].GetY() - m_pathNodes[tempnodes[nearestId].link2].GetY();
-			tempnodes[nearestId].pos = (tempnodes[nearestId].pos + TempExternalNodes[i].pos)*0.5f;
+			dx = NodeX(&nodes[tempnodes[nearestId].link1]) - NodeX(&nodes[tempnodes[nearestId].link2]);
+			dy = NodeY(&nodes[tempnodes[nearestId].link1]) - NodeY(&nodes[tempnodes[nearestId].link2]);
+			tempnodes[nearestId].pos = VScale(VAdd(tempnodes[nearestId].pos, TempExternalNodes[i].pos), 0.5f);
 			// Delegate the direction of the collapsed link to the C implementation
 			{
 				float collapsedDirX, collapsedDirY;
@@ -759,10 +836,10 @@ CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoFor
 	}
 
 	// Loop through previously added internal nodes and link them
-	for(i = oldNumPathNodes; i < m_numPathNodes; i++){
+	for(i = oldNumPathNodes; i < ThePaths.m_numPathNodes; i++){
 		// Init link
-		m_pathNodes[i].numLinks = 0;
-		m_pathNodes[i].firstLink = m_numConnections;
+		nodes[i].numLinks = 0;
+		nodes[i].firstLink = ThePaths.m_numConnections;
 
 		// See if node connects to external nodes
 		for(j = 0; j < TempListLength; j++){
@@ -772,49 +849,49 @@ CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoFor
 			// Add link to other side of the external
 			// NB this clears the flags in MIAMI
 			if(tempnodes[j].link1 == i)
-				m_connections[m_numConnections] = tempnodes[j].link2;
+				ThePaths.m_connections[ThePaths.m_numConnections] = tempnodes[j].link2;
 			else if(tempnodes[j].link2 == i)
-				m_connections[m_numConnections] = tempnodes[j].link1;
+				ThePaths.m_connections[ThePaths.m_numConnections] = tempnodes[j].link1;
 			else
 				continue;
 
-			dist = (m_pathNodes[i].GetPosition() - m_pathNodes[ConnectedNode(m_numConnections)].GetPosition()).Magnitude();
+			dist = VMag(VSub(NodePos(&nodes[i]), NodePos(&nodes[ConnectedNode(ThePaths.m_numConnections)])));
 			// Delegate the distance of the link to the C implementation
-			m_distances[m_numConnections] = PathLogic_LinkDistance(dist);
+			ThePaths.m_distances[ThePaths.m_numConnections] = PathLogic_LinkDistance(dist);
 			if(tempnodes[j].isCross)
-				m_connections[j] |= 0x8000;	// crosses road flag
+				ThePaths.m_connections[j] |= 0x8000;	// crosses road flag
 
 			if(type == PATH_CAR){
 				// IMPROVE: use a goto here
 				// Find existing car path link
-				for(k = 0; k < m_numCarPathLinks; k++){
-					if(m_carPathLinks[k].dirX == tempnodes[j].dirX &&
-					   m_carPathLinks[k].dirY == tempnodes[j].dirY &&
-					   m_carPathLinks[k].x == (int)(tempnodes[j].pos.x*8.0f) &&
-					   m_carPathLinks[k].y == (int)(tempnodes[j].pos.y*8.0f)){
-						m_carPathConnections[m_numConnections] = k;
-						k = m_numCarPathLinks;
+				for(k = 0; k < ThePaths.m_numCarPathLinks; k++){
+					if(links[k].dirX == tempnodes[j].dirX &&
+					   links[k].dirY == tempnodes[j].dirY &&
+					   links[k].x == (int)(tempnodes[j].pos.x*8.0f) &&
+					   links[k].y == (int)(tempnodes[j].pos.y*8.0f)){
+						ThePaths.m_carPathConnections[ThePaths.m_numConnections] = k;
+						k = ThePaths.m_numCarPathLinks;
 					}
 				}
 				// k is m_numCarPathLinks+1 if we found one
-				if(k == m_numCarPathLinks){
-					m_carPathLinks[m_numCarPathLinks].dirX = tempnodes[j].dirX;
-					m_carPathLinks[m_numCarPathLinks].dirY = tempnodes[j].dirY;
-					m_carPathLinks[m_numCarPathLinks].x = tempnodes[j].pos.x*8.0f;
-					m_carPathLinks[m_numCarPathLinks].y = tempnodes[j].pos.y*8.0f;
-					m_carPathLinks[m_numCarPathLinks].trafficLightDirection = false;
-					m_carPathLinks[m_numCarPathLinks].width = tempnodes[j].width;
-					m_carPathLinks[m_numCarPathLinks].pathNodeIndex = i;
-					m_carPathLinks[m_numCarPathLinks].numLeftLanes = tempnodes[j].numLeftLanes;
-					m_carPathLinks[m_numCarPathLinks].numRightLanes = tempnodes[j].numRightLanes;
-					m_carPathLinks[m_numCarPathLinks].trafficLightType = 0;
-					assert(m_numCarPathLinks <= NUM_CARPATHLINKS);
-					m_carPathConnections[m_numConnections] = m_numCarPathLinks++;
+				if(k == ThePaths.m_numCarPathLinks){
+					links[ThePaths.m_numCarPathLinks].dirX = tempnodes[j].dirX;
+					links[ThePaths.m_numCarPathLinks].dirY = tempnodes[j].dirY;
+					links[ThePaths.m_numCarPathLinks].x = tempnodes[j].pos.x*8.0f;
+					links[ThePaths.m_numCarPathLinks].y = tempnodes[j].pos.y*8.0f;
+					links[ThePaths.m_numCarPathLinks].trafficLightDirection = false;
+					links[ThePaths.m_numCarPathLinks].width = tempnodes[j].width;
+					links[ThePaths.m_numCarPathLinks].pathNodeIndex = i;
+					links[ThePaths.m_numCarPathLinks].numLeftLanes = tempnodes[j].numLeftLanes;
+					links[ThePaths.m_numCarPathLinks].numRightLanes = tempnodes[j].numRightLanes;
+					links[ThePaths.m_numCarPathLinks].trafficLightType = 0;
+					assert(ThePaths.m_numCarPathLinks <= NUM_CARPATHLINKS);
+					ThePaths.m_carPathConnections[ThePaths.m_numConnections] = ThePaths.m_numCarPathLinks++;
 				}
 			}
 
-			m_pathNodes[i].numLinks++;
-			m_numConnections++;
+			nodes[i].numLinks++;
+			ThePaths.m_numConnections++;
 		}
 
 		CPathInfoForObject *tile;
@@ -825,9 +902,9 @@ CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoFor
 				tile = &DetachedInfoForTilePeds[12 * (-1 - mapObjIndices[i])];
 		}else{
 			if(type == PATH_CAR)
-				tile = &InfoForTileCars[12 * m_mapObjects[mapObjIndices[i]]->GetModelIndex()];
+				tile = &InfoForTileCars[12 * ENT(ThePaths.m_mapObjects[mapObjIndices[i]])->m_modelIndex];
 			else
-				tile = &InfoForTilePeds[12 * m_mapObjects[mapObjIndices[i]]->GetModelIndex()];
+				tile = &InfoForTilePeds[12 * ENT(ThePaths.m_mapObjects[mapObjIndices[i]])->m_modelIndex];
 		}
 
 		// Find i inside path segment
@@ -837,7 +914,7 @@ CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoFor
 				iseg++;
 
 		// Add links to other internal nodes
-		for(j = Max(oldNumPathNodes, i-12); j < Min(m_numPathNodes, i+12); j++){
+		for(j = Max(oldNumPathNodes, i-12); j < Min(ThePaths.m_numPathNodes, i+12); j++){
 			if(OBJECTINDEX(i) != OBJECTINDEX(j) || i == j)
 				continue;
 			// N.B.: in every path segment, the externals have to be at the end
@@ -847,55 +924,55 @@ CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoFor
 			   tile[jseg].next == iseg){
 				// Found a link between i and jConnectionSetCrossesRoad
 				// NB this clears the flags in MIAMI
-				m_connections[m_numConnections] = j;
-				dist = (m_pathNodes[i].GetPosition() - m_pathNodes[j].GetPosition()).Magnitude();
+				ThePaths.m_connections[ThePaths.m_numConnections] = j;
+				dist = VMag(VSub(NodePos(&nodes[i]), NodePos(&nodes[j])));
 				// Delegate the distance of the link to the C implementation
-				m_distances[m_numConnections] = PathLogic_LinkDistance(dist);
+				ThePaths.m_distances[ThePaths.m_numConnections] = PathLogic_LinkDistance(dist);
 
 				if(type == PATH_CAR){
 					// Delegate the middle and the direction of the link to the C implementation
 					float linkGeometry[4];
-					PathLogic_InternalLinkGeometry(m_pathNodes[i].GetX(), m_pathNodes[i].GetY(), m_pathNodes[j].GetX(), m_pathNodes[j].GetY(), i < j, linkGeometry);
+					PathLogic_InternalLinkGeometry(NodeX(&nodes[i]), NodeY(&nodes[i]), NodeX(&nodes[j]), NodeY(&nodes[j]), i < j, linkGeometry);
 					posx = linkGeometry[0];
 					posy = linkGeometry[1];
 					dx = linkGeometry[2];
 					dy = linkGeometry[3];
-					uint8 width = Max(m_pathNodes[i].width, m_pathNodes[j].width);
+					uint8 width = Max(nodes[i].width, nodes[j].width);
 					// IMPROVE: use a goto here
 					// Find existing car path link
-					for(k = 0; k < m_numCarPathLinks; k++){
-						if(m_carPathLinks[k].dirX == (int)(dx*100.0f) &&
-						   m_carPathLinks[k].dirY == (int)(dy*100.0f) &&
-						   m_carPathLinks[k].x == (int)(posx*8.0f) &&
-						   m_carPathLinks[k].y == (int)(posy*8.0f)){
-							m_carPathConnections[m_numConnections] = k;
-							k = m_numCarPathLinks;
+					for(k = 0; k < ThePaths.m_numCarPathLinks; k++){
+						if(links[k].dirX == (int)(dx*100.0f) &&
+						   links[k].dirY == (int)(dy*100.0f) &&
+						   links[k].x == (int)(posx*8.0f) &&
+						   links[k].y == (int)(posy*8.0f)){
+							ThePaths.m_carPathConnections[ThePaths.m_numConnections] = k;
+							k = ThePaths.m_numCarPathLinks;
 						}
 					}
 					// k is m_numCarPathLinks+1 if we found one
-					if(k == m_numCarPathLinks){
-						m_carPathLinks[m_numCarPathLinks].dirX = dx*100.0f;
-						m_carPathLinks[m_numCarPathLinks].dirY = dy*100.0f;
-						m_carPathLinks[m_numCarPathLinks].x = posx*8.0f;
-						m_carPathLinks[m_numCarPathLinks].y = posy*8.0f;
-						m_carPathLinks[m_numCarPathLinks].trafficLightDirection = false;
-						m_carPathLinks[m_numCarPathLinks].width = width;
-						m_carPathLinks[m_numCarPathLinks].pathNodeIndex = i;
-						m_carPathLinks[m_numCarPathLinks].numLeftLanes = -1;
-						m_carPathLinks[m_numCarPathLinks].numRightLanes = -1;
-						m_carPathLinks[m_numCarPathLinks].trafficLightType = 0;
-						assert(m_numCarPathLinks <= NUM_CARPATHLINKS);
-						m_carPathConnections[m_numConnections] = m_numCarPathLinks++;
+					if(k == ThePaths.m_numCarPathLinks){
+						links[ThePaths.m_numCarPathLinks].dirX = dx*100.0f;
+						links[ThePaths.m_numCarPathLinks].dirY = dy*100.0f;
+						links[ThePaths.m_numCarPathLinks].x = posx*8.0f;
+						links[ThePaths.m_numCarPathLinks].y = posy*8.0f;
+						links[ThePaths.m_numCarPathLinks].trafficLightDirection = false;
+						links[ThePaths.m_numCarPathLinks].width = width;
+						links[ThePaths.m_numCarPathLinks].pathNodeIndex = i;
+						links[ThePaths.m_numCarPathLinks].numLeftLanes = -1;
+						links[ThePaths.m_numCarPathLinks].numRightLanes = -1;
+						links[ThePaths.m_numCarPathLinks].trafficLightType = 0;
+						assert(ThePaths.m_numCarPathLinks <= NUM_CARPATHLINKS);
+						ThePaths.m_carPathConnections[ThePaths.m_numConnections] = ThePaths.m_numCarPathLinks++;
 					}
 				}else{
 					// Crosses road
-					if(tile[iseg].next == jseg && tile[iseg].crossing ||
-					   tile[jseg].next == iseg && tile[jseg].crossing)
-						m_connections[m_numConnections] |= 0x8000;	// crosses road flag
+					if((tile[iseg].next == jseg && tile[iseg].crossing) ||
+					   (tile[jseg].next == iseg && tile[jseg].crossing))
+						ThePaths.m_connections[ThePaths.m_numConnections] |= 0x8000;	// crosses road flag
 				}
 
-				m_pathNodes[i].numLinks++;
-				m_numConnections++;
+				nodes[i].numLinks++;
+				ThePaths.m_numConnections++;
 			}
 		}
 	}
@@ -906,26 +983,26 @@ CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoFor
 		// very strange code
 		for(k = 0; !done && k < 12; k++){
 			done = 1;
-			for(i = 0; i < m_numPathNodes; i++){
-				if(m_pathNodes[i].numLinks != 2)
+			for(i = 0; i < ThePaths.m_numPathNodes; i++){
+				if(nodes[i].numLinks != 2)
 					continue;
-				l1 = m_carPathConnections[m_pathNodes[i].firstLink];
-				l2 = m_carPathConnections[m_pathNodes[i].firstLink+1];
+				l1 = ThePaths.m_carPathConnections[nodes[i].firstLink];
+				l2 = ThePaths.m_carPathConnections[nodes[i].firstLink+1];
 
-				int8 l1Left = m_carPathLinks[l1].numLeftLanes;
-				int8 l1Right = m_carPathLinks[l1].numRightLanes;
-				int8 l2Left = m_carPathLinks[l2].numLeftLanes;
-				int8 l2Right = m_carPathLinks[l2].numRightLanes;
+				int8 l1Left = links[l1].numLeftLanes;
+				int8 l1Right = links[l1].numRightLanes;
+				int8 l2Left = links[l2].numLeftLanes;
+				int8 l2Right = links[l2].numRightLanes;
 				int8 *l1Leftp, *l1Rightp;
 				int8 *l2Leftp, *l2Rightp;
-				if(m_carPathLinks[l1].pathNodeIndex == i){
+				if(links[l1].pathNodeIndex == i){
 					l1Leftp = &l1Left;
 					l1Rightp = &l1Right;
 				}else{
 					l1Leftp = &l1Right;
 					l1Rightp = &l1Left;
 				}
-				if(m_carPathLinks[l2].pathNodeIndex == i){
+				if(links[l2].pathNodeIndex == i){
 					l2Leftp = &l2Left;
 					l2Rightp = &l2Right;
 				}else{
@@ -952,21 +1029,21 @@ CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoFor
 					done = 0;
 				if(*l2Leftp == -1 && *l1Rightp == -1)
 					done = 0;
-				m_carPathLinks[l1].numLeftLanes = l1Left;
-				m_carPathLinks[l1].numRightLanes = l1Right;
-				m_carPathLinks[l2].numLeftLanes = l2Left;
-				m_carPathLinks[l2].numRightLanes = l2Right;
+				links[l1].numLeftLanes = l1Left;
+				links[l1].numRightLanes = l1Right;
+				links[l2].numLeftLanes = l2Left;
+				links[l2].numRightLanes = l2Right;
 			}
 		}
 
 		// Fall back to default values for number of lanes
-		for(i = 0; i < m_numPathNodes; i++)
-			for(j = 0; j < m_pathNodes[i].numLinks; j++){
-				k = m_carPathConnections[m_pathNodes[i].firstLink + j];
-				if(m_carPathLinks[k].numLeftLanes == -1)
-					m_carPathLinks[k].numLeftLanes = 0;
-				if(m_carPathLinks[k].numRightLanes == -1)
-					m_carPathLinks[k].numRightLanes = 0;
+		for(i = 0; i < ThePaths.m_numPathNodes; i++)
+			for(j = 0; j < nodes[i].numLinks; j++){
+				k = ThePaths.m_carPathConnections[nodes[i].firstLink + j];
+				if(links[k].numLeftLanes == -1)
+					links[k].numLeftLanes = 0;
+				if(links[k].numRightLanes == -1)
+					links[k].numRightLanes = 0;
 			}
 	}
 
@@ -974,15 +1051,15 @@ CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoFor
 	if(type == PATH_CAR){
 		do{
 			cont = 0;
-			for(i = 0; i < m_numPathNodes; i++){
+			for(i = 0; i < ThePaths.m_numPathNodes; i++){
 				// See if node is a dead end, if so, we're not done yet
-				if(!m_pathNodes[i].bDeadEnd){
+				if(!nodes[i].bDeadEnd){
 					k = 0;
-					for(j = 0; j < m_pathNodes[i].numLinks; j++)
-						if(!m_pathNodes[ConnectedNode(m_pathNodes[i].firstLink + j)].bDeadEnd)
+					for(j = 0; j < nodes[i].numLinks; j++)
+						if(!nodes[ConnectedNode(nodes[i].firstLink + j)].bDeadEnd)
 							k++;
 					if(k < 2){
-						m_pathNodes[i].bDeadEnd = true;
+						nodes[i].bDeadEnd = true;
 						cont = 1;
 					}
 				}
@@ -992,82 +1069,86 @@ CPathFind::PreparePathDataForType(uint8 type, CTempNode *tempnodes, CPathInfoFor
 
 	// Remove isolated ped nodes
 	if(type == PATH_PED)
-		for(i = oldNumPathNodes; i < m_numPathNodes; i++){
-			if(m_pathNodes[i].numLinks != 0)
+		for(i = oldNumPathNodes; i < ThePaths.m_numPathNodes; i++){
+			if(nodes[i].numLinks != 0)
 				continue;
 
 			// Remove node
-			for(j = i; j < m_numPathNodes-1; j++)
-				m_pathNodes[j] = m_pathNodes[j+1];
+			for(j = i; j < ThePaths.m_numPathNodes-1; j++)
+				nodes[j] = nodes[j+1];
 
 			// Fix links
-			for(j = oldNumLinks; j < m_numConnections; j++){
+			for(j = oldNumLinks; j < ThePaths.m_numConnections; j++){
 				int node = ConnectedNode(j);
 				if(node >= i)
-					m_connections[j] = node-1;
+					ThePaths.m_connections[j] = node-1;
 			}
 
 			i--;
-			m_numPathNodes--;
+			ThePaths.m_numPathNodes--;
 		}
 
-	free(mapObjIndices); // rouz edit (ChatGPT)
+	free(mapObjIndices);
+#undef OBJECTINDEX
 }
 
 float
-CPathFind::CalcRoadDensity(float x, float y)
+PathFind_CalcRoadDensity(float x, float y)
 {
 	// Delegate to the C implementation
-	return PathLogic_CalcRoadDensity(m_pathNodes, m_numCarPathNodes, m_connections, m_carPathConnections, m_carPathLinks, x, y);
+	return PathLogic_CalcRoadDensity(ThePaths.m_pathNodes, ThePaths.m_numCarPathNodes, ThePaths.m_connections, ThePaths.m_carPathConnections, ThePaths.m_carPathLinks, x, y);
 }
 
 bool
-CPathFind::TestForPedTrafficLight(CPathNode *n1, CPathNode *n2)
+PathFind_TestForPedTrafficLight(CPathNodeData *n1, CPathNodeData *n2)
 {
 	int i;
 	for(i = 0; i < n1->numLinks; i++)
-		if(&m_pathNodes[ConnectedNode(n1->firstLink + i)] == n2)
+		if(&ThePaths.m_pathNodes[ConnectedNode(n1->firstLink + i)] == n2)
 			return ConnectionHasTrafficLight(n1->firstLink + i);
 	return false;
 }
 
 bool
-CPathFind::TestCrossesRoad(CPathNode *n1, CPathNode *n2)
+PathFind_TestCrossesRoad(CPathNodeData *n1, CPathNodeData *n2)
 {
 	int i;
 	for(i = 0; i < n1->numLinks; i++)
-		if(&m_pathNodes[ConnectedNode(n1->firstLink + i)] == n2)
+		if(&ThePaths.m_pathNodes[ConnectedNode(n1->firstLink + i)] == n2)
 			return ConnectionCrossesRoad(n1->firstLink + i);
 	return false;
 }
 
 void
-CPathFind::AddNodeToList(CPathNode *node, int32 listId)
+PathFind_AddNodeToList(CPathNodeData *node, int32 listId)
 {
 	int i = listId & 0x1FF;
-	node->SetNext(m_searchNodes[i].GetNext());
-	node->SetPrev(&m_searchNodes[i]);
-	if(m_searchNodes[i].GetNext())
-		m_searchNodes[i].GetNext()->SetPrev(node);
-	m_searchNodes[i].SetNext(node);
+	CPathNodeData *search = &ThePaths.m_searchNodes[i];
+	NodeSetNext(node, NodeNext(search));
+	NodeSetPrev(node, search);
+	if(NodeNext(search))
+		NodeSetPrev(NodeNext(search), node);
+	NodeSetNext(search, node);
 	node->distance = listId;
 }
 
 void
-CPathFind::RemoveNodeFromList(CPathNode *node)
+PathFind_RemoveNodeFromList(CPathNodeData *node)
 {
-	node->GetPrev()->SetNext(node->GetNext());
-	if(node->GetNext())
-		node->GetNext()->SetPrev(node->GetPrev());
+	NodeSetNext(NodePrev(node), NodeNext(node));
+	if(NodeNext(node))
+		NodeSetPrev(NodeNext(node), NodePrev(node));
 }
 
 void
-CPathFind::RemoveBadStartNode(CVector pos, CPathNode **nodes, int16 *n)
+PathFind_RemoveBadStartNode(const CVector *pos, CPathNodeData **nodes, int16 *n)
 {
 	int i;
 	if(*n < 2)
 		return;
-	if(DotProduct2D(nodes[1]->GetPosition() - pos, nodes[0]->GetPosition() - pos) < 0.0f){
+	CVector a = VSub(NodePos(nodes[1]), *pos);
+	CVector b = VSub(NodePos(nodes[0]), *pos);
+	if(a.x*b.x + a.y*b.y < 0.0f){
 		(*n)--;
 		for(i = 0; i < *n; i++)
 			nodes[i] = nodes[i+1];
@@ -1076,65 +1157,67 @@ CPathFind::RemoveBadStartNode(CVector pos, CPathNode **nodes, int16 *n)
 
 #ifdef GTA_BRIDGE
 void
-CPathFind::SetLinksBridgeLights(float x1, float x2, float y1, float y2, bool enable)
+PathFind_SetLinksBridgeLights(float x1, float x2, float y1, float y2, bool enable)
 {
 	int i;
-	for(i = 0; i < m_numCarPathLinks; i++){
-		CVector2D pos = m_carPathLinks[i].GetPosition();
-		if(x1 < pos.x && pos.x < x2 &&
-		   y1 < pos.y && pos.y < y2)
-			m_carPathLinks[i].bBridgeLights = enable;
+	for(i = 0; i < ThePaths.m_numCarPathLinks; i++){
+		float posx = ThePaths.m_carPathLinks[i].x/8.0f;
+		float posy = ThePaths.m_carPathLinks[i].y/8.0f;
+		if(x1 < posx && posx < x2 &&
+		   y1 < posy && posy < y2)
+			ThePaths.m_carPathLinks[i].bBridgeLights = enable;
 	}
 }
 #endif
 
 void
-CPathFind::SwitchOffNodeAndNeighbours(int32 nodeId, bool disable)
+PathFind_SwitchOffNodeAndNeighbours(int32 nodeId, bool disable)
 {
 	int i, next;
+	CPathNodeData *nodes = ThePaths.m_pathNodes;
 
-	m_pathNodes[nodeId].bDisabled = disable;
-	if(m_pathNodes[nodeId].numLinks < 3)
-		for(i = 0; i < m_pathNodes[nodeId].numLinks; i++){
-			next = ConnectedNode(m_pathNodes[nodeId].firstLink + i);
-			if(m_pathNodes[next].bDisabled != disable &&
-			   m_pathNodes[next].numLinks < 3)
-				SwitchOffNodeAndNeighbours(next, disable);
+	nodes[nodeId].bDisabled = disable;
+	if(nodes[nodeId].numLinks < 3)
+		for(i = 0; i < nodes[nodeId].numLinks; i++){
+			next = ConnectedNode(nodes[nodeId].firstLink + i);
+			if(nodes[next].bDisabled != disable &&
+			   nodes[next].numLinks < 3)
+				PathFind_SwitchOffNodeAndNeighbours(next, disable);
 		}
 }
 
 void
-CPathFind::SwitchRoadsOffInArea(float x1, float x2, float y1, float y2, float z1, float z2, bool disable)
+PathFind_SwitchRoadsOffInArea(float x1, float x2, float y1, float y2, float z1, float z2, bool disable)
 {
 	int i;
 
-	for(i = 0; i < m_numCarPathNodes; i++){
-		CVector pos = m_pathNodes[i].GetPosition();
+	for(i = 0; i < ThePaths.m_numCarPathNodes; i++){
+		CVector pos = NodePos(&ThePaths.m_pathNodes[i]);
 		if(x1 <= pos.x && pos.x <= x2 &&
 		   y1 <= pos.y && pos.y <= y2 &&
 		   z1 <= pos.z && pos.z <= z2 &&
-			disable != m_pathNodes[i].bDisabled)
-			SwitchOffNodeAndNeighbours(i, disable);
+			disable != ThePaths.m_pathNodes[i].bDisabled)
+			PathFind_SwitchOffNodeAndNeighbours(i, disable);
 	}
 }
 
 void
-CPathFind::SwitchPedRoadsOffInArea(float x1, float x2, float y1, float y2, float z1, float z2, bool disable)
+PathFind_SwitchPedRoadsOffInArea(float x1, float x2, float y1, float y2, float z1, float z2, bool disable)
 {
 	int i;
 
-	for(i = m_numCarPathNodes; i < m_numPathNodes; i++){
-		CVector pos = m_pathNodes[i].GetPosition();
+	for(i = ThePaths.m_numCarPathNodes; i < ThePaths.m_numPathNodes; i++){
+		CVector pos = NodePos(&ThePaths.m_pathNodes[i]);
 		if(x1 <= pos.x && pos.x <= x2 &&
 		   y1 <= pos.y && pos.y <= y2 &&
 		   z1 <= pos.z && pos.z <= z2 &&
-			disable != m_pathNodes[i].bDisabled)
-			SwitchOffNodeAndNeighbours(i, disable);
+			disable != ThePaths.m_pathNodes[i].bDisabled)
+			PathFind_SwitchOffNodeAndNeighbours(i, disable);
 	}
 }
 
 void
-CPathFind::SwitchRoadsInAngledArea(float x1, float y1, float z1, float x2, float y2, float z2, float length, uint8 type, uint8 mode)
+PathFind_SwitchRoadsInAngledArea(float x1, float y1, float z1, float x2, float y2, float z2, float length, uint8 type, uint8 mode)
 {
 	int i;
 	int firstNode, lastNode;
@@ -1142,10 +1225,10 @@ CPathFind::SwitchRoadsInAngledArea(float x1, float y1, float z1, float x2, float
 	// this is NOT PATH_CAR
 	if(type != 0){
 		firstNode = 0;
-		lastNode = m_numCarPathNodes;
+		lastNode = ThePaths.m_numCarPathNodes;
 	}else{
-		firstNode = m_numCarPathNodes;
-		lastNode = m_numPathNodes;
+		firstNode = ThePaths.m_numCarPathNodes;
+		lastNode = ThePaths.m_numPathNodes;
 	}
 
 	if(z1 > z2){
@@ -1165,87 +1248,96 @@ CPathFind::SwitchRoadsInAngledArea(float x1, float y1, float z1, float x2, float
 
 	bool disable = mode == SWITCH_OFF;
 	for(i = firstNode; i < lastNode; i++){
-		CVector pos = m_pathNodes[i].GetPosition();
+		CVector pos = NodePos(&ThePaths.m_pathNodes[i]);
 		if(pos.z < z1 || pos.z > z2)
 			continue;
 		// Delegate the test of the box to the C implementation
 		if(!PathLogic_NodeInSwitchBox(pos.x - x1, pos.y - y1, boxAxes, length))
 			continue;
-		if(m_pathNodes[i].bDisabled != disable)
-			SwitchOffNodeAndNeighbours(i, disable);
+		if(ThePaths.m_pathNodes[i].bDisabled != disable)
+			PathFind_SwitchOffNodeAndNeighbours(i, disable);
 	}
 }
 
 void
-CPathFind::MarkRoadsBetweenLevelsNodeAndNeighbours(int32 nodeId)
+PathFind_MarkRoadsBetweenLevelsNodeAndNeighbours(int32 nodeId)
 {
 	int i, next;
+	CPathNodeData *nodes = ThePaths.m_pathNodes;
 
-	m_pathNodes[nodeId].bBetweenLevels = true;
-	if(m_pathNodes[nodeId].numLinks < 3)
-		for(i = 0; i < m_pathNodes[nodeId].numLinks; i++){
-			next = ConnectedNode(m_pathNodes[nodeId].firstLink + i);
-			if(!m_pathNodes[next].bBetweenLevels &&
-			   m_pathNodes[next].numLinks < 3)
-				MarkRoadsBetweenLevelsNodeAndNeighbours(next);
+	nodes[nodeId].bBetweenLevels = true;
+	if(nodes[nodeId].numLinks < 3)
+		for(i = 0; i < nodes[nodeId].numLinks; i++){
+			next = ConnectedNode(nodes[nodeId].firstLink + i);
+			if(!nodes[next].bBetweenLevels &&
+			   nodes[next].numLinks < 3)
+				PathFind_MarkRoadsBetweenLevelsNodeAndNeighbours(next);
 		}
 }
 
 void
-CPathFind::MarkRoadsBetweenLevelsInArea(float x1, float x2, float y1, float y2, float z1, float z2)
+PathFind_MarkRoadsBetweenLevelsInArea(float x1, float x2, float y1, float y2, float z1, float z2)
 {
 	int i;
 
-	for(i = 0; i < m_numPathNodes; i++){
-		CVector pos = m_pathNodes[i].GetPosition();
+	for(i = 0; i < ThePaths.m_numPathNodes; i++){
+		CVector pos = NodePos(&ThePaths.m_pathNodes[i]);
 		if(x1 < pos.x && pos.x < x2 &&
 		   y1 < pos.y && pos.y < y2 &&
 		   z1 < pos.z && pos.z < z2)
-			MarkRoadsBetweenLevelsNodeAndNeighbours(i);
+			PathFind_MarkRoadsBetweenLevelsNodeAndNeighbours(i);
 	}
 }
 
 void
-CPathFind::PedMarkRoadsBetweenLevelsInArea(float x1, float x2, float y1, float y2, float z1, float z2)
+PathFind_PedMarkRoadsBetweenLevelsInArea(float x1, float x2, float y1, float y2, float z1, float z2)
 {
 	int i;
 
-	for(i = m_numCarPathNodes; i < m_numPathNodes; i++){
-		CVector pos = m_pathNodes[i].GetPosition();
+	for(i = ThePaths.m_numCarPathNodes; i < ThePaths.m_numPathNodes; i++){
+		CVector pos = NodePos(&ThePaths.m_pathNodes[i]);
 		if(x1 < pos.x && pos.x < x2 &&
 		   y1 < pos.y && pos.y < y2 &&
 		   z1 < pos.z && pos.z < z2)
-			MarkRoadsBetweenLevelsNodeAndNeighbours(i);
+			PathFind_MarkRoadsBetweenLevelsNodeAndNeighbours(i);
+	}
+}
+
+// First and last node (exclusive) of the car or ped nodes
+static void
+NodeRange(uint8 type, int *firstNode, int *lastNode)
+{
+	switch(type){
+	case PATH_CAR:
+		*firstNode = 0;
+		*lastNode = ThePaths.m_numCarPathNodes;
+		break;
+	case PATH_PED:
+		*firstNode = ThePaths.m_numCarPathNodes;
+		*lastNode = ThePaths.m_numPathNodes;
+		break;
 	}
 }
 
 int32
-CPathFind::FindNodeClosestToCoors(CVector coors, uint8 type, float distLimit, bool ignoreDisabled, bool ignoreBetweenLevels, bool ignoreSelected, bool bWaterPath)
+PathFind_FindNodeClosestToCoorsEx(const CVector *coors, uint8 type, float distLimit, bool ignoreDisabled, bool ignoreBetweenLevels, bool ignoreSelected, bool bWaterPath)
 {
 	int i;
 	int firstNode, lastNode;
 	float dist;
 	float closestDist = 10000.0f;
 	int closestNode = 0;
+	CPathNodeData *nodes = ThePaths.m_pathNodes;
 
-	switch(type){
-	case PATH_CAR:
-		firstNode = 0;
-		lastNode = m_numCarPathNodes;
-		break;
-	case PATH_PED:
-		firstNode = m_numCarPathNodes;
-		lastNode = m_numPathNodes;
-		break;
-	}
+	NodeRange(type, &firstNode, &lastNode);
 
 	for(i = firstNode; i < lastNode; i++){
-		if(ignoreDisabled && m_pathNodes[i].bDisabled) continue;
-		if(ignoreBetweenLevels && m_pathNodes[i].bBetweenLevels) continue;
-		if(ignoreSelected && m_pathNodes[i].bSelected) continue;
-		if(bWaterPath != m_pathNodes[i].bWaterPath) continue;
+		if(ignoreDisabled && nodes[i].bDisabled) continue;
+		if(ignoreBetweenLevels && nodes[i].bBetweenLevels) continue;
+		if(ignoreSelected && nodes[i].bSelected) continue;
+		if(bWaterPath != nodes[i].bWaterPath) continue;
 		// Delegate the distance to the node to the C implementation
-		dist = PathLogic_NodeDistance(m_pathNodes[i].GetX() - coors.x, m_pathNodes[i].GetY() - coors.y, m_pathNodes[i].GetZ() - coors.z);
+		dist = PathLogic_NodeDistance(NodeX(&nodes[i]) - coors->x, NodeY(&nodes[i]) - coors->y, NodeZ(&nodes[i]) - coors->z);
 		if(dist < closestDist){
 			closestDist = dist;
 			closestNode = i;
@@ -1255,33 +1347,31 @@ CPathFind::FindNodeClosestToCoors(CVector coors, uint8 type, float distLimit, bo
 }
 
 int32
-CPathFind::FindNodeClosestToCoorsFavourDirection(CVector coors, uint8 type, float dirX, float dirY)
+PathFind_FindNodeClosestToCoors(const CVector *coors, uint8 type, float distLimit)
+{
+	return PathFind_FindNodeClosestToCoorsEx(coors, type, distLimit, false, false, false, false);
+}
+
+int32
+PathFind_FindNodeClosestToCoorsFavourDirection(const CVector *coors, uint8 type, float dirX, float dirY)
 {
 	int i;
 	int firstNode, lastNode;
 	float dist, dX, dY;
-	NormalizeXY(dirX, dirY);
+	NormalizeXY2(&dirX, &dirY);
 	float closestDist = 10000.0f;
 	int closestNode = 0;
+	CPathNodeData *nodes = ThePaths.m_pathNodes;
 
-	switch(type){
-	case PATH_CAR:
-		firstNode = 0;
-		lastNode = m_numCarPathNodes;
-		break;
-	case PATH_PED:
-		firstNode = m_numCarPathNodes;
-		lastNode = m_numPathNodes;
-		break;
-	}
+	NodeRange(type, &firstNode, &lastNode);
 
 	for(i = firstNode; i < lastNode; i++){
-		dX = m_pathNodes[i].GetX() - coors.x;
-		dY = m_pathNodes[i].GetY() - coors.y;
+		dX = NodeX(&nodes[i]) - coors->x;
+		dY = NodeY(&nodes[i]) - coors->y;
 		// Delegate the distance to the node to the C implementation
-		dist = PathLogic_NodeDistance(dX, dY, m_pathNodes[i].GetZ() - coors.z);
+		dist = PathLogic_NodeDistance(dX, dY, NodeZ(&nodes[i]) - coors->z);
 		if(dist < closestDist){
-			NormalizeXY(dX, dY);
+			NormalizeXY2(&dX, &dY);
 			dist -= (dX*dirX + dY*dirY - 1.0f)*20.0f;
 			if(dist < closestDist){
 				closestDist = dist;
@@ -1293,38 +1383,30 @@ CPathFind::FindNodeClosestToCoorsFavourDirection(CVector coors, uint8 type, floa
 }
 
 void
-CPathFind::FindNodePairClosestToCoors(CVector coors, uint8 type, int* node1, int* node2, float* angle, float minDist, float maxDist, bool ignoreDisabled, bool ignoreBetweenLevels, bool bWaterPath)
+PathFind_FindNodePairClosestToCoors(const CVector *coors, uint8 type, int* node1, int* node2, float* angle, float minDist, float maxDist, bool ignoreDisabled, bool ignoreBetweenLevels, bool bWaterPath)
 {
 	int i, j;
 	int firstNode, lastNode, connectedNode;
 	float dist;
 	float closestDist = 10000.0f;
 	int closestNode = 0, closestConnectedNode = 0;
+	CPathNodeData *nodes = ThePaths.m_pathNodes;
 
-	switch (type) {
-	case PATH_CAR:
-		firstNode = 0;
-		lastNode = m_numCarPathNodes;
-		break;
-	case PATH_PED:
-		firstNode = m_numCarPathNodes;
-		lastNode = m_numPathNodes;
-		break;
-	}
+	NodeRange(type, &firstNode, &lastNode);
 
 	for (i = firstNode; i < lastNode; i++) {
-		if (ignoreDisabled && m_pathNodes[i].bDisabled) continue;
-		if (ignoreBetweenLevels && m_pathNodes[i].bBetweenLevels) continue;
-		if (bWaterPath != m_pathNodes[i].bWaterPath) continue;
+		if (ignoreDisabled && nodes[i].bDisabled) continue;
+		if (ignoreBetweenLevels && nodes[i].bBetweenLevels) continue;
+		if (bWaterPath != nodes[i].bWaterPath) continue;
 		// Delegate the distance to the node to the C implementation
-		dist = PathLogic_NodeDistance(m_pathNodes[i].GetX() - coors.x, m_pathNodes[i].GetY() - coors.y, m_pathNodes[i].GetZ() - coors.z);
+		dist = PathLogic_NodeDistance(NodeX(&nodes[i]) - coors->x, NodeY(&nodes[i]) - coors->y, NodeZ(&nodes[i]) - coors->z);
 		if (dist < closestDist) {
-			for (j = 0; j < m_pathNodes[i].numLinks; j++) {
-				connectedNode = ConnectedNode(m_pathNodes[i].firstLink + j);
-				if (ignoreDisabled && m_pathNodes[connectedNode].bDisabled) continue;
-				if (ignoreBetweenLevels && m_pathNodes[connectedNode].bBetweenLevels) continue;
-				if (bWaterPath != m_pathNodes[connectedNode].bWaterPath) continue;
-				if ((m_pathNodes[connectedNode].GetPosition() - m_pathNodes[i].GetPosition()).Magnitude() > minDist) {
+			for (j = 0; j < nodes[i].numLinks; j++) {
+				connectedNode = ConnectedNode(nodes[i].firstLink + j);
+				if (ignoreDisabled && nodes[connectedNode].bDisabled) continue;
+				if (ignoreBetweenLevels && nodes[connectedNode].bBetweenLevels) continue;
+				if (bWaterPath != nodes[connectedNode].bWaterPath) continue;
+				if (VMag(VSub(NodePos(&nodes[connectedNode]), NodePos(&nodes[i]))) > minDist) {
 					closestDist = dist;
 					closestNode = i;
 					closestConnectedNode = connectedNode;
@@ -1335,8 +1417,8 @@ CPathFind::FindNodePairClosestToCoors(CVector coors, uint8 type, int* node1, int
 	if (closestDist < maxDist) {
 		*node1 = closestNode;
 		*node2 = closestConnectedNode;
-		CVector dir(m_pathNodes[*node2].GetX() - m_pathNodes[*node1].GetX(), m_pathNodes[*node2].GetY() - m_pathNodes[*node1].GetY(), 0.0f);
-		dir.Normalise();
+		CVector dir = V3(NodeX(&nodes[*node2]) - NodeX(&nodes[*node1]), NodeY(&nodes[*node2]) - NodeY(&nodes[*node1]), 0.0f);
+		VectorMath_Normalise(&dir);
 		// Delegate the heading to the C implementation
 		*angle = PathLogic_HeadingDegrees(dir.x, dir.y);
 	}
@@ -1348,90 +1430,80 @@ CPathFind::FindNodePairClosestToCoors(CVector coors, uint8 type, int* node1, int
 }
 
 int32
-CPathFind::FindNthNodeClosestToCoors(CVector coors, uint8 type, float distLimit, bool ignoreDisabled, bool ignoreBetweenLevels, int N, bool bWaterPath)
+PathFind_FindNthNodeClosestToCoors(const CVector *coors, uint8 type, float distLimit, bool ignoreDisabled, bool ignoreBetweenLevels, int N, bool bWaterPath)
 {
 	int i;
 	int firstNode, lastNode;
-	switch (type) {
-	case PATH_CAR:
-		firstNode = 0;
-		lastNode = m_numCarPathNodes;
-		break;
-	case PATH_PED:
-		firstNode = m_numCarPathNodes;
-		lastNode = m_numPathNodes;
-		break;
-	}
+	NodeRange(type, &firstNode, &lastNode);
 	for (i = firstNode; i < lastNode; i++)
-		m_pathNodes[i].bSelected = false;
-	
+		ThePaths.m_pathNodes[i].bSelected = false;
+
 	for (; N > 0; N--) {
-		i = FindNodeClosestToCoors(coors, type, distLimit, ignoreDisabled, ignoreBetweenLevels, true, bWaterPath);
+		i = PathFind_FindNodeClosestToCoorsEx(coors, type, distLimit, ignoreDisabled, ignoreBetweenLevels, true, bWaterPath);
 		if (i < 0)
 			return -1;
-		m_pathNodes[i].bSelected = true;
+		ThePaths.m_pathNodes[i].bSelected = true;
 	}
-	return FindNodeClosestToCoors(coors, type, distLimit, ignoreDisabled, ignoreBetweenLevels, true, bWaterPath);
+	return PathFind_FindNodeClosestToCoorsEx(coors, type, distLimit, ignoreDisabled, ignoreBetweenLevels, true, bWaterPath);
 }
 
-CVector
-CPathFind::FindNodeCoorsForScript(int32 id)
-{
-	CVector out;
-	// Delegate to the C implementation
-	PathLogic_FindNodeCoorsForScript(m_pathNodes, m_connections, id, &out.x);
-	return out;
-}
-
-float
-CPathFind::FindNodeOrientationForCarPlacement(int32 nodeId)
+void
+PathFind_FindNodeCoorsForScript(int32 id, CVector *out)
 {
 	// Delegate to the C implementation
-	return PathLogic_FindNodeOrientationForCarPlacement(m_pathNodes, m_connections, nodeId);
+	PathLogic_FindNodeCoorsForScript(ThePaths.m_pathNodes, ThePaths.m_connections, id, &out->x);
 }
 
 float
-CPathFind::FindNodeOrientationForCarPlacementFacingDestination(int32 nodeId, float x, float y, bool towards)
+PathFind_FindNodeOrientationForCarPlacement(int32 nodeId)
 {
 	// Delegate to the C implementation
-	return PathLogic_FindNodeOrientationForCarPlacementFacingDestination(m_pathNodes, m_connections, nodeId, x, y, towards);
+	return PathLogic_FindNodeOrientationForCarPlacement(ThePaths.m_pathNodes, ThePaths.m_connections, nodeId);
+}
+
+float
+PathFind_FindNodeOrientationForCarPlacementFacingDestination(int32 nodeId, float x, float y, bool towards)
+{
+	// Delegate to the C implementation
+	return PathLogic_FindNodeOrientationForCarPlacementFacingDestination(ThePaths.m_pathNodes, ThePaths.m_connections, nodeId, x, y, towards);
 }
 
 bool
-CPathFind::GenerateCarCreationCoors(float x, float y, float dirX, float dirY, float spawnDist, float angleLimit, bool forward, CVector *pPosition, int32 *pNode1, int32 *pNode2, float *pPositionBetweenNodes, bool ignoreDisabled)
+PathFind_GenerateCarCreationCoors(float x, float y, float dirX, float dirY, float spawnDist, float angleLimit, bool forward, CVector *pPosition, int32 *pNode1, int32 *pNode2, float *pPositionBetweenNodes, bool ignoreDisabled)
 {
 	int i, j;
 	int node1, node2;
 	float dist1, dist2, d1, d2;
+	CPathNodeData *nodes = ThePaths.m_pathNodes;
 
-	if(m_numCarPathNodes == 0)
+	if(ThePaths.m_numCarPathNodes == 0)
 		return false;
 
 	for(i = 0; i < 500; i++){
-		node1 = (General_GetRandomNumber()>>3) % m_numCarPathNodes;
-		if(m_pathNodes[node1].bDisabled && !ignoreDisabled)
+		node1 = (General_GetRandomNumber()>>3) % ThePaths.m_numCarPathNodes;
+		if(nodes[node1].bDisabled && !ignoreDisabled)
 			continue;
-		dist1 = Distance2D(m_pathNodes[node1].GetPosition(), x, y);
+		dist1 = Dist2D(NodePos(&nodes[node1]), x, y);
 		if(dist1 < Max(spawnDist + 70.0f, spawnDist * 1.7f)){
 			// Delegate the distance from the spawn distance to the C implementation
-			d1 = PathLogic_SpawnDelta(dist1, spawnDist, m_pathNodes[node1].bWaterPath);
-			for(j = 0; j < m_pathNodes[node1].numLinks; j++){
-				node2 = ConnectedNode(m_pathNodes[node1].firstLink + j);
-				if(m_pathNodes[node2].bDisabled && !ignoreDisabled)
+			d1 = PathLogic_SpawnDelta(dist1, spawnDist, nodes[node1].bWaterPath);
+			for(j = 0; j < nodes[node1].numLinks; j++){
+				node2 = ConnectedNode(nodes[node1].firstLink + j);
+				if(nodes[node2].bDisabled && !ignoreDisabled)
 					continue;
-				dist2 = Distance2D(m_pathNodes[node2].GetPosition(), x, y);
+				dist2 = Dist2D(NodePos(&nodes[node2]), x, y);
 				// Delegate the distance from the spawn distance to the C implementation
-				d2 = PathLogic_SpawnDelta(dist2, spawnDist, m_pathNodes[node2].bWaterPath);
+				d2 = PathLogic_SpawnDelta(dist2, spawnDist, nodes[node2].bWaterPath);
 				if(d1*d2 < 0.0f){
 					// nodes are on different sides of spawn distance
 					// Delegate the crossing position to the C implementation
 					float f2 = PathLogic_CrossFraction(d1, d2);
 					float f1 = 1.0f - f2;
 					*pPositionBetweenNodes = f2;
-					CVector pos = m_pathNodes[node1].GetPosition()*f1 + m_pathNodes[node2].GetPosition()*f2;
-					CVector2D dist2d(pos.x - x, pos.y - y);
-					dist2d.Normalise();	// done manually in the game
-					float dot = DotProduct2D(dist2d, CVector2D(dirX, dirY));
+					CVector pos = VAdd(VScale(NodePos(&nodes[node1]), f1), VScale(NodePos(&nodes[node2]), f2));
+					float dist2dX = pos.x - x, dist2dY = pos.y - y;
+					Normalise2D(&dist2dX, &dist2dY);	// done manually in the game
+					float dot = dist2dX*dirX + dist2dY*dirY;
 					if(forward){
 						if(dot > angleLimit){
 							*pNode1 = node1;
@@ -1455,64 +1527,65 @@ CPathFind::GenerateCarCreationCoors(float x, float y, float dirX, float dirY, fl
 }
 
 bool
-CPathFind::GeneratePedCreationCoors(float x, float y, float minDist, float maxDist, float minDistOffScreen, float maxDistOffScreen, CVector *pPosition, int32 *pNode1, int32 *pNode2, float *pPositionBetweenNodes, CMatrix *camMatrix)
+PathFind_GeneratePedCreationCoors(float x, float y, float minDist, float maxDist, float minDistOffScreen, float maxDistOffScreen, CVector *pPosition, int32 *pNode1, int32 *pNode2, float *pPositionBetweenNodes, CMatrix *camMatrix)
 {
 	int i;
 	int node1, node2;
 	float node1_dist, node2_dist;
 	static int32 node_cnt;
+	CPathNodeData *nodes = ThePaths.m_pathNodes;
 
-	if(m_numPedPathNodes == 0)
+	if(ThePaths.m_numPedPathNodes == 0)
 		return false;
 
 	for(i = 0; i < 230; i++){
-		if (node_cnt++ >= m_numPedPathNodes)
+		if (node_cnt++ >= ThePaths.m_numPedPathNodes)
 			node_cnt = 0;
-		node1 = node_cnt + m_numCarPathNodes;
-		node1_dist = Distance2D(m_pathNodes[node1].GetPosition(), x, y);
+		node1 = node_cnt + ThePaths.m_numCarPathNodes;
+		node1_dist = Dist2D(NodePos(&nodes[node1]), x, y);
 		if(node1_dist < maxDist+30.0f){
-			if(m_pathNodes[node1].numLinks != 0)
+			if(nodes[node1].numLinks != 0)
 				break;
 		}
 	}
 	if (i >= 230)
 		return false;
 
-	for(i = 0; i < m_pathNodes[node1].numLinks; i++){
-		int link = m_pathNodes[node1].firstLink + i;
+	for(i = 0; i < nodes[node1].numLinks; i++){
+		int link = nodes[node1].firstLink + i;
 		if(ConnectionCrossesRoad(link))
 			continue;
 		node2 = ConnectedNode(link);
-		if(m_pathNodes[node1].bDisabled || m_pathNodes[node2].bDisabled)
+		if(nodes[node1].bDisabled || nodes[node2].bDisabled)
 			continue;
-		node2_dist = Distance2D(m_pathNodes[node2].GetPosition(), x, y);
+		node2_dist = Dist2D(NodePos(&nodes[node2]), x, y);
 		if ((node1_dist < maxDist || node2_dist < maxDist) && (node1_dist > minDistOffScreen || node2_dist > minDistOffScreen))
 			break;
 	}
-	if(i >= m_pathNodes[node1].numLinks)
+	if(i >= nodes[node1].numLinks)
 		return false;
 
 	for(i = 0; i < 5; i++){
 		float f2 = (General_GetRandomNumber()&0xFF)/256.0f;
 		float f1 = 1.0f - f2;
 		*pPositionBetweenNodes = f2;
-		CVector pos = m_pathNodes[node1].GetPosition()*f1 + m_pathNodes[node2].GetPosition()*f2;
-		if(Distance2D(pos, x, y) < maxDist+20.0f){
+		CVector pos = VAdd(VScale(NodePos(&nodes[node1]), f1), VScale(NodePos(&nodes[node2]), f2));
+		if(Dist2D(pos, x, y) < maxDist+20.0f){
 			pos.x += ((General_GetRandomNumber()&0xFF)-128)*0.01f;
 			pos.y += ((General_GetRandomNumber()&0xFF)-128)*0.01f;
-			float dist = Distance2D(pos, x, y);
+			float dist = Dist2D(pos, x, y);
 
 			bool visible;
 			if(camMatrix)
-				visible = TheCamera.IsSphereVisible(pos, 2.0f, camMatrix);
+				visible = Camera_IsSphereVisibleMat(&pos, 2.0f, camMatrix);
 			else
-				visible = TheCamera.IsSphereVisible(pos, 2.0f);
+				visible = Camera_IsSphereVisible(&pos, 2.0f);
 			if(!visible){
 				minDist = minDistOffScreen;
 				maxDist = maxDistOffScreen;
 			}
-			if(visible && (minDist < dist && dist < maxDist) ||
-				!visible && (minDistOffScreen < dist && dist < maxDistOffScreen)){
+			if((visible && (minDist < dist && dist < maxDist)) ||
+				(!visible && (minDistOffScreen < dist && dist < maxDistOffScreen))){
 				*pNode1 = node1;
 				*pNode2 = node2;
 				*pPosition = pos;
@@ -1532,41 +1605,42 @@ CPathFind::GeneratePedCreationCoors(float x, float y, float minDist, float maxDi
 }
 
 void
-CPathFind::FindNextNodeWandering(uint8 type, CVector coors, CPathNode **lastNode, CPathNode **nextNode, uint8 curDir, uint8 *nextDir)
+PathFind_FindNextNodeWandering(uint8 type, const CVector *coors, CPathNodeData **lastNode, CPathNodeData **nextNode, uint8 curDir, uint8 *nextDir)
 {
 	int i;
-	CPathNode *node;
+	CPathNodeData *node;
+	CPathNodeData *nodes = ThePaths.m_pathNodes;
 
-	if(lastNode == nil || (node = *lastNode) == nil || (coors - (*lastNode)->GetPosition()).MagnitudeSqr() > 7.0f){
-		int32 nodeIdx = FindNodeClosestToCoors(coors, type, 999999.88f);
-		node = &m_pathNodes[nodeIdx];
+	if(lastNode == nil || (node = *lastNode) == nil || VMagSqr(VSub(*coors, NodePos(*lastNode))) > 7.0f){
+		int32 nodeIdx = PathFind_FindNodeClosestToCoors(coors, type, 999999.88f);
+		node = &nodes[nodeIdx];
 	}
 
 	// Delegate the vector of the direction to the C implementation
 	float curDirX, curDirY;
 	PathLogic_CompassVector(curDir, &curDirX, &curDirY);
-	CVector2D vCurDir(curDirX, curDirY);
 	*nextNode = 0;
 	float bestDot = -999999.0f;
 	for(i = 0; i < node->numLinks; i++){
 		int next = ConnectedNode(node->firstLink+i);
-		if(!node->bDisabled && m_pathNodes[next].bDisabled)
+		if(!node->bDisabled && nodes[next].bDisabled)
 			continue;
-		CVector pedCoors = coors;
+		CVector pedCoors = *coors;
 		pedCoors.z += 1.0f;
-		CVector nodeCoors = m_pathNodes[next].GetPosition();
+		CVector nodeCoors = NodePos(&nodes[next]);
 		nodeCoors.z += 1.0f;
-		if(!World_GetIsLineOfSightClear(pedCoors, nodeCoors, true, false, false, false, false, false))
+		if(!World_GetIsLineOfSightClearP(&pedCoors, &nodeCoors, true, false, false, false, false, false, false))
 			continue;
-		CVector2D nodeDir = m_pathNodes[next].GetPosition() - node->GetPosition();
-		nodeDir.Normalise();
-		float dot = DotProduct2D(nodeDir, vCurDir);
+		CVector nodeDelta = VSub(NodePos(&nodes[next]), NodePos(node));
+		float nodeDirX = nodeDelta.x, nodeDirY = nodeDelta.y;
+		Normalise2D(&nodeDirX, &nodeDirY);
+		float dot = nodeDirX*curDirX + nodeDirY*curDirY;
 		if(dot >= bestDot){
-			*nextNode = &m_pathNodes[next];
+			*nextNode = &nodes[next];
 			bestDot = dot;
 
 			// Delegate the compass direction to the C implementation
-			*nextDir = PathLogic_WanderDirection(nodeDir.x, nodeDir.y);
+			*nextDir = PathLogic_WanderDirection(nodeDirX, nodeDirY);
 		}
 	}
 	if(*nextNode == nil){
@@ -1575,16 +1649,17 @@ CPathFind::FindNextNodeWandering(uint8 type, CVector coors, CPathNode **lastNode
 	}
 }
 
-static CPathNode *apNodesToBeCleared[6525];
+static CPathNodeData *apNodesToBeCleared[6525];
 
 void
-CPathFind::DoPathSearch(uint8 type, CVector start, int32 startNodeId, CVector target, CPathNode **nodes, int16 *pNumNodes, int16 maxNumNodes, CVehicle *vehicle, float *pDist, float distLimit, int32 targetNodeId)
+PathFind_DoPathSearch(uint8 type, const CVector *start, int32 startNodeId, const CVector *target, CPathNodeData **nodes, int16 *pNumNodes, int16 maxNumNodes, CVehicle *vehicle, float *pDist, float distLimit, int32 targetNodeId)
 {
 	int i, j;
+	CPathNodeData *pathNodes = ThePaths.m_pathNodes;
 
 	// Find target
 	if(targetNodeId < 0)
-		targetNodeId = FindNodeClosestToCoors(target, type, distLimit);
+		targetNodeId = PathFind_FindNodeClosestToCoors(target, type, distLimit);
 	if(targetNodeId < 0) {
 		*pNumNodes = 0;
 		if(pDist) *pDist = 100000.0f;
@@ -1593,7 +1668,7 @@ CPathFind::DoPathSearch(uint8 type, CVector start, int32 startNodeId, CVector ta
 
 	// Find start
 	if(startNodeId < 0)
-		startNodeId = FindNodeClosestToCoors(start, type, 999999.88f);
+		startNodeId = PathFind_FindNodeClosestToCoors(start, type, 999999.88f);
 	if(startNodeId < 0) {
 		*pNumNodes = 0;
 		if(pDist) *pDist = 100000.0f;
@@ -1604,57 +1679,57 @@ CPathFind::DoPathSearch(uint8 type, CVector start, int32 startNodeId, CVector ta
 		if(pDist) *pDist = 0.0f;
 		return;
 	}
-	if(m_pathNodes[startNodeId].group != m_pathNodes[targetNodeId].group) {
+	if(pathNodes[startNodeId].group != pathNodes[targetNodeId].group) {
 		*pNumNodes = 0;
 		if(pDist) *pDist = 100000.0f;
 		return;
 	}
 
-	for(i = 0; i < ARRAY_SIZE(m_searchNodes); i++)
-		m_searchNodes[i].SetNext(nil);
-	AddNodeToList(&m_pathNodes[targetNodeId], 0);
+	for(i = 0; i < ARRAY_SIZE(ThePaths.m_searchNodes); i++)
+		NodeSetNext(&ThePaths.m_searchNodes[i], nil);
+	PathFind_AddNodeToList(&pathNodes[targetNodeId], 0);
 	int numNodesToBeCleared = 0;
-	apNodesToBeCleared[numNodesToBeCleared++] = &m_pathNodes[targetNodeId];
+	apNodesToBeCleared[numNodesToBeCleared++] = &pathNodes[targetNodeId];
 
 	// Dijkstra's algorithm
 	// Find distances
 	int numPathsFound = 0;
 	for(i = 0; numPathsFound == 0; i = (i+1) & 0x1FF){
-		CPathNode *node;
-		for(node = m_searchNodes[i].GetNext(); node; node = node->GetNext()){
-			if(node == &m_pathNodes[startNodeId])
+		CPathNodeData *node;
+		for(node = NodeNext(&ThePaths.m_searchNodes[i]); node; node = NodeNext(node)){
+			if(node == &pathNodes[startNodeId])
 				numPathsFound = 1;
 
 			for(j = 0; j < node->numLinks; j++){
 				int next = ConnectedNode(node->firstLink + j);
-				int dist = node->distance + m_distances[node->firstLink + j];
-				if(dist < m_pathNodes[next].distance){
-					if(m_pathNodes[next].distance != MAX_DIST)
-						RemoveNodeFromList(&m_pathNodes[next]);
-					if(m_pathNodes[next].distance == MAX_DIST)
-						apNodesToBeCleared[numNodesToBeCleared++] = &m_pathNodes[next];
-					AddNodeToList(&m_pathNodes[next], dist);
+				int dist = node->distance + ThePaths.m_distances[node->firstLink + j];
+				if(dist < pathNodes[next].distance){
+					if(pathNodes[next].distance != MAX_DIST)
+						PathFind_RemoveNodeFromList(&pathNodes[next]);
+					if(pathNodes[next].distance == MAX_DIST)
+						apNodesToBeCleared[numNodesToBeCleared++] = &pathNodes[next];
+					PathFind_AddNodeToList(&pathNodes[next], dist);
 				}
 			}
 
-			RemoveNodeFromList(node);
+			PathFind_RemoveNodeFromList(node);
 		}
 	}
 
 	// Find out whence to start tracing back
-	CPathNode *curNode;
-	curNode = &m_pathNodes[startNodeId];
+	CPathNodeData *curNode;
+	curNode = &pathNodes[startNodeId];
 	*pNumNodes = 0;
 	if(pDist)
-		*pDist = m_pathNodes[startNodeId].distance;
+		*pDist = pathNodes[startNodeId].distance;
 
 	nodes[(*pNumNodes)++] = curNode;
 	// Trace back to target and update list of nodes
-	while(*pNumNodes < maxNumNodes && curNode != &m_pathNodes[targetNodeId])
+	while(*pNumNodes < maxNumNodes && curNode != &pathNodes[targetNodeId])
 		for(i = 0; i < curNode->numLinks; i++){
 			int next = ConnectedNode(curNode->firstLink + i);
-			if(curNode->distance - m_distances[curNode->firstLink + i] == m_pathNodes[next].distance){
-				curNode = &m_pathNodes[next];
+			if(curNode->distance - ThePaths.m_distances[curNode->firstLink + i] == pathNodes[next].distance){
+				curNode = &pathNodes[next];
 				nodes[(*pNumNodes)++] = curNode;
 				i = 29030;	// could have used a break...
 			}
@@ -1664,25 +1739,25 @@ CPathFind::DoPathSearch(uint8 type, CVector start, int32 startNodeId, CVector ta
 		apNodesToBeCleared[i]->distance = MAX_DIST;
 }
 
-static CPathNode *pNodeList[32];
+static CPathNodeData *pNodeList[32];
 static int16 DummyResult;
 static int16 DummyResult2;
 
 bool
-CPathFind::TestCoorsCloseness(CVector target, uint8 type, CVector start)
+PathFind_TestCoorsCloseness(const CVector *target, uint8 type, const CVector *start)
 {
 	float dist;
 
 	if(type == PATH_CAR)
-		DoPathSearch(type, start, -1, target, pNodeList, &DummyResult, 32, nil, &dist, 999999.88f, -1);
+		PathFind_DoPathSearch(type, start, -1, target, pNodeList, &DummyResult, 32, nil, &dist, 999999.88f, -1);
 	else
-		DoPathSearch(type, start, -1, target, nil, &DummyResult2, 0, nil, &dist, 50.0f, -1);
+		PathFind_DoPathSearch(type, start, -1, target, nil, &DummyResult2, 0, nil, &dist, 50.0f, -1);
 #ifdef FIX_BUGS
 	// dist has GenerationDistMultiplier as a factor, so our reference dist should have it too
 	if(type == PATH_CAR)
-		return dist < 150.0f*TheCamera.GenerationDistMultiplier;
+		return dist < 150.0f*Camera_GetGenerationDistMultiplier();
 	else
-		return dist < 100.0f*TheCamera.GenerationDistMultiplier;
+		return dist < 100.0f*Camera_GetGenerationDistMultiplier();
 #else
 	if(type == PATH_CAR)
 		return dist < 150.0f;
@@ -1692,68 +1767,71 @@ CPathFind::TestCoorsCloseness(CVector target, uint8 type, CVector start)
 }
 
 void
-CPathFind::Save(uint8 *buf, uint32 *size)
+PathFind_Save(uint8 *buf, uint32 *size)
 {
 	int i;
-	int n = m_numPathNodes/8 + 1;
+	int n = ThePaths.m_numPathNodes/8 + 1;
 
 	*size = 2*n;
 
-	for(i = 0; i < m_numPathNodes; i++)
-		if(m_pathNodes[i].bDisabled)
+	for(i = 0; i < ThePaths.m_numPathNodes; i++)
+		if(ThePaths.m_pathNodes[i].bDisabled)
 			buf[i/8] |= 1 << i%8;
 		else
 			buf[i/8] &= ~(1 << i%8);
 
-	for(i = 0; i < m_numPathNodes; i++)
-		if(m_pathNodes[i].bBetweenLevels)
+	for(i = 0; i < ThePaths.m_numPathNodes; i++)
+		if(ThePaths.m_pathNodes[i].bBetweenLevels)
 			buf[i/8 + n] |= 1 << i%8;
 		else
 			buf[i/8 + n] &= ~(1 << i%8);
 }
 
 void
-CPathFind::Load(uint8 *buf, uint32 size)
+PathFind_Load(uint8 *buf, uint32 size)
 {
 	int i;
-	int n = m_numPathNodes/8 + 1;
+	int n = ThePaths.m_numPathNodes/8 + 1;
 
-	for(i = 0; i < m_numPathNodes; i++)
+	for(i = 0; i < ThePaths.m_numPathNodes; i++)
 		if(buf[i/8] & (1 << i%8))
-			m_pathNodes[i].bDisabled = true;
+			ThePaths.m_pathNodes[i].bDisabled = true;
 		else
-			m_pathNodes[i].bDisabled = false;
+			ThePaths.m_pathNodes[i].bDisabled = false;
 
-	for(i = 0; i < m_numPathNodes; i++)
+	for(i = 0; i < ThePaths.m_numPathNodes; i++)
 		if(buf[i/8 + n] & (1 << i%8))
-			m_pathNodes[i].bBetweenLevels = true;
+			ThePaths.m_pathNodes[i].bBetweenLevels = true;
 		else
-			m_pathNodes[i].bBetweenLevels = false;
+			ThePaths.m_pathNodes[i].bBetweenLevels = false;
 
 #ifdef SECUROM
 	// if pirated game
-	for(i = 0; i < m_numPathNodes; i++)
-		m_pathNodes[i].bDisabled = true;
+	for(i = 0; i < ThePaths.m_numPathNodes; i++)
+		ThePaths.m_pathNodes[i].bDisabled = true;
 #endif
 }
 
 void
-CPathFind::DisplayPathData(void)
+PathFind_DisplayPathData(void)
 {
 	// Not the function from mobile but my own!
 
 	int i, j, k;
+	CPathNodeData *nodes = ThePaths.m_pathNodes;
+	CCarPathLinkData *links = ThePaths.m_carPathLinks;
 	// Draw 50 units around camera
-	CVector pos = TheCamera.GetPosition();
+	CVector pos;
+	Camera_GetPosition(&pos);
 	const float maxDist = 50.0f;
 
 	// Render car path nodes
 	if(gbShowCarPaths)
-	for(i = 0; i < m_numCarPathNodes; i++){
-		if((m_pathNodes[i].GetPosition() - pos).MagnitudeSqr() > SQR(maxDist))
+	for(i = 0; i < ThePaths.m_numCarPathNodes; i++){
+		if(VMagSqr(VSub(NodePos(&nodes[i]), pos)) > SQR(maxDist))
 			continue;
 
-		CVector n1 = m_pathNodes[i].GetPosition();
+		CVector n1 = NodePos(&nodes[i]);
 		n1.z += 0.3f;
 
 		// Draw node itself
@@ -1762,9 +1840,9 @@ CPathFind::DisplayPathData(void)
 			n1.x, n1.y, n1.z + 1.0f,
 			0xFFFFFFFF, 0xFFFFFFFF);
 
-		for(j = 0; j < m_pathNodes[i].numLinks; j++){
-			k = ConnectedNode(m_pathNodes[i].firstLink + j);
-			CVector n2 = m_pathNodes[k].GetPosition();
+		for(j = 0; j < nodes[i].numLinks; j++){
+			k = ConnectedNode(nodes[i].firstLink + j);
+			CVector n2 = NodePos(&nodes[k]);
 			n2.z += 0.3f;
 			// Draw links to neighbours
 			// Draw the original endpoints and colors through the C line API
@@ -1776,15 +1854,15 @@ CPathFind::DisplayPathData(void)
 
 	// Render car path nodes
 	if(gbShowCarPathsLinks)
-	for(i = 0; i < m_numCarPathLinks; i++){
-		CVector2D n1_2d = m_carPathLinks[i].GetPosition();
-		if((n1_2d - pos).MagnitudeSqr() > SQR(maxDist))
+	for(i = 0; i < ThePaths.m_numCarPathLinks; i++){
+		float n1x = links[i].x/8.0f, n1y = links[i].y/8.0f;
+		if((n1x - pos.x)*(n1x - pos.x) + (n1y - pos.y)*(n1y - pos.y) > SQR(maxDist))
 			continue;
 
-		int ni = m_carPathLinks[i].pathNodeIndex;
-		CVector pn1 = m_pathNodes[ni].GetPosition();
+		int ni = links[i].pathNodeIndex;
+		CVector pn1 = NodePos(&nodes[ni]);
 		pn1.z += 0.3f;
-		CVector n1(n1_2d.x, n1_2d.y, pn1.z);
+		CVector n1 = V3(n1x, n1y, pn1.z);
 		n1.z += 0.3f;
 
 		// Draw car node itself
@@ -1794,7 +1872,7 @@ CPathFind::DisplayPathData(void)
 			0xFFFFFFFF, 0xFFFFFFFF);
 		// Draw the original endpoints and colors through the C line API
 		Lines_RenderLineWithClipping(n1.x, n1.y, n1.z + 0.5f,
-			n1.x+m_carPathLinks[i].GetDirX(), n1.y+m_carPathLinks[i].GetDirY(), n1.z + 0.5f,
+			n1.x+links[i].dirX/100.0f, n1.y+links[i].dirY/100.0f, n1.z + 0.5f,
 			0xFFFFFFFF, 0xFFFFFFFF);
 
 		// Draw connection to car path node
@@ -1805,24 +1883,23 @@ CPathFind::DisplayPathData(void)
 
 		// traffic light type
 		uint32 col = 0xFF;
-		if((m_carPathLinks[i].trafficLightType&0x7F) == 1)
+		if((links[i].trafficLightType&0x7F) == 1)
 			col += 0xFF000000;
-		if((m_carPathLinks[i].trafficLightType&0x7F) == 2)
+		if((links[i].trafficLightType&0x7F) == 2)
 			col += 0x00FF0000;
-		if(m_carPathLinks[i].trafficLightType & 0x80)
+		if(links[i].trafficLightType & 0x80)
 			col += 0x0000FF00;
 		// Draw the original endpoints and colors through the C line API
 		Lines_RenderLineWithClipping(n1.x+0.2f, n1.y, n1.z,
 			n1.x+0.2f, n1.y, n1.z + 1.0f,
 			col, col);
 
-		for(j = 0; j < m_pathNodes[ni].numLinks; j++){
-			k = m_carPathConnections[m_pathNodes[ni].firstLink + j];
-			CVector2D n2_2d = m_carPathLinks[k].GetPosition();
-			int nk = m_carPathLinks[k].pathNodeIndex;
-			CVector pn2 = m_pathNodes[nk].GetPosition();
+		for(j = 0; j < nodes[ni].numLinks; j++){
+			k = ThePaths.m_carPathConnections[nodes[ni].firstLink + j];
+			int nk = links[k].pathNodeIndex;
+			CVector pn2 = NodePos(&nodes[nk]);
 			pn2.z += 0.3f;
-			CVector n2(n2_2d.x, n2_2d.y, pn2.z);
+			CVector n2 = V3(links[k].x/8.0f, links[k].y/8.0f, pn2.z);
 			n2.z += 0.3f;
 
 			// Draw links to neighbours
@@ -1835,11 +1912,11 @@ CPathFind::DisplayPathData(void)
 
 	// Render ped path nodes
 	if(gbShowPedPaths)
-	for(i = m_numCarPathNodes; i < m_numPathNodes; i++){
-		if((m_pathNodes[i].GetPosition() - pos).MagnitudeSqr() > SQR(maxDist))
+	for(i = ThePaths.m_numCarPathNodes; i < ThePaths.m_numPathNodes; i++){
+		if(VMagSqr(VSub(NodePos(&nodes[i]), pos)) > SQR(maxDist))
 			continue;
 
-		CVector n1 = m_pathNodes[i].GetPosition();
+		CVector n1 = NodePos(&nodes[i]);
 		n1.z += 0.3f;
 
 		// Draw node itself
@@ -1848,9 +1925,9 @@ CPathFind::DisplayPathData(void)
 			n1.x, n1.y, n1.z + 1.0f,
 			0xFFFFFFFF, 0xFFFFFFFF);
 
-		for(j = 0; j < m_pathNodes[i].numLinks; j++){
-			k = ConnectedNode(m_pathNodes[i].firstLink + j);
-			CVector n2 = m_pathNodes[k].GetPosition();
+		for(j = 0; j < nodes[i].numLinks; j++){
+			k = ConnectedNode(nodes[i].firstLink + j);
+			CVector n2 = NodePos(&nodes[k]);
 			n2.z += 0.3f;
 			// Draw links to neighbours
 			// Draw the original endpoints and colors through the C line API
@@ -1859,11 +1936,11 @@ CPathFind::DisplayPathData(void)
 				0xFFFFFFFF, 0xFFFFFFFF);
 
 			// Draw connection flags
-			CVector mid = (n1+n2)/2.0f;
+			CVector mid = VScale(VAdd(n1, n2), 1.0f/2.0f);
 			uint32 col = 0xFF;
-			if(ConnectionCrossesRoad(m_pathNodes[i].firstLink + j))
+			if(ConnectionCrossesRoad(nodes[i].firstLink + j))
 				col += 0x00FF0000;
-			if(ConnectionHasTrafficLight(m_pathNodes[i].firstLink + j))
+			if(ConnectionHasTrafficLight(nodes[i].firstLink + j))
 				col += 0xFF000000;
 			// Draw the original endpoints and colors through the C line API
 			Lines_RenderLineWithClipping(mid.x, mid.y, mid.z,
@@ -1873,19 +1950,19 @@ CPathFind::DisplayPathData(void)
 	}
 }
 
-CVector
-CPathFind::TakeWidthIntoAccountForWandering(CPathNode* nextNode, uint16 random)
+void
+PathFind_TakeWidthIntoAccountForWandering(const CPathNodeData *nextNode, uint16 random, CVector *out)
 {
-	CVector pos = nextNode->GetPosition();
+	CVector pos = NodePos(nextNode);
 
 	// The spread is worked out in C
 	float dx, dy;
-	PathLogic_WanderOffset(nextNode->GetPedNodeWidth(), random, &dx, &dy);
-	return CVector(dx + pos.x, dy + pos.y, pos.z);
+	PathLogic_WanderOffset(nextNode->width*WIDTH_TO_PED_NODE_WIDTH, random, &dx, &dy);
+	*out = V3(dx + pos.x, dy + pos.y, pos.z);
 }
 
 void
-CPathFind::TakeWidthIntoAccountForCoors(CPathNode* node1, CPathNode* node2, uint16 random, float* x, float* y)
+PathFind_TakeWidthIntoAccountForCoors(const CPathNodeData *node1, const CPathNodeData *node2, uint16 random, float *x, float *y)
 {
 	// The spread is worked out in C
 	float dx, dy;
@@ -1894,8 +1971,14 @@ CPathFind::TakeWidthIntoAccountForCoors(CPathNode* node1, CPathNode* node2, uint
 	*y += dy;
 }
 
-CPathNode*
-CPathFind::GetNode(int16 index)
+void
+PathFind_TakeWidthIntoAccountForCoorsIdx(int32 node1, int32 node2, uint16 random, float *x, float *y)
+{
+	PathFind_TakeWidthIntoAccountForCoors(&ThePaths.m_pathNodes[node1], &ThePaths.m_pathNodes[node2], random, x, y);
+}
+
+CPathNodeData*
+PathFind_GetNode(int16 index)
 {
 	if(index < 0)
 		return nil;
@@ -1903,8 +1986,9 @@ CPathFind::GetNode(int16 index)
 		return &ThePaths.m_searchNodes[index];
 	return &ThePaths.m_pathNodes[index - ARRAY_SIZE(ThePaths.m_searchNodes)];
 }
+
 int16
-CPathFind::GetIndex(CPathNode *node)
+PathFind_GetIndex(const CPathNodeData *node)
 {
 	if(node == nil)
 		return -1;
@@ -1914,23 +1998,11 @@ CPathFind::GetIndex(CPathNode *node)
 		return (node - ThePaths.m_pathNodes) + ARRAY_SIZE(ThePaths.m_searchNodes);
 }
 
-//- rouz edit (ChatGPT)
-
-//+ rouz edit (Claude)
-// The C views of the arrays rely on the C++ structs adding no data
-static_assert(sizeof(CPathNode) == sizeof(CPathNodeData), "CPathNode must stay its plain data");
-static_assert(sizeof(CCarPathLink) == sizeof(CCarPathLinkData), "CCarPathLink must stay its plain data");
-
 CPathNodeData *
 PathFind_GetPathNodes(void)
 {
 	return ThePaths.m_pathNodes;
 }
-
-//+ rouz edit (Claude)
-void PathFind_Init(void) { ThePaths.Init(); }
-void PathFind_AllocatePathFindInfoMem(int16 numPathGroups) { ThePaths.AllocatePathFindInfoMem(numPathGroups); }
-//- rouz edit (Claude)
 
 CCarPathLinkData *
 PathFind_GetCarPathLinks(void)
@@ -1938,52 +2010,9 @@ PathFind_GetCarPathLinks(void)
 	return ThePaths.m_carPathLinks;
 }
 
-int32
-PathFind_FindNodeClosestToCoors(const CVector *coors, uint8 type, float distLimit)
+void
+PathFind_GetNodePosition(int32 id, CVector *out)
 {
-	return ThePaths.FindNodeClosestToCoors(*coors, type, distLimit);
+	*out = NodePos(&ThePaths.m_pathNodes[id]);
 }
-
-int32
-PathFind_FindNodeClosestToCoorsEx(const CVector *coors, uint8 type, float distLimit, bool ignoreDisabled, bool ignoreBetweenLevels, bool ignoreSelected, bool bWaterPath)
-{
-	return ThePaths.FindNodeClosestToCoors(*coors, type, distLimit, ignoreDisabled, ignoreBetweenLevels, ignoreSelected, bWaterPath);
-}
-
-float
-PathFind_CalcRoadDensity(float x, float y)
-{
-	return ThePaths.CalcRoadDensity(x, y);
-}
-//- rouz edit (Claude)
-
-//+ rouz edit (Claude)
-void PathFind_Save(uint8 *buf, uint32 *size) { ThePaths.Save(buf, size); }
-bool PathFind_GeneratePedCreationCoors(float x, float y, float minDist, float maxDist, float minDistOffScreen, float maxDistOffScreen, CVector *pPosition, int32 *pNode1, int32 *pNode2, float *pPositionBetweenNodes, CMatrix *camMatrix) { return !!ThePaths.GeneratePedCreationCoors(x, y, minDist, maxDist, minDistOffScreen, maxDistOffScreen, pPosition, pNode1, pNode2, pPositionBetweenNodes, camMatrix); }
-//+ rouz edit (Claude)
-void PathFind_RegisterMapObject(CEntity *mapObject) { ThePaths.RegisterMapObject((CTreadable*)mapObject); }
-bool PathFind_IsPathObject(int id) { return ThePaths.IsPathObject(id); }
-void PathFind_StoreNodeInfoPed(int16 id, int16 node, int8 type, int8 next, int16 x, int16 y, int16 z, float width, bool crossing, uint8 spawnRate)
-{ ThePaths.StoreNodeInfoPed(id, node, type, next, x, y, z, width, crossing, spawnRate); }
-void PathFind_StoreNodeInfoCar(int16 id, int16 node, int8 type, int8 next, int16 x, int16 y, int16 z, float width, int8 numLeft, int8 numRight,
-	bool disabled, bool betweenLevels, uint8 speedLimit, bool roadBlock, bool waterPath, uint8 spawnRate)
-{ ThePaths.StoreNodeInfoCar(id, node, type, next, x, y, z, width, numLeft, numRight, disabled, betweenLevels, speedLimit, roadBlock, waterPath, spawnRate); }
-void PathFind_StoreDetachedNodeInfoPed(int32 node, int8 type, int32 next, float x, float y, float z, float width, bool crossing,
-	bool disabled, bool betweenLevels, uint8 spawnRate)
-{ ThePaths.StoreDetachedNodeInfoPed(node, type, next, x, y, z, width, crossing, disabled, betweenLevels, spawnRate); }
-void PathFind_StoreDetachedNodeInfoCar(int32 node, int8 type, int32 next, float x, float y, float z, float width, int8 numLeft, int8 numRight,
-	bool disabled, bool betweenLevels, uint8 speedLimit, bool roadBlock, bool waterPath, uint8 spawnRate, bool unk)
-{ ThePaths.StoreDetachedNodeInfoCar(node, type, next, x, y, z, width, numLeft, numRight, disabled, betweenLevels, speedLimit, roadBlock, waterPath, spawnRate, unk); }
-//- rouz edit (Claude)
-//+ rouz edit (Claude)
-void PathFind_FindNodePairClosestToCoors(const CVector *coors, uint8 type, int *node1, int *node2, float *angle, float minDist, float maxDist, bool ignoreDisabled, bool ignoreBetweenLevels, bool bWaterPath) { ThePaths.FindNodePairClosestToCoors(*coors, type, node1, node2, angle, minDist, maxDist, ignoreDisabled, ignoreBetweenLevels, bWaterPath); }
-void PathFind_FindNodeCoorsForScript(int32 id, CVector *out) { *out = ThePaths.FindNodeCoorsForScript(id); }
-float PathFind_FindNodeOrientationForCarPlacement(int32 nodeId) { return ThePaths.FindNodeOrientationForCarPlacement(nodeId); } // rouz edit (Claude)
-void PathFind_SwitchPedRoadsOffInArea(float x1, float x2, float y1, float y2, float z1, float z2, bool disable) { ThePaths.SwitchPedRoadsOffInArea(x1, x2, y1, y2, z1, z2, disable); } // rouz edit (Claude)
-void PathFind_GetNodePosition(int32 id, CVector *out) { *out = ThePaths.m_pathNodes[id].GetPosition(); } // rouz edit (Claude)
-void PathFind_SwitchRoadsOffInArea(float x1, float x2, float y1, float y2, float z1, float z2, bool disable) { ThePaths.SwitchRoadsOffInArea(x1, x2, y1, y2, z1, z2, disable); }
-int32 PathFind_FindNthNodeClosestToCoors(const CVector *coors, uint8 type, float distLimit, bool ignoreDisabled, bool ignoreBetweenLevels, int N, bool bWaterPath) { return ThePaths.FindNthNodeClosestToCoors(*coors, type, distLimit, ignoreDisabled, ignoreBetweenLevels, N, bWaterPath); }
-//- rouz edit (Claude)
-void PathFind_TakeWidthIntoAccountForCoorsIdx(int32 node1, int32 node2, uint16 random, float *x, float *y) { CPathFind::TakeWidthIntoAccountForCoors(&ThePaths.m_pathNodes[node1], &ThePaths.m_pathNodes[node2], random, x, y); }
-void PathFind_Load(uint8 *buf, uint32 size) { ThePaths.Load(buf, size); }
 //- rouz edit (Claude)

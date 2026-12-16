@@ -1860,7 +1860,7 @@ Render2dStuff(void)
 	RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDINVSRCALPHA);
 	RwRenderStateSet(rwRENDERSTATECULLMODE, (void*)rwCULLMODECULLNONE);
 
-	CReplay::Display();
+	Replay_Display(); // rouz edit (Claude)
 	Pickups_RenderPickUpText();
 
 	if(TheCamera.m_WideScreenOn

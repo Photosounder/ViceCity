@@ -61,10 +61,22 @@ enum VEH_SHD_TYPE
 };
 
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CStoredShadow
+//+ rouz edit (Claude)
+// The shadow records are plain structs shared by C and C++
+#ifndef __cplusplus
+typedef struct CutsceneShadow CutsceneShadow;
+typedef struct CEntity CEntity;
+typedef struct CVehicle CVehicle;
+typedef struct CPed CPed;
+typedef struct CCutsceneObject CCutsceneObject;
+typedef struct CStoredShadow CStoredShadow;
+typedef struct CPolyBunch CPolyBunch;
+typedef struct CStaticShadow CStaticShadow;
+typedef struct CPermanentShadow CPermanentShadow;
+#endif
+
+struct CStoredShadow
 {
-public:
 	CVector m_vecPos;
 	CVector2D m_vecFront;
 	CVector2D m_vecSide;
@@ -83,36 +95,23 @@ public:
 		uint8 bRendered         : 1;
 		uint8 bDrawOnBuildings  : 1;
 	} m_nFlags;
-	
-
-    CStoredShadow()
-	{  }
 };
-#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(CStoredShadow, 0x30);
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CPolyBunch
+struct CPolyBunch
 {
-public:
 	CVector m_aVerts[7];
-	CPolyBunch *m_pNext;
+	struct CPolyBunch *m_pNext;
 	int16 m_nNumVerts;
 	uint8 m_aU[7];
 	uint8 m_aV[7];
-
-    CPolyBunch()
-	{  }
 };
-#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(CPolyBunch, 0x6C);
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CStaticShadow
+struct CStaticShadow
 {
-public:
 	uint32 m_nId;
 	CPolyBunch *m_pPolyBunch;
 	uint32 m_nTimeCreated;
@@ -130,21 +129,12 @@ public:
 	bool m_bJustCreated;
 	bool m_bRendered;
 	bool m_bTemp;
-	
-
-	CStaticShadow()
-	{  }
-
-	void Free();
 };
-#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(CStaticShadow, 0x40);
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CPermanentShadow
+struct CPermanentShadow
 {
-public:
 	CVector m_vecPos;
 	CVector2D m_vecFront;
 	CVector2D m_vecSide;
@@ -158,69 +148,39 @@ public:
 	uint8 m_nRed;
 	uint8 m_nGreen;
 	uint8 m_nBlue;
-
-	CPermanentShadow()
-	{  }
 };
-#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(CPermanentShadow, 0x38);
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CShadows
-{
-public:
-	static int16            ShadowsStoredToBeRendered;
-	static CStoredShadow    asShadowsStored  [MAX_STOREDSHADOWS];
-	static CPolyBunch       aPolyBunches     [MAX_POLYBUNCHES];
-	static CStaticShadow    aStaticShadows   [MAX_STATICSHADOWS];
-	static CPolyBunch      *pEmptyBunchList;
-	static CPermanentShadow aPermanentShadows[MAX_PERMAMENTSHADOWS];
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern int16            Shadows_ShadowsStoredToBeRendered;
+extern CStoredShadow    Shadows_asShadowsStored  [MAX_STOREDSHADOWS];
+extern CPolyBunch       Shadows_aPolyBunches     [MAX_POLYBUNCHES];
+extern CStaticShadow    Shadows_aStaticShadows   [MAX_STATICSHADOWS];
+extern CPolyBunch      *Shadows_pEmptyBunchList;
+extern CPermanentShadow Shadows_aPermanentShadows[MAX_PERMAMENTSHADOWS];
 
-	static void Init                           (void);
-	static void Shutdown                       (void);
-	static void AddPermanentShadow             (            uint8 ShadowType, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance, uint32 nTime, float fScale);
-											   
-	static bool StoreStaticShadow              (uint32 nID, uint8 ShadowType, RwTexture *pTexture, Const CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance,               float fScale, float fDrawDistance, bool bTempShadow, float fUpDistance);
-	static void StoreShadowToBeRendered        (            uint8 ShadowType,                      CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue);
-	static void StoreShadowToBeRendered        (            uint8 ShadowType, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance, bool bDrawOnWater, float fScale, CutsceneShadow *pShadow, bool bDrawOnBuildings);
-	//+ rouz edit (ChatGPT)
-	static void StoreShadowForVehicle          (CVehicle *pCar, VEH_SHD_TYPE type,
-		const CVector *pCameraPosition = nil, bool forceTemporary = false);
-	//- rouz edit (ChatGPT)
-	static void StoreCarLightShadow            (CVehicle *pCar, int32 nID, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY,                   uint8 nRed, uint8 nGreen, uint8 nBlue, float fMaxViewAngle);
-	static void StoreShadowForPed              (CPed        *pPed,     float fDisplacementX, float fDisplacementY, float fFrontX, float fFrontY, float fSideX, float fSideY);
-	static void StoreShadowForPedObject        (CEntity *pPedObject,   float fDisplacementX, float fDisplacementY, float fFrontX, float fFrontY, float fSideX, float fSideY);
-	static void StoreShadowForCutscenePedObject(CCutsceneObject *pObject, float fDisplacementX, float fDisplacementY, float fFrontX, float fFrontY, float fSideX, float fSideY);
-	static void StoreShadowForTree             (CEntity *pTree);
-	static void StoreShadowForPole             (CEntity *pPole, float fOffsetX, float fOffsetY, float fOffsetZ, float fPoleHeight, float fPoleWidth, uint32 nID);
-	static void SetRenderModeForShadowType     (uint8 ShadowType);
-	static void RenderStoredShadows            (void);
-	static void RenderStaticShadows            (void);
-	
-	static void GeneratePolysForStaticShadow   (int16 nStaticShadowID);
-	static void CastShadowSectorList           (CPtrList &PtrList, float fStartX, float fStartY, float fEndX, float fEndY,
-																							     CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance,               float fScale, CPolyBunch **ppPolyBunch);
-	
-	static void CastPlayerShadowSectorList     (CPtrList &PtrList, float fStartX, float fStartY, float fEndX, float fEndY,
-																								 CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance,               float fScale, CPolyBunch **ppPolyBunch);
-
-	static void CastCutsceneShadowSectorList   (CPtrList &PtrList, float fStartX, float fStartY, float fEndX, float fEndY,
-																								 CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance,               float fScale, CPolyBunch **ppPolyBunch, CutsceneShadow *pShadow);
-								
-	static void CastShadowEntityXY             (CEntity *pEntity,  float fStartX, float fStartY, float fEndX, float fEndY,
-																							     CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance,               float fScale, CPolyBunch **ppPolyBunch);
-																								 
-	static void CastShadowEntityXYZ            (CEntity *pEntity, CVector *pPosn,                                float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance,               float fScale, CPolyBunch **ppPolyBunch, CutsceneShadow *pShadow);
-								
-	static void UpdateStaticShadows            (void);
-	static void UpdatePermanentShadows         (void);
-	static void CalcPedShadowValues            (CVector vecLightDir, float *pfFrontX, float *pfFrontY, float *pfSideX, float *pfSideY, float *pfDisplacementX, float *pfDisplacementY);
-	static void RenderExtraPlayerShadows       (void);
-	static void TidyUpShadows                  (void);
-	static void RenderIndicatorShadow          (uint32 nID, uint8 ShadowType, RwTexture *pTexture,  CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity);
-};
-#endif // rouz edit (Claude)
+void Shadows_Init(void);
+void Shadows_Shutdown(void);
+void Shadows_StoreShadowToBeRendered(uint8 ShadowTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue);
+void Shadows_StoreShadowForVehicleEx(CVehicle *pCar, VEH_SHD_TYPE type, const CVector *pCameraPosition, bool forceTemporary);
+void Shadows_StoreCarLightShadow(CVehicle *pCar, int32 nID, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, uint8 nRed, uint8 nGreen, uint8 nBlue, float fMaxViewAngle);
+void Shadows_StoreShadowForPed(CPed *pPed, float fDisplacementX, float fDisplacementY, float fFrontX, float fFrontY, float fSideX, float fSideY);
+void Shadows_StoreShadowForTree(CEntity *pTree);
+void Shadows_SetRenderModeForShadowType(uint8 ShadowType);
+void Shadows_RenderStoredShadows(void);
+void Shadows_RenderStaticShadows(void);
+void Shadows_UpdateStaticShadows(void);
+void Shadows_UpdatePermanentShadows(void);
+void Shadows_CalcPedShadowValues(CVector vecLightDir, float *pfFrontX, float *pfFrontY, float *pfSideX, float *pfSideY, float *pfDisplacementX, float *pfDisplacementY);
+void Shadows_RenderExtraPlayerShadows(void);
+void Shadows_TidyUpShadows(void);
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 
 //+ rouz edit (Claude)
 #ifdef __cplusplus
@@ -267,5 +227,49 @@ void Shadows_StoreShadowForPedObject(CEntity *pPedObject, float fDisplacementX, 
 void Shadows_StoreShadowForCutscenePedObject(CEntity *pObject, float fDisplacementX, float fDisplacementY, float fFrontX, float fFrontY, float fSideX, float fSideY);
 #ifdef __cplusplus
 }
+#endif
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// C++ forwarders into the C shadow implementation
+#ifdef __cplusplus
+class CShadows
+{
+public:
+	static void Init(void) { Shadows_Init(); }
+	static void Shutdown(void) { Shadows_Shutdown(); }
+	static void AddPermanentShadow(uint8 ShadowType, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance, uint32 nTime, float fScale)
+		{ Shadows_AddPermanentShadow(ShadowType, pTexture, pPosn, fFrontX, fFrontY, fSideX, fSideY, nIntensity, nRed, nGreen, nBlue, fZDistance, nTime, fScale); }
+	static bool StoreStaticShadow(uint32 nID, uint8 ShadowType, RwTexture *pTexture, Const CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance, float fScale, float fDrawDistance, bool bTempShadow, float fUpDistance)
+		{ return Shadows_StoreStaticShadow(nID, ShadowType, pTexture, pPosn, fFrontX, fFrontY, fSideX, fSideY, nIntensity, nRed, nGreen, nBlue, fZDistance, fScale, fDrawDistance, bTempShadow, fUpDistance); }
+	static void StoreShadowToBeRendered(uint8 ShadowType, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue)
+		{ Shadows_StoreShadowToBeRendered(ShadowType, pPosn, fFrontX, fFrontY, fSideX, fSideY, nIntensity, nRed, nGreen, nBlue); }
+	static void StoreShadowToBeRendered(uint8 ShadowType, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance, bool bDrawOnWater, float fScale, CutsceneShadow *pShadow, bool bDrawOnBuildings)
+		{ Shadows_StoreShadowToBeRenderedTex(ShadowType, pTexture, pPosn, fFrontX, fFrontY, fSideX, fSideY, nIntensity, nRed, nGreen, nBlue, fZDistance, bDrawOnWater, fScale, pShadow, bDrawOnBuildings); }
+	static void StoreShadowForVehicle(CVehicle *pCar, VEH_SHD_TYPE type, const CVector *pCameraPosition = nil, bool forceTemporary = false)
+		{ Shadows_StoreShadowForVehicleEx(pCar, type, pCameraPosition, forceTemporary); }
+	static void StoreCarLightShadow(CVehicle *pCar, int32 nID, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, uint8 nRed, uint8 nGreen, uint8 nBlue, float fMaxViewAngle)
+		{ Shadows_StoreCarLightShadow(pCar, nID, pTexture, pPosn, fFrontX, fFrontY, fSideX, fSideY, nRed, nGreen, nBlue, fMaxViewAngle); }
+	static void StoreShadowForPed(CPed *pPed, float fDisplacementX, float fDisplacementY, float fFrontX, float fFrontY, float fSideX, float fSideY)
+		{ Shadows_StoreShadowForPed(pPed, fDisplacementX, fDisplacementY, fFrontX, fFrontY, fSideX, fSideY); }
+	static void StoreShadowForPedObject(CEntity *pPedObject, float fDisplacementX, float fDisplacementY, float fFrontX, float fFrontY, float fSideX, float fSideY)
+		{ Shadows_StoreShadowForPedObject(pPedObject, fDisplacementX, fDisplacementY, fFrontX, fFrontY, fSideX, fSideY); }
+	static void StoreShadowForCutscenePedObject(CCutsceneObject *pObject, float fDisplacementX, float fDisplacementY, float fFrontX, float fFrontY, float fSideX, float fSideY)
+		{ Shadows_StoreShadowForCutscenePedObject((CEntity*)pObject, fDisplacementX, fDisplacementY, fFrontX, fFrontY, fSideX, fSideY); }
+	static void StoreShadowForTree(CEntity *pTree) { Shadows_StoreShadowForTree(pTree); }
+	static void StoreShadowForPole(CEntity *pPole, float fOffsetX, float fOffsetY, float fOffsetZ, float fPoleHeight, float fPoleWidth, uint32 nID)
+		{ Shadows_StoreShadowForPole(pPole, fOffsetX, fOffsetY, fOffsetZ, fPoleHeight, fPoleWidth, nID); }
+	static void SetRenderModeForShadowType(uint8 ShadowType) { Shadows_SetRenderModeForShadowType(ShadowType); }
+	static void RenderStoredShadows(void) { Shadows_RenderStoredShadows(); }
+	static void RenderStaticShadows(void) { Shadows_RenderStaticShadows(); }
+	static void UpdateStaticShadows(void) { Shadows_UpdateStaticShadows(); }
+	static void UpdatePermanentShadows(void) { Shadows_UpdatePermanentShadows(); }
+	static void CalcPedShadowValues(CVector vecLightDir, float *pfFrontX, float *pfFrontY, float *pfSideX, float *pfSideY, float *pfDisplacementX, float *pfDisplacementY)
+		{ Shadows_CalcPedShadowValues(vecLightDir, pfFrontX, pfFrontY, pfSideX, pfSideY, pfDisplacementX, pfDisplacementY); }
+	static void RenderExtraPlayerShadows(void) { Shadows_RenderExtraPlayerShadows(); }
+	static void TidyUpShadows(void) { Shadows_TidyUpShadows(); }
+	static void RenderIndicatorShadow(uint32 nID, uint8 ShadowType, RwTexture *pTexture, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity)
+		{ Shadows_RenderIndicatorShadow(nID, ShadowType, pTexture, pPosn, fFrontX, fFrontY, fSideX, fSideY, nIntensity); }
+};
 #endif
 //- rouz edit (Claude)

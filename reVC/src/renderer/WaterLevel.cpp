@@ -2570,13 +2570,13 @@ WaterLevel_RenderBoatWakes(void)
 
 	// Preserve the main camera's wake selection while choosing boats for a reflection render
 	//+ rouz edit (ChatGPT)
-	CBoat *savedWakeBoats[ARRAY_SIZE(CBoat::apFrameWakeGeneratingBoats)];
+	CBoat *savedWakeBoats[ARRAY_SIZE(Boat_apFrameWakeGeneratingBoats)];
 	bool restoreWakeBoatList = false;
 #if defined(LIBRW) && defined(EXTENDED_PIPELINES)
 	if(CustomPipes::bRenderingEnvMap && CustomPipes::EnvMapCam){
 		// Copy the main camera list before FillBoatList replaces it for the reflection camera
-		for(int32 i = 0; i < ARRAY_SIZE(CBoat::apFrameWakeGeneratingBoats); i++)
-			savedWakeBoats[i] = CBoat::apFrameWakeGeneratingBoats[i];
+		for(int32 i = 0; i < ARRAY_SIZE(Boat_apFrameWakeGeneratingBoats); i++)
+			savedWakeBoats[i] = Boat_apFrameWakeGeneratingBoats[i]; // rouz edit (Claude)
 		restoreWakeBoatList = true;
 	}
 #endif
@@ -2584,11 +2584,11 @@ WaterLevel_RenderBoatWakes(void)
 	CBoat::FillBoatList();
 	
 	float fWakeZ = 5.97f;
-	float fWakeLifeTimeMult = 0.01f / CBoat::WAKE_LIFETIME;
+	float fWakeLifeTimeMult = 0.01f / Boat_WAKE_LIFETIME;
 	
-	for ( int32 idx = 0; idx < ARRAY_SIZE(CBoat::apFrameWakeGeneratingBoats); idx++ )
+	for ( int32 idx = 0; idx < ARRAY_SIZE(Boat_apFrameWakeGeneratingBoats); idx++ )
 	{
-		CBoat *pBoat = CBoat::apFrameWakeGeneratingBoats[idx];
+		CBoat *pBoat = Boat_apFrameWakeGeneratingBoats[idx]; // rouz edit (Claude)
 
 		if ( pBoat == nil )
 			break;
@@ -2611,10 +2611,10 @@ WaterLevel_RenderBoatWakes(void)
 		{
 			bool bRender = true;
 			
-			float fTimeleft = CBoat::WAKE_LIFETIME - pBoat->m_afWakePointLifeTime[wake];
+			float fTimeleft = Boat_WAKE_LIFETIME - pBoat->m_afWakePointLifeTime[wake];
 
 			// Delegate the size of the wake point to the C implementation
-			fSizeB = WaterMath_WakeSizeInIntervals(wake, fSize, fWakeLifeTimeMult, fTimeleft, CBoat::MIN_WAKE_INTERVAL);
+			fSizeB = WaterMath_WakeSizeInIntervals(wake, fSize, fWakeLifeTimeMult, fTimeleft, Boat_MIN_WAKE_INTERVAL);
 			
 			if ( wake == pBoat->m_nNumWakePoints - 1 )
 			{
@@ -2625,7 +2625,7 @@ WaterLevel_RenderBoatWakes(void)
 			{
 				// clip (-100, 500), less lifetime - less val
 				// Delegate the alpha of the wake point to the C implementation
-				fAplhaB = WaterMath_WakeAlpha(CBoat::WAKE_LIFETIME, pBoat->m_afWakePointLifeTime[wake]);
+				fAplhaB = WaterMath_WakeAlpha(Boat_WAKE_LIFETIME, pBoat->m_afWakePointLifeTime[wake]);
 			}
 
 			CVector2D vecDistB = pBoat->m_avec2dWakePoints[wake - 1] - pBoat->m_avec2dWakePoints[wake];
@@ -2668,8 +2668,8 @@ WaterLevel_RenderBoatWakes(void)
 	// Restore the main camera's wake selection after drawing reflection wakes
 	//+ rouz edit (ChatGPT)
 	if(restoreWakeBoatList){
-		for(int32 i = 0; i < ARRAY_SIZE(CBoat::apFrameWakeGeneratingBoats); i++)
-			CBoat::apFrameWakeGeneratingBoats[i] = savedWakeBoats[i];
+		for(int32 i = 0; i < ARRAY_SIZE(Boat_apFrameWakeGeneratingBoats); i++)
+			Boat_apFrameWakeGeneratingBoats[i] = savedWakeBoats[i]; // rouz edit (Claude)
 	}
 	//- rouz edit (ChatGPT)
 }

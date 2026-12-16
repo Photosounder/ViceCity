@@ -18,17 +18,16 @@
 #include "AudioStreamHost.h"
 
 #ifdef AUDIO_MSS
-extern "C" bool AudioSample_WaitForUserCD(void)
+bool AudioSample_WaitForUserCD(void) // rouz edit (Claude)
 {
     // Run the existing CD prompt and report the resulting quit decision
-    FrontEndMenuManager.WaitForUserCD();
-    return FrontEndMenuManager.m_bQuitGameNoCD;
+    return Frontend_WaitForUserCD(); // rouz edit (Claude)
 }
-extern "C" void AudioSample_ApplyCDVolume(bool available)
+void AudioSample_ApplyCDVolume(bool available) // rouz edit (Claude)
 {
     // Restore menu volume preferences or silence audio before the next service pass
-    DMAudio_SetMusicMasterVolume(available ? FrontEndMenuManager.m_PrefsMusicVolume : 0);
-    DMAudio_SetEffectsMasterVolume(available ? FrontEndMenuManager.m_PrefsSfxVolume : 0);
+    DMAudio_SetMusicMasterVolume(available ? Frontend_GetPrefsMusicVolume() : 0); // rouz edit (Claude)
+    DMAudio_SetEffectsMasterVolume(available ? Frontend_GetPrefsSfxVolume() : 0); // rouz edit (Claude)
     DMAudio_Service();
 }
 #endif

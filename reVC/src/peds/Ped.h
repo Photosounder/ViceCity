@@ -774,6 +774,23 @@ void Ped_RemoveWeaponModel(CPed *ped, int32 modelId);
 void Ped_RemoveDrivebyAnims(CPed *ped);
 void Ped_SetWeaponLockOnTarget(CPed *ped, CEntity *target);
 void Ped_SetAttack(CPed *ped, CEntity *target);
+//+ rouz edit (Claude)
+void Ped_ClearPointGunAt(CPed *ped);
+void Ped_SetPointGunAt(CPed *ped, CEntity *target);
+void Ped_SetEvasiveDive(CPed *ped, CEntity *reason, uint8 onlyRandomJump);
+void Ped_SetJump(CPed *ped);
+void Ped_ClearAttack(CPed *ped);
+void Ped_StartFightAttack(CPed *ped, uint8 buttonPressure);
+void Ped_SetAimFlagAngle(CPed *ped, float angle);
+void Ped_BuildPedLists(CPed *ped);
+#ifdef COMPATIBLE_SAVES
+void Ped_SaveImpl(CPed *ped, uint8 **buf);
+void Ped_LoadImpl(CPed *ped, uint8 **buf);
+#endif
+void (*Ped_GetRestoreHeadingRateCB(void))(CAnimBlendAssociation*, void*);
+void (*Ped_GetFinishJumpCB(void))(CAnimBlendAssociation*, void*);
+void (*Ped_GetPedAnimDoorCloseRollingCB(void))(CAnimBlendAssociation*, void*);
+//- rouz edit (Claude)
 void Ped_SetFall(CPed *ped, int32 time, int32 animation, uint8 speedMode);
 bool Ped_CheckIfInTheAir(CPed *ped);
 void Ped_ClearAttackByRemovingAnim(CEntity *ped);
@@ -828,6 +845,15 @@ void Ped_SetExitBoat(CPed *ped, CVehicle *veh);
 void Ped_SetSeekBoatPosition(CPed *ped, CVehicle *veh);
 void Ped_SetEnterCar(CPed *ped, CVehicle *veh, uint32 door);
 void Ped_QuitEnteringCar(CPed *ped);
+bool Ped_IsPedDoingDriveByShooting(CPed *ped); // rouz edit (Claude)
+//+ rouz edit (Claude): in EntityDispatch.cpp
+void Ped_EnterCar(CPed *ped);
+void Ped_ExitCar(CPed *ped);
+void Ped_BeingDraggedFromCar(CPed *ped);
+void Ped_SetPedPositionInCar(CPed *ped);
+void Ped_PositionAttachedPed(CPed *ped);
+void Ped_RegisterThreatWithGangPeds(CPed *ped, CEntity *attacker);
+//- rouz edit (Claude)
 //- rouz edit (Claude)
 void Ped_SetSeekEntity(CPed *ped, CEntity *seek, float distanceToCountDone);
 void Ped_LineUpPedWithCar(CPed *ped, int32 phase);

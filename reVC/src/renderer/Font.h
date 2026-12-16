@@ -194,27 +194,19 @@ void Font_PrintString(float x, float y, wchar *s);
 void Font_PrintStringPart(float x, float y, uint32 lineLength, wchar *start, wchar *end, float spwidth);
 void Font_PrintStringFromBottom(float x, float y, wchar *str);
 //- rouz edit (Claude)
-#ifdef __cplusplus
-}
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-#ifdef MORE_LANGUAGES
-#else
-#endif
+//+ rouz edit (Claude)
+// Formerly C++-only members: the default spaces argument is now explicit and the reference overload of ParseToken became Font_ParseTokenEx
 extern CFontDetails Font_Details;
 extern CFontRenderState Font_RenderState;
-#ifdef BUTTON_ICONS
-#endif // BUTTON_ICONS
-float Font_GetStringWidth(wchar *s, bool spaces = false);
+float Font_GetStringWidth(wchar *s, bool spaces);
+wchar *Font_ParseToken(wchar *s);
+wchar *Font_ParseTokenEx(wchar *s, CRGBA *color, bool *flash, bool *bold);
 #ifdef MORE_LANGUAGES
+static inline bool Font_IsJapaneseFont(void) { return Font_IsJapanese() && (Font_Details.style == FONT_JAPANESE); }
 #endif
-uint16 *Font_ParseToken(wchar *s);
-uint16 *Font_ParseToken(wchar *s, CRGBA &color, bool &flash, bool &bold);
-#ifdef MORE_LANGUAGES
-static inline bool Font_IsJapaneseFont();
-#endif
-#ifdef MORE_LANGUAGES
-static inline bool Font_IsJapaneseFont() { return Font_IsJapanese() && (Font_Details.style == FONT_JAPANESE);  }
-#endif
+//- rouz edit (Claude)
+#ifdef __cplusplus
+}
 #endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

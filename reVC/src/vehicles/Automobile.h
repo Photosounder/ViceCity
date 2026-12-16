@@ -119,7 +119,7 @@ public:
 #endif // rouz edit (Claude)
 
 COMMON_EXTERN_C CVector vecHunterGunPos; // rouz edit (Claude): C linkage for the C script commands
-extern bool bAllCarCheat;
+COMMON_EXTERN_C bool bAllCarCheat; // rouz edit (Claude)
 //- rouz edit (ChatGPT)
 
 //- rouz edit (ChatGPT)

@@ -493,7 +493,7 @@ Boat_ProcessControl(CVehicle *veh)
 			float steerSin, steerCos;
 			Boat_SteerSinCos(v->m_fSteerAngle, steerFactor, &steerSin, &steerCos);
 			float waterLevel;
-			WaterLevel_GetWaterLevel(propellerWorld.x, propellerWorld.y, propellerWorld.z, &waterLevel, true);
+			WaterLevel_GetWaterLevelXYZ(propellerWorld.x, propellerWorld.y, propellerWorld.z, &waterLevel, true);
 			if(propellerWorld.z-0.5f < waterLevel){
 				// Delegate the depth of the propeller to the C implementation
 				float propellerDepth = Boat_PropellerDepth(waterLevel, propellerWorld.z);
@@ -651,7 +651,7 @@ Boat_ProcessControl(CVehicle *veh)
 			static float lifeMult = 1000.0f;
 			static float lifeBase = 300.0f;
 			splashDir.z += 0.0003f*b->m_nDeltaVolumeUnderWater;
-			WaterLevel_GetWaterLevel(splashPos.x, splashPos.y, splashPos.z, &waterLevel, true);
+			WaterLevel_GetWaterLevelXYZ(splashPos.x, splashPos.y, splashPos.z, &waterLevel, true);
 			if(splashPos.z-waterLevel < 3.0f &&
 			   DistSqFromCamera(&splashPos) < SQR(70.0f * Camera_GetGenerationDistMultiplier())){
 				splashPos.z = waterLevel + 0.1f;
@@ -678,7 +678,7 @@ Boat_ProcessControl(CVehicle *veh)
 			if(v->AutoPilot.m_nCarMission == MISSION_CRUISE)
 				splashDir = VScale(splashDir, 1.5f);
 			splashDir.z += 0.0003f*b->m_nDeltaVolumeUnderWater;
-			WaterLevel_GetWaterLevel(splashPos.x, splashPos.y, splashPos.z, &waterLevel, true);
+			WaterLevel_GetWaterLevelXYZ(splashPos.x, splashPos.y, splashPos.z, &waterLevel, true);
 			if(splashPos.z-waterLevel < 3.0f &&
 			   DistSqFromCamera(&splashPos) < SQR(70.0f * Camera_GetGenerationDistMultiplier())){
 				splashPos.z = waterLevel + 0.1f;
@@ -730,7 +730,7 @@ Boat_ProcessControl(CVehicle *veh)
 			CVector splashDir = V3(0.0f, 0.0f, 0.25f*speed);
 			CVector splashPos = Position(veh);
 			float level;
-			WaterLevel_GetWaterLevel(splashPos.x, splashPos.y, splashPos.z, &level, true);
+			WaterLevel_GetWaterLevelXYZ(splashPos.x, splashPos.y, splashPos.z, &level, true);
 			splashPos.z = level;
 			ParticleObject_AddObjectFull(POBJECT_CAR_WATER_SPLASH, &splashPos, &splashDir, 0.0f, 65, &splashColor, true);
 		}

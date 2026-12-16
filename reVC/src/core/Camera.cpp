@@ -542,22 +542,22 @@ CCamera::Process(void)
 #endif
 
 		// Use the complete C motion-blur owner and its live shared state
-		CamSource.x += -0.02f*MBlur_Drunkness * CParticle::m_CosTable[tableIndex];
+		CamSource.x += -0.02f*MBlur_Drunkness * Particle_m_CosTable[tableIndex];
 		// Use the complete C motion-blur owner and its live shared state
-		CamSource.y += -0.02f*MBlur_Drunkness * CParticle::m_SinTable[tableIndex];
+		CamSource.y += -0.02f*MBlur_Drunkness * Particle_m_SinTable[tableIndex];
 
 		CamUp.Normalise();
 		// Use the complete C motion-blur owner and its live shared state
-		CamUp.x += 0.05f*MBlur_Drunkness * CParticle::m_CosTable[tableIndex];
+		CamUp.x += 0.05f*MBlur_Drunkness * Particle_m_CosTable[tableIndex];
 		// Use the complete C motion-blur owner and its live shared state
-		CamUp.y += 0.05f*MBlur_Drunkness * CParticle::m_SinTable[tableIndex];
+		CamUp.y += 0.05f*MBlur_Drunkness * Particle_m_SinTable[tableIndex];
 		CamUp.Normalise();
 
 		CamFront.Normalise();
 		// Use the complete C motion-blur owner and its live shared state
-		CamFront.x += -0.1f*MBlur_Drunkness * CParticle::m_CosTable[tableIndex];
+		CamFront.x += -0.1f*MBlur_Drunkness * Particle_m_CosTable[tableIndex];
 		// Use the complete C motion-blur owner and its live shared state
-		CamFront.y += -0.1f*MBlur_Drunkness * CParticle::m_SinTable[tableIndex];
+		CamFront.y += -0.1f*MBlur_Drunkness * Particle_m_SinTable[tableIndex];
 		CamFront.Normalise();
 
 		CamRight = CrossProduct(CamFront, CamUp);
@@ -4025,9 +4025,22 @@ Camera_GetWideScreenOn(void)
 
 CVector *Camera_GetActiveCamFrontPtr(void) { return &TheCamera.Cams[TheCamera.ActiveCam].Front; }
 CVector *Camera_GetActiveCamSourcePtr(void) { return &TheCamera.Cams[TheCamera.ActiveCam].Source; }
+//+ rouz edit (Claude)
+float Camera_GetPlayerExhaustion(void) { return TheCamera.PlayerExhaustion; }
+void Camera_SetPlayerExhaustion(float f) { TheCamera.PlayerExhaustion = f; }
+void Camera_ClearPlayerWeaponMode(void) { TheCamera.ClearPlayerWeaponMode(); }
+void Camera_SetNewPlayerWeaponMode(int16 mode, int16 minZoom, int16 maxZoom) { TheCamera.SetNewPlayerWeaponMode(mode, minZoom, maxZoom); }
+int16 Camera_GetPlayerWeaponModeMode(void) { return TheCamera.PlayerWeaponMode.Mode; }
+void Camera_UpdateAimingCoors(const CVector *coors) { TheCamera.UpdateAimingCoors(*coors); }
+float Camera_Find3rdPersonQuickAimPitch(void) { return TheCamera.Find3rdPersonQuickAimPitch(); }
+bool Camera_GetJustJumpedOutOf1stPersonBecauseOfTarget(void) { return TheCamera.m_bJustJumpedOutOf1stPersonBecauseOfTarget; }
+bool Camera_Cam0Using3rdPersonMouseCam(void) { return TheCamera.Cams[0].Using3rdPersonMouseCam(); }
+CVector *Camera_GetActiveCamUpPtr(void) { return &TheCamera.Cams[TheCamera.ActiveCam].Up; }
+//- rouz edit (Claude)
 void Camera_SetActiveCamResetStatics(bool reset) { TheCamera.Cams[TheCamera.ActiveCam].ResetStatics = reset; }
 void Camera_SetActiveCamMode(int16 mode) { TheCamera.Cams[TheCamera.ActiveCam].Mode = mode; }
 CEntity *Camera_GetActiveCamTargetEntity(void) { return TheCamera.Cams[TheCamera.ActiveCam].CamTargetEntity; }
+const CVector *Camera_GetActiveCamSourceBeforeLookBehindPtr(void) { return &TheCamera.Cams[TheCamera.ActiveCam].SourceBeforeLookBehind; } // rouz edit (Claude)
 void Camera_SetActiveCamTargetEntity(CEntity *entity) { TheCamera.Cams[TheCamera.ActiveCam].CamTargetEntity = entity; }
 
 float Camera_GetCarZoomIndicator(void) { return TheCamera.CarZoomIndicator; }
@@ -4149,6 +4162,13 @@ Camera_IsSphereVisible(const CVector *center, float radius)
 	return TheCamera.IsSphereVisible(*center, radius);
 }
 
+// Whether a sphere is visible from the given camera matrix, for the C files
+bool
+Camera_IsSphereVisibleMat(const CVector *center, float radius, const CMatrix *mat)
+{
+	return TheCamera.IsSphereVisible(*center, radius, mat);
+}
+
 // Whether the camera is in a first person weapon mode, for the C files
 bool
 Camera_Using1stPersonWeaponMode(void)
@@ -4190,6 +4210,12 @@ Camera_GetMatrixPtr(void)
 }
 
 float
+Camera_GetSoundDistUp(void)
+{
+	return TheCamera.SoundDistUp;
+}
+
+float
 Camera_GetOrientation(void)
 {
 	return TheCamera.Orientation;
@@ -4199,6 +4225,13 @@ int16
 Camera_GetActiveCamMode(void)
 {
 	return TheCamera.Cams[TheCamera.ActiveCam].Mode;
+}
+
+// The direction the active cam was looking in (LOOKING_*)
+int
+Camera_GetActiveCamDirectionWasLooking(void)
+{
+	return TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking;
 }
 //- rouz edit (Claude)
 
@@ -4400,5 +4433,74 @@ const void *
 Camera_GetCameraMatrixF(void)
 {
 	return TheCamera.GetCameraMatrix().f;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// The camera state that the replay records, restores and drives, for Replay.c
+CMatrix *
+Camera_GetMatrixMutable(void)
+{
+	return &TheCamera.GetMatrix();
+}
+
+void
+Camera_CopyMatrixToRwFrame(void)
+{
+	RwMatrix *pm = RwFrameGetMatrix(RwCameraGetFrame(TheCamera.m_pRwCamera));
+	pm->pos = TheCamera.GetPosition();
+	pm->at = TheCamera.GetForward();
+	pm->up = TheCamera.GetUp();
+	pm->right = TheCamera.GetRight();
+}
+
+void
+Camera_CalculateDerivedValuesAndUpdateRwFrame(void)
+{
+	TheCamera.CalculateDerivedValues();
+	RwMatrixUpdate(RwFrameGetMatrix(RwCameraGetFrame(TheCamera.m_pRwCamera)));
+	RwFrameUpdateObjects(RwCameraGetFrame(TheCamera.m_pRwCamera));
+}
+
+void
+Camera_SetGameCamPos(const CVector *pos)
+{
+	TheCamera.m_vecGameCamPos = *pos;
+}
+
+uint32
+Camera_GetCamShakeStart(void)
+{
+	return TheCamera.m_uiCamShakeStart;
+}
+
+void
+Camera_SetCamShakeStart(uint32 start)
+{
+	TheCamera.m_uiCamShakeStart = start;
+}
+
+float
+Camera_GetCamShakeForce(void)
+{
+	return TheCamera.m_fCamShakeForce;
+}
+
+void
+Camera_SetCarZoomIndicatorCinematic(void)
+{
+	TheCamera.CarZoomIndicator = CAM_ZOOM_CINEMATIC;
+}
+
+void *
+Camera_GetInstance(void)
+{
+	return &TheCamera;
+}
+
+size_t
+Camera_GetInstanceSize(void)
+{
+	return sizeof(CCamera);
 }
 //- rouz edit (Claude)
