@@ -155,6 +155,9 @@ extern "C" {
 #endif
 bool CustomPipes_IsRenderingEnvMap(void);
 RwCamera *CustomPipes_GetEnvMapCam(void);
+bool CustomPipes_GetEnvMapCamPos(CVector *pos);
+bool CustomPipes_GetEnvMapCamAt(CVector *at);
+int CustomPipes_EnvMapSphereVisible(const CVector *centre, float radius);
 void CustomPipes_AttachWorldPipe(RpAtomic *atomic);
 void CustomPipes_AttachGlossPipe(RpAtomic *atomic);
 void CustomPipes_AttachRimPipeClump(RpClump *clump);
@@ -162,6 +165,13 @@ void CustomPipes_AttachVehiclePipeClump(RpClump *clump);
 void CustomPipes_CustomPipeInit(void);
 void CustomPipes_CustomPipeShutdown(void);
 void CustomPipes_SetTxdFindCallback(void);
+//+ rouz edit (Claude)
+void CustomPipes_CustomPipeRegister(void);
+void CustomPipes_EnvMapRender(void);
+#ifdef REVC_SOFTWARE_POLYGONS
+void CustomPipes_CaptureStoredShadowsForEnvMap(void);
+#endif
+//- rouz edit (Claude)
 #ifdef __cplusplus
 }
 #endif
@@ -177,5 +187,20 @@ void AtomicFullyTransparent(RpAtomic *atomic, int pass, int fadeAlpha);
 void RenderBlendPass(int pass);
 }
 #endif // rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// C entry points into the world renderer, in custompipes.cpp
+#ifdef __cplusplus
+extern "C" {
+#endif
+void WorldRender_AtomicFirstPass(RpAtomic *atomic, int pass);
+void WorldRender_AtomicFullyTransparent(RpAtomic *atomic, int pass, int fadeAlpha);
+void WorldRender_RenderBlendPass(int pass);
+void WorldRender_ClearBlendInsts(int pass);
+void WorldRender_SetStencilState(int state);
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 
 #endif

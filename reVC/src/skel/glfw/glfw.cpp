@@ -98,6 +98,7 @@ static psGlobalType PsGlobal;
 
 #define PSGLOBAL(var) (((psGlobalType *)(RsGlobal.ps))->var)
 
+extern "C" size_t _dwMemAvailPhys; // rouz edit (Claude)
 size_t _dwMemAvailPhys;
 RwUInt32 gGameState;
 
@@ -474,7 +475,11 @@ psInitialize(void)
 
 	FrontEndMenuManager.InitialiseMenuContentsAfterLoadingGame();
 
-	TheMemoryCard.Init();
+	// Construct the memory card state the C++ global constructor used to set up
+
+	MemoryCard_Construct(&TheMemoryCard); // rouz edit (Claude)
+
+	MemoryCard_Init(&TheMemoryCard); // rouz edit (Claude)
 #else
 	C_PcSave::SetSaveDirectory(_psGetUserFilesFolder());
 	
@@ -2067,9 +2072,9 @@ main(int argc, char *argv[])
 #endif
 
 #ifdef PS2_MENU
-	int32 r = TheMemoryCard.CheckCardStateAtGameStartUp(CARD_ONE);
-	if (   r == CMemoryCard::ERR_DIRNOENTRY  || r == CMemoryCard::ERR_NOFORMAT
-		&& r != CMemoryCard::ERR_OPENNOENTRY && r != CMemoryCard::ERR_NONE )
+	int32 r = MemoryCard_CheckCardStateAtGameStartUp(&TheMemoryCard, CARD_ONE); // rouz edit (Claude)
+	if (   r == ERR_DIRNOENTRY  || r == ERR_NOFORMAT // rouz edit (Claude)
+		&& r != ERR_OPENNOENTRY && r != ERR_NONE ) // rouz edit (Claude)
 	{
 		LoadingScreen(nil, nil, "loadsc0");
 		
@@ -2302,22 +2307,22 @@ main(int argc, char *argv[])
 						
 						//LoadingScreen("Starting Game", NULL, GetRandomSplashScreen());
 					
-						if (   TheMemoryCard.CheckCardInserted(CARD_ONE) == CMemoryCard::NO_ERR_SUCCESS
-							&& TheMemoryCard.ChangeDirectory(CARD_ONE, TheMemoryCard.Cards[CARD_ONE].dir)
-							&& TheMemoryCard.FindMostRecentFileName(CARD_ONE, TheMemoryCard.MostRecentFile) == true
-							&& TheMemoryCard.CheckDataNotCorrupt(TheMemoryCard.MostRecentFile))
+						if (   MemoryCard_CheckCardInserted(&TheMemoryCard, CARD_ONE) == NO_ERR_SUCCESS // rouz edit (Claude)
+							&& MemoryCard_ChangeDirectory(&TheMemoryCard, CARD_ONE, TheMemoryCard.Cards[CARD_ONE].dir) // rouz edit (Claude)
+							&& MemoryCard_FindMostRecentFileName(&TheMemoryCard, CARD_ONE, TheMemoryCard.MostRecentFile) == true // rouz edit (Claude)
+							&& MemoryCard_CheckDataNotCorrupt(&TheMemoryCard, TheMemoryCard.MostRecentFile)) // rouz edit (Claude)
 						{
 							strcpy(TheMemoryCard.LoadFileName, TheMemoryCard.MostRecentFile);
 							TheMemoryCard.b_FoundRecentSavedGameWantToLoad = true;
 					
-							if (CMenuManager::m_PrefsLanguage != TheMemoryCard.GetLanguageToLoad())
+							if (CMenuManager::m_PrefsLanguage != MemoryCard_GetLanguageToLoad(&TheMemoryCard)) // rouz edit (Claude)
 							{
-								CMenuManager::m_PrefsLanguage = TheMemoryCard.GetLanguageToLoad();
+								CMenuManager::m_PrefsLanguage = MemoryCard_GetLanguageToLoad(&TheMemoryCard); // rouz edit (Claude)
 								Text_Unload(&TheText);
 								Text_Load(&TheText);
 							}
 					
-							Game_currLevel = (eLevelName)TheMemoryCard.GetLevelToLoad();
+							Game_currLevel = (eLevelName)MemoryCard_GetLevelToLoad(&TheMemoryCard); // rouz edit (Claude)
 						}
 #else
 						InitialiseGame();

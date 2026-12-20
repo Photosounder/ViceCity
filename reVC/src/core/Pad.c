@@ -53,7 +53,59 @@
 #include "GameLogic.h"	// rouz edit
 #include "Pools.h" // rouz edit (ChatGPT)
 #include "Messages.h"	// rouz edit
-extern void command_warp_player_from_car_to_coord(CPlayerPed *ped, CVector pos, CVector speed);	// rouz edit
+
+//+ rouz edit (Claude)
+#include "PlayerInfo.h"
+#include "Entity.h"
+#include "EntityLayout.h"
+#include "EntityLogic.h"
+#include "PhysicalLayout.h"
+#include "Physical.h"
+#include "AutomobileLayout.h"
+#include "Automobile.h"
+#include "VehicleModelInfo.h"
+#include "BaseModelInfo.h"
+#include "HandlingMgr.h"
+#include "VectorMath.h"
+#include "MatrixMath.h"
+#include "PedLogic.h"
+#include "PlayerPed.h"
+#include "Sprite2d.h"
+#include "Rect.h"
+#include "SmokeTrails.h"
+#include "ReplayState.h"
+
+// The C views of the entities the cheats change
+#define ENT(e) Entity_GetData((CEntity*)(e))
+#define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
+#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
+#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
+#define PED(e) (&((CPedStruct*)(e))->ped)
+#define AUTO(e) (&((CAutomobileStruct*)(e))->automobile)
+#define MOVESPEED(e) (*(CVector*)&PHYS(e)->m_vecMoveSpeed)
+#define TURNSPEED(e) (*(CVector*)&PHYS(e)->m_vecTurnSpeed)
+#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)(e) + 1))
+
+// Vector helpers in place of the CVector operators
+static CVector V3(float x, float y, float z) { CVector v = { x, y, z }; return v; }
+static CVector VAdd(CVector a, CVector b) { return V3(a.x+b.x, a.y+b.y, a.z+b.z); }
+static CVector VScale(CVector a, float f) { return V3(a.x*f, a.y*f, a.z*f); }
+static CVector VSub(CVector a, CVector b) { return V3(a.x-b.x, a.y-b.y, a.z-b.z); }
+static float VMag(CVector a) { return Sqrt(a.x*a.x + a.y*a.y + a.z*a.z); }
+static float VMag2D(CVector a) { return Sqrt(a.x*a.x + a.y*a.y); }
+static float VHeading(CVector a) { return Atan2(-a.x, a.y); }
+
+// The matrix rows of an entity
+static CVector EntityPos(void *e) { CMatrix *m = MAT(e); return V3(m->px, m->py, m->pz); }
+static CVector Forward(void *e) { CMatrix *m = MAT(e); return V3(m->fx, m->fy, m->fz); }
+static void SetPos(void *e, CVector v) { CMatrix *m = MAT(e); m->px = v.x; m->py = v.y; m->pz = v.z; }
+
+// A solid rectangle from a rectangle and a colour taken by value
+static void PadDrawSolidRect(CRect r, CRGBA col) { Sprite2d_DrawSolidRect(&r, Sprite_ColourRef(&col.r, &col.g, &col.b, &col.a)); }
+
+// Defined in main.cpp
+void command_warp_player_from_car_to_coord(CPlayerPed *ped, CVector pos, CVector speed);
+//- rouz edit (Claude)
 
 #ifdef GTA_PS2
 #include "eetypes.h"
@@ -75,9 +127,33 @@ unsigned char act_align[6];
 
 
 
-static const int OldMouseControllerStateInitialized=(MouseControllerState_Init(&Input_oldMouseState),0); // rouz edit (ChatGPT)
-static const int NewMouseControllerStateInitialized=(MouseControllerState_Init(&Input_newMouseState),0); // rouz edit (ChatGPT)
-static const int PCTempMouseControllerStateInitialized=(MouseControllerState_Init(&Input_tempMouseState),0); // rouz edit (ChatGPT)
+//+ rouz edit (Claude)
+// The static initialisation that Pad.cpp did with C++ initialisers
+#if !defined(_MSC_VER) && (defined(__GNUC__) || defined(__clang__))
+static void Pad_InitialiseGlobal(void) __attribute__((constructor));
+#endif
+static void Pad_InitialiseGlobal(void)
+{
+	// Clear the mouse states
+	MouseControllerState_Init(&Input_oldMouseState);
+	MouseControllerState_Init(&Input_newMouseState);
+	MouseControllerState_Init(&Input_tempMouseState);
+
+	// Construct ControlsManager, now a C struct
+	ControllerConfig_Construct(&ControlsManager);
+}
+#if defined(_MSC_VER)
+#pragma section(".CRT$XCU",read)
+__declspec(allocate(".CRT$XCU")) void (__cdecl *const Pad_globalInitializer)(void)=Pad_InitialiseGlobal;
+#if defined(_M_IX86)
+#pragma comment(linker,"/include:_Pad_globalInitializer")
+#else
+#pragma comment(linker,"/include:Pad_globalInitializer")
+#endif
+#elif !defined(__GNUC__) && !defined(__clang__)
+#error "Register Pad_InitialiseGlobal with the platform C runtime startup"
+#endif
+//- rouz edit (Claude)
 
 #ifdef DETECT_PAD_INPUT_SWITCH
 #endif
@@ -86,80 +162,80 @@ _TODO("gbFastTime");
 
 
 #ifdef WALLCLIMB_CHEAT
-extern "C" bool gGravityCheat; // rouz edit (Claude): defined in Physical.c
+extern bool gGravityCheat; // rouz edit (Claude): defined in Physical.c
 #endif
 
 void SpecialCarCheats()
 {
-	if ( !CVehicle::bCheat9 )
+	if ( !Vehicle_bCheat9 )
 	{
-		((CVehicleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(MI_INFERNUS)))->m_wheelScale *= 1.3f; // rouz edit (ChatGPT)
-		((CVehicleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(MI_CHEETAH)))->m_wheelScale *= 1.3f; // rouz edit (ChatGPT)
-		((CVehicleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(MI_PHEONIX)))->m_wheelScale *= 1.3f; // rouz edit (ChatGPT)
-		((CVehicleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(MI_DELUXO)))->m_wheelScale *= 1.3f; // rouz edit (ChatGPT)
-		mod_HandlingManager.GetHandlingData(HANDLING_LANDSTAL)->Transmission.fEngineAcceleration *= 2.0f;
-		mod_HandlingManager.GetHandlingData(HANDLING_PATRIOT)->Transmission.fEngineAcceleration *= 2.0f;
-		mod_HandlingManager.GetHandlingData(HANDLING_BOBCAT)->Transmission.fEngineAcceleration *= 2.0f;
-		mod_HandlingManager.GetHandlingData(HANDLING_BFINJECT)->Transmission.fEngineAcceleration *= 2.0f;
-		mod_HandlingManager.GetHandlingData(HANDLING_RANCHER)->Transmission.fEngineAcceleration *= 2.0f;
-		mod_HandlingManager.GetHandlingData(HANDLING_DESPERAD)->Transmission.fEngineAcceleration *= 2.0f;
-		mod_HandlingManager.GetHandlingData(HANDLING_DELUXO)->Transmission.fEngineAcceleration *= 2.0f;
+		((VehicleModelInfoC*)ModelRegistry_Get(MI_INFERNUS))->m_wheelScale *= 1.3f; // rouz edit (ChatGPT)
+		((VehicleModelInfoC*)ModelRegistry_Get(MI_CHEETAH))->m_wheelScale *= 1.3f; // rouz edit (ChatGPT)
+		((VehicleModelInfoC*)ModelRegistry_Get(MI_PHEONIX))->m_wheelScale *= 1.3f; // rouz edit (ChatGPT)
+		((VehicleModelInfoC*)ModelRegistry_Get(MI_DELUXO))->m_wheelScale *= 1.3f; // rouz edit (ChatGPT)
+		(&mod_HandlingManager.HandlingData[HANDLING_LANDSTAL])->Transmission.fEngineAcceleration *= 2.0f;
+		(&mod_HandlingManager.HandlingData[HANDLING_PATRIOT])->Transmission.fEngineAcceleration *= 2.0f;
+		(&mod_HandlingManager.HandlingData[HANDLING_BOBCAT])->Transmission.fEngineAcceleration *= 2.0f;
+		(&mod_HandlingManager.HandlingData[HANDLING_BFINJECT])->Transmission.fEngineAcceleration *= 2.0f;
+		(&mod_HandlingManager.HandlingData[HANDLING_RANCHER])->Transmission.fEngineAcceleration *= 2.0f;
+		(&mod_HandlingManager.HandlingData[HANDLING_DESPERAD])->Transmission.fEngineAcceleration *= 2.0f;
+		(&mod_HandlingManager.HandlingData[HANDLING_DELUXO])->Transmission.fEngineAcceleration *= 2.0f;
 
-		mod_HandlingManager.GetHandlingData(HANDLING_BAGGAGE)->Transmission.fEngineAcceleration *= 2.0f;
-		mod_HandlingManager.GetHandlingData(HANDLING_BAGGAGE)->Transmission.fMaxVelocity *= 2.0f;
-		Transmission_InitGearRatios(&mod_HandlingManager.GetHandlingData(HANDLING_BAGGAGE)->Transmission);
+		(&mod_HandlingManager.HandlingData[HANDLING_BAGGAGE])->Transmission.fEngineAcceleration *= 2.0f;
+		(&mod_HandlingManager.HandlingData[HANDLING_BAGGAGE])->Transmission.fMaxVelocity *= 2.0f;
+		Transmission_InitGearRatios(&(&mod_HandlingManager.HandlingData[HANDLING_BAGGAGE])->Transmission);
 
-		mod_HandlingManager.GetHandlingData(HANDLING_GOLFCART)->Transmission.fEngineAcceleration *= 2.0f;
-		mod_HandlingManager.GetHandlingData(HANDLING_GOLFCART)->Transmission.fMaxVelocity *= 2.0f;
-		Transmission_InitGearRatios(&mod_HandlingManager.GetHandlingData(HANDLING_GOLFCART)->Transmission);
+		(&mod_HandlingManager.HandlingData[HANDLING_GOLFCART])->Transmission.fEngineAcceleration *= 2.0f;
+		(&mod_HandlingManager.HandlingData[HANDLING_GOLFCART])->Transmission.fMaxVelocity *= 2.0f;
+		Transmission_InitGearRatios(&(&mod_HandlingManager.HandlingData[HANDLING_GOLFCART])->Transmission);
 
-		mod_HandlingManager.GetHandlingData(HANDLING_STINGER)->fCollisionDamageMultiplier *= 0.25f;
-		mod_HandlingManager.GetHandlingData(HANDLING_STINGER)->fMass *= 2.5f;
-		mod_HandlingManager.GetHandlingData(HANDLING_STINGER)->fTurnMass *= 4.0f;
+		(&mod_HandlingManager.HandlingData[HANDLING_STINGER])->fCollisionDamageMultiplier *= 0.25f;
+		(&mod_HandlingManager.HandlingData[HANDLING_STINGER])->fMass *= 2.5f;
+		(&mod_HandlingManager.HandlingData[HANDLING_STINGER])->fTurnMass *= 4.0f;
 
-		mod_HandlingManager.GetHandlingData(HANDLING_BANSHEE)->fCollisionDamageMultiplier *= 0.25f;
-		mod_HandlingManager.GetHandlingData(HANDLING_BANSHEE)->fMass *= 2.5f;
-		mod_HandlingManager.GetHandlingData(HANDLING_BANSHEE)->fTurnMass *= 4.0f;
+		(&mod_HandlingManager.HandlingData[HANDLING_BANSHEE])->fCollisionDamageMultiplier *= 0.25f;
+		(&mod_HandlingManager.HandlingData[HANDLING_BANSHEE])->fMass *= 2.5f;
+		(&mod_HandlingManager.HandlingData[HANDLING_BANSHEE])->fTurnMass *= 4.0f;
 
-		mod_HandlingManager.GetHandlingData(HANDLING_SABRETUR)->fCollisionDamageMultiplier *= 0.25f;
-		mod_HandlingManager.GetHandlingData(HANDLING_SABRETUR)->fMass *= 2.5f;
-		mod_HandlingManager.GetHandlingData(HANDLING_SABRETUR)->fTurnMass *= 4.0f;
+		(&mod_HandlingManager.HandlingData[HANDLING_SABRETUR])->fCollisionDamageMultiplier *= 0.25f;
+		(&mod_HandlingManager.HandlingData[HANDLING_SABRETUR])->fMass *= 2.5f;
+		(&mod_HandlingManager.HandlingData[HANDLING_SABRETUR])->fTurnMass *= 4.0f;
 
-		mod_HandlingManager.GetHandlingData(HANDLING_COMET)->fCollisionDamageMultiplier *= 0.25f;
-		mod_HandlingManager.GetHandlingData(HANDLING_COMET)->fMass *= 2.5f;
-		mod_HandlingManager.GetHandlingData(HANDLING_COMET)->fTurnMass *= 4.0f;
+		(&mod_HandlingManager.HandlingData[HANDLING_COMET])->fCollisionDamageMultiplier *= 0.25f;
+		(&mod_HandlingManager.HandlingData[HANDLING_COMET])->fMass *= 2.5f;
+		(&mod_HandlingManager.HandlingData[HANDLING_COMET])->fTurnMass *= 4.0f;
 
-		mod_HandlingManager.GetHandlingData(HANDLING_DELUXO)->fCollisionDamageMultiplier *= 0.25f;
-		mod_HandlingManager.GetHandlingData(HANDLING_DELUXO)->fMass *= 2.5f;
-		mod_HandlingManager.GetHandlingData(HANDLING_DELUXO)->fTurnMass *= 4.0f;
-		Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
-		CVehicle::bCheat9 = true;
+		(&mod_HandlingManager.HandlingData[HANDLING_DELUXO])->fCollisionDamageMultiplier *= 0.25f;
+		(&mod_HandlingManager.HandlingData[HANDLING_DELUXO])->fMass *= 2.5f;
+		(&mod_HandlingManager.HandlingData[HANDLING_DELUXO])->fTurnMass *= 4.0f;
+		Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
+		Vehicle_bCheat9 = true;
 		Input_playerHasCheated = true; // rouz edit (ChatGPT)
 	}
 }
 
 void PickUpChicksCheat()
 {
-	if ( FindPlayerVehicle() && (FindPlayerVehicle()->IsCar() || FindPlayerVehicle()->IsBike()) )
+	if ( FindPlayerVehicle() && ((VEH(FindPlayerVehicle())->m_vehType == VEHICLE_TYPE_CAR) || (VEH(FindPlayerVehicle())->m_vehType == VEHICLE_TYPE_BIKE)) )
 	{
 		CVehicle *vehicle = FindPlayerVehicle();
-		if ( FindPlayerVehicle()->IsBike() )
+		if ( (VEH(FindPlayerVehicle())->m_vehType == VEHICLE_TYPE_BIKE) )
 		{
-			if ( vehicle->pPassengers[0] )
-				vehicle->pPassengers[0]->SetObjective(OBJECTIVE_LEAVE_CAR, vehicle);
+			if ( VEH(vehicle)->pPassengers[0] )
+				Ped_SetObjectiveEntity((CPed*)VEH(vehicle)->pPassengers[0], OBJECTIVE_LEAVE_CAR, vehicle);
 		}
-		CPed* someoneElse = (CPed*)World_TestSphereAgainstWorld(vehicle->GetPosition(), 6.0f, FindPlayerPed(), false, false, true, false, false, false);
-		if ( someoneElse && someoneElse->m_nPedState != PED_DRIVING )
+		CPed* someoneElse = (CPed*)World_TestSphereAgainstWorld(EntityPos(vehicle), 6.0f, (CEntity*)FindPlayerPed(), false, false, true, false, false, false);
+		if ( someoneElse && PED(someoneElse)->m_nPedState != PED_DRIVING )
 		{
-			Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
-			someoneElse->SetObjective(OBJECTIVE_ENTER_CAR_AS_PASSENGER, vehicle);
+			Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
+			Ped_SetObjectiveEntity((CPed*)someoneElse, OBJECTIVE_ENTER_CAR_AS_PASSENGER, vehicle);
 		}
 	}
 }
 
 void WeaponCheat1()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT2"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT2"), true, false);
 
 	Streaming_RequestModel(MI_BRASS_KNUCKLES, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
 	Streaming_RequestModel(MI_BASEBALL_BAT, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
@@ -172,15 +248,15 @@ void WeaponCheat1()
 	Streaming_RequestModel(MI_FLAMETHROWER, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
 	Streaming_LoadAllRequestedModels(false);
 
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_BRASSKNUCKLE, 1);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_BASEBALLBAT, 1);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_MOLOTOV, 10);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_COLT45, 100);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_SHOTGUN, 50);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_TEC9, 150);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_RUGER, 120);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_SNIPERRIFLE, 25);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_FLAMETHROWER, 200);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_BRASSKNUCKLE, 1, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_BASEBALLBAT, 1, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_MOLOTOV, 10, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_COLT45, 100, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_SHOTGUN, 50, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_TEC9, 150, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_RUGER, 120, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_SNIPERRIFLE, 25, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_FLAMETHROWER, 200, true);
 
 	Streaming_SetModelIsDeletable(MI_BRASS_KNUCKLES); // rouz edit (ChatGPT)
 	Streaming_SetModelIsDeletable(MI_BASEBALL_BAT); // rouz edit (ChatGPT)
@@ -200,7 +276,7 @@ void WeaponCheat1()
 
 void WeaponCheat2()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT2"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT2"), true, false);
 
 	Streaming_RequestModel(MI_KATANA, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
 	Streaming_RequestModel(MI_GRENADE, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
@@ -214,17 +290,17 @@ void WeaponCheat2()
 	Streaming_LoadAllRequestedModels(false);
 
 #ifdef FIX_BUGS
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_KATANA, 1);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_KATANA, 1, true);
 #else
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_KATANA, 0);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_KATANA, 0, true);
 #endif
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_DETONATOR_GRENADE, 10);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_PYTHON, 40);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_STUBBY_SHOTGUN, 25);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_SILENCED_INGRAM, 100);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_M4, 150);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_LASERSCOPE, 21);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_ROCKETLAUNCHER, 5);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_DETONATOR_GRENADE, 10, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_PYTHON, 40, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_STUBBY_SHOTGUN, 25, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_SILENCED_INGRAM, 100, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_M4, 150, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_LASERSCOPE, 21, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_ROCKETLAUNCHER, 5, true);
 
 	Streaming_SetModelIsDeletable(MI_KATANA); // rouz edit (ChatGPT)
 	Streaming_SetModelIsDeletable(MI_GRENADE); // rouz edit (ChatGPT)
@@ -244,7 +320,7 @@ void WeaponCheat2()
 
 void WeaponCheat3()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT2"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT2"), true, false);
 
 	Streaming_RequestModel(MI_CHAINSAW, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
 	Streaming_RequestModel(MI_GRENADE, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
@@ -258,17 +334,17 @@ void WeaponCheat3()
 	Streaming_LoadAllRequestedModels(false);
 
 #ifdef FIX_BUGS
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_CHAINSAW, 1);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_CHAINSAW, 1, true);
 #else
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_CHAINSAW, 0);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_CHAINSAW, 0, true);
 #endif
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_GRENADE, 10);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_PYTHON, 40);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_SPAS12_SHOTGUN, 30);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_MP5, 100);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_M4, 150);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_LASERSCOPE, 21);
-	FindPlayerPed()->GiveWeapon(WEAPONTYPE_MINIGUN, 500);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_GRENADE, 10, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_PYTHON, 40, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_SPAS12_SHOTGUN, 30, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_MP5, 100, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_M4, 150, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_LASERSCOPE, 21, true);
+	Ped_GiveWeapon((CPed*)FindPlayerPed(), WEAPONTYPE_MINIGUN, 500, true);
 
 	Streaming_SetModelIsDeletable(MI_CHAINSAW); // rouz edit (ChatGPT)
 	Streaming_SetModelIsDeletable(MI_GRENADE); // rouz edit (ChatGPT)
@@ -293,14 +369,14 @@ void HealthCheat()
 	if (FindPlayerPed()==NULL)
 		return;
 
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT3"), true);
-	FindPlayerPed()->m_fHealth = World_Players[0].m_nMaxHealth;
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT3"), true, false);
+	PED(FindPlayerPed())->m_fHealth = World_Players[0].m_nMaxHealth;
 	if (FindPlayerVehicle()) {
-		FindPlayerVehicle()->m_fHealth = 1000.0f;
-		if (FindPlayerVehicle()->m_vehType == VEHICLE_TYPE_CAR) {
-			Damage_SetEngineStatus(&((CAutomobile*)FindPlayerVehicle())->Damage, 0);
+		VEH(FindPlayerVehicle())->m_fHealth = 1000.0f;
+		if (VEH(FindPlayerVehicle())->m_vehType == VEHICLE_TYPE_CAR) {
+			Damage_SetEngineStatus(&AUTO(FindPlayerVehicle())->Damage, 0);
 			for (int32 i = 0; i < 4; i++)
-				Damage_SetWheelStatus(&((CAutomobile*)FindPlayerVehicle())->Damage, i, WHEEL_STATUS_OK);
+				Damage_SetWheelStatus(&AUTO(FindPlayerVehicle())->Damage, i, WHEEL_STATUS_OK);
 		}
 	}
 }
@@ -308,18 +384,20 @@ void HealthCheat()
 // TODO(Miami): this is HELLA different on mobile, although it mostly has debug oriented things like player exiting it's current car and enters spawned one etc.
 void VehicleCheat(int model)
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	Streaming_RequestModel(model, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
 	Streaming_LoadAllRequestedModels(false);
 	if (Streaming_modelInfo[model].m_loadState == STREAMSTATE_LOADED) { // rouz edit (ChatGPT)
-		Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+		Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 
 		if (!(Streaming_modelInfo[model].m_loadState & STREAMFLAGS_DONT_REMOVE)) { // rouz edit (ChatGPT)
 			Streaming_SetModelIsDeletable(model); // rouz edit (ChatGPT)
 			Streaming_SetModelTxdIsDeletable(model); // rouz edit (ChatGPT)
 		}
 
-		int32 node = ThePaths.FindNodeClosestToCoors(FindPlayerCoors(), PATH_CAR, 100.0f);
+		CVector playerCoors;
+		PlayerInfo_GetPlayerCoors(&playerCoors); // rouz edit (Claude)
+		int32 node = PathFind_FindNodeClosestToCoors(&playerCoors, PATH_CAR, 100.0f); // rouz edit (Claude)
 		if (node < 0) return;
 
 #ifdef FIX_BUGS
@@ -330,7 +408,7 @@ void VehicleCheat(int model)
 		CAutomobile* vehicle = (CAutomobile*)((CVehicle*)CPool_New(Pools_GetVehiclePool()));
 		//- rouz edit (ChatGPT)
 		if (vehicle)
-			std::allocator<CAutomobile>().construct(vehicle, model, RANDOM_VEHICLE);
+			Automobile_Construct(vehicle, model, RANDOM_VEHICLE); // rouz edit (Claude)
 //- rouz edit (ChatGPT)
 #else
 //+ rouz edit (ChatGPT)
@@ -340,18 +418,19 @@ void VehicleCheat(int model)
 		CAutomobile* vehicle = (CAutomobile*)((CVehicle*)CPool_New(Pools_GetVehiclePool()));
 		//- rouz edit (ChatGPT)
 		if (vehicle)
-			std::allocator<CAutomobile>().construct(vehicle, model, MISSION_VEHICLE);
+			Automobile_Construct(vehicle, model, MISSION_VEHICLE); // rouz edit (Claude)
 //- rouz edit (ChatGPT)
 #endif
 		if (vehicle != nil) {
-			CVector pos = ThePaths.m_pathNodes[node].GetPosition();
+			CVector pos;
+			PathFind_GetNodePosition(node, &pos); // rouz edit (Claude)
 			pos.z += 4.0f;
-			vehicle->SetPosition(pos);
-			vehicle->SetOrientation(0.0f, 0.0f, DEGTORAD(200.0f));
+			SetPos(vehicle, pos);
+			Placeable_SetOrientation(Entity_GetPlaceable((CEntity*)vehicle), 0.0f, 0.0f, DEGTORAD(200.0f));
 
-			vehicle->SetStatus(STATUS_ABANDONED);
-			vehicle->m_nDoorLock = CARLOCK_UNLOCKED;
-			World_Add(vehicle);
+			ENT(vehicle)->m_status = STATUS_ABANDONED;
+			VEH(vehicle)->m_nDoorLock = CARLOCK_UNLOCKED;
+			World_Add((CEntity*)vehicle); // rouz edit (Claude)
 		}
 	}
 	Stats_CheatedCount += 1000;
@@ -361,7 +440,7 @@ void VehicleCheat(int model)
 
 void BlowUpCarsCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 
 	//+ rouz edit (ChatGPT)
 	// Access raw storage through the C store or pool API
@@ -370,9 +449,10 @@ void BlowUpCarsCheat()
 	while (i-- > 0) {
 		//+ rouz edit (ChatGPT)
 		// Access raw storage through the C store or pool API
-		if (CVehicle *veh = ((CVehicle*)CPool_GetSlot(Pools_GetVehiclePool(), i)))
+		CVehicle *veh = ((CVehicle*)CPool_GetSlot(Pools_GetVehiclePool(), i)); // rouz edit (Claude)
+		if (veh) // rouz edit (Claude)
 		//- rouz edit (ChatGPT)
-			veh->BlowUpCar(nil);
+			Vehicle_BlowUpCar((CVehicle*)veh, nil);
 	}
 }
 
@@ -381,25 +461,25 @@ void ChangePlayerCheat()
 	// I don't know wtf is going on in here...
 	int modelId, anotherModelId;
 
-	if (FindPlayerPed()->IsPedInControl() && (CBaseModelInfo*)ModelRegistry_Find("player", 0, MODELINFOSIZE-1, nil)) { // rouz edit (ChatGPT)
-		Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	if (Ped_IsPedInControl((CEntity*)FindPlayerPed()) && ModelRegistry_Find("player", 0, MODELINFOSIZE-1, nil)) { // rouz edit (ChatGPT)
+		Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 		CPlayerPed *ped = FindPlayerPed();
-		AssocGroupId AnimGrp = ped->m_animGroup;
+		AssocGroupId AnimGrp = PED(ped)->m_animGroup;
 		do
 		{
 			do {
 				modelId = General_GetRandomNumberInRangeInt(0, MI_PGA);
 				anotherModelId = modelId+1;
-			} while (!((CBaseModelInfo*)ModelRegistry_Get(anotherModelId))); // rouz edit (ChatGPT)
+			} while (!(ModelRegistry_Get(anotherModelId))); // rouz edit (ChatGPT)
 		} while (anotherModelId >= MI_SPECIAL01 && anotherModelId <= MI_SPECIAL04 || modelId == MI_TAXI_D);
 
 		uint8 flags = Streaming_modelInfo[anotherModelId].m_flags; // rouz edit (ChatGPT)
-		ped->DeleteRwObject();
+		Entity_DeleteRwObject((CEntity*)ped);
 		Streaming_RequestModel(anotherModelId, STREAMFLAGS_DEPENDENCY| STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
 		Streaming_LoadAllRequestedModels(false);
-		ped->m_modelIndex = -1;
-		ped->SetModelIndex(anotherModelId);
-		ped->m_animGroup = AnimGrp;
+		ENT(ped)->m_modelIndex = -1;
+		Entity_SetModelIndex((CEntity*)ped, anotherModelId);
+		PED(ped)->m_animGroup = AnimGrp;
 		if (modelId != -1) {
 			if (!(flags & STREAMFLAGS_DONT_REMOVE))
 				Streaming_SetModelIsDeletable(anotherModelId); // rouz edit (ChatGPT)
@@ -409,15 +489,15 @@ void ChangePlayerCheat()
 
 void ChangePlayerModel(const char* name) {
 	if (!FindPlayerVehicle()) {
-		FindPlayerPed()->Undress(name);
+		PlayerPed_Undress(FindPlayerPed(), name);
 		Streaming_LoadAllRequestedModels(0);
-		FindPlayerPed()->Dress();
+		PlayerPed_Dress(FindPlayerPed());
 	}
 }
 
 void MayhemCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	for (int i = PEDTYPE_CIVMALE; i < PEDTYPE_SPECIAL; i++)
 		PedType_SetThreats(i, PED_FLAG_PLAYER1 | PED_FLAG_PLAYER2 | PED_FLAG_PLAYER3 | PED_FLAG_PLAYER4 |
 			PED_FLAG_CIVMALE | PED_FLAG_CIVFEMALE | PED_FLAG_COP | PED_FLAG_GANG1 |
@@ -430,7 +510,7 @@ void MayhemCheat()
 
 void EverybodyAttacksPlayerCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	for (int i = PEDTYPE_CIVMALE; i < PEDTYPE_SPECIAL; i++)
 		PedType_AddThreat(i, PED_FLAG_PLAYER1);
 
@@ -440,7 +520,7 @@ void EverybodyAttacksPlayerCheat()
 
 void WeaponsForAllCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	Population_givePedsWeapons = !Population_givePedsWeapons; // rouz edit (ChatGPT)
 	Stats_CheatedCount += 1000;
 	Input_playerHasCheated = true; // rouz edit (ChatGPT)
@@ -448,14 +528,14 @@ void WeaponsForAllCheat()
 
 void FastTimeCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	if ((*Timer_GetTimeScale()) < 4.0f)
 		Timer_SetTimeScale((*Timer_GetTimeScale()) * 2.0f);
 }
 
 void SlowTimeCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	if ((*Timer_GetTimeScale()) > 0.25f)
 		Timer_SetTimeScale((*Timer_GetTimeScale()) * 0.5f);
 }
@@ -463,7 +543,7 @@ void SlowTimeCheat()
 void MoneyCheat()
 {
 	World_Players[World_PlayerInFocus].m_nMoney += 250000;
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT6"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT6"), true, false);
 }
 
 void ArmourCheat()
@@ -472,8 +552,8 @@ void ArmourCheat()
 	if (FindPlayerPed()==NULL)
 		return;
 
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT4"), true);
-	FindPlayerPed()->m_fArmour = World_Players[0].m_nMaxArmour;
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT4"), true, false);
+	PED(FindPlayerPed())->m_fArmour = World_Players[0].m_nMaxArmour;
 }
 
 void WantedLevelUpCheat()
@@ -482,9 +562,9 @@ void WantedLevelUpCheat()
 	if (FindPlayerPed()==NULL)
 		return;
 
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT5"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT5"), true, false);
 	// Delegate the cheat wanted level to the C implementation
-	Wanted_CheatWantedLevel(FindPlayerPed()->m_pWanted,Pad_CheatWantedLevel(Wanted_GetWantedLevel(FindPlayerPed()->m_pWanted)));
+	Wanted_CheatWantedLevel(PLAYER(FindPlayerPed())->m_pWanted,Pad_CheatWantedLevel(Wanted_GetWantedLevel(PLAYER(FindPlayerPed())->m_pWanted)));
 }
 
 void WantedLevelDownCheat()
@@ -493,50 +573,50 @@ void WantedLevelDownCheat()
 	if (FindPlayerPed()==NULL)
 		return;
 
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT5"), true);
-	Wanted_CheatWantedLevel(FindPlayerPed()->m_pWanted,0);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT5"), true, false);
+	Wanted_CheatWantedLevel(PLAYER(FindPlayerPed())->m_pWanted,0);
 }
 
 void SunnyWeatherCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT7"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT7"), true, false);
 	Weather_ForceWeatherNow(WEATHER_SUNNY);
 }
 
 void ExtraSunnyWeatherCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT7"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT7"), true, false);
 	Weather_ForceWeatherNow(WEATHER_EXTRA_SUNNY);
 }
 
 void CloudyWeatherCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT7"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT7"), true, false);
 	Weather_ForceWeatherNow(WEATHER_CLOUDY);
 }
 
 void RainyWeatherCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT7"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT7"), true, false);
 	Weather_ForceWeatherNow(WEATHER_RAINY);
 }
 
 void FoggyWeatherCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT7"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT7"), true, false);
 	Weather_ForceWeatherNow(WEATHER_FOGGY);
 }
 
 void FastWeatherCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	gbFastTime = !gbFastTime;
 }
 
 void OnlyRenderWheelsCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
-	CVehicle::bWheelsOnlyCheat = !CVehicle::bWheelsOnlyCheat;
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
+	Vehicle_bWheelsOnlyCheat = !Vehicle_bWheelsOnlyCheat;
 	Stats_CheatedCount += 1000;
 	Input_playerHasCheated = true; // rouz edit (ChatGPT)
 }
@@ -544,83 +624,83 @@ void OnlyRenderWheelsCheat()
 void ChittyChittyBangBangCheat()
 {
 #ifdef BETTER_ALLCARSAREDODO_CHEAT
-	Hud_SetHelpMessage(Text_Get(&TheText,!CVehicle::bAllDodosCheat ? "CHEAT1" : "CHEATOF"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,!Vehicle_bAllDodosCheat ? "CHEAT1" : "CHEATOF"), true, false);
 #else
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 #endif
-	CVehicle::bAllDodosCheat = !CVehicle::bAllDodosCheat;
+	Vehicle_bAllDodosCheat = !Vehicle_bAllDodosCheat;
 	Stats_CheatedCount += 1000;
 	Input_playerHasCheated = true; // rouz edit (ChatGPT)
 }
 
 void StrongGripCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
-	CVehicle::bCheat3 = !CVehicle::bCheat3;
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
+	Vehicle_bCheat3 = !Vehicle_bCheat3;
 	Stats_CheatedCount += 1000;
 	Input_playerHasCheated = true; // rouz edit (ChatGPT)
 }
 
 void FannyMagnetCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
-	CPed::bFannyMagnetCheat = !CPed::bFannyMagnetCheat;
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
+	Ped_bFannyMagnetCheat = !Ped_bFannyMagnetCheat;
 	Input_playerHasCheated = true; // rouz edit (ChatGPT)
 }
 
 void BlackCarsCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	gbBlackCars = true;
 	gbPinkCars = false;
 }
 
 void PinkCarsCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	gbBlackCars = false;
 	gbPinkCars = true;
 }
 
 void TrafficLightsCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	TrafficLights_bGreenLightsCheat = true;
 }
 
 void MadCarsCheat()
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	CarCtrl_bMadDriversCheat = true;
 }
 
 void NoSeaBedCheat(void)
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	WaterLevel_m_bRenderSeaBed = !WaterLevel_m_bRenderSeaBed;
 }
 
 void RenderWaterLayersCheat(void)
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	if ( ++WaterLevel_m_nRenderWaterLayers > 5 )
 			WaterLevel_m_nRenderWaterLayers = 0;
 }
 
 void BackToTheFuture(void)
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
-	CVehicle::bHoverCheat = !CVehicle::bHoverCheat;
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
+	Vehicle_bHoverCheat = !Vehicle_bHoverCheat;
 	Input_playerHasCheated = true; // rouz edit (ChatGPT)
 }
 
 void SuicideCheat(void) {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
-	FindPlayerPed()->InflictDamage(nil, WEAPONTYPE_UNARMED, 1000.0f, PEDPIECE_TORSO, 0);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
+	Ped_InflictDamage((CEntity*)FindPlayerPed(), nil, WEAPONTYPE_UNARMED, 1000.0f, PEDPIECE_TORSO, 0);
 }
 
 void DoChicksWithGunsCheat(void) {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	Streaming_SetModelIsDeletable(Gangs_GetGangPedModel1(GANG_PLAYER)); // rouz edit (ChatGPT)
 	Streaming_SetModelIsDeletable(Gangs_GetGangPedModel2(GANG_PLAYER)); // rouz edit (ChatGPT)
 	Streaming_SetModelTxdIsDeletable(Gangs_GetGangPedModel1(GANG_PLAYER)); // rouz edit (ChatGPT)
@@ -638,21 +718,21 @@ void DoChicksWithGunsCheat(void) {
 void KangarooCheat()
 {
 	wchar *string;
-	CPed *playerPed = FindPlayerPed();
+	CPed *playerPed = (CPed*)FindPlayerPed(); // rouz edit (Claude)
 	int m_fMass;
 
-	if (playerPed->m_ped_flagI80) {
+	if (PED(playerPed)->m_ped_flagI80) {
 		string = Text_Get(&TheText,"CHEATOF");
 		m_fMass = 70.0f;
 	} else {
 		string = Text_Get(&TheText,"CHEAT1");
 		m_fMass = 15.0f;
 	}
-	Hud_SetHelpMessage(string, true);
-	playerPed->m_ped_flagI80 = !playerPed->m_ped_flagI80;
+	Hud_SetHelpMessageEx(string, true, false);
+	PED(playerPed)->m_ped_flagI80 = !PED(playerPed)->m_ped_flagI80;
 
-	playerPed->m_fMass = m_fMass;
-	playerPed->m_fAirResistance = 0.4f / m_fMass;
+	PHYS(playerPed)->m_fMass = m_fMass;
+	PHYS(playerPed)->m_fAirResistance = 0.4f / m_fMass;
 }
 #endif
 
@@ -668,7 +748,7 @@ void AllCarsHeliCheat(void)
 		string = Text_Get(&TheText,"CHEAT1");
 		bAllCarCheat = true;
 	}
-	Hud_SetHelpMessage(string, true);
+	Hud_SetHelpMessageEx(string, true, false);
 }
 #endif
 
@@ -684,19 +764,19 @@ void WallClimbingCheat(void)
 		string = Text_Get(&TheText,"CHEAT1");
 		gGravityCheat = true;
 	}
-	Hud_SetHelpMessage(string, true);
+	Hud_SetHelpMessageEx(string, true, false);
 }
 #endif
 
 void FlyingFishCheat(void)
 {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
-	CVehicle::bCheat8 = !CVehicle::bCheat8;
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
+	Vehicle_bCheat8 = !Vehicle_bCheat8;
 	Input_playerHasCheated = true; // rouz edit (ChatGPT)
 }
 
 void DoShowChaseStatCheat(void) {
-	Hud_SetHelpMessage(Text_Get(&TheText,"CHEAT1"), true);
+	Hud_SetHelpMessageEx(Text_Get(&TheText,"CHEAT1"), true, false);
 	Stats_ShowChaseStatOnScreen = 1;
 }
 
@@ -704,7 +784,8 @@ void DoShowChaseStatCheat(void) {
 
 
 #ifdef GTA_PS2_STUFF
-void CPad::Initialise(void)
+void
+Pad_Initialise(void)
 {
 #ifdef GTA_PS2
 	scePadInit(0);
@@ -714,8 +795,8 @@ void CPad::Initialise(void)
 #endif
 	for (int i = 0; i < MAX_PADS; i++)
 	{
-		CPad::GetPad(i)->Clear(true);
-		CPad::GetPad(i)->Mode = 0;
+		Pad_Clear(Pad_GetPad(i), true);
+		Pad_GetPad(i)->Mode = 0;
 	}
 
 	Input_obsoleteControllerMessage	   = false; // rouz edit (ChatGPT)
@@ -726,14 +807,15 @@ void CPad::Initialise(void)
 }
 #endif
 
-void CPad::Clear(bool bResetPlayerControls)
+void
+Pad_Clear(CPad *pad, bool bResetPlayerControls)
 {
-	ControllerState_Clear(&NewState);
-	ControllerState_Clear(&OldState);
+	ControllerState_Clear(&pad->NewState);
+	ControllerState_Clear(&pad->OldState);
 
-	ControllerState_Clear(&PCTempKeyState);
-	ControllerState_Clear(&PCTempJoyState);
-	ControllerState_Clear(&PCTempMouseState);
+	ControllerState_Clear(&pad->PCTempKeyState);
+	ControllerState_Clear(&pad->PCTempJoyState);
+	ControllerState_Clear(&pad->PCTempMouseState);
 
 	Input_ClearKeyboardHistory(); // rouz edit (ChatGPT)
 
@@ -741,48 +823,49 @@ void CPad::Clear(bool bResetPlayerControls)
 	MouseControllerState_Clear(&Input_oldMouseState); // rouz edit (ChatGPT)
 	MouseControllerState_Clear(&Input_tempMouseState); // rouz edit (ChatGPT)
 
-	Phase = 0;
-	ShakeFreq = 0;
-	ShakeDur = 0;
+	pad->Phase = 0;
+	pad->ShakeFreq = 0;
+	pad->ShakeDur = 0;
 
-	for (int32 i = 0; i < DRUNK_STEERING_BUFFER_SIZE; i++)
-		SteeringLeftRightBuffer[i] = 0;
+	for (int32 i = 0; i < PAD_DRUNK_STEERING_BUFFER_SIZE; i++)
+		pad->SteeringLeftRightBuffer[i] = 0;
 
-	DrunkDrivingBufferUsed = 0;
+	pad->DrunkDrivingBufferUsed = 0;
 
 	if ( bResetPlayerControls )
-		DisablePlayerControls = PLAYERCONTROL_ENABLED;
+		pad->DisablePlayerControls = PLAYERCONTROL_ENABLED;
 
-	JustOutOfFrontend = 0;
-	bApplyBrakes = false;
+	pad->JustOutOfFrontend = 0;
+	pad->bApplyBrakes = false;
 
-	for ( int32 i = 0; i < HORNHISTORY_SIZE; i++ )
-		bHornHistory[i] = false;
+	for ( int32 i = 0; i < PAD_HORNHISTORY_SIZE; i++ )
+		pad->bHornHistory[i] = false;
 
-	iCurrHornHistory = 0;
+	pad->iCurrHornHistory = 0;
 
-	for ( int32 i = 0; i < ARRAY_SIZE(CheatString); i++ )
-		CheatString[i] = ' ';
+	for ( int32 i = 0; i < ARRAY_SIZE(pad->CheatString); i++ )
+		pad->CheatString[i] = ' ';
 
-	LastTimeTouched = (*Timer_GetTimeInMilliseconds());
-	AverageWeapon = 0;
-	AverageEntries = 0;
+	pad->LastTimeTouched = (*Timer_GetTimeInMilliseconds());
+	pad->AverageWeapon = 0;
+	pad->AverageEntries = 0;
 }
 
-void CPad::UpdateMouse()
+void
+Pad_UpdateMouse(CPad *pad)
 {
 #if defined RW_D3D9 || defined RWLIBS
 	if ( IsForegroundApp() )
 	{
 		if ( PSGLOBAL(mouse) == nil )
-			_InputInitialiseMouse(!FrontEndMenuManager.m_bMenuActive && _InputMouseNeedsExclusive());
+			_InputInitialiseMouse(!Frontend_GetMenuActive() && _InputMouseNeedsExclusive());
 
 		DIMOUSESTATE2 state;
 
 		if ( PSGLOBAL(mouse) != nil && SUCCEEDED(_InputGetMouseState(&state)) )
 		{
 			Input_ApplyDirectMouseSample(state.lX, state.lY, state.lZ, state.rgbButtons,
-				FrontEndMenuManager.m_bMenuActive); // rouz edit (ChatGPT)
+				Frontend_GetMenuActive()); // rouz edit (ChatGPT)
 		}
 	}
 #else
@@ -794,7 +877,7 @@ void CPad::UpdateMouse()
 			return;
 
 		Input_BeginGlfwMouseSample(xpos, ypos, PSGLOBAL(lastMousePos.x), PSGLOBAL(lastMousePos.y),
-			FrontEndMenuManager.m_bMenuActive); // rouz edit (ChatGPT)
+			Frontend_GetMenuActive()); // rouz edit (ChatGPT)
 		Input_tempMouseState.LMB = glfwGetMouseButton(PSGLOBAL(window), GLFW_MOUSE_BUTTON_LEFT); // rouz edit (ChatGPT)
 		Input_tempMouseState.RMB = glfwGetMouseButton(PSGLOBAL(window), GLFW_MOUSE_BUTTON_RIGHT); // rouz edit (ChatGPT)
 		Input_tempMouseState.MMB = glfwGetMouseButton(PSGLOBAL(window), GLFW_MOUSE_BUTTON_MIDDLE); // rouz edit (ChatGPT)
@@ -812,56 +895,60 @@ void CPad::UpdateMouse()
 #endif
 }
 
-void CPad::StartShake(int16 nDur, uint8 nFreq)
+void
+Pad_StartShake(CPad *pad, int16 nDur, uint8 nFreq)
 {
-	if ( !FrontEndMenuManager.m_PrefsUseVibration )
+	if ( !Frontend_GetPrefsUseVibration() )
 		return;
 
 	if ( Cutscene_IsRunning() || Game_playingIntro ) // rouz edit (ChatGPT)
 		return;
 
-	Input_StartShake(&ShakeDur, &ShakeFreq, nDur, nFreq); // rouz edit (ChatGPT)
+	Input_StartShake(&pad->ShakeDur, &pad->ShakeFreq, nDur, nFreq); // rouz edit (ChatGPT)
 }
 
-void CPad::StartShake_Distance(int16 nDur, uint8 nFreq, float fX, float fY, float fZ)
+void
+Pad_StartShakeDistance(CPad *pad, int16 nDur, uint8 nFreq, float fX, float fY, float fZ)
 {
-	if ( !FrontEndMenuManager.m_PrefsUseVibration )
+	if ( !Frontend_GetPrefsUseVibration() )
 		return;
 
 	if ( Cutscene_IsRunning() || Game_playingIntro ) // rouz edit (ChatGPT)
 		return;
 
-	float fDist = ( TheCamera.GetPosition() - CVector(fX, fY, fZ) ).Magnitude();
+	float fDist = VMag(VSub(*Camera_GetPositionPtr(), V3(fX, fY, fZ)));
 
 	if ( fDist < 70.0f )
-		Input_StartShake(&ShakeDur, &ShakeFreq, nDur, nFreq); // rouz edit (ChatGPT)
+		Input_StartShake(&pad->ShakeDur, &pad->ShakeFreq, nDur, nFreq); // rouz edit (ChatGPT)
 }
 
-void CPad::StartShake_Train(float fX, float fY)
+void
+Pad_StartShakeTrain(CPad *pad, float fX, float fY)
 {
-	if ( !FrontEndMenuManager.m_PrefsUseVibration )
+	if ( !Frontend_GetPrefsUseVibration() )
 		return;
 
 	if ( Cutscene_IsRunning() || Game_playingIntro ) // rouz edit (ChatGPT)
 		return;
 
-	if (FindPlayerVehicle() != nil && FindPlayerVehicle()->IsTrain() )
+	if (FindPlayerVehicle() != nil && (VEH(FindPlayerVehicle())->m_vehType == VEHICLE_TYPE_TRAIN) )
 		return;
 
-	float fDist = ( TheCamera.GetPosition() - CVector(fX, fY, 0.0f) ).Magnitude2D();
+	float fDist = VMag2D(VSub(*Camera_GetPositionPtr(), V3(fX, fY, 0.0f)));
 
-	Input_StartTrainShake(&ShakeDur, &ShakeFreq, fDist); // rouz edit (ChatGPT)
+	Input_StartTrainShake(&pad->ShakeDur, &pad->ShakeFreq, fDist); // rouz edit (ChatGPT)
 }
 
 #ifdef GTA_PS2_STUFF
-void CPad::AddToCheatString(char c)
+void
+Pad_AddToCheatString(CPad *pad, char c)
 {
-	for ( int32 i = ARRAY_SIZE(CheatString) - 2; i >= 0; i-- )
-		CheatString[i + 1] = CheatString[i];
+	for ( int32 i = ARRAY_SIZE(pad->CheatString) - 2; i >= 0; i-- )
+		pad->CheatString[i + 1] = pad->CheatString[i];
 
-	CheatString[0] = c;
+	pad->CheatString[0] = c;
 
-#define _CHEATCMP(str)	strncmp(str, CheatString, sizeof(str)-1)
+#define _CHEATCMP(str)	strncmp(str, pad->CheatString, sizeof(str)-1)
 	// "4414LDRULDRU"	-	R2 R2 L1 R2 LEFT DOWN RIGHT UP LEFT DOWN RIGHT UP
 	if ( !_CHEATCMP("URDLURDL4144") )
 		WeaponCheat1();
@@ -999,7 +1086,8 @@ int Cheat_strncmp(char* sourceStr, char* origCheatStr)
 }
 
 // TODO(Miami): Mobile has changed some of the cheats to include debugging things
-void CPad::AddToPCCheatString(char c)
+void
+Pad_AddToPCCheatString(CPad *pad, char c)
 {
 	// rouz edit to only have G + numbers
 	if (c != '+' && c != 'G' && !(c >= '0' && c <= '9'))
@@ -1316,7 +1404,7 @@ void CPad::AddToPCCheatString(char c)
 #ifndef MASTER
 	// "PEDDEBUG"
 	if (!_CHEATCMP("GUBEDDEP"))
-		CPed::SwitchDebugDisplay();
+		Ped_SwitchDebugDisplay();
 #endif
 
 #ifdef RESTORE_ALLCARSHELI_CHEAT
@@ -1347,9 +1435,9 @@ void CPad::AddToPCCheatString(char c)
 	// "G11"
 	if (!_CHEATCMP("11G"))
 	{
-		CVehicle::bHoverCheat = !CVehicle::bHoverCheat;
-		swprintf(msg, L"Seaways %s", CVehicle::bHoverCheat ? L"on" : L"off");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		Vehicle_bHoverCheat = !Vehicle_bHoverCheat;
+		swprintf(msg, 64, L"Seaways %ls", Vehicle_bHoverCheat ? L"on" : L"off");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz KANGAROO
@@ -1360,8 +1448,8 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("21G"))
 	{
 		KangarooCheat();
-		swprintf(msg, L"Kangaroo");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"Kangaroo");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 #endif
 //- rouz edit (ChatGPT)
@@ -1377,8 +1465,8 @@ void CPad::AddToPCCheatString(char c)
 		EverybodyAttacksPlayerCheat();
 		MadCarsCheat();
 		TrafficLightsCheat();
-		swprintf(msg, L"???");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"???");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz GREENLIGHT
@@ -1387,10 +1475,10 @@ void CPad::AddToPCCheatString(char c)
 	{
 		TrafficLights_bGreenLightsCheat ^= 1;
 		if (TrafficLights_bGreenLightsCheat)
-			swprintf(msg, L"Traffic lights are always green");
+			swprintf(msg, 64, L"Traffic lights are always green");
 		else
-			swprintf(msg, L"Traffic lights back to normal");
-		Hud_SetHelpMessage((wchar *) msg, true);
+			swprintf(msg, 64, L"Traffic lights back to normal");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz 
@@ -1399,10 +1487,10 @@ void CPad::AddToPCCheatString(char c)
 	{
 		rouz.peds_attack_cops ^= 1;
 		if (rouz.peds_attack_cops)
-			swprintf(msg, L"Peds attack cops and paramedics");
+			swprintf(msg, 64, L"Peds attack cops and paramedics");
 		else
-			swprintf(msg, L"Peds don't attack cops anymore");
-		Hud_SetHelpMessage((wchar *) msg, true);
+			swprintf(msg, 64, L"Peds don't attack cops anymore");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 
 		for (int i = PEDTYPE_CIVMALE; i < PEDTYPE_SPECIAL; i++)
 			if (rouz.peds_attack_cops)
@@ -1431,7 +1519,7 @@ void CPad::AddToPCCheatString(char c)
 		if (rouz.bomb_veh)
 		{
 			rouz.remote_bomb = 2;
-			Hud_SetHelpMessage((wchar *) L"Remote bomb armed", true);
+			Hud_SetHelpMessageEx((wchar *) L"Remote bomb armed", true, false);
 		}
 	}
 
@@ -1441,14 +1529,14 @@ void CPad::AddToPCCheatString(char c)
 	{
 		rouz.rc_veh = FindPlayerVehicle();
 
-		if (rouz.rc_veh == NULL && FindPlayerPed()->m_pCurrentPhysSurface)
-			if (FindPlayerPed()->m_pCurrentPhysSurface->IsVehicle())
-				rouz.rc_veh = (CVehicle *) FindPlayerPed()->m_pCurrentPhysSurface;
+		if (rouz.rc_veh == NULL && PED(FindPlayerPed())->m_pCurrentPhysSurface)
+			if ((ENT(PED(FindPlayerPed())->m_pCurrentPhysSurface)->m_type == ENTITY_TYPE_VEHICLE))
+				rouz.rc_veh = (CVehicle *) PED(FindPlayerPed())->m_pCurrentPhysSurface;
 
 		if (rouz.rc_veh)
 		{
 			rouz.remote_control = 2;
-			Hud_SetHelpMessage((wchar *) L"Remote control enabled", true);
+			Hud_SetHelpMessageEx((wchar *) L"Remote control enabled", true, false);
 		}
 	}
 
@@ -1464,27 +1552,27 @@ void CPad::AddToPCCheatString(char c)
 
 		if (veh)
 		{
-			if (veh->m_fHealth > 250.f)
-				Hud_SetHelpMessage((wchar *) L"Vehicle set on fire", true);
+			if (VEH(veh)->m_fHealth > 250.f)
+				Hud_SetHelpMessageEx((wchar *) L"Vehicle set on fire", true, false);
 
 			// Restore health and fix
-			float prev_health = veh->m_fHealth;
-			veh->m_fHealth = 249.0f;
-			if (veh->IsCar())
+			float prev_health = VEH(veh)->m_fHealth;
+			VEH(veh)->m_fHealth = 249.0f;
+			if ((VEH(veh)->m_vehType == VEHICLE_TYPE_CAR))
 			{
-				Damage_SetEngineStatus(&((CAutomobile *)veh)->Damage, 0);
-				if (prev_health <= 0.f && ((CAutomobile *)veh)->m_rwObject)
-					((CAutomobile *)veh)->Fix();
+				Damage_SetEngineStatus(&AUTO(veh)->Damage, 0);
+				if (prev_health <= 0.f && ENT(veh)->m_rwObject)
+					Automobile_Fix(veh);
 			}
-			else if (veh->IsBike() && prev_health <= 0.f)
+			else if ((VEH(veh)->m_vehType == VEHICLE_TYPE_BIKE) && prev_health <= 0.f)
 			{
-				((CBike *)veh)->Fix();
+				Bike_Fix(veh);
 			}
 
 			// Resurrect rc vehicle
 			if (veh != FindPlayerVehicle())
-				veh->SetStatus(STATUS_ABANDONED);
-			veh->bRenderScorched = false;
+				ENT(veh)->m_status = STATUS_ABANDONED;
+			ENT(veh)->bRenderScorched = false;
 		}
 	}
 
@@ -1493,8 +1581,8 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("03G"))
 	{
 		rouz.status_physics ^= 1;
-		swprintf(msg, L"Physics for all %s", rouz.status_physics & 1 ? L"on" : L"off");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"Physics for all %ls", rouz.status_physics & 1 ? L"on" : L"off");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz screwy gravity cheat
@@ -1502,8 +1590,8 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("13G"))
 	{
 		rouz.screwy_gravity ^= 1;
-		swprintf(msg, L"Screwy gravity %s", rouz.screwy_gravity & 1 ? L"on" : L"off");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"Screwy gravity %ls", rouz.screwy_gravity & 1 ? L"on" : L"off");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz antigravity repelling
@@ -1511,8 +1599,8 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("23G"))
 	{
 		rouz.screwy_gravity ^= 2;
-		swprintf(msg, L"%s", rouz.screwy_gravity & 2 ? L"OUTTA MY WAY VICE FUCKING SHITS" : L"Antigravity repelling off");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"%ls", rouz.screwy_gravity & 2 ? L"OUTTA MY WAY VICE FUCKING SHITS" : L"Antigravity repelling off");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz flight
@@ -1520,8 +1608,8 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("33G"))
 	{
 		rouz.flight ^= 1;
-		swprintf(msg, L"Flight %s", rouz.flight ? L"on" : L"off");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"Flight %ls", rouz.flight ? L"on" : L"off");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz Earth antigravity
@@ -1529,8 +1617,8 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("43G"))
 	{
 		rouz.screwy_gravity ^= 4;
-		swprintf(msg, L"%s", rouz.screwy_gravity & 4 ? L"Falling upwards" : L"Earth antigravity off");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"%ls", rouz.screwy_gravity & 4 ? L"Falling upwards" : L"Earth antigravity off");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz Tony Hawk mode
@@ -1538,8 +1626,8 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("53G"))
 	{
 		rouz.tonyhawk ^= 1;
-		swprintf(msg, L"Tony Hawk mode %s", rouz.tonyhawk ? L"on" : L"off");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"Tony Hawk mode %ls", rouz.tonyhawk ? L"on" : L"off");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz slippery mode
@@ -1547,8 +1635,8 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("63G"))
 	{
 		rouz.slippery ^= 1;
-		swprintf(msg, L"Slippery tires %s", rouz.slippery ? L"on" : L"off");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"Slippery tires %ls", rouz.slippery ? L"on" : L"off");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz flip car
@@ -1561,9 +1649,9 @@ void CPad::AddToPCCheatString(char c)
 
 		if (veh)
 		{
-			veh->SetHeading(veh->GetForward().Heading());
-			veh->m_vecTurnSpeed *= 0.f;
-			Hud_SetHelpMessage((wchar *) L"Flip vehicle", true);
+			Placeable_SetHeading(Entity_GetPlaceable((CEntity*)veh), VHeading(Forward(veh)));
+			TURNSPEED(veh) = VScale(TURNSPEED(veh), 0.f); // rouz edit (Claude)
+			Hud_SetHelpMessageEx((wchar *) L"Flip vehicle", true, false);
 		}
 	}
 
@@ -1575,15 +1663,15 @@ void CPad::AddToPCCheatString(char c)
 		if (veh==NULL && rouz.rc_veh)
 			veh = (CVehicle *) rouz.rc_veh;
 
-		if (veh==NULL && FindPlayerPed()->m_pCurrentPhysSurface)
-			if (FindPlayerPed()->m_pCurrentPhysSurface->IsVehicle())
-				veh = (CVehicle *) FindPlayerPed()->m_pCurrentPhysSurface;
+		if (veh==NULL && PED(FindPlayerPed())->m_pCurrentPhysSurface)
+			if ((ENT(PED(FindPlayerPed())->m_pCurrentPhysSurface)->m_type == ENTITY_TYPE_VEHICLE))
+				veh = (CVehicle *) PED(FindPlayerPed())->m_pCurrentPhysSurface;
 
 		if (veh)
 		{
 			//veh->AddPassenger(FindPlayerPed(), 0);
-			FindPlayerPed()->SetObjective(OBJECTIVE_ENTER_CAR_AS_PASSENGER, veh);
-			Hud_SetHelpMessage((wchar *) L"Become passenger", true);
+			Ped_SetObjectiveEntity((CPed*)FindPlayerPed(), OBJECTIVE_ENTER_CAR_AS_PASSENGER, veh);
+			Hud_SetHelpMessageEx((wchar *) L"Become passenger", true, false);
 		}
 	}
 
@@ -1594,23 +1682,23 @@ void CPad::AddToPCCheatString(char c)
 		//FindPlayerPed()->SetObjective(OBJECTIVE_SUN_BATHE);
 		//FindPlayerPed()->SetWaitState(WAITSTATE_SUN_BATHE_IDLE, nil);
 
-		if (FindPlayerPed()->m_pCurrentPhysSurface)
+		if (PED(FindPlayerPed())->m_pCurrentPhysSurface)
 		{
-			if (rouz.glue_veh == FindPlayerPed()->m_pCurrentPhysSurface)
+			if (rouz.glue_veh == PED(FindPlayerPed())->m_pCurrentPhysSurface)
 			{
 				rouz.glue_veh = NULL;
-				Hud_SetHelpMessage((wchar *) L"Unglued to veh", true);
+				Hud_SetHelpMessageEx((wchar *) L"Unglued to veh", true, false);
 			}
-			else if (FindPlayerPed()->m_pCurrentPhysSurface->IsVehicle())
+			else if ((ENT(PED(FindPlayerPed())->m_pCurrentPhysSurface)->m_type == ENTITY_TYPE_VEHICLE))
 			{
-				rouz.glue_veh = (CVehicle *) FindPlayerPed()->m_pCurrentPhysSurface;
-				Hud_SetHelpMessage((wchar *) L"Glued to veh", true);
+				rouz.glue_veh = (CVehicle *) PED(FindPlayerPed())->m_pCurrentPhysSurface;
+				Hud_SetHelpMessageEx((wchar *) L"Glued to veh", true, false);
 			}
 		}
 		else
 		{
 			rouz.glue_veh = NULL;
-			Hud_SetHelpMessage((wchar *) L"Unglued to veh", true);
+			Hud_SetHelpMessageEx((wchar *) L"Unglued to veh", true, false);
 		}
 	}
 
@@ -1625,61 +1713,61 @@ void CPad::AddToPCCheatString(char c)
 		// Resurrect player (doesn't work if we die while driving)
 		CPlayerPed *pPlayerPed = FindPlayerPed();
 
-		if (pPlayerPed->m_fHealth == 0.f)
+		if (PED(pPlayerPed)->m_fHealth == 0.f)
 		{
 			HealthCheat();
-			pPlayerPed->m_fHealth = 300.f;
-			pPlayerPed->bIsVisible = true;
-			pPlayerPed->m_bloodyFootprintCountOrDeathTime = 0;
-			pPlayerPed->bDoBloodyFootprints = false;
-			pPlayerPed->m_nDrunkenness = 0;
-			pPlayerPed->m_nFadeDrunkenness = 0;
+			PED(pPlayerPed)->m_fHealth = 300.f;
+			ENT(pPlayerPed)->bIsVisible = true;
+			PED(pPlayerPed)->m_bloodyFootprintCountOrDeathTime = 0;
+			PED(pPlayerPed)->bDoBloodyFootprints = false;
+			PLAYER(pPlayerPed)->m_nDrunkenness = 0;
+			PLAYER(pPlayerPed)->m_nFadeDrunkenness = 0;
 			//CMBlur::ClearDrunkBlur();
-			pPlayerPed->m_nDrunkCountdown = 0;
-			pPlayerPed->ClearAdrenaline();
-			pPlayerPed->m_fCurrentStamina = pPlayerPed->m_fMaxStamina;
+			PLAYER(pPlayerPed)->m_nDrunkCountdown = 0;
+			PlayerPed_ClearAdrenaline(pPlayerPed);
+			PLAYER(pPlayerPed)->m_fCurrentStamina = PLAYER(pPlayerPed)->m_fMaxStamina;
 			//if (pPlayerPed->m_pFire)
 			//	Fire_Extinguish(pPlayerPed->m_pFire);
-			pPlayerPed->bInVehicle = false;
-			pPlayerPed->m_pMyVehicle = nil;
-			pPlayerPed->m_pVehicleAnim = nil;
+			PED(pPlayerPed)->bInVehicle = false;
+			PED(pPlayerPed)->m_pMyVehicle = nil;
+			PED(pPlayerPed)->m_pVehicleAnim = nil;
 			//pPlayerPed->m_pWanted->Reset();
-			pPlayerPed->bCancelEnteringCar = false;
-			pPlayerPed->RestartNonPartialAnims();
-			pPlayerPed->GetPlayerInfoForThisPlayerPed()->MakePlayerSafe(false);
-			pPlayerPed->bRemoveFromWorld = false;
-			pPlayerPed->ClearWeaponTarget();
-			pPlayerPed->SetInitialState();
+			PED(pPlayerPed)->bCancelEnteringCar = false;
+			Ped_RestartNonPartialAnims((CPed*)pPlayerPed);
+			PlayerInfo_MakePlayerSafe(PlayerPed_GetPlayerInfoForThisPlayerPed(pPlayerPed), false);
+			ENT(pPlayerPed)->bRemoveFromWorld = false;
+			PlayerPed_ClearWeaponTarget(pPlayerPed);
+			PlayerPed_SetInitialState(pPlayerPed);
 			CarCtrl_ClearInterestingVehicleList();
 			//pPlayerPed->Teleport(pos + CVector(0.0f, 0.0f, 1.0f));
-			pPlayerPed->SetMoveSpeed(0.0f, 0.0f, 0.0f);
+			MOVESPEED(pPlayerPed) = V3(0.0f, 0.0f, 0.0f);
 			//pPlayerPed->m_fRotationCur = DEGTORAD(angle);
-			pPlayerPed->m_fRotationDest = pPlayerPed->m_fRotationCur;
-			pPlayerPed->SetHeading(pPlayerPed->m_fRotationCur);
+			PED(pPlayerPed)->m_fRotationDest = PED(pPlayerPed)->m_fRotationCur;
+			Placeable_SetHeading(Entity_GetPlaceable((CEntity*)pPlayerPed), PED(pPlayerPed)->m_fRotationCur);
 			//CTheScripts::ClearSpaceForMissionEntity(pos, pPlayerPed);
 			//CWorld::ClearExcitingStuffFromArea(pos, 4000.0f, true);
-			pPlayerPed->RestoreHeadingRate();
+			Ped_RestoreHeadingRate((CPed*)pPlayerPed);
 			Game_currArea = AREA_MAIN_MAP;
 			Streaming_RemoveBuildingsNotInArea(AREA_MAIN_MAP);
-			TheCamera.SetCameraDirectlyInFrontForFollowPed_CamOnAString();
-			TheCamera.Restore();
+			Camera_SetCameraDirectlyInFrontForFollowPed_CamOnAString();
+			Camera_Restore();
 			//References_RemoveReferencesToPlayer();
 			//CGarages::PlayerArrestedOrDied();
 			Stats_CheckPointReachedUnsuccessfully();
-			World_Remove(pPlayerPed);
-			World_Add(pPlayerPed);
+			World_Remove((CEntity*)pPlayerPed); // rouz edit (Claude)
+			World_Add((CEntity*)pPlayerPed); // rouz edit (Claude)
 			//CHud::ResetWastedText();
 			//CStreaming::StreamZoneModels(pos);
 
-			pPlayerPed->ResolveReferences();	// seems necessary to stop getting busted
+			References_ResolveReferences((CEntity*)pPlayerPed);	// seems necessary to stop getting busted
 			Messages_ClearMessages();
 			Hud_GetRidOfAllHudMessages();
 
 			//CGameLogic::RestorePlayerStuffDuringResurrection(FindPlayerPed(), FindPlayerPed()->GetPosition(), 0.f);
-			if (pPlayerPed->GetPlayerInfoForThisPlayerPed())
+			if (PlayerPed_GetPlayerInfoForThisPlayerPed(pPlayerPed))
 			{
-				pPlayerPed->GetPlayerInfoForThisPlayerPed()->m_WBState = WBSTATE_PLAYING;
-				pPlayerPed->GetPlayerInfoForThisPlayerPed()->m_nWBTime = 0;
+				PlayerPed_GetPlayerInfoForThisPlayerPed(pPlayerPed)->m_WBState = WBSTATE_PLAYING;
+				PlayerPed_GetPlayerInfoForThisPlayerPed(pPlayerPed)->m_nWBTime = 0;
 			}
 		}
 		
@@ -1695,25 +1783,25 @@ void CPad::AddToPCCheatString(char c)
 		if (veh)
 		{
 			// Restore health and fix
-			veh->m_fHealth = 1000.0f;
-			if(veh->IsCar())
+			VEH(veh)->m_fHealth = 1000.0f;
+			if((VEH(veh)->m_vehType == VEHICLE_TYPE_CAR))
 			{
-				Damage_SetEngineStatus(&((CAutomobile *)veh)->Damage, 0);
-				if (((CAutomobile *)veh)->m_rwObject)
-					((CAutomobile *)veh)->Fix();
+				Damage_SetEngineStatus(&AUTO(veh)->Damage, 0);
+				if (ENT(veh)->m_rwObject)
+					Automobile_Fix(veh);
 			}
-			else if(veh->IsBike())
+			else if((VEH(veh)->m_vehType == VEHICLE_TYPE_BIKE))
 			{
-				((CBike *)veh)->Fix();
+				Bike_Fix(veh);
 			}
 
 			// Resurrect rc vehicle
 			if (veh != FindPlayerVehicle())
-				veh->SetStatus(STATUS_ABANDONED);
-			veh->bRenderScorched = false;
+				ENT(veh)->m_status = STATUS_ABANDONED;
+			ENT(veh)->bRenderScorched = false;
 		}
 
-		Hud_SetHelpMessage((wchar *) L"Fix everything", true);
+		Hud_SetHelpMessageEx((wchar *) L"Fix everything", true, false);
 	}
 
 	// rouz teleport player on rc veh
@@ -1726,9 +1814,9 @@ void CPad::AddToPCCheatString(char c)
 
 		if (veh && FindPlayerPed())
 		{
-			veh->m_nDoorLock = CARLOCK_UNLOCKED;
-			command_warp_player_from_car_to_coord(FindPlayerPed(), veh->GetPosition() + CVector(0.0f, 0.0f, 2.0f), veh->m_vecMoveSpeed + CVector(0.0f, 0.0f, -0.1f));
-			Hud_SetHelpMessage((wchar *) L"Teleport on vehicle", true);
+			VEH(veh)->m_nDoorLock = CARLOCK_UNLOCKED;
+			command_warp_player_from_car_to_coord(FindPlayerPed(), VAdd(EntityPos(veh), V3(0.0f, 0.0f, 2.0f)), VAdd(MOVESPEED(veh), V3(0.0f, 0.0f, -0.1f))); // rouz edit (Claude)
+			Hud_SetHelpMessageEx((wchar *) L"Teleport on vehicle", true, false);
 		}
 	}
 
@@ -1744,19 +1832,19 @@ void CPad::AddToPCCheatString(char c)
 	
 	if (teleport_height)
 	{
-		CPed *ped = FindPlayerPed();
+		CPed *ped = (CPed*)FindPlayerPed(); // rouz edit (Claude)
 		CVehicle *veh = FindPlayerVehicle();
 		if(veh == NULL && rouz.rc_veh) veh = (CVehicle *)rouz.rc_veh;
 
 		if(veh && ped)
-			veh->SetPosition(veh->GetPosition() + CVector(0.0f, 0.0f, teleport_height));
+			SetPos(veh, VAdd(EntityPos(veh), V3(0.0f, 0.0f, teleport_height))); // rouz edit (Claude)
 
 		if(ped)
-			ped->Teleport(ped->GetPosition() + CVector(0.0f, 0.0f, teleport_height));
+			{ CVector tp = VAdd(EntityPos(ped), V3(0.0f, 0.0f, teleport_height)); Entity_Teleport((CEntity*)ped, &tp); };
 
 		if(veh || ped) {
-			swprintf(msg, L"Teleport %s %g metres", teleport_height > 0.f ? L"up" : L"down", fabs(teleport_height));
-			Hud_SetHelpMessage((wchar *) msg, true);
+			swprintf(msg, 64, L"Teleport %ls %g metres", teleport_height > 0.f ? L"up" : L"down", fabs(teleport_height));
+			Hud_SetHelpMessageEx((wchar *) msg, true, false);
 		}
 	}
 
@@ -1765,23 +1853,23 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("84G"))
 	{
 		rouz.health_regen ^= 1;
-		swprintf(msg, L"Health regen %s", rouz.health_regen ? L"on" : L"off");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"Health regen %ls", rouz.health_regen ? L"on" : L"off");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz set wanted level
 	// "G51_"
 	if (strncmp("15G", &Input_keyboardCheatString[1], 3)==0 && Input_keyboardCheatString[0] >= '0' && Input_keyboardCheatString[0] <= '6') // rouz edit (ChatGPT)
-		Wanted_CheatWantedLevel(FindPlayerPed()->m_pWanted,Input_keyboardCheatString[0]-'0'); // rouz edit (ChatGPT)
+		Wanted_CheatWantedLevel(PLAYER(FindPlayerPed())->m_pWanted,Input_keyboardCheatString[0]-'0'); // rouz edit (ChatGPT)
 
 	// rouz set max wanted level
 	// "G52_"
 	if (strncmp("25G", &Input_keyboardCheatString[1], 3)==0 && Input_keyboardCheatString[0] >= '0' && Input_keyboardCheatString[0] <= '6') // rouz edit (ChatGPT)
 	{
-		((void)(FindPlayerPed()->m_pWanted),Wanted_SetMaximumWantedLevel(Input_keyboardCheatString[0]-'0')); // rouz edit (ChatGPT)
-		Wanted_UpdateWantedLevel(FindPlayerPed()->m_pWanted);
-		swprintf(msg, L"Max wanted level %d", Input_keyboardCheatString[0]-'0'); // rouz edit (ChatGPT)
-		Hud_SetHelpMessage((wchar *) msg, true);
+		((void)(PLAYER(FindPlayerPed())->m_pWanted),Wanted_SetMaximumWantedLevel(Input_keyboardCheatString[0]-'0')); // rouz edit (ChatGPT)
+		Wanted_UpdateWantedLevel(PLAYER(FindPlayerPed())->m_pWanted);
+		swprintf(msg, 64, L"Max wanted level %d", Input_keyboardCheatString[0]-'0'); // rouz edit (ChatGPT)
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz no ambulance
@@ -1789,24 +1877,24 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("35G"))
 	{
 		rouz.no_ambulance ^= 1;
-		swprintf(msg, L"Ambulances %s spawn", rouz.no_ambulance ? L"cannot" : L"may");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"Ambulances %ls spawn", rouz.no_ambulance ? L"cannot" : L"may");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz remove weapons
 	// "G611"
 	if (!_CHEATCMP("116G"))
 	{
-		FindPlayerPed()->ClearWeapons();
-		Hud_SetHelpMessage((wchar *) L"Weapons removed", true);
+		Ped_ClearWeapons((CPed*)FindPlayerPed());
+		Hud_SetHelpMessageEx((wchar *) L"Weapons removed", true, false);
 	}
 
 	// rouz remove armour
 	// "G612"
 	if (!_CHEATCMP("216G"))
 	{
-		FindPlayerPed()->m_fArmour = 0.f;
-		Hud_SetHelpMessage((wchar *) L"Armour removed", true);
+		PED(FindPlayerPed())->m_fArmour = 0.f;
+		Hud_SetHelpMessageEx((wchar *) L"Armour removed", true, false);
 	}
 
 	// rouz traffic volume toggle
@@ -1814,8 +1902,8 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("10G"))
 	{
 		rouz.unlock_traffic_gen ^= 1;
-		swprintf(msg, L"Traffic generation is now %s", rouz.unlock_traffic_gen & 1 ? L"unlimited" : L"limited");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"Traffic generation is now %ls", rouz.unlock_traffic_gen & 1 ? L"unlimited" : L"limited");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz clean bike backflips
@@ -1823,8 +1911,8 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("20G"))
 	{
 		rouz.clean_bike_backflips ^= 1;
-		swprintf(msg, L"Clean bike backflips %s", rouz.clean_bike_backflips & 1 ? L"on" : L"off");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"Clean bike backflips %ls", rouz.clean_bike_backflips & 1 ? L"on" : L"off");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz can't fall of bike
@@ -1832,32 +1920,32 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("30G"))
 	{
 		rouz.cant_fall_off_bike ^= 1;
-		swprintf(msg, L"Can't fall off bike %s", rouz.cant_fall_off_bike & 1 ? L"on" : L"off");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"Can't fall off bike %ls", rouz.cant_fall_off_bike & 1 ? L"on" : L"off");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// rouz lock doors
 	// "G04"
 	if (!_CHEATCMP("40G"))
 	{
-		CPed *ped = FindPlayerPed();
+		CPed *ped = (CPed*)FindPlayerPed(); // rouz edit (Claude)
 		CVehicle *veh = FindPlayerVehicle();
 		if (veh==NULL && rouz.rc_veh)
 			veh = (CVehicle *) rouz.rc_veh;
 
 		if (veh)
 		{
-			if (veh->m_nDoorLock == CARLOCK_UNLOCKED)
+			if (VEH(veh)->m_nDoorLock == CARLOCK_UNLOCKED)
 			{
-				veh->m_nDoorLock = (ped && ped->InVehicle()) ? CARLOCK_LOCKED_PLAYER_INSIDE : CARLOCK_LOCKED;
-				swprintf(msg, L"Doors locked");
+				VEH(veh)->m_nDoorLock = (ped && (PED(ped)->bInVehicle && PED(ped)->m_pMyVehicle)) ? CARLOCK_LOCKED_PLAYER_INSIDE : CARLOCK_LOCKED;
+				swprintf(msg, 64, L"Doors locked");
 			}
 			else
 			{
-				veh->m_nDoorLock = CARLOCK_UNLOCKED;
-				swprintf(msg, L"Doors unlocked");
+				VEH(veh)->m_nDoorLock = CARLOCK_UNLOCKED;
+				swprintf(msg, 64, L"Doors unlocked");
 			}
-			Hud_SetHelpMessage((wchar *) msg, true);
+			Hud_SetHelpMessageEx((wchar *) msg, true, false);
 		}
 	}
 
@@ -1871,10 +1959,10 @@ void CPad::AddToPCCheatString(char c)
 
 		if (veh)
 		{
-			veh->bIsLocked ^= 1;
-			rouz.veh_locked_count += (int) veh->bIsLocked * 2 - 1;
-			swprintf(msg, veh->bIsLocked ? L"Veh won't despawn" : L"Veh can despawn");
-			Hud_SetHelpMessage((wchar *) msg, true);
+			VEH(veh)->bIsLocked ^= 1;
+			rouz.veh_locked_count += (int) VEH(veh)->bIsLocked * 2 - 1;
+			swprintf(msg, 64, VEH(veh)->bIsLocked ? L"Veh won't despawn" : L"Veh can despawn");
+			Hud_SetHelpMessageEx((wchar *) msg, true, false);
 		}
 	}
 
@@ -1883,51 +1971,52 @@ void CPad::AddToPCCheatString(char c)
 	if (!_CHEATCMP("60G"))
 	{
 		rouz.ghost_town ^= 1;
-		swprintf(msg, L"Ghost town mode is now %s", rouz.ghost_town & 1 ? L"on" : L"off");
-		Hud_SetHelpMessage((wchar *) msg, true);
+		swprintf(msg, 64, L"Ghost town mode is now %ls", rouz.ghost_town & 1 ? L"on" : L"off");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
 
 	// Set weather
 	// "G07X"
-	if (!_CHEATCMP("070G")) { Weather_ReleaseWeather();				Hud_SetHelpMessage((wchar *)L"Normal weather", true); }
-	if (!_CHEATCMP("170G")) { Weather_ForceWeatherNow(WEATHER_SUNNY);		Hud_SetHelpMessage((wchar *)L"Sunny weather", true); }
-	if (!_CHEATCMP("270G")) { Weather_ForceWeatherNow(WEATHER_EXTRA_SUNNY);	Hud_SetHelpMessage((wchar *)L"Extra sunny weather", true); }
-	if (!_CHEATCMP("370G")) { Weather_ForceWeatherNow(WEATHER_HURRICANE);		Hud_SetHelpMessage((wchar *)L"Hurricane weather", true); }
+	if (!_CHEATCMP("070G")) { Weather_ReleaseWeather();				Hud_SetHelpMessageEx((wchar *)L"Normal weather", true, false); }
+	if (!_CHEATCMP("170G")) { Weather_ForceWeatherNow(WEATHER_SUNNY);		Hud_SetHelpMessageEx((wchar *)L"Sunny weather", true, false); }
+	if (!_CHEATCMP("270G")) { Weather_ForceWeatherNow(WEATHER_EXTRA_SUNNY);	Hud_SetHelpMessageEx((wchar *)L"Extra sunny weather", true, false); }
+	if (!_CHEATCMP("370G")) { Weather_ForceWeatherNow(WEATHER_HURRICANE);		Hud_SetHelpMessageEx((wchar *)L"Hurricane weather", true, false); }
 
 #undef _CHEATCMP
 }
 
 #ifdef XINPUT
-int CPad::XInputJoy1 = 0;
-int CPad::XInputJoy2 = 1;
-void CPad::AffectFromXinput(uint32 pad)
+int Pad_XInputJoy1 = 0;
+int Pad_XInputJoy2 = 1;
+void
+Pad_AffectFromXinput(CPad *pad, uint32 padNum)
 {
-	pad = pad == 0 ? XInputJoy1 : XInputJoy2;
-	if (pad == -1) // LoadINIControllerSettings can set it to -1
+	padNum = padNum == 0 ? Pad_XInputJoy1 : Pad_XInputJoy2;
+	if (padNum == -1) // LoadINIControllerSettings can set it to -1
 		return;
 
 	XINPUT_STATE xstate;
 	memset(&xstate, 0, sizeof(XINPUT_STATE));
-	if (XInputGetState(pad, &xstate) == ERROR_SUCCESS)
+	if (XInputGetState(padNum, &xstate) == ERROR_SUCCESS)
 	{
-		PCTempJoyState.Circle = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_B) ? 255 : 0;
-		PCTempJoyState.Cross = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_A) ? 255 : 0;
-		PCTempJoyState.Square = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_X) ? 255 : 0;
-		PCTempJoyState.Triangle = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_Y) ? 255 : 0;
-		PCTempJoyState.DPadDown = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) ? 255 : 0;
-		PCTempJoyState.DPadLeft = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) ? 255 : 0;
-		PCTempJoyState.DPadRight = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) ? 255 : 0;
-		PCTempJoyState.DPadUp = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) ? 255 : 0;
-		PCTempJoyState.LeftShock = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_LEFT_THUMB) ? 255 : 0;
-		PCTempJoyState.LeftShoulder1 = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER) ? 255 : 0;
-		PCTempJoyState.LeftShoulder2 = xstate.Gamepad.bLeftTrigger;
-		PCTempJoyState.RightShock = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_RIGHT_THUMB) ? 255 : 0;
-		PCTempJoyState.RightShoulder1 = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_RIGHT_SHOULDER) ? 255 : 0;
-		PCTempJoyState.RightShoulder2 = xstate.Gamepad.bRightTrigger;
+		pad->PCTempJoyState.Circle = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_B) ? 255 : 0;
+		pad->PCTempJoyState.Cross = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_A) ? 255 : 0;
+		pad->PCTempJoyState.Square = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_X) ? 255 : 0;
+		pad->PCTempJoyState.Triangle = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_Y) ? 255 : 0;
+		pad->PCTempJoyState.DPadDown = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_DOWN) ? 255 : 0;
+		pad->PCTempJoyState.DPadLeft = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_LEFT) ? 255 : 0;
+		pad->PCTempJoyState.DPadRight = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_RIGHT) ? 255 : 0;
+		pad->PCTempJoyState.DPadUp = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_DPAD_UP) ? 255 : 0;
+		pad->PCTempJoyState.LeftShock = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_LEFT_THUMB) ? 255 : 0;
+		pad->PCTempJoyState.LeftShoulder1 = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_LEFT_SHOULDER) ? 255 : 0;
+		pad->PCTempJoyState.LeftShoulder2 = xstate.Gamepad.bLeftTrigger;
+		pad->PCTempJoyState.RightShock = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_RIGHT_THUMB) ? 255 : 0;
+		pad->PCTempJoyState.RightShoulder1 = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_RIGHT_SHOULDER) ? 255 : 0;
+		pad->PCTempJoyState.RightShoulder2 = xstate.Gamepad.bRightTrigger;
 
-		PCTempJoyState.Select = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_BACK) ? 255 : 0;
+		pad->PCTempJoyState.Select = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_BACK) ? 255 : 0;
 #ifdef REGISTER_START_BUTTON
-		PCTempJoyState.Start = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_START) ? 255 : 0;
+		pad->PCTempJoyState.Start = (xstate.Gamepad.wButtons & XINPUT_GAMEPAD_START) ? 255 : 0;
 #endif
 		float lx = (float)xstate.Gamepad.sThumbLX / (float)0x7FFF;
 		float ly = (float)xstate.Gamepad.sThumbLY / (float)0x7FFF;
@@ -1938,8 +2027,8 @@ void CPad::AffectFromXinput(uint32 pad)
 		{
 			int32_t stickX, stickY;
 			if (Pad_XInputStick(lx, ly, &stickX, &stickY)) {
-				PCTempJoyState.LeftStickX = stickX;
-				PCTempJoyState.LeftStickY = stickY;
+				pad->PCTempJoyState.LeftStickX = stickX;
+				pad->PCTempJoyState.LeftStickY = stickY;
 			}
 		}
 
@@ -1947,8 +2036,8 @@ void CPad::AffectFromXinput(uint32 pad)
 		{
 			int32_t stickX, stickY;
 			if (Pad_XInputStick(rx, ry, &stickX, &stickY)) {
-				PCTempJoyState.RightStickX = stickX;
-				PCTempJoyState.RightStickY = stickY;
+				pad->PCTempJoyState.RightStickX = stickX;
+				pad->PCTempJoyState.RightStickY = stickY;
 			}
 		}
 
@@ -1956,31 +2045,32 @@ void CPad::AffectFromXinput(uint32 pad)
 
 		memset(&VibrationState, 0, sizeof(XINPUT_VIBRATION));
 
-		uint16 iLeftMotor = (uint16)((float)ShakeFreq / 255.0f * (float)0xffff);
-		uint16 iRightMotor = (uint16)((float)ShakeFreq / 255.0f * (float)0xffff);
+		uint16 iLeftMotor = (uint16)((float)pad->ShakeFreq / 255.0f * (float)0xffff);
+		uint16 iRightMotor = (uint16)((float)pad->ShakeFreq / 255.0f * (float)0xffff);
 
-		if (ShakeDur < Timer_GetTimeStepInMilliseconds())
-			ShakeDur = 0;
+		if (pad->ShakeDur < Timer_GetTimeStepInMilliseconds())
+			pad->ShakeDur = 0;
 		else
-			ShakeDur -= Timer_GetTimeStepInMilliseconds();
-		if (ShakeDur == 0) ShakeFreq = 0;
+			pad->ShakeDur -= Timer_GetTimeStepInMilliseconds();
+		if (pad->ShakeDur == 0) pad->ShakeFreq = 0;
 
 		VibrationState.wLeftMotorSpeed = iLeftMotor;
 		VibrationState.wRightMotorSpeed = iRightMotor;
 
-		XInputSetState(pad, &VibrationState);
+		XInputSetState(padNum, &VibrationState);
 	}
 }
 #endif
 
-void CPad::UpdatePads(void)
+void
+Pad_UpdatePads(void)
 {
 	bool bUpdate = true;
 
-	GetPad(0)->UpdateMouse();
+	Pad_UpdateMouse(Pad_GetPad(0));
 #ifdef XINPUT
-	GetPad(0)->AffectFromXinput(Input_mapPadOneToPadTwo ? 1 : 0); // rouz edit (ChatGPT)
-	GetPad(1)->AffectFromXinput(Input_mapPadOneToPadTwo ? 0 : 1); // rouz edit (ChatGPT)
+	Pad_AffectFromXinput(Pad_GetPad(0), Input_mapPadOneToPadTwo ? 1 : 0); // rouz edit (ChatGPT)
+	Pad_AffectFromXinput(Pad_GetPad(1), Input_mapPadOneToPadTwo ? 0 : 1); // rouz edit (ChatGPT)
 #else
 	CapturePad(0);
 #endif
@@ -1991,7 +2081,7 @@ void CPad::UpdatePads(void)
 #endif
 
 #ifdef DETECT_PAD_INPUT_SWITCH
-	if (ControllerState_CheckForInput(&GetPad(0)->PCTempJoyState))
+	if (ControllerState_CheckForInput(&Pad_GetPad(0)->PCTempJoyState))
 		Input_affectedByController = true; // rouz edit (ChatGPT)
 	else {
 #endif
@@ -2001,21 +2091,21 @@ void CPad::UpdatePads(void)
 
 #ifdef DETECT_PAD_INPUT_SWITCH
 	}
-	if (Input_affectedByController && (ControllerState_CheckForInput(&GetPad(0)->PCTempKeyState) || ControllerState_CheckForInput(&GetPad(0)->PCTempMouseState))) // rouz edit (ChatGPT)
+	if (Input_affectedByController && (ControllerState_CheckForInput(&Pad_GetPad(0)->PCTempKeyState) || ControllerState_CheckForInput(&Pad_GetPad(0)->PCTempMouseState))) // rouz edit (ChatGPT)
 		Input_affectedByController = false; // rouz edit (ChatGPT)
 #endif
 
-	if ( Replay_IsPlayingBackFromFile() && !FrontEndMenuManager.m_bMenuActive ) // rouz edit (ChatGPT)
+	if ( Replay_IsPlayingBackFromFile() && !Frontend_GetMenuActive() ) // rouz edit (ChatGPT)
 		bUpdate = false;
 
 	if ( bUpdate )
-		GetPad(0)->Update(0);
+		Pad_Update(Pad_GetPad(0), 0);
 
 #ifndef MASTER
-	GetPad(1)->Update(1);
+	Pad_Update(Pad_GetPad(1), 1);
 #else
-	ControllerState_Clear(&GetPad(1)->NewState);
-	ControllerState_Clear(&GetPad(1)->OldState);
+	ControllerState_Clear(&Pad_GetPad(1)->NewState);
+	ControllerState_Clear(&Pad_GetPad(1)->OldState);
 #endif
 
 	// Improve keyboard input latency part 2
@@ -2024,14 +2114,16 @@ void CPad::UpdatePads(void)
 #endif
 }
 
-void CPad::ProcessPCSpecificStuff(void)
+void
+Pad_ProcessPCSpecificStuff(CPad *pad)
 {
 	;
 }
 
-void CPad::Update(int16 pad)
+void
+Pad_Update(CPad *pad, int16 padNum)
 {
-	OldState = NewState;
+	pad->OldState = pad->NewState;
 
 #ifdef GTA_PS2
 	Input_obsoleteControllerMessage = false; // rouz edit (ChatGPT)
@@ -2044,111 +2136,111 @@ void CPad::Update(int16 pad)
 	unsigned short paddata, tpad;
 	unsigned char rdata[32];
 
-	state = scePadGetState(pad, 0);
+	state = scePadGetState(padNum, 0);
 
-	switch(Phase)
+	switch(pad->Phase)
 	{
 	case 0:
 		if (state != scePadStateStable && state != scePadStateFindCTP1)
 			break;
-		id = scePadInfoMode(pad, 0, InfoModeCurID, 0);
+		id = scePadInfoMode(padNum, 0, InfoModeCurID, 0);
 		if (id==0) break;
 
-		ext_id = scePadInfoMode(pad, 0, InfoModeCurExID, 0);
+		ext_id = scePadInfoMode(padNum, 0, InfoModeCurExID, 0);
 		if (ext_id>0) id = ext_id;
 
 		switch(id)
 		{
 		case 4: // Digital controller
-			Phase = 40; // Try for analog(dualshock)
+			pad->Phase = 40; // Try for analog(dualshock)
 			break;
 		case 7: // Dualshock2 controller
-			Phase = 50;
+			pad->Phase = 50;
 			break;
 		default:
-			Phase = 99;
+			pad->Phase = 99;
 			break;
 		}
 		break;
 
 		// Analog Controller (old dualshock)
 	case 40: // Analog Contoller check valid (otherwise fail phase)
-		if (scePadInfoMode(pad, 0, InfoModeIdTable, -1)==0)
+		if (scePadInfoMode(padNum, 0, InfoModeIdTable, -1)==0)
 		{
-			Phase = 99;
+			pad->Phase = 99;
 			break;
 		}
-		Phase++;
+		pad->Phase++;
 
 	case 41: // Analog controller: Request Lock analog mode (asynchronous)
-		if (scePadSetMainMode(pad, 0, 1, 3)==1) Phase++;
+		if (scePadSetMainMode(padNum, 0, 1, 3)==1) pad->Phase++;
 		break;
 
 	case 42: // Analog controller: Check state of previous request
-		if (scePadGetReqState(pad, 0)==scePadReqStateFaild)
+		if (scePadGetReqState(padNum, 0)==scePadReqStateFaild)
 		{
-			Phase--;
+			pad->Phase--;
 		}
 
-		if (scePadGetReqState(pad, 0)==scePadReqStateComplete)
+		if (scePadGetReqState(padNum, 0)==scePadReqStateComplete)
 		{
 			// Lock mode complete
-			Phase=0; // Accept normal dualshock
+			pad->Phase=0; // Accept normal dualshock
 		}
 		break;
 
 		// DualShock 2 Controller
 	case 50: // Analog Contoller check valid (otherwise fail phase)
-		if (scePadInfoMode(pad, 0, InfoModeIdTable, -1)==0)
+		if (scePadInfoMode(padNum, 0, InfoModeIdTable, -1)==0)
 		{
-			Phase = 99;
+			pad->Phase = 99;
 			break;
 		}
-		Phase++;
+		pad->Phase++;
 
 	case 51: // Analog controller: Request Lock analog mode (asynchronous)
-		if (scePadSetMainMode(pad, 0, 1, 3)==1) Phase++;
+		if (scePadSetMainMode(padNum, 0, 1, 3)==1) pad->Phase++;
 		break;
 
 	case 52: // Analog controller: Check state of previous request
-		if (scePadGetReqState(pad, 0)==scePadReqStateFaild)
+		if (scePadGetReqState(padNum, 0)==scePadReqStateFaild)
 		{
-			Phase--;
+			pad->Phase--;
 		}
 
-		if (scePadGetReqState(pad, 0)==scePadReqStateComplete)
+		if (scePadGetReqState(padNum, 0)==scePadReqStateComplete)
 		{
 			// Lock mode complete
-			Phase=0; // Accept normal dualshock
+			pad->Phase=0; // Accept normal dualshock
 		}
 		break;
 
 	case 70: // DualShock 2 check pressure sensitive possible
-		if (scePadInfoPressMode(pad, 0)==1)
+		if (scePadInfoPressMode(padNum, 0)==1)
 		{
-			Phase = 76;
+			pad->Phase = 76;
 			break;
 		}
-		Phase = 99;
+		pad->Phase = 99;
 		break;
 
 	case 76: // DualShock2 enable pressure sensitive mode (asynchronous function)
-		if (scePadEnterPressMode(pad, 0)==1) Phase++;
+		if (scePadEnterPressMode(padNum, 0)==1) pad->Phase++;
 		break;
 
 	case 77: // Dualshock2 check status of request pressure sensitive mode
-		if (scePadGetReqState(pad, 0)==scePadReqStateFaild) Phase--;
-		if (scePadGetReqState(pad, 0)==scePadReqStateComplete)
+		if (scePadGetReqState(padNum, 0)==scePadReqStateFaild) pad->Phase--;
+		if (scePadGetReqState(padNum, 0)==scePadReqStateComplete)
 		{
-			Phase=80;
+			pad->Phase=80;
 		}
 		break;
 
 		// DualShock 2 Controller
 	case 80: // Set motors
-		if (scePadInfoAct(pad, 0, -1, 0)==0)
+		if (scePadInfoAct(padNum, 0, -1, 0)==0)
 		{
-			Phase = 99;
+			pad->Phase = 99;
 		}
 
 		act_align[0] = 0; // Offset 0 for motor0
@@ -2160,15 +2252,15 @@ void CPad::Update(int16 pad)
 		act_align[5] = 0xff;
 
 		// Asynchronous function
-		if (scePadSetActAlign(pad, 0, act_align)==0) break;
-		Phase++;
+		if (scePadSetActAlign(padNum, 0, act_align)==0) break;
+		pad->Phase++;
 		break;
 
 
 	case 81:
-		if ( scePadGetState(pad, 0) != scePadStateExecCmd )
+		if ( scePadGetState(padNum, 0) != scePadStateExecCmd )
 		{
-			Phase = 99;
+			pad->Phase = 99;
 		}
 
 		break;
@@ -2178,28 +2270,28 @@ void CPad::Update(int16 pad)
 
 		if ( state == scePadStateStable || state == scePadStateFindCTP1 )
 		{
-			if ( ShakeDur )
+			if ( pad->ShakeDur )
 			{
 				// Delegate the time left to the C implementation
-				ShakeDur = Pad_ShakeDurationLeft(ShakeDur, (int32)Timer_GetTimeStepInMilliseconds());
+				pad->ShakeDur = Pad_ShakeDurationLeft(pad->ShakeDur, (int32)Timer_GetTimeStepInMilliseconds());
 
-				if ( ShakeDur == 0 )
+				if ( pad->ShakeDur == 0 )
 				{
 					act_direct[0] = 0;
 					act_direct[1] = 0;
-					scePadSetActDirect(pad, 0, act_direct);
+					scePadSetActDirect(padNum, 0, act_direct);
 				}
 				else
 				{
 					act_direct[0] = 0;
-					act_direct[1] = (unsigned char) ShakeFreq;
-					scePadSetActDirect(pad, 0, act_direct);
+					act_direct[1] = (unsigned char) pad->ShakeFreq;
+					scePadSetActDirect(padNum, 0, act_direct);
 				}
 			}
 
-			if (scePadRead( pad, 0, rdata )==0)
+			if (scePadRead( padNum, 0, rdata )==0)
 			{
-				ControllerState_Clear(&NewState);
+				ControllerState_Clear(&pad->NewState);
 				break;
 			}
 
@@ -2210,38 +2302,38 @@ void CPad::Update(int16 pad)
 
 				if ( (rterm_id>>4) == 7 ) // DUALSHOCK
 				{
-					if (!RecordGame_IsPlayingBack() && !RecordChase_ShouldThisPadBeLeftAlone(pad)) // rouz edit (ChatGPT)
+					if (!RecordGame_IsPlayingBack() && !RecordChase_ShouldThisPadBeLeftAlone(padNum)) // rouz edit (ChatGPT)
 					{
 						tpad = paddata;
 
-						NewState.DPadUp			= ( tpad & SCE_PADLup )	   ? 255 : 0;
-						NewState.DPadDown		= ( tpad & SCE_PADLdown )  ? 255 : 0;
-						NewState.DPadLeft		= ( tpad & SCE_PADLleft )  ? 255 : 0;
-						NewState.DPadRight		= ( tpad & SCE_PADLright ) ? 255 : 0;
-						NewState.Triangle		= ( tpad & SCE_PADRup )	   ? 255 : 0;
-						NewState.Cross			= ( tpad & SCE_PADRdown )  ? 255 : 0;
-						NewState.Square			= ( tpad & SCE_PADRleft )  ? 255 : 0;
-						NewState.Circle			= ( tpad & SCE_PADRright ) ? 255 : 0;
-						NewState.Start			= ( tpad & SCE_PADstart )  ? 255 : 0;
-						NewState.Select			= ( tpad & SCE_PADselect ) ? 255 : 0;
-						NewState.LeftShoulder1	= ( tpad & SCE_PADL1 )	   ? 255 : 0;
-						NewState.LeftShoulder2	= ( tpad & SCE_PADL2 )	   ? 255 : 0;
-						NewState.RightShoulder1 = ( tpad & SCE_PADR1 )	   ? 255 : 0;
-						NewState.RightShoulder2 = ( tpad & SCE_PADR2 )	   ? 255 : 0;
-						NewState.LeftShock		= ( tpad & SCE_PADi )	   ? 255 : 0;
-						NewState.RightShock		= ( tpad & SCE_PADj )	   ? 255 : 0;
-						NewState.RightStickX	= (short)rdata[4];
-						NewState.RightStickY	= (short)rdata[5];
-						NewState.LeftStickX		= (short)rdata[6];
-						NewState.LeftStickY		= (short)rdata[7];
+						pad->NewState.DPadUp			= ( tpad & SCE_PADLup )	   ? 255 : 0;
+						pad->NewState.DPadDown		= ( tpad & SCE_PADLdown )  ? 255 : 0;
+						pad->NewState.DPadLeft		= ( tpad & SCE_PADLleft )  ? 255 : 0;
+						pad->NewState.DPadRight		= ( tpad & SCE_PADLright ) ? 255 : 0;
+						pad->NewState.Triangle		= ( tpad & SCE_PADRup )	   ? 255 : 0;
+						pad->NewState.Cross			= ( tpad & SCE_PADRdown )  ? 255 : 0;
+						pad->NewState.Square			= ( tpad & SCE_PADRleft )  ? 255 : 0;
+						pad->NewState.Circle			= ( tpad & SCE_PADRright ) ? 255 : 0;
+						pad->NewState.Start			= ( tpad & SCE_PADstart )  ? 255 : 0;
+						pad->NewState.Select			= ( tpad & SCE_PADselect ) ? 255 : 0;
+						pad->NewState.LeftShoulder1	= ( tpad & SCE_PADL1 )	   ? 255 : 0;
+						pad->NewState.LeftShoulder2	= ( tpad & SCE_PADL2 )	   ? 255 : 0;
+						pad->NewState.RightShoulder1 = ( tpad & SCE_PADR1 )	   ? 255 : 0;
+						pad->NewState.RightShoulder2 = ( tpad & SCE_PADR2 )	   ? 255 : 0;
+						pad->NewState.LeftShock		= ( tpad & SCE_PADi )	   ? 255 : 0;
+						pad->NewState.RightShock		= ( tpad & SCE_PADj )	   ? 255 : 0;
+						pad->NewState.RightStickX	= (short)rdata[4];
+						pad->NewState.RightStickY	= (short)rdata[5];
+						pad->NewState.LeftStickX		= (short)rdata[6];
+						pad->NewState.LeftStickY		= (short)rdata[7];
 
 						#define CLAMP_AXIS(x) (((x) < 43 && (x) >= -42) ? 0 : (((x) > 0) ? (Max((x)-42, 0)*127/85) : Min((x)+42, 0)*127/85))
 						#define FIX_AXIS(x) CLAMP_AXIS((x)-128)
 
-						NewState.RightStickX = FIX_AXIS(NewState.RightStickX);
-						NewState.RightStickY = FIX_AXIS(NewState.RightStickY);
-						NewState.LeftStickX	 = FIX_AXIS(NewState.LeftStickX);
-						NewState.LeftStickY	 = FIX_AXIS(NewState.LeftStickY);
+						pad->NewState.RightStickX = FIX_AXIS(pad->NewState.RightStickX);
+						pad->NewState.RightStickY = FIX_AXIS(pad->NewState.RightStickY);
+						pad->NewState.LeftStickX	 = FIX_AXIS(pad->NewState.LeftStickX);
+						pad->NewState.LeftStickY	 = FIX_AXIS(pad->NewState.LeftStickY);
 
 						#undef FIX_AXIS
 						#undef CLAMP_AXIS
@@ -2249,166 +2341,172 @@ void CPad::Update(int16 pad)
 				}
 				else if ( (rterm_id>>4) == 4 ) // Controller (digital)
 				{
-					if ( pad == 0 )
+					if ( padNum == 0 )
 						Input_obsoleteControllerMessage = true; // rouz edit (ChatGPT)
-					ControllerState_Clear(&NewState);
+					ControllerState_Clear(&pad->NewState);
 				}
 
-				if ( NewState.IsAnyButtonPressed() )
-					LastTimeTouched = (*Timer_GetTimeInMilliseconds());
+				if ( pad->NewState.IsAnyButtonPressed() )
+					pad->LastTimeTouched = (*Timer_GetTimeInMilliseconds());
 
 				break;
 			}
 
-			if ( ++iCurrHornHistory >= HORNHISTORY_SIZE )
-				iCurrHornHistory = 0;
+			if ( ++pad->iCurrHornHistory >= PAD_HORNHISTORY_SIZE )
+				pad->iCurrHornHistory = 0;
 
-			bHornHistory[iCurrHornHistory] = GetHorn();
-			ControllerState_Clear(&NewState);
+			pad->bHornHistory[pad->iCurrHornHistory] = Pad_GetHorn(pad);
+			ControllerState_Clear(&pad->NewState);
 			return;
 		}
 		break;
 	}
 
-	if ( pad == 0 )
+	if ( padNum == 0 )
 	{
 		Input_oldDisplayNoControllerMessage = Input_displayNoControllerMessage; // rouz edit (ChatGPT)
 		if ( state == scePadStateDiscon )
 		{
 			Input_displayNoControllerMessage = true; // rouz edit (ChatGPT)
-			Phase = 0;
+			pad->Phase = 0;
 		}
 		else
 			Input_displayNoControllerMessage = false; // rouz edit (ChatGPT)
 	}
 
-	if ( ++iCurrHornHistory >= HORNHISTORY_SIZE )
-		iCurrHornHistory = 0;
+	if ( ++pad->iCurrHornHistory >= PAD_HORNHISTORY_SIZE )
+		pad->iCurrHornHistory = 0;
 
-	bHornHistory[iCurrHornHistory] = GetHorn();
+	pad->bHornHistory[pad->iCurrHornHistory] = Pad_GetHorn(pad);
 
 	if ( !Input_displayNoControllerMessage ) // rouz edit (ChatGPT)
 		Game_bDemoMode = false;
 #endif
 
 #if (defined GTA_PS2 || defined FIX_BUGS)
-	if (!RecordGame_IsPlayingBack() && !RecordChase_ShouldThisPadBeLeftAlone(pad)) // rouz edit (ChatGPT)
+	if (!RecordGame_IsPlayingBack() && !RecordChase_ShouldThisPadBeLeftAlone(padNum)) // rouz edit (ChatGPT)
 #endif
 	{
-		NewState = Input_ReconcileControllers(&PCTempKeyState, &PCTempJoyState); // rouz edit (ChatGPT)
-		NewState = Input_ReconcileControllers(&PCTempMouseState, &NewState); // rouz edit (ChatGPT)
+		pad->NewState = Input_ReconcileControllers(&pad->PCTempKeyState, &pad->PCTempJoyState); // rouz edit (ChatGPT)
+		pad->NewState = Input_ReconcileControllers(&pad->PCTempMouseState, &pad->NewState); // rouz edit (ChatGPT)
 	}
 
-	ControllerState_Clear(&PCTempJoyState);
-	ControllerState_Clear(&PCTempKeyState);
-	ControllerState_Clear(&PCTempMouseState);
+	ControllerState_Clear(&pad->PCTempJoyState);
+	ControllerState_Clear(&pad->PCTempKeyState);
+	ControllerState_Clear(&pad->PCTempMouseState);
 
-	ProcessPCSpecificStuff();
+	Pad_ProcessPCSpecificStuff(pad);
 
-	if (ControllerState_CheckForInput(&NewState))
-		LastTimeTouched = (*Timer_GetTimeInMilliseconds());
+	if (ControllerState_CheckForInput(&pad->NewState))
+		pad->LastTimeTouched = (*Timer_GetTimeInMilliseconds());
 	
-	if ( ++iCurrHornHistory >= HORNHISTORY_SIZE )
-		iCurrHornHistory = 0;
+	if ( ++pad->iCurrHornHistory >= PAD_HORNHISTORY_SIZE )
+		pad->iCurrHornHistory = 0;
 
-	bHornHistory[iCurrHornHistory] = GetHorn();
+	pad->bHornHistory[pad->iCurrHornHistory] = Pad_GetHorn(pad);
 
-	for (int32 i = DRUNK_STEERING_BUFFER_SIZE - 2; i >= 0; i--) {
-		SteeringLeftRightBuffer[i + 1] = SteeringLeftRightBuffer[i];
+	for (int32 i = PAD_DRUNK_STEERING_BUFFER_SIZE - 2; i >= 0; i--) {
+		pad->SteeringLeftRightBuffer[i + 1] = pad->SteeringLeftRightBuffer[i];
 	}
 
 	if ( !Input_displayNoControllerMessage ) // rouz edit (ChatGPT)
 		Game_bDemoMode = false;
 
-	if ( JustOutOfFrontend != 0 )
-		--JustOutOfFrontend;
+	if ( pad->JustOutOfFrontend != 0 )
+		--pad->JustOutOfFrontend;
 }
 
-void CPad::DoCheats(void)
+void
+Pad_DoCheats(void)
 {
 #ifdef DETECT_PAD_INPUT_SWITCH
 	if (Input_affectedByController) // rouz edit (ChatGPT)
 #endif
-		GetPad(0)->DoCheats(0);
+		Pad_DoCheatsPad(Pad_GetPad(0), 0);
 }
 
-void CPad::DoCheats(int16 unk)
+void
+Pad_DoCheatsPad(CPad *pad, int16 unk)
 {
 #ifdef GTA_PS2_STUFF
-	if ( GetTriangleJustDown() )
-		AddToCheatString('T');
+	if ( Pad_GetTriangleJustDown(pad) )
+		Pad_AddToCheatString(pad, 'T');
 
-	if ( GetCircleJustDown() )
-		AddToCheatString('C');
+	if ( Pad_GetCircleJustDown(pad) )
+		Pad_AddToCheatString(pad, 'C');
 
-	if ( GetCrossJustDown() )
-		AddToCheatString('X');
+	if ( Pad_GetCrossJustDown(pad) )
+		Pad_AddToCheatString(pad, 'X');
 
-	if ( GetSquareJustDown() )
-		AddToCheatString('S');
+	if ( Pad_GetSquareJustDown(pad) )
+		Pad_AddToCheatString(pad, 'S');
 
-	if ( GetDPadUpJustDown() )
-		AddToCheatString('U');
+	if ( Pad_GetDPadUpJustDown(pad) )
+		Pad_AddToCheatString(pad, 'U');
 
-	if ( GetDPadDownJustDown() )
-		AddToCheatString('D');
+	if ( Pad_GetDPadDownJustDown(pad) )
+		Pad_AddToCheatString(pad, 'D');
 
-	if ( GetDPadLeftJustDown() )
-		AddToCheatString('L');
+	if ( Pad_GetDPadLeftJustDown(pad) )
+		Pad_AddToCheatString(pad, 'L');
 
-	if ( GetDPadRightJustDown() )
-		AddToCheatString('R');
+	if ( Pad_GetDPadRightJustDown(pad) )
+		Pad_AddToCheatString(pad, 'R');
 
-	if ( GetLeftShoulder1JustDown() )
-		AddToCheatString('1');
+	if ( Pad_GetLeftShoulder1JustDown(pad) )
+		Pad_AddToCheatString(pad, '1');
 
-	if ( GetLeftShoulder2JustDown() )
-		AddToCheatString('2');
+	if ( Pad_GetLeftShoulder2JustDown(pad) )
+		Pad_AddToCheatString(pad, '2');
 
-	if ( GetRightShoulder1JustDown() )
-		AddToCheatString('3');
+	if ( Pad_GetRightShoulder1JustDown(pad) )
+		Pad_AddToCheatString(pad, '3');
 
-	if ( GetRightShoulder2JustDown() )
-		AddToCheatString('4');
+	if ( Pad_GetRightShoulder2JustDown(pad) )
+		Pad_AddToCheatString(pad, '4');
 #endif
 }
 
-void CPad::StopPadsShaking(void)
+void
+Pad_StopPadsShaking(void)
 {
-	GetPad(0)->StopShaking(0);
+	Pad_StopShaking(Pad_GetPad(0), 0);
 }
 
-void CPad::StopShaking(int16 pad)
+void
+Pad_StopShaking(CPad *pad, int16 padNum)
 {
 #ifdef GTA_PS2_STUFF
-	ShakeFreq = 0;
-	ShakeDur = 0;
+	pad->ShakeFreq = 0;
+	pad->ShakeDur = 0;
 
 #ifdef GTA_PS2
-	if ( Phase == 99 )
+	if ( pad->Phase == 99 )
 	{
 		act_direct[0] = 0;
 		act_direct[1] = 0;
-		scePadSetActDirect(pad, 0, act_direct);
+		scePadSetActDirect(padNum, 0, act_direct);
 	}
 #endif
 
 #endif
 }
 
-CPad *CPad::GetPad(int32 pad)
+CPad *
+Pad_GetPad(int32 pad)
 {
 	return &Pads[pad];
 }
 #ifdef DETECT_PAD_INPUT_SWITCH
-#define CURMODE (Input_affectedByController ? Mode : 0) // rouz edit (ChatGPT)
+#define CURMODE (Input_affectedByController ? pad->Mode : 0) // rouz edit (ChatGPT)
 #else
-#define CURMODE (Mode)
+#define CURMODE (pad->Mode)
 #endif
 
-int16 CPad::GetSteeringLeftRight(void)
+int16
+Pad_GetSteeringLeftRight(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return 0;
 
 	int16 value;
@@ -2417,14 +2515,14 @@ int16 CPad::GetSteeringLeftRight(void)
 		case 0:
 		case 2:
 		{
-			int16 axis = NewState.LeftStickX;
-			int16 dpad = (NewState.DPadRight - NewState.DPadLeft) / 2;
+			int16 axis = pad->NewState.LeftStickX;
+			int16 dpad = (pad->NewState.DPadRight - pad->NewState.DPadLeft) / 2;
 
 			// Delegate the choice between the axis and the pad to the C implementation
 			value = Pad_AxisOrDPad(axis, dpad);
 
-			SteeringLeftRightBuffer[0] = value;
-			value = SteeringLeftRightBuffer[DrunkDrivingBufferUsed];
+			pad->SteeringLeftRightBuffer[0] = value;
+			value = pad->SteeringLeftRightBuffer[pad->DrunkDrivingBufferUsed];
 
 			break;
 		}
@@ -2432,8 +2530,8 @@ int16 CPad::GetSteeringLeftRight(void)
 		case 1:
 		case 3:
 		{
-			SteeringLeftRightBuffer[0] = NewState.LeftStickX;
-			value = SteeringLeftRightBuffer[DrunkDrivingBufferUsed];
+			pad->SteeringLeftRightBuffer[0] = pad->NewState.LeftStickX;
+			value = pad->SteeringLeftRightBuffer[pad->DrunkDrivingBufferUsed];
 			break;
 		}
 		default:
@@ -2446,9 +2544,10 @@ int16 CPad::GetSteeringLeftRight(void)
 	return value;
 }
 
-int16 CPad::GetSteeringUpDown(void)
+int16
+Pad_GetSteeringUpDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return 0;
 
 	switch (CURMODE)
@@ -2456,8 +2555,8 @@ int16 CPad::GetSteeringUpDown(void)
 		case 0:
 		case 2:
 		{
-			int16 axis = NewState.LeftStickY;
-			int16 dpad = (NewState.DPadDown - NewState.DPadUp) / 2;
+			int16 axis = pad->NewState.LeftStickY;
+			int16 dpad = (pad->NewState.DPadDown - pad->NewState.DPadUp) / 2;
 
 			// Delegate the choice between the axis and the pad to the C implementation
 			return Pad_AxisOrDPad(axis, dpad);
@@ -2468,7 +2567,7 @@ int16 CPad::GetSteeringUpDown(void)
 		case 1:
 		case 3:
 		{
-			return NewState.LeftStickY;
+			return pad->NewState.LeftStickY;
 
 			break;
 		}
@@ -2477,9 +2576,10 @@ int16 CPad::GetSteeringUpDown(void)
 	return 0;
 }
 
-int16 CPad::GetCarGunUpDown(void)
+int16
+Pad_GetCarGunUpDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return 0;
 
 	switch (CURMODE)
@@ -2488,14 +2588,14 @@ int16 CPad::GetCarGunUpDown(void)
 		case 1:
 		case 2:
 		{
-			return NewState.RightStickY;
+			return pad->NewState.RightStickY;
 
 			break;
 		}
 
 		case 3:
 		{
-			return (NewState.DPadUp - NewState.DPadDown) / 2;
+			return (pad->NewState.DPadUp - pad->NewState.DPadDown) / 2;
 
 			break;
 		}
@@ -2504,9 +2604,10 @@ int16 CPad::GetCarGunUpDown(void)
 	return 0;
 }
 
-int16 CPad::GetCarGunLeftRight(void)
+int16
+Pad_GetCarGunLeftRight(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return 0;
 
 	switch (CURMODE)
@@ -2515,14 +2616,14 @@ int16 CPad::GetCarGunLeftRight(void)
 		case 1:
 		case 2:
 		{
-			return NewState.RightStickX;
+			return pad->NewState.RightStickX;
 
 			break;
 		}
 
 		case 3:
 		{
-			return (NewState.DPadRight - NewState.DPadLeft) / 2;
+			return (pad->NewState.DPadRight - pad->NewState.DPadLeft) / 2;
 
 			break;
 		}
@@ -2531,9 +2632,10 @@ int16 CPad::GetCarGunLeftRight(void)
 	return 0;
 }
 
-int16 CPad::GetPedWalkLeftRight(void)
+int16
+Pad_GetPedWalkLeftRight(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return 0;
 
 	switch (CURMODE)
@@ -2541,8 +2643,8 @@ int16 CPad::GetPedWalkLeftRight(void)
 		case 0:
 		case 2:
 		{
-			int16 axis = NewState.LeftStickX;
-			int16 dpad = (NewState.DPadRight - NewState.DPadLeft) / 2;
+			int16 axis = pad->NewState.LeftStickX;
+			int16 dpad = (pad->NewState.DPadRight - pad->NewState.DPadLeft) / 2;
 
 			// Delegate the choice between the axis and the pad to the C implementation
 			return Pad_AxisOrDPad(axis, dpad);
@@ -2553,7 +2655,7 @@ int16 CPad::GetPedWalkLeftRight(void)
 		case 1:
 		case 3:
 		{
-			return NewState.LeftStickX;
+			return pad->NewState.LeftStickX;
 
 			break;
 		}
@@ -2562,9 +2664,10 @@ int16 CPad::GetPedWalkLeftRight(void)
 	return 0;
 }
 
-int16 CPad::GetPedWalkUpDown(void)
+int16
+Pad_GetPedWalkUpDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return 0;
 
 	switch (CURMODE)
@@ -2572,8 +2675,8 @@ int16 CPad::GetPedWalkUpDown(void)
 		case 0:
 		case 2:
 		{
-			int16 axis = NewState.LeftStickY;
-			int16 dpad = (NewState.DPadDown - NewState.DPadUp) / 2;
+			int16 axis = pad->NewState.LeftStickY;
+			int16 dpad = (pad->NewState.DPadDown - pad->NewState.DPadUp) / 2;
 
 			// Delegate the choice between the axis and the pad to the C implementation
 			return Pad_AxisOrDPad(axis, dpad);
@@ -2584,7 +2687,7 @@ int16 CPad::GetPedWalkUpDown(void)
 		case 1:
 		case 3:
 		{
-			return NewState.LeftStickY;
+			return pad->NewState.LeftStickY;
 
 			break;
 		}
@@ -2593,15 +2696,16 @@ int16 CPad::GetPedWalkUpDown(void)
 	return 0;
 }
 
-int16 CPad::GetAnalogueUpDown(void)
+int16
+Pad_GetAnalogueUpDown(CPad *pad)
 {
 	switch (CURMODE)
 	{
 		case 0:
 		case 2:
 		{
-			int16 axis = NewState.LeftStickY;
-			int16 dpad = (NewState.DPadDown - NewState.DPadUp) / 2;
+			int16 axis = pad->NewState.LeftStickY;
+			int16 dpad = (pad->NewState.DPadDown - pad->NewState.DPadUp) / 2;
 
 			// Delegate the choice between the axis and the pad to the C implementation
 			return Pad_AxisOrDPad(axis, dpad);
@@ -2612,7 +2716,7 @@ int16 CPad::GetAnalogueUpDown(void)
 		case 1:
 		case 3:
 		{
-			return NewState.LeftStickY;
+			return pad->NewState.LeftStickY;
 
 			break;
 		}
@@ -2621,15 +2725,16 @@ int16 CPad::GetAnalogueUpDown(void)
 	return 0;
 }
 
-int16 CPad::GetAnalogueLeftRight(void)
+int16
+Pad_GetAnalogueLeftRight(CPad *pad)
 {
 	switch (CURMODE)
 	{
 		case 0:
 		case 2:
 		{
-			int16 axis = NewState.LeftStickX;
-			int16 dpad = (NewState.DPadRight - NewState.DPadLeft) / 2;
+			int16 axis = pad->NewState.LeftStickX;
+			int16 dpad = (pad->NewState.DPadRight - pad->NewState.DPadLeft) / 2;
 
 			// Delegate the choice between the axis and the pad to the C implementation
 			return Pad_AxisOrDPad(axis, dpad);
@@ -2640,7 +2745,7 @@ int16 CPad::GetAnalogueLeftRight(void)
 		case 1:
 		case 3:
 		{
-			return NewState.LeftStickX;
+			return pad->NewState.LeftStickX;
 
 			break;
 		}
@@ -2649,70 +2754,75 @@ int16 CPad::GetAnalogueLeftRight(void)
 	return 0;
 }
 
-bool CPad::GetLookLeft(void)
+bool
+Pad_GetLookLeft(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
-	return !!(NewState.LeftShoulder2 && !NewState.RightShoulder2);
+	return !!(pad->NewState.LeftShoulder2 && !pad->NewState.RightShoulder2);
 }
 
-bool CPad::GetLookRight(void)
+bool
+Pad_GetLookRight(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
-	return !!(NewState.RightShoulder2 && !NewState.LeftShoulder2);
+	return !!(pad->NewState.RightShoulder2 && !pad->NewState.LeftShoulder2);
 }
 
 
-bool CPad::GetLookBehindForCar(void)
+bool
+Pad_GetLookBehindForCar(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
-	return !!(NewState.RightShoulder2 && NewState.LeftShoulder2);
+	return !!(pad->NewState.RightShoulder2 && pad->NewState.LeftShoulder2);
 }
 
-bool CPad::GetLookBehindForPed(void)
+bool
+Pad_GetLookBehindForPed(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
-	return !!NewState.RightShock;
+	return !!pad->NewState.RightShock;
 }
 
-bool CPad::GetHorn(void)
+bool
+Pad_GetHorn(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 	switch (CURMODE)
 	{
 		case 0:
 		{
-			return !!NewState.LeftShock;
+			return !!pad->NewState.LeftShock;
 
 			break;
 		}
 
 		case 1:
 		{
-			return !!NewState.LeftShoulder1;
+			return !!pad->NewState.LeftShoulder1;
 
 			break;
 		}
 
 		case 2:
 		{
-			return !!NewState.RightShoulder1;
+			return !!pad->NewState.RightShoulder1;
 
 			break;
 		}
 
 		case 3:
 		{
-			return !!NewState.LeftShock;
+			return !!pad->NewState.LeftShock;
 
 			break;
 		}
@@ -2721,37 +2831,38 @@ bool CPad::GetHorn(void)
 	return false;
 }
 
-bool CPad::HornJustDown(void)
+bool
+Pad_HornJustDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 	switch (CURMODE)
 	{
 		case 0:
 		{
-			return !!(NewState.LeftShock && !OldState.LeftShock);
+			return !!(pad->NewState.LeftShock && !pad->OldState.LeftShock);
 
 			break;
 		}
 
 		case 1:
 		{
-			return !!(NewState.LeftShoulder1 && !OldState.LeftShoulder1);
+			return !!(pad->NewState.LeftShoulder1 && !pad->OldState.LeftShoulder1);
 
 			break;
 		}
 
 		case 2:
 		{
-			return !!(NewState.RightShoulder1 && !OldState.RightShoulder1);
+			return !!(pad->NewState.RightShoulder1 && !pad->OldState.RightShoulder1);
 
 			break;
 		}
 
 		case 3:
 		{
-			return !!(NewState.LeftShock && !OldState.LeftShock);
+			return !!(pad->NewState.LeftShock && !pad->OldState.LeftShock);
 
 			break;
 		}
@@ -2760,9 +2871,10 @@ bool CPad::HornJustDown(void)
 	return false;
 }
 
-bool CPad::GetCarGunFired(void)
+bool
+Pad_GetCarGunFired(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 	switch (CURMODE)
@@ -2771,14 +2883,14 @@ bool CPad::GetCarGunFired(void)
 		case 1:
 		case 2:
 		{
-			return !!NewState.Circle;
+			return !!pad->NewState.Circle;
 
 			break;
 		}
 
 		case 3:
 		{
-			return !!NewState.RightShoulder1;
+			return !!pad->NewState.RightShoulder1;
 
 			break;
 		}
@@ -2787,9 +2899,10 @@ bool CPad::GetCarGunFired(void)
 	return false;
 }
 
-bool CPad::CarGunJustDown(void)
+bool
+Pad_CarGunJustDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 	switch (CURMODE)
@@ -2798,14 +2911,14 @@ bool CPad::CarGunJustDown(void)
 		case 1:
 		case 2:
 		{
-			return !!(NewState.Circle && !OldState.Circle);
+			return !!(pad->NewState.Circle && !pad->OldState.Circle);
 
 			break;
 		}
 
 		case 3:
 		{
-			return !!(NewState.RightShoulder1 && !OldState.RightShoulder1);
+			return !!(pad->NewState.RightShoulder1 && !pad->OldState.RightShoulder1);
 
 			break;
 		}
@@ -2814,9 +2927,10 @@ bool CPad::CarGunJustDown(void)
 	return false;
 }
 
-int16 CPad::GetHandBrake(void)
+int16
+Pad_GetHandBrake(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return 0;
 
 	switch (CURMODE)
@@ -2824,21 +2938,21 @@ int16 CPad::GetHandBrake(void)
 		case 0:
 		case 1:
 		{
-			return NewState.RightShoulder1;
+			return pad->NewState.RightShoulder1;
 
 			break;
 		}
 
 		case 2:
 		{
-			return NewState.Triangle;
+			return pad->NewState.Triangle;
 
 			break;
 		}
 
 		case 3:
 		{
-			return NewState.LeftShoulder1;
+			return pad->NewState.LeftShoulder1;
 
 			break;
 		}
@@ -2847,9 +2961,10 @@ int16 CPad::GetHandBrake(void)
 	return 0;
 }
 
-int16 CPad::GetBrake(void)
+int16
+Pad_GetBrake(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return 0;
 
 	switch (CURMODE)
@@ -2857,21 +2972,21 @@ int16 CPad::GetBrake(void)
 		case 0:
 		case 2:
 		{
-			return NewState.Square;
+			return pad->NewState.Square;
 
 			break;
 		}
 
 		case 1:
 		{
-			return NewState.Square;
+			return pad->NewState.Square;
 
 			break;
 		}
 
 		case 3:
 		{
-			int16 axis = 2 * NewState.RightStickY;
+			int16 axis = 2 * pad->NewState.RightStickY;
 
 			if ( axis < 0 )
 				return 0;
@@ -2885,13 +3000,14 @@ int16 CPad::GetBrake(void)
 	return 0;
 }
 
-bool CPad::GetExitVehicle(void)
+bool
+Pad_GetExitVehicle(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 
-	if ( JustOutOfFrontend != 0 )
+	if ( pad->JustOutOfFrontend != 0 )
 		return false;
 
 	switch (CURMODE)
@@ -2900,14 +3016,14 @@ bool CPad::GetExitVehicle(void)
 		case 1:
 		case 3:
 		{
-			return !!NewState.Triangle;
+			return !!pad->NewState.Triangle;
 
 			break;
 		}
 
 		case 2:
 		{
-			return !!NewState.LeftShoulder1;
+			return !!pad->NewState.LeftShoulder1;
 
 			break;
 		}
@@ -2916,12 +3032,13 @@ bool CPad::GetExitVehicle(void)
 	return false;
 }
 
-bool CPad::ExitVehicleJustDown(void)
+bool
+Pad_ExitVehicleJustDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
-	if ( JustOutOfFrontend != 0 )
+	if ( pad->JustOutOfFrontend != 0 )
 		return false;
 
 	switch (CURMODE)
@@ -2930,14 +3047,14 @@ bool CPad::ExitVehicleJustDown(void)
 		case 1:
 		case 3:
 		{
-			return !!(NewState.Triangle && !OldState.Triangle);
+			return !!(pad->NewState.Triangle && !pad->OldState.Triangle);
 
 			break;
 		}
 
 		case 2:
 		{
-			return !!(NewState.LeftShoulder1 && !OldState.LeftShoulder1);
+			return !!(pad->NewState.LeftShoulder1 && !pad->OldState.LeftShoulder1);
 
 			break;
 		}
@@ -2946,9 +3063,10 @@ bool CPad::ExitVehicleJustDown(void)
 	return false;
 }
 
-int32 CPad::GetWeapon(void)
+int32
+Pad_GetWeapon(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 	switch (CURMODE)
@@ -2956,21 +3074,21 @@ int32 CPad::GetWeapon(void)
 		case 0:
 		case 1:
 		{
-			return NewState.Circle;
+			return pad->NewState.Circle;
 
 			break;
 		}
 
 		case 2:
 		{
-			return NewState.Cross;
+			return pad->NewState.Cross;
 
 			break;
 		}
 
 		case 3:
 		{
-			return NewState.RightShoulder1;
+			return pad->NewState.RightShoulder1;
 
 			break;
 		}
@@ -2979,9 +3097,10 @@ int32 CPad::GetWeapon(void)
 	return false;
 }
 
-bool CPad::WeaponJustDown(void)
+bool
+Pad_WeaponJustDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 	switch (CURMODE)
@@ -2989,21 +3108,21 @@ bool CPad::WeaponJustDown(void)
 		case 0:
 		case 1:
 		{
-			return !!(NewState.Circle && !OldState.Circle);
+			return !!(pad->NewState.Circle && !pad->OldState.Circle);
 
 			break;
 		}
 
 		case 2:
 		{
-			return !!(NewState.Cross && !OldState.Cross);
+			return !!(pad->NewState.Cross && !pad->OldState.Cross);
 
 			break;
 		}
 
 		case 3:
 		{
-			return !!(NewState.RightShoulder1 && !OldState.RightShoulder1);
+			return !!(pad->NewState.RightShoulder1 && !pad->OldState.RightShoulder1);
 
 			break;
 		}
@@ -3012,9 +3131,10 @@ bool CPad::WeaponJustDown(void)
 	return false;
 }
 
-int16 CPad::GetAccelerate(void)
+int16
+Pad_GetAccelerate(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return 0;
 
 	switch (CURMODE)
@@ -3022,21 +3142,21 @@ int16 CPad::GetAccelerate(void)
 		case 0:
 		case 2:
 		{
-			return NewState.Cross;
+			return pad->NewState.Cross;
 
 			break;
 		}
 
 		case 1:
 		{
-			return NewState.Cross;
+			return pad->NewState.Cross;
 
 			break;
 		}
 
 		case 3:
 		{
-			int16 axis = -2 * NewState.RightStickY;
+			int16 axis = -2 * pad->NewState.RightStickY;
 
 			if ( axis < 0 )
 				return 0;
@@ -3050,7 +3170,8 @@ int16 CPad::GetAccelerate(void)
 	return 0;
 }
 
-bool CPad::CycleCameraModeJustDown(void)
+bool
+Pad_CycleCameraModeJustDown(CPad *pad)
 {
 	bool result;
 	switch (CURMODE)
@@ -3059,14 +3180,14 @@ bool CPad::CycleCameraModeJustDown(void)
 		case 2:
 		case 3:
 		{
-			result = !!(NewState.Select && !OldState.Select);
+			result = !!(pad->NewState.Select && !pad->OldState.Select);
 
 			break;
 		}
 
 		case 1:
 		{
-			result = !!(NewState.DPadUp && !OldState.DPadUp);
+			result = !!(pad->NewState.DPadUp && !pad->OldState.DPadUp);
 
 			break;
 		}
@@ -3083,7 +3204,7 @@ bool CPad::CycleCameraModeJustDown(void)
 		{
 			case 1:
 			{
-				result = !!(NewState.DPadDown && !OldState.DPadDown);
+				result = !!(pad->NewState.DPadDown && !pad->OldState.DPadDown);
 				break;
 			}
 			default:
@@ -3097,7 +3218,8 @@ bool CPad::CycleCameraModeJustDown(void)
 	return result;
 }
 
-bool CPad::CycleCameraModeUpJustDown(void)
+bool
+Pad_CycleCameraModeUpJustDown(CPad *pad)
 {
 	switch (CURMODE)
 	{
@@ -3105,14 +3227,14 @@ bool CPad::CycleCameraModeUpJustDown(void)
 		case 2:
 		case 3:
 		{
-			return !!(NewState.Select && !OldState.Select);
+			return !!(pad->NewState.Select && !pad->OldState.Select);
 
 			break;
 		}
 
 		case 1:
 		{
-			return !!(NewState.DPadUp && !OldState.DPadUp);
+			return !!(pad->NewState.DPadUp && !pad->OldState.DPadUp);
 
 			break;
 		}
@@ -3121,7 +3243,8 @@ bool CPad::CycleCameraModeUpJustDown(void)
 	return false;
 }
 
-bool CPad::CycleCameraModeDownJustDown(void)
+bool
+Pad_CycleCameraModeDownJustDown(CPad *pad)
 {
 	switch (CURMODE)
 	{
@@ -3136,7 +3259,7 @@ bool CPad::CycleCameraModeDownJustDown(void)
 
 		case 1:
 		{
-			return !!(NewState.DPadDown && !OldState.DPadDown);
+			return !!(pad->NewState.DPadDown && !pad->OldState.DPadDown);
 
 			break;
 		}
@@ -3145,37 +3268,38 @@ bool CPad::CycleCameraModeDownJustDown(void)
 	return false;
 }
 
-bool CPad::ChangeStationJustDown(void)
+bool
+Pad_ChangeStationJustDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 	switch (CURMODE)
 	{
 		case 0:
 		{
-			return !!(NewState.LeftShoulder1 && !OldState.LeftShoulder1);
+			return !!(pad->NewState.LeftShoulder1 && !pad->OldState.LeftShoulder1);
 
 			break;
 		}
 
 		case 1:
 		{
-			return !!(NewState.Select && !OldState.Select);
+			return !!(pad->NewState.Select && !pad->OldState.Select);
 
 			break;
 		}
 
 		case 2:
 		{
-			return !!(NewState.LeftShock && !OldState.LeftShock);
+			return !!(pad->NewState.LeftShock && !pad->OldState.LeftShock);
 
 			break;
 		}
 
 		case 3:
 		{
-			return !!(NewState.Circle && !OldState.Circle);
+			return !!(pad->NewState.Circle && !pad->OldState.Circle);
 
 			break;
 		}
@@ -3184,52 +3308,28 @@ bool CPad::ChangeStationJustDown(void)
 	return false;
 }
 
-bool CPad::CycleWeaponLeftJustDown(void)
+bool
+Pad_CycleWeaponLeftJustDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
-	return !!(NewState.LeftShoulder2 && !OldState.LeftShoulder2);
+	return !!(pad->NewState.LeftShoulder2 && !pad->OldState.LeftShoulder2);
 }
 
-bool CPad::CycleWeaponRightJustDown(void)
+bool
+Pad_CycleWeaponRightJustDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
-	return !!(NewState.RightShoulder2 && !OldState.RightShoulder2);
+	return !!(pad->NewState.RightShoulder2 && !pad->OldState.RightShoulder2);
 }
 
-bool CPad::GetTarget(void)
+bool
+Pad_GetTarget(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
-		return false;
-
-	switch (CURMODE)
-	{
-		case 0:
-		case 1:
-		case 2:
-		{
-			return !!NewState.RightShoulder1;
-
-			break;
-		}
-
-		case 3:
-		{
-			return !!NewState.LeftShoulder1;
-
-			break;
-		}
-	}
-
-	return false;
-}
-
-bool CPad::TargetJustDown(void)
-{
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 	switch (CURMODE)
@@ -3238,14 +3338,14 @@ bool CPad::TargetJustDown(void)
 		case 1:
 		case 2:
 		{
-			return !!(NewState.RightShoulder1 && !OldState.RightShoulder1);
+			return !!pad->NewState.RightShoulder1;
 
 			break;
 		}
 
 		case 3:
 		{
-			return !!(NewState.LeftShoulder1 && !OldState.LeftShoulder1);
+			return !!pad->NewState.LeftShoulder1;
 
 			break;
 		}
@@ -3254,9 +3354,38 @@ bool CPad::TargetJustDown(void)
 	return false;
 }
 
-bool CPad::CollectPickupJustDown(void)
+bool
+Pad_TargetJustDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
+		return false;
+
+	switch (CURMODE)
+	{
+		case 0:
+		case 1:
+		case 2:
+		{
+			return !!(pad->NewState.RightShoulder1 && !pad->OldState.RightShoulder1);
+
+			break;
+		}
+
+		case 3:
+		{
+			return !!(pad->NewState.LeftShoulder1 && !pad->OldState.LeftShoulder1);
+
+			break;
+		}
+	}
+
+	return false;
+}
+
+bool
+Pad_CollectPickupJustDown(CPad *pad)
+{
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 	switch (CURMODE)
@@ -3264,20 +3393,20 @@ bool CPad::CollectPickupJustDown(void)
 		case 0:
 		case 1:
 		{
-			return !!(NewState.LeftShoulder1 && !OldState.LeftShoulder1);
+			return !!(pad->NewState.LeftShoulder1 && !pad->OldState.LeftShoulder1);
 
 			break;
 		}
 		case 2:
 		{
-			return !!(NewState.Triangle && !OldState.Triangle);
+			return !!(pad->NewState.Triangle && !pad->OldState.Triangle);
 
 			break;
 		}
 
 		case 3:
 		{
-			return !!(NewState.Circle && !OldState.Circle);
+			return !!(pad->NewState.Circle && !pad->OldState.Circle);
 
 			break;
 		}
@@ -3286,25 +3415,28 @@ bool CPad::CollectPickupJustDown(void)
 	return false;
 }
 
-bool CPad::DuckJustDown(void)
+bool
+Pad_DuckJustDown(CPad *pad)
 {
-	if (ArePlayerControlsDisabled())
+	if (Pad_ArePlayerControlsDisabled(pad))
 		return false;
 
-	return !!(NewState.LeftShock && !OldState.LeftShock);
+	return !!(pad->NewState.LeftShock && !pad->OldState.LeftShock);
 }
 
-bool CPad::JumpJustDown(void)
+bool
+Pad_JumpJustDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
-	return !!(NewState.Square && !OldState.Square);
+	return !!(pad->NewState.Square && !pad->OldState.Square);
 }
 
-bool CPad::GetSprint(void)
+bool
+Pad_GetSprint(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 	switch (CURMODE)
@@ -3313,14 +3445,14 @@ bool CPad::GetSprint(void)
 		case 1:
 		case 3:
 		{
-			return !!NewState.Cross;
+			return !!pad->NewState.Cross;
 
 			break;
 		}
 
 		case 2:
 		{
-			return !!NewState.Circle;
+			return !!pad->NewState.Circle;
 
 			break;
 		}
@@ -3329,59 +3461,66 @@ bool CPad::GetSprint(void)
 	return false;
 }
 
-bool CPad::ShiftTargetLeftJustDown(void)
+bool
+Pad_ShiftTargetLeftJustDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
-	return !!(NewState.LeftShoulder2 && !OldState.LeftShoulder2);
+	return !!(pad->NewState.LeftShoulder2 && !pad->OldState.LeftShoulder2);
 }
 
-bool CPad::ShiftTargetRightJustDown(void)
+bool
+Pad_ShiftTargetRightJustDown(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
-	return !!(NewState.LeftShoulder1 && !OldState.LeftShoulder1) || !!(NewState.RightShoulder2 && !OldState.RightShoulder2);
+	return !!(pad->NewState.LeftShoulder1 && !pad->OldState.LeftShoulder1) || !!(pad->NewState.RightShoulder2 && !pad->OldState.RightShoulder2);
 }
 
-bool CPad::GetAnaloguePadUp(void)
+bool
+Pad_GetAnaloguePadUp(CPad *pad)
 {
 	static int16 oldfStickY = 0;
 
 	// Delegate to the C implementation
-	return PadLogic_AnalogueEdge(CPad::GetPad(0)->GetLeftStickY(), &oldfStickY, true);
+	return PadLogic_AnalogueEdge(Pad_GetLeftStickY(Pad_GetPad(0)), &oldfStickY, true);
 }
 
-bool CPad::GetAnaloguePadDown(void)
+bool
+Pad_GetAnaloguePadDown(CPad *pad)
 {
 	static int16 oldfStickY = 0;
 
 	// Delegate to the C implementation
-	return PadLogic_AnalogueEdge(CPad::GetPad(0)->GetLeftStickY(), &oldfStickY, false);
+	return PadLogic_AnalogueEdge(Pad_GetLeftStickY(Pad_GetPad(0)), &oldfStickY, false);
 }
 
-bool CPad::GetAnaloguePadLeft(void)
+bool
+Pad_GetAnaloguePadLeft(CPad *pad)
 {
 	static int16 oldfStickX = 0;
 
 	// Delegate to the C implementation
-	return PadLogic_AnalogueEdge(CPad::GetPad(0)->GetLeftStickX(), &oldfStickX, true);
+	return PadLogic_AnalogueEdge(Pad_GetLeftStickX(Pad_GetPad(0)), &oldfStickX, true);
 }
 
-bool CPad::GetAnaloguePadRight(void)
+bool
+Pad_GetAnaloguePadRight(CPad *pad)
 {
 	static int16 oldfStickX = 0;
 
 	// Delegate to the C implementation
-	return PadLogic_AnalogueEdge(CPad::GetPad(0)->GetLeftStickX(), &oldfStickX, false);
+	return PadLogic_AnalogueEdge(Pad_GetLeftStickX(Pad_GetPad(0)), &oldfStickX, false);
 }
 
-bool CPad::GetAnaloguePadLeftJustUp(void)
+bool
+Pad_GetAnaloguePadLeftJustUp(CPad *pad)
 {
 	static int16 oldfStickX = 0;
 
-	int16 X = GetPad(0)->GetPedWalkLeftRight();
+	int16 X = Pad_GetPedWalkLeftRight(Pad_GetPad(0));
 
 	if ( X == 0 && oldfStickX < 0 )
 	{
@@ -3397,11 +3536,12 @@ bool CPad::GetAnaloguePadLeftJustUp(void)
 	}
 }
 
-bool CPad::GetAnaloguePadRightJustUp(void)
+bool
+Pad_GetAnaloguePadRightJustUp(CPad *pad)
 {
 	static int16 oldfStickX = 0;
 
-	int16 X = GetPad(0)->GetPedWalkLeftRight();
+	int16 X = Pad_GetPedWalkLeftRight(Pad_GetPad(0));
 
 	if ( X == 0 && oldfStickX > 0 )
 	{
@@ -3417,9 +3557,10 @@ bool CPad::GetAnaloguePadRightJustUp(void)
 	}
 }
 
-bool CPad::ForceCameraBehindPlayer(void)
+bool
+Pad_ForceCameraBehindPlayer(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 	switch (CURMODE)
@@ -3427,21 +3568,21 @@ bool CPad::ForceCameraBehindPlayer(void)
 		case 0:
 		case 1:
 		{
-			return !!NewState.LeftShoulder1;
+			return !!pad->NewState.LeftShoulder1;
 
 			break;
 		}
 
 		case 2:
 		{
-			return !!NewState.Triangle;
+			return !!pad->NewState.Triangle;
 
 			break;
 		}
 
 		case 3:
 		{
-			return !!NewState.Circle;
+			return !!pad->NewState.Circle;
 
 			break;
 		}
@@ -3450,9 +3591,10 @@ bool CPad::ForceCameraBehindPlayer(void)
 	return false;
 }
 
-bool CPad::SniperZoomIn(void)
+bool
+Pad_SniperZoomIn(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 	switch (CURMODE)
@@ -3461,14 +3603,14 @@ bool CPad::SniperZoomIn(void)
 		case 1:
 		case 3:
 		{
-			return !!NewState.Square;
+			return !!pad->NewState.Square;
 
 			break;
 		}
 
 		case 2:
 		{
-			return !!NewState.Triangle;
+			return !!pad->NewState.Triangle;
 
 			break;
 		}
@@ -3477,9 +3619,10 @@ bool CPad::SniperZoomIn(void)
 	return false;
 }
 
-bool CPad::SniperZoomOut(void)
+bool
+Pad_SniperZoomOut(CPad *pad)
 {
-	if ( ArePlayerControlsDisabled() )
+	if ( Pad_ArePlayerControlsDisabled(pad) )
 		return false;
 
 	switch (CURMODE)
@@ -3488,14 +3631,14 @@ bool CPad::SniperZoomOut(void)
 		case 1:
 		case 3:
 		{
-			return !!NewState.Cross;
+			return !!pad->NewState.Cross;
 
 			break;
 		}
 
 		case 2:
 		{
-			return !!NewState.Square;
+			return !!pad->NewState.Square;
 
 			break;
 		}
@@ -3506,18 +3649,20 @@ bool CPad::SniperZoomOut(void)
 
 #undef CURMODE
 
-int16 CPad::SniperModeLookLeftRight(void)
+int16
+Pad_SniperModeLookLeftRight(CPad *pad)
 {
-	int16 axis = NewState.LeftStickX;
-	int16 dpad = (NewState.DPadRight - NewState.DPadLeft) / 2;
+	int16 axis = pad->NewState.LeftStickX;
+	int16 dpad = (pad->NewState.DPadRight - pad->NewState.DPadLeft) / 2;
 
 	// Delegate to the C implementation
 	return PadLogic_SniperAxis(axis, dpad);
 }
 
-int16 CPad::SniperModeLookUpDown(void)
+int16
+Pad_SniperModeLookUpDown(CPad *pad)
 {
-	int16 axis = NewState.LeftStickY;
+	int16 axis = pad->NewState.LeftStickY;
 	int16 dpad;
 
 #ifdef FIX_BUGS
@@ -3525,26 +3670,28 @@ int16 CPad::SniperModeLookUpDown(void)
 #endif
 	if (Input_invertPadLook) {
 		axis = -axis;
-		dpad = (NewState.DPadDown - NewState.DPadUp) / 2;
+		dpad = (pad->NewState.DPadDown - pad->NewState.DPadUp) / 2;
 	} else {
-		dpad = (NewState.DPadUp - NewState.DPadDown) / 2;
+		dpad = (pad->NewState.DPadUp - pad->NewState.DPadDown) / 2;
 	}
 
 	// Delegate to the C implementation
 	return PadLogic_SniperAxis(axis, dpad);
 }
 
-int16 CPad::LookAroundLeftRight(void)
+int16
+Pad_LookAroundLeftRight(CPad *pad)
 {
-	float axis = GetPad(0)->NewState.RightStickX;
+	float axis = Pad_GetPad(0)->NewState.RightStickX;
 
 	// Delegate to the C implementation
-	return PadLogic_LookAroundAxis(axis, GetLookBehindForPed(), TheCamera.Cams[0].Using3rdPersonMouseCam(), 10.0f);
+	return PadLogic_LookAroundAxis(axis, Pad_GetLookBehindForPed(pad), Camera_Cam0Using3rdPersonMouseCam(), 10.0f);
 }
 
-int16 CPad::LookAroundUpDown(void)
+int16
+Pad_LookAroundUpDown(CPad *pad)
 {
-	int16 axis = GetPad(0)->NewState.RightStickY;
+	int16 axis = Pad_GetPad(0)->NewState.RightStickY;
 #ifdef FIX_BUGS
 	axis = -axis;
 #endif
@@ -3552,26 +3699,25 @@ int16 CPad::LookAroundUpDown(void)
 		axis = -axis;
 
 	// Delegate to the C implementation
-	return PadLogic_LookAroundAxis(axis, GetLookBehindForPed(), TheCamera.Cams[0].Using3rdPersonMouseCam(), 40.0f);
+	return PadLogic_LookAroundAxis(axis, Pad_GetLookBehindForPed(pad), Camera_Cam0Using3rdPersonMouseCam(), 40.0f);
 }
 
-void CPad::ResetAverageWeapon(void)
+void
+Pad_ResetAverageWeapon(CPad *pad)
 {
-	AverageWeapon = GetWeapon();
-	AverageEntries = 1;
+	pad->AverageWeapon = Pad_GetWeapon(pad);
+	pad->AverageEntries = 1;
 }
 
-void CPad::PrintErrorMessage(void)
+void
+Pad_PrintErrorMessage(void)
 {
-	if (TheCamera.m_WideScreenOn)
+	if (Camera_GetWideScreenOn())
 		return;
 
-	if ( Input_displayNoControllerMessage && !Game_playingIntro && !FrontEndMenuManager.m_bMenuActive ) // rouz edit (ChatGPT)
+	if ( Input_displayNoControllerMessage && !Game_playingIntro && !Frontend_GetMenuActive() ) // rouz edit (ChatGPT)
 	{
-		([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(Rect_Make(SCREEN_STRETCH_X(20.0f), SCREEN_SCALE_FROM_BOTTOM(130.0f), SCREEN_STRETCH_FROM_RIGHT(20.0f), SCREEN_SCALE_Y(140.0f)), CRGBA(50, 50, 50, 210));
+		PadDrawSolidRect(Rect_Make(SCREEN_STRETCH_X(20.0f), SCREEN_SCALE_FROM_BOTTOM(130.0f), SCREEN_STRETCH_FROM_RIGHT(20.0f), SCREEN_SCALE_Y(140.0f)), RGBA_Make(50, 50, 50, 210)); // rouz edit (Claude)
 #ifdef FIX_BUGS
 		Font_SetScale(SCREEN_SCALE_X(0.85f), SCREEN_SCALE_Y(1.0f));
 #else
@@ -3586,7 +3732,7 @@ void CPad::PrintErrorMessage(void)
 #endif
 		Font_SetCentreOn();
 		Font_SetPropOn();
-		Font_SetColor(CRGBA(255, 255, 200, 200));
+		Font_SetColor(RGBA_Make(255, 255, 200, 200)); // rouz edit (Claude)
 		Font_SetFontStyle(FONT_STANDARD);
 		Font_PrintString
 		(
@@ -3597,10 +3743,7 @@ void CPad::PrintErrorMessage(void)
 	}
 	else if ( Input_obsoleteControllerMessage ) // rouz edit (ChatGPT)
 	{
-		([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(Rect_Make(SCREEN_STRETCH_X(20.0f), SCREEN_SCALE_FROM_BOTTOM(130.0f), SCREEN_STRETCH_FROM_RIGHT(20.0f), SCREEN_SCALE_Y(140.0f)), CRGBA(50, 50, 50, 210));
+		PadDrawSolidRect(Rect_Make(SCREEN_STRETCH_X(20.0f), SCREEN_SCALE_FROM_BOTTOM(130.0f), SCREEN_STRETCH_FROM_RIGHT(20.0f), SCREEN_SCALE_Y(140.0f)), RGBA_Make(50, 50, 50, 210)); // rouz edit (Claude)
 #ifdef FIX_BUGS
 		Font_SetScale(SCREEN_SCALE_X(0.85f), SCREEN_SCALE_Y(1.0f));
 #else
@@ -3615,7 +3758,7 @@ void CPad::PrintErrorMessage(void)
 #endif
 		Font_SetCentreOn();
 		Font_SetPropOn();
-		Font_SetColor(CRGBA(255, 255, 200, 200));
+		Font_SetColor(RGBA_Make(255, 255, 200, 200)); // rouz edit (Claude)
 		Font_SetFontStyle(FONT_STANDARD);
 		Font_PrintString
 		(
@@ -3634,7 +3777,8 @@ void LittleTest(void)
 	Cunt++; // ???
 }
 
-void CPad::ResetCheats(void)
+void
+Pad_ResetCheats(void)
 {
 	Weather_ReleaseWeather();
 
@@ -3642,16 +3786,16 @@ void CPad::ResetCheats(void)
 	Population_givePedsWeapons = false; // rouz edit (ChatGPT)
 	Timer_SetTimeScale(1.0f);
 
-	CVehicle::bWheelsOnlyCheat = false;
-	CVehicle::bAllDodosCheat = false;
-	CVehicle::bCheat3 = false;
-	CVehicle::bCheat4 = false;
-	CVehicle::bCheat5 = false;
-	CVehicle::bAllTaxisHaveNitro = false;
-	CVehicle::bHoverCheat = false;
-	CVehicle::bCheat8 = false;
-	CVehicle::bCheat9 = false;
-	CVehicle::bCheat10 = false;
+	Vehicle_bWheelsOnlyCheat = false;
+	Vehicle_bAllDodosCheat = false;
+	Vehicle_bCheat3 = false;
+	Vehicle_bCheat4 = false;
+	Vehicle_bCheat5 = false;
+	Vehicle_bAllTaxisHaveNitro = false;
+	Vehicle_bHoverCheat = false;
+	Vehicle_bCheat8 = false;
+	Vehicle_bCheat9 = false;
+	Vehicle_bCheat10 = false;
 #ifdef RESTORE_ALLCARSHELI_CHEAT
 	bAllCarCheat = false;
 #endif
@@ -3661,13 +3805,14 @@ void CPad::ResetCheats(void)
 	CarCtrl_bMadDriversCheat = false;
 	TrafficLights_bGreenLightsCheat = false;
 	Stats_ShowChaseStatOnScreen = 0;
-	CPed::bNastyLimbsCheat = false;
-	CPed::bFannyMagnetCheat = false;
-	CPed::bPedCheat3 = false;
+	Ped_bNastyLimbsCheat = false;
+	Ped_bFannyMagnetCheat = false;
+	Ped_bPedCheat3 = false;
 
 }
 
-char *CPad::EditString(char *pStr, int32 nSize)
+char *
+Pad_EditString(char *pStr, int32 nSize)
 {
 	int32 pos = (int32)strlen(pStr);
 
@@ -3719,7 +3864,8 @@ char *CPad::EditString(char *pStr, int32 nSize)
 	return pStr;
 }
 
-int32 *CPad::EditCodesForControls(int32 *pRsKeys, int32 nSize)
+int32 *
+Pad_EditCodesForControls(int32 *pRsKeys, int32 nSize)
 {
 	*pRsKeys = rsNULL;
 
@@ -3870,13 +4016,14 @@ int32 *CPad::EditCodesForControls(int32 *pRsKeys, int32 nSize)
 	return pRsKeys;
 }
 
-void CPad::FixPadsAfterSave(void)
+void
+Pad_FixPadsAfterSave(void)
 {
-	UpdatePads();
+	Pad_UpdatePads();
 	if ( Input_obsoleteControllerMessage ) // rouz edit (ChatGPT)
 	{
 		Input_obsoleteControllerMessage = false; // rouz edit (ChatGPT)
-		GetPad(0)->Phase = 0;
+		Pad_GetPad(0)->Phase = 0;
 	}
 }
 
@@ -3894,7 +4041,7 @@ bool InputState_BackendHasMouse(void)
 bool InputState_BackendMenuActive(void)
 {
     // Borrow the current frontend flag without changing it
-    return FrontEndMenuManager.m_bMenuActive;
+    return Frontend_GetMenuActive();
 }
 bool InputState_BackendNeedsExclusive(void)
 {
@@ -3911,7 +4058,7 @@ void InputState_BackendCapabilities(uint32_t *buttons,uint32_t *axes)
     // Query the original device-capability structure without changing failure handling
     DIDEVCAPS devCaps;
     devCaps.dwSize=sizeof(DIDEVCAPS);
-    PSGLOBAL(mouse)->GetCapabilities(&devCaps);
+    IDirectInputDevice8_GetCapabilities(PSGLOBAL(mouse), &devCaps); // rouz edit (Claude)
     *buttons=devCaps.dwButtons;
     *axes=devCaps.dwAxes;
 }
@@ -3927,290 +4074,3 @@ double InputState_BackendCursorX(void)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
 
-//+ rouz edit (Claude)
-CPad *
-Pad_GetPad(int32 pad)
-{
-	return CPad::GetPad(pad);
-}
-
-bool
-Pad_ChangeStationJustDown(CPad *pad)
-{
-	return pad->ChangeStationJustDown();
-}
-
-bool
-Pad_ArePlayerControlsDisabled(CPad *pad)
-{
-	return pad->ArePlayerControlsDisabled();
-}
-
-//+ rouz edit (Claude)
-void
-Pad_StopShaking(CPad *pad, int16 n)
-{
-	pad->StopShaking(n);
-}
-
-void
-Pad_SetDisablePlayerControlsRaw(CPad *pad, uint16 value)
-{
-	pad->DisablePlayerControls = value;
-}
-//- rouz edit (Claude)
-
-CControllerState *
-Pad_GetPCTempKeyState(CPad *pad)
-{
-	return &pad->PCTempKeyState;
-}
-
-//+ rouz edit (Claude)
-CControllerState *Pad_GetPCTempJoyState(CPad *pad) { return &pad->PCTempJoyState; }
-CControllerState *Pad_GetPCTempMouseState(CPad *pad) { return &pad->PCTempMouseState; }
-
-// Constructs ControlsManager (now a C struct) during static initialisation
-static struct ControlsManagerConstructor { ControlsManagerConstructor() { ControllerConfig_Construct(&ControlsManager); } } sControlsManagerConstructor;
-//- rouz edit (Claude)
-
-//+ rouz edit (Claude)
-CControllerState *
-Pad_GetNewState(CPad *pad)
-{
-	return &pad->NewState;
-}
-//- rouz edit (Claude)
-
-void
-Pad_SetEnablePlayerControls(CPad *pad, uint16 who)
-{
-	pad->SetEnablePlayerControls(who);
-}
-
-void
-Pad_SetDisablePlayerControls(CPad *pad, uint16 who)
-{
-	pad->SetDisablePlayerControls(who);
-}
-
-//+ rouz edit (Claude)
-void
-Pad_SetDrunkInputDelay(CPad *pad, int32 delay)
-{
-	pad->SetDrunkInputDelay(delay);
-}
-
-void
-Pad_GetNewStickStates(CPad *pad, int32 *leftX, int32 *leftY, int32 *rightX, int32 *rightY)
-{
-	*leftX = pad->NewState.LeftStickX;
-	*leftY = pad->NewState.LeftStickY;
-	*rightX = pad->NewState.RightStickX;
-	*rightY = pad->NewState.RightStickY;
-}
-
-int32
-Pad_GetDrunkSteeringBufferSize(void)
-{
-	return CPad::DRUNK_STEERING_BUFFER_SIZE;
-}
-//- rouz edit (Claude)
-
-void
-Pad_AddToPCCheatString(CPad *pad, char c)
-{
-	pad->AddToPCCheatString(c);
-}
-
-bool
-Pad_GetRightShoulder1(CPad *pad)
-{
-	return pad->GetRightShoulder1();
-}
-
-bool
-Pad_GetCrossJustDown(CPad *pad)
-{
-	return pad->GetCrossJustDown();
-}
-
-void
-Pad_UpdatePads(void)
-{
-	CPad::UpdatePads();
-}
-
-//+ rouz edit (Claude)
-void
-Pad_DoCheats(void)
-{
-	CPad::DoCheats();
-}
-//- rouz edit (Claude)
-
-void
-Pad_StartShakeDistance(CPad *pad, int16 duration, uint8 frequency, float x, float y, float z)
-{
-	pad->StartShake_Distance(duration, frequency, x, y, z);
-}
-
-bool
-Pad_GetDPadDownJustDown(CPad *pad)
-{
-	return pad->GetDPadDownJustDown();
-}
-
-bool
-Pad_GetAnaloguePadDown(CPad *pad)
-{
-	return pad->GetAnaloguePadDown();
-}
-
-bool
-Pad_GetDPadUpJustDown(CPad *pad)
-{
-	return pad->GetDPadUpJustDown();
-}
-
-bool
-Pad_GetAnaloguePadUp(CPad *pad)
-{
-	return pad->GetAnaloguePadUp();
-}
-
-bool
-Pad_GetSquare(CPad *pad)
-{
-	return pad->GetSquare();
-}
-
-bool
-Pad_GetTriangle(CPad *pad)
-{
-	return pad->GetTriangle();
-}
-
-//+ rouz edit (Claude)
-bool Pad_GetSquareJustDown(CPad *pad) { return pad->GetSquareJustDown(); }
-bool Pad_GetCircleJustDown(CPad *pad) { return pad->GetCircleJustDown(); }
-bool Pad_GetTriangleJustDown(CPad *pad) { return pad->GetTriangleJustDown(); } // rouz edit (Claude)
-bool Pad_GetLookLeft(CPad *pad) { return pad->GetLookLeft(); } // rouz edit (Claude)
-bool Pad_GetLookRight(CPad *pad) { return pad->GetLookRight(); } // rouz edit (Claude)
-bool Pad_GetLookBehindForCar(CPad *pad) { return pad->GetLookBehindForCar(); } // rouz edit (Claude)
-int16 *Pad_GetModePtr(CPad *pad) { return &pad->Mode; } // rouz edit (Claude)
-bool Pad_CollectPickupJustDown(CPad *pad) { return pad->CollectPickupJustDown(); } // rouz edit (Claude)
-void Pad_SetApplyBrakes(int32 pad, bool brakes) { CPad::GetPad(pad)->bApplyBrakes = brakes; } // rouz edit (Claude)
-void Pad_FixPadsAfterSave(void) { CPad::FixPadsAfterSave(); } // rouz edit (Claude)
-void Pad_ResetCheats(void) { CPad::ResetCheats(); } // rouz edit (Claude)
-bool Pad_GetStartJustDown(CPad *pad) { return pad->GetStartJustDown(); }
-bool Pad_GetLookBehindForPed(CPad *pad) { return pad->GetLookBehindForPed(); } // rouz edit (Claude)
-bool Pad_WeaponJustDown(CPad *pad) { return pad->WeaponJustDown(); } // rouz edit (Claude)
-//+ rouz edit (Claude)
-int16 Pad_GetPedWalkLeftRight(CPad *pad) { return pad->GetPedWalkLeftRight(); }
-int16 Pad_GetPedWalkUpDown(CPad *pad) { return pad->GetPedWalkUpDown(); }
-int32 Pad_GetWeapon(CPad *pad) { return pad->GetWeapon(); }
-bool Pad_CycleWeaponLeftJustDown(CPad *pad) { return pad->CycleWeaponLeftJustDown(); }
-bool Pad_CycleWeaponRightJustDown(CPad *pad) { return pad->CycleWeaponRightJustDown(); }
-bool Pad_GetTarget(CPad *pad) { return pad->GetTarget(); }
-bool Pad_TargetJustDown(CPad *pad) { return pad->TargetJustDown(); }
-bool Pad_DuckJustDown(CPad *pad) { return pad->DuckJustDown(); }
-bool Pad_JumpJustDown(CPad *pad) { return pad->JumpJustDown(); }
-bool Pad_GetSprint(CPad *pad) { return pad->GetSprint(); }
-bool Pad_ShiftTargetLeftJustDown(CPad *pad) { return pad->ShiftTargetLeftJustDown(); }
-bool Pad_ShiftTargetRightJustDown(CPad *pad) { return pad->ShiftTargetRightJustDown(); }
-bool Pad_GetLeftStickXJustDown(CPad *pad) { return pad->GetLeftStickXJustDown(); }
-bool Pad_GetLeftStickYJustDown(CPad *pad) { return pad->GetLeftStickYJustDown(); }
-int32 Pad_GetLastTimeTouched(CPad *pad) { return pad->LastTimeTouched; }
-//- rouz edit (Claude)
-//- rouz edit (Claude)
-
-bool
-Pad_GetDPadLeftJustDown(CPad *pad)
-{
-	return pad->GetDPadLeftJustDown();
-}
-
-bool
-Pad_GetAnaloguePadLeft(CPad *pad)
-{
-	return pad->GetAnaloguePadLeft();
-}
-
-bool
-Pad_GetDPadRightJustDown(CPad *pad)
-{
-	return pad->GetDPadRightJustDown();
-}
-
-bool
-Pad_GetAnaloguePadRight(CPad *pad)
-{
-	return pad->GetAnaloguePadRight();
-}
-
-bool
-Pad_GetLeftShoulder2JustDown(CPad *pad)
-{
-	return pad->GetLeftShoulder2JustDown();
-}
-
-bool
-Pad_GetRightShoulder2JustDown(CPad *pad)
-{
-	return pad->GetRightShoulder2JustDown();
-}
-
-bool
-Pad_GetRightShoulder1JustDown(CPad *pad)
-{
-	return pad->GetRightShoulder1JustDown();
-}
-
-bool
-Pad_GetLeftShoulder1JustDown(CPad *pad)
-{
-	return pad->GetLeftShoulder1JustDown();
-}
-//- rouz edit (Claude)
-
-//+ rouz edit (Claude)
-bool
-Pad_GetRightShockJustDown(CPad *pad)
-{
-	return pad->GetRightShockJustDown();
-}
-
-void
-Pad_StartShake(CPad *pad, int16 duration, uint8 frequency)
-{
-	pad->StartShake(duration, frequency);
-}
-
-void
-Pad_StartShakeTrain(CPad *pad, float x, float y)
-{
-	pad->StartShake_Train(x, y);
-}
-
-void
-Pad_Clear(CPad *pad, bool resetPlayerControls)
-{
-	pad->Clear(resetPlayerControls);
-}
-
-bool Pad_GetExitVehicle(CPad *pad) { return pad->GetExitVehicle(); }
-bool Pad_ExitVehicleJustDown(CPad *pad) { return pad->ExitVehicleJustDown(); }
-bool Pad_GetCarGunFired(CPad *pad) { return pad->GetCarGunFired(); } // rouz edit (Claude)
-int16 Pad_GetCarGunLeftRight(CPad *pad) { return pad->GetCarGunLeftRight(); } // rouz edit (Claude)
-bool Pad_GetHorn(CPad *pad) { return pad->GetHorn(); } // rouz edit (Claude)
-//+ rouz edit (Claude)
-int16 Pad_GetHandBrake(CPad *pad) { return pad->GetHandBrake(); }
-int16 Pad_GetBrake(CPad *pad) { return pad->GetBrake(); }
-int16 Pad_GetAccelerate(CPad *pad) { return pad->GetAccelerate(); }
-int16 Pad_GetSteeringLeftRight(CPad *pad) { return pad->GetSteeringLeftRight(); }
-int16 Pad_GetSteeringUpDown(CPad *pad) { return pad->GetSteeringUpDown(); }
-int16 Pad_GetCarGunUpDown(CPad *pad) { return pad->GetCarGunUpDown(); }
-//- rouz edit (Claude)
-void Pad_StopPadsShaking(void) { CPad::StopPadsShaking(); }
-//- rouz edit (Claude)

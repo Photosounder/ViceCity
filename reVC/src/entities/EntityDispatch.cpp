@@ -984,6 +984,11 @@ void Ped_SetPedPositionInCar(CPed *ped) { ped->SetPedPositionInCar(); }
 void Ped_PositionAttachedPed(CPed *ped) { ped->PositionAttachedPed(); }
 void Ped_RegisterThreatWithGangPeds(CPed *ped, CEntity *attacker) { ped->RegisterThreatWithGangPeds(attacker); }
 //- rouz edit (Claude)
+//+ rouz edit (Claude): for Renderer.c
+void Entity_PreRender(CEntity *entity) { entity->PreRender(); }
+bool Entity_SetupLighting(CEntity *entity) { return entity->SetupLighting(); }
+void Entity_RemoveLighting(CEntity *entity, bool reset) { entity->RemoveLighting(reset); }
+//- rouz edit (Claude)
 
 // Formerly in Projectile.cpp: construction and destruction in place
 #include <new>
@@ -1182,6 +1187,9 @@ void Stinger_ConstructInSlot(void *slot) { std::allocator<CStinger>().construct(
 void Automobile_SetPanelDamage(CEntity *car, int32 component, int32 panel, bool noFlyingComponents) { ((CAutomobile*)car)->SetPanelDamage(component, (ePanels)panel, noFlyingComponents); }
 void Automobile_SetDoorDamage(CEntity *car, int32 component, int32 door, bool noFlyingComponents) { ((CAutomobile*)car)->SetDoorDamage(component, (eDoors)door, noFlyingComponents); }
 void Bike_UpdateLeanMatrix(CEntity *bike) { ((CBike*)bike)->CalculateLeanMatrix(); }
+// Member calls that Weapon.c needs
+void Automobile_VehicleDamage(CEntity *car, float impulse, uint16 damagedPiece) { ((CAutomobile*)car)->VehicleDamage(impulse, damagedPiece); }
+bool Ped_CanSeeEntity(CEntity *ped, CEntity *ent, float threshold) { return ((CPed*)ped)->CanSeeEntity(ent, threshold); }
 // PlayerPed_ReApplyMoveAnims is in PlayerPed.c // rouz edit (Claude)
 
 // The ped animation callbacks that replays store by index
@@ -1261,7 +1269,7 @@ Pools_GetEntrySizes(uint32 *ped, uint32 *vehicle, uint32 *building, uint32 *trea
 uint32 Pools_PlayerPedSaveSize(void) { return PlayerPed_nSaveStructSize; } // rouz edit (Claude)
 uint32 Pools_AutomobileSaveSize(void) { return CAutomobile::nSaveStructSize; }
 uint32 Pools_BoatSaveSize(void) { return Boat_nSaveStructSize; } // rouz edit (Claude)
-uint32 Pools_BikeSaveSize(void) { return CBike::nSaveStructSize; }
+uint32 Pools_BikeSaveSize(void) { return Bike_nSaveStructSize; }
 void Vehicle_SaveToBuf(CVehicle *vehicle, uint8 **buf) { vehicle->Save(*buf); }
 void Vehicle_LoadFromBuf(CVehicle *vehicle, uint8 **buf) { vehicle->Load(*buf); }
 void Ped_SaveToBuf(CPed *ped, uint8 **buf) { ped->Save(*buf); }

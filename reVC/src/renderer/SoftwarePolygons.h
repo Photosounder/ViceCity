@@ -136,6 +136,46 @@ void SoftwarePolygons_AttachVehicleAtomic(void *atomic);
 bool SoftwarePolygons_BeginScreenTextureSampling(void);
 void SoftwarePolygons_RenderScreenRefraction(float left, float top, float right, float bottom, int screenWidth, int screenHeight, void *maskRaster, float leftUOffset, float topVOffset, float rightUOffset, float bottomVOffset, int strength);
 void SoftwarePolygons_RenderScreenTexture(float left, float top, float right, float bottom, int screenWidth, int screenHeight, void *raster, int red, int green, int blue, int alpha, bool additive);
+//+ rouz edit (Claude)
+// The stage switches and sampling modes, as indices into the C++ atomics for SoftwarePolygons_Get/Set
+enum {
+	SOFTPOLY_materialTextureSamplingMode = 0,
+	SOFTPOLY_worldEffectTextureSamplingMode,
+	SOFTPOLY_renderSkyStage,
+	SOFTPOLY_renderGeometryStage,
+	SOFTPOLY_deferTransparentStage,
+	SOFTPOLY_renderWorldEffectsStage,
+	SOFTPOLY_renderFogStage,
+	SOFTPOLY_renderColourFilterStage,
+	SOFTPOLY_renderHudStage,
+	SOFTPOLY_renderPedsStage,
+	SOFTPOLY_renderVehiclesStage,
+	SOFTPOLY_renderWaterStage,
+	SOFTPOLY_renderPostEffectsStage,
+	SOFTPOLY_renderDynamicLightsStage,
+	SOFTPOLY_renderAdvancedMaterialsStage,
+	SOFTPOLY_SETTING_COUNT
+};
+// The texture sampling modes, the same values as SoftwarePolygons::TextureSamplingMode
+enum {
+	SOFTPOLY_TEXTURE_SAMPLING_NEAREST = 0,
+	SOFTPOLY_TEXTURE_SAMPLING_BILINEAR = 1,
+	SOFTPOLY_TEXTURE_SAMPLING_RENDERWARE = 2,
+	SOFTPOLY_TEXTURE_SAMPLING_NEAREST_MIP = 3,
+	SOFTPOLY_TEXTURE_SAMPLING_SOLID_COLOR = 4
+};
+int SoftwarePolygons_Get(int setting);
+void SoftwarePolygons_Set(int setting, int value);
+void SoftwarePolygons_BeginFrame(void *camera, int width, int height, const RwRGBA *top, const RwRGBA *bottom);
+void SoftwarePolygons_FlushTransparentTriangles(void);
+void SoftwarePolygons_Present(void);
+void SoftwarePolygons_BeginWorldEffects(void);
+void SoftwarePolygons_EndWorldEffects(void);
+void SoftwarePolygons_ApplyColourFilter(int mode, int red, int green, int blue, float intensity);
+void SoftwarePolygons_ApplyPreviousFrameOverlay(int red, int green, int blue, int alpha);
+void SoftwarePolygons_ApplyPreviousFrameBlur(int red, int green, int blue, bool offset);
+void SoftwarePolygons_SavePreviousFrame(bool enabled);
+//- rouz edit (Claude)
 #ifdef __cplusplus
 }
 #endif

@@ -18,7 +18,7 @@ typedef struct CTrainCamNode CTrainCamNode;
 class CEntity;
 class CPed;
 class CAutomobile;
-class CGarage;
+struct CGarageData; // rouz edit (Claude)
 #endif // rouz edit (Claude)
 
 extern int16 DebugCamMode;
@@ -468,8 +468,8 @@ public:
 
 
 	CCam Cams[3];
-	CGarage *pToGarageWeAreIn;
-	CGarage *pToGarageWeAreInForHackAvoidFirstPerson;
+	struct CGarageData *pToGarageWeAreIn; // rouz edit (Claude)
+	struct CGarageData *pToGarageWeAreInForHackAvoidFirstPerson; // rouz edit (Claude)
 	CQueuedMode m_PlayerMode;
 	CQueuedMode PlayerWeaponMode;
 	CVector m_PreviousCameraPosition;
@@ -676,6 +676,7 @@ bool Camera_IsSphereVisible(const CVector *center, float radius);
 bool Camera_IsSphereVisibleMat(const CVector *center, float radius, const CMatrix *mat); // rouz edit (Claude)
 bool Camera_Using1stPersonWeaponMode(void); // rouz edit (Claude)
 void Camera_CamShake(float strength, float x, float y, float z);
+void Camera_CamShakeNoPos(float strength); // rouz edit (Claude)
 void Camera_GetActiveCamFrontUp(CVector *front, CVector *up);
 float Camera_GetLODDistMultiplier(void);
 const CMatrix *Camera_GetMatrixPtr(void);
@@ -739,12 +740,29 @@ bool Camera_GetObbeCinematicCarCamOn(void); // rouz edit (Claude)
 #ifdef FREE_CAM
 bool Camera_GetFreeCam(void); // rouz edit (Claude): CCamera::bFreeCam
 #endif
+void Camera_SetVehicleSuspenHigh(bool high); // rouz edit (Claude): TheCamera.m_bVehicleSuspenHigh
+struct CGarageData; // rouz edit (Claude)
+void Camera_SetGarageWeAreIn(struct CGarageData *garage); // rouz edit (Claude): TheCamera.pToGarageWeAreIn
+void Camera_SetGarageWeAreInForHackAvoidFirstPerson(struct CGarageData *garage); // rouz edit (Claude)
+RwCamera *Camera_GetRwCamera(void); // rouz edit (Claude)
+bool Camera_GetInATunnelAndABigVehicle(void); // rouz edit (Claude)
 //+ rouz edit (Claude)
 bool Camera_ActiveCamUsing3rdPersonMouseCam(void);
 bool Camera_GetPlayerIsInGarage(void);
 float Camera_Get3rdPersonCHairMultX(void);
 float Camera_Get3rdPersonCHairMultY(void);
 float Camera_GetScreenReductionPercentage(void);
+//+ rouz edit (Claude)
+// The fades, motion blur and view matrix, for main.c
+void Camera_UpdateViewMatrix(void);
+void Camera_ProcessMusicFade(void);
+bool Camera_GetFadeTargetIsSplashScreen(void);
+void Camera_GetScreenRect(CRect *rect);
+void Camera_SetMotionBlurAlpha(int a);
+void Camera_RenderMotionBlur(void);
+void Camera_GetBlurColour(int *r, int *g, int *b);
+int Camera_GetMotionBlur(void);
+//- rouz edit (Claude)
 //- rouz edit (Claude)
 float Camera_GetPedZoomIndicator(void);
 void Camera_SetCarZoomIndicator(float f);
@@ -775,6 +793,9 @@ float Camera_Find3rdPersonQuickAimPitch(void);
 bool Camera_GetJustJumpedOutOf1stPersonBecauseOfTarget(void);
 bool Camera_Cam0Using3rdPersonMouseCam(void);
 CVector *Camera_GetActiveCamUpPtr(void);
+float Camera_GetActiveCamFOV(void); // rouz edit (Claude)
+void Camera_AddActiveCamBetaAlpha(float beta, float alpha); // rouz edit (Claude)
+void Camera_Find3rdPersonCamTargetVector(float dist, const CVector *pos, CVector *source, CVector *target); // rouz edit (Claude)
 //- rouz edit (Claude)
 #ifdef __cplusplus
 }

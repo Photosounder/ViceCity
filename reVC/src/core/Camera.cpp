@@ -852,8 +852,8 @@ CCamera::CamControl(void)
 								}
 
 								if(pToGarageWeAreIn){
-									garageCenter.x = pToGarageWeAreIn->GetGarageCenterX();
-									garageCenter.y = pToGarageWeAreIn->GetGarageCenterY();
+									garageCenter.x = (pToGarageWeAreIn->m_fInfX + pToGarageWeAreIn->m_fSupX) / 2; // rouz edit (Claude)
+									garageCenter.y = (pToGarageWeAreIn->m_fInfY + pToGarageWeAreIn->m_fSupY) / 2; // rouz edit (Claude)
 									garageCenter.z = 0.0f;
 								}else{
 									garageDoorPos1.z = 0.0f;
@@ -1153,8 +1153,8 @@ CCamera::CamControl(void)
 						}
 
 						if(pToGarageWeAreIn){
-							garageCenter.x = pToGarageWeAreIn->GetGarageCenterX();
-							garageCenter.y = pToGarageWeAreIn->GetGarageCenterY();
+							garageCenter.x = (pToGarageWeAreIn->m_fInfX + pToGarageWeAreIn->m_fSupX) / 2; // rouz edit (Claude)
+							garageCenter.y = (pToGarageWeAreIn->m_fInfY + pToGarageWeAreIn->m_fSupY) / 2; // rouz edit (Claude)
 							garageCenter.z = 0.0f;
 						}else{
 							garageDoorPos1.z = 0.0f;
@@ -4036,6 +4036,9 @@ float Camera_Find3rdPersonQuickAimPitch(void) { return TheCamera.Find3rdPersonQu
 bool Camera_GetJustJumpedOutOf1stPersonBecauseOfTarget(void) { return TheCamera.m_bJustJumpedOutOf1stPersonBecauseOfTarget; }
 bool Camera_Cam0Using3rdPersonMouseCam(void) { return TheCamera.Cams[0].Using3rdPersonMouseCam(); }
 CVector *Camera_GetActiveCamUpPtr(void) { return &TheCamera.Cams[TheCamera.ActiveCam].Up; }
+float Camera_GetActiveCamFOV(void) { return TheCamera.Cams[TheCamera.ActiveCam].FOV; }
+void Camera_AddActiveCamBetaAlpha(float beta, float alpha) { TheCamera.Cams[TheCamera.ActiveCam].Beta += beta; TheCamera.Cams[TheCamera.ActiveCam].Alpha += alpha; }
+void Camera_Find3rdPersonCamTargetVector(float dist, const CVector *pos, CVector *source, CVector *target) { TheCamera.Find3rdPersonCamTargetVector(dist, *pos, *source, *target); }
 //- rouz edit (Claude)
 void Camera_SetActiveCamResetStatics(bool reset) { TheCamera.Cams[TheCamera.ActiveCam].ResetStatics = reset; }
 void Camera_SetActiveCamMode(int16 mode) { TheCamera.Cams[TheCamera.ActiveCam].Mode = mode; }
@@ -4051,11 +4054,28 @@ bool Camera_GetObbeCinematicCarCamOn(void) { return TheCamera.m_bObbeCinematicCa
 #ifdef FREE_CAM
 bool Camera_GetFreeCam(void) { return CCamera::bFreeCam; } // rouz edit (Claude)
 #endif
+void Camera_SetVehicleSuspenHigh(bool high) { TheCamera.m_bVehicleSuspenHigh = high; } // rouz edit (Claude)
+//+ rouz edit (Claude): the garage the camera is in, for the C garage code
+void Camera_SetGarageWeAreIn(CGarageData *garage) { TheCamera.pToGarageWeAreIn = garage; }
+void Camera_SetGarageWeAreInForHackAvoidFirstPerson(CGarageData *garage) { TheCamera.pToGarageWeAreInForHackAvoidFirstPerson = garage; }
+RwCamera *Camera_GetRwCamera(void) { return TheCamera.m_pRwCamera; } // rouz edit (Claude)
+bool Camera_GetInATunnelAndABigVehicle(void) { return TheCamera.m_bInATunnelAndABigVehicle; } // rouz edit (Claude)
+//- rouz edit (Claude)
 bool Camera_ActiveCamUsing3rdPersonMouseCam(void) { return TheCamera.Cams[TheCamera.ActiveCam].Using3rdPersonMouseCam(); }
 bool Camera_GetPlayerIsInGarage(void) { return TheCamera.m_bPlayerIsInGarage; }
 float Camera_Get3rdPersonCHairMultX(void) { return TheCamera.m_f3rdPersonCHairMultX; }
 float Camera_Get3rdPersonCHairMultY(void) { return TheCamera.m_f3rdPersonCHairMultY; }
 float Camera_GetScreenReductionPercentage(void) { return TheCamera.m_ScreenReductionPercentage; }
+//+ rouz edit (Claude)
+void Camera_UpdateViewMatrix(void) { TheCamera.m_viewMatrix.Update(); }
+void Camera_ProcessMusicFade(void) { TheCamera.ProcessMusicFade(); }
+bool Camera_GetFadeTargetIsSplashScreen(void) { return TheCamera.m_FadeTargetIsSplashScreen; }
+void Camera_GetScreenRect(CRect *rect) { TheCamera.GetScreenRect(*rect); }
+void Camera_SetMotionBlurAlpha(int a) { TheCamera.SetMotionBlurAlpha(a); }
+void Camera_RenderMotionBlur(void) { TheCamera.RenderMotionBlur(); }
+void Camera_GetBlurColour(int *r, int *g, int *b) { *r = TheCamera.m_BlurRed; *g = TheCamera.m_BlurGreen; *b = TheCamera.m_BlurBlue; }
+int Camera_GetMotionBlur(void) { return TheCamera.m_motionBlur; }
+//- rouz edit (Claude)
 float Camera_GetPedZoomIndicator(void) { return TheCamera.PedZoomIndicator; }
 void Camera_SetCarZoomIndicator(float f) { TheCamera.CarZoomIndicator = f; }
 void Camera_SetPedZoomIndicator(float f) { TheCamera.PedZoomIndicator = f; }
@@ -4182,6 +4202,14 @@ void
 Camera_CamShake(float strength, float x, float y, float z)
 {
 	TheCamera.CamShake(strength, x, y, z);
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+void
+Camera_CamShakeNoPos(float strength)
+{
+	CamShakeNoPos(&TheCamera, strength);
 }
 //- rouz edit (Claude)
 

@@ -968,6 +968,10 @@ int32 Frontend_GetPrefsLanguage(void);
 bool Frontend_GetPrefsMarketing(void);
 bool Frontend_GetPrefsDisableTutorials(void);
 bool Frontend_GetMenuActive(void);
+bool Frontend_GetPrefsUseVibration(void); // rouz edit (Claude)
+#ifdef MISSION_REPLAY
+void Frontend_RequestMissionRetry(void); // rouz edit (Claude)
+#endif
 //+ rouz edit (Claude)
 int8 Frontend_GetControlMethod(void);
 int8 Frontend_GetPrefsControllerType(void);
@@ -995,6 +999,14 @@ bool *Frontend_GetWantToLoadPtr(void);
 bool Frontend_GetGameNotLoaded(void);
 int8 Frontend_GetLastWorking3DAudioProvider(void);
 void Frontend_SetStartUpFrontEndRequested(bool b);
+//+ rouz edit (Claude)
+// The menu drawing and restart flag, for main.c
+bool *Frontend_GetWantToRestartPtr(void);
+void Frontend_DrawFrontEnd(void);
+#ifdef XBOX_MESSAGE_SCREEN
+void Frontend_DrawOverlays(void);
+#endif
+//- rouz edit (Claude)
 //- rouz edit (Claude)
 bool Frontend_GetPrefsShowHud(void);
 int32 Frontend_GetPrefsRadarMode(void);
@@ -1005,9 +1017,27 @@ int8 Frontend_GetPrefsShowSubtitles(void);
 #ifdef CUTSCENE_BORDERS_SWITCH
 bool Frontend_GetPrefsCutsceneBorders(void);
 #endif
+//+ rouz edit (Claude)
+#ifdef NO_ISLAND_LOADING
+int8 Frontend_GetPrefsIslandLoading(void);
+#endif
+//- rouz edit (Claude)
 #ifdef __cplusplus
 }
 #endif
+//+ rouz edit (Claude)
+// The island loading preference tests for C, the C++ ones are in CMenuManager
+#ifndef __cplusplus
+#ifdef NO_ISLAND_LOADING
+enum { ISLAND_LOADING_LOW = 0, ISLAND_LOADING_MEDIUM, ISLAND_LOADING_HIGH };
+#define ISLAND_LOADING_IS(p) if (Frontend_GetPrefsIslandLoading() == ISLAND_LOADING_##p)
+#define ISLAND_LOADING_ISNT(p) if (Frontend_GetPrefsIslandLoading() != ISLAND_LOADING_##p)
+#else
+#define ISLAND_LOADING_IS(p)
+#define ISLAND_LOADING_ISNT(p)
+#endif
+#endif
+//- rouz edit (Claude)
 //- rouz edit (Claude)
 
 #endif

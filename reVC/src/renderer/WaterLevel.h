@@ -164,33 +164,8 @@ bool WaterLevel_GetWaterDepthP(const CVector *vecPosn, float *pfDepth, float *pf
 bool WaterLevel_GetWaterLevelXYZ(float fX, float fY, float fZ, float *pfOutLevel, bool bDontCheckZ); // rouz edit (Claude): C name of the overloaded WaterLevel_GetWaterLevel
 #ifdef __cplusplus
 }
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-bool    WaterLevel_WaterLevelAccordingToRectangles(float fX, float fY, float *pfOutLevel = nil);
-bool    WaterLevel_TestVisibilityForFineWaterBlocks(const CVector &worldPos);
-bool    WaterLevel_GetWaterLevel(float fX, float fY, float fZ, float *pfOutLevel, bool bDontCheckZ);
-static inline bool    WaterLevel_GetWaterLevel(CVector coors, float *pfOutLevel, bool bDontCheckZ);
-void WaterLevel_RenderOneFlatSmallWaterPoly(float fX, float fY, float fZ, RwRGBA const &color);
-void WaterLevel_RenderOneFlatLargeWaterPoly(float fX, float fY, float fZ, RwRGBA const &color);
-void WaterLevel_RenderOneFlatHugeWaterPoly(float fX, float fY, float fZ, RwRGBA const &color);
-void WaterLevel_RenderOneFlatExtraHugeWaterPoly(float fX, float fY, float fZ, RwRGBA const &color);
-void WaterLevel_RenderOneWavySector(float fX, float fY, float fZ, RwRGBA const &color, bool bDontRender = false);
-#ifdef PC_WATER
-void WaterLevel_RenderWavyMask(float fX, float fY, float fZ, float fSectorX, float fSectorY, float fCamPosX, float fCamPosY, float fCamDirX, float fCamDirY, RwRGBA const&color);
-#else
-void WaterLevel_RenderWavyMask(float fX, float fY, float fZ, float fSectorX, float fSectorY, int32 nCamDirX, int32 nCamDirY, RwRGBA const&color);
-#endif
-#ifdef PC_WATER
-bool WaterLevel_PreCalcWavySector(RwRGBA const &color);	//fucked up
-bool WaterLevel_PreCalcWavyMask(float fX, float fY, float fZ, float fSectorX, float fSectorY, float fCamPosX, float fCamPosY, float fCamDirX, float fCamDirY, RwRGBA const&color);
-#endif
-void WaterLevel_RenderWakeSegment(CVector2D &vecA, CVector2D &vecB, CVector2D &vecC, CVector2D &vecD, float &fSizeA, float &fSizeB, float &fAlphaA, float &fAlphaB, float &fWakeZ);
-void WaterLevel_RenderOneSlopedUnderWaterPoly(float fX, float fY, float fZ, RwRGBA const&color); // UNUSED
-void WaterLevel_RenderOneFlatSmallWaterPolyBlended(float fX, float fY, float fZ, float fCamX, float fCamY, RwRGBA const &color, RwRGBA const &colorTrans, float fDrawDist);
-bool WaterLevel_GetGroundLevel(CVector const &vecPosn, float *pfOutLevel, ColData *pData, float fDistance);
-bool WaterLevel_IsLocationOutOfWorldBounds_WS(CVector const &vecPosn, int nOffset);
-bool WaterLevel_GetGroundLevel_WS(CVector const & vecPosn, float *pfOutLevel, ColData *pData, float fDistance);
-bool WaterLevel_GetWaterDepth(CVector const &vecPosn, float *pfDepth, float *pfLevelNoWaves, float *pfGroundLevel);
-CEntity *WaterLevel_CreateBeachToy(CVector const &vec, eBeachToy beachtoy);
-static inline bool    WaterLevel_GetWaterLevel(CVector coors, float *pfOutLevel, bool bDontCheckZ) { return WaterLevel_GetWaterLevel(coors.x, coors.y, coors.z, pfOutLevel, bDontCheckZ); }
+// C++ overloads of WaterLevel_GetWaterLevel over the C function
+static inline bool WaterLevel_GetWaterLevel(float fX, float fY, float fZ, float *pfOutLevel, bool bDontCheckZ) { return WaterLevel_GetWaterLevelXYZ(fX, fY, fZ, pfOutLevel, bDontCheckZ); }
+static inline bool WaterLevel_GetWaterLevel(CVector coors, float *pfOutLevel, bool bDontCheckZ) { return WaterLevel_GetWaterLevelXYZ(coors.x, coors.y, coors.z, pfOutLevel, bDontCheckZ); }
 #endif
 //- rouz edit (Claude)

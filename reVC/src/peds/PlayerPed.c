@@ -2601,6 +2601,14 @@ PlayerPed_GetSelectedWepSlotPtr(CPlayerPed *player)
 	return &PLAYER(player)->m_nSelectedWepSlot;
 }
 
+//+ rouz edit (Claude)
+float
+PlayerPed_GetMoveSpeed(CPlayerPed *player)
+{
+	return PLAYER(player)->m_fMoveSpeed;
+}
+//- rouz edit (Claude)
+
 void
 PlayerPed_ReApplyMoveAnims(CEntity *player)
 {

@@ -54,6 +54,65 @@
 #include "Font.h"
 #include "Frontend.h"
 #include "VarConsole.h"
+//+ rouz edit (Claude)
+#include "BaseModelInfo.h"
+#include "SimpleModelInfo.h"
+#include "TimeModelInfo.h"
+#include "VehicleModelInfo.h"
+#include "AnimManager.h"
+#include "Collision.h"
+#include "EntityLayout.h"
+#include "ObjectLayout.h"
+#include "ObjectLogic.h"
+#include "PedLogic.h"
+#include "Ped.h"
+#include "PlayerPed.h"
+#include "PlayerInfo.h"
+#include "Lists.h"
+#include "WorldSectors.h"
+#include "Sprite2d.h"
+#include "RGBA.h"
+#include "Rect.h"
+
+#define ENT(e) Entity_GetData((CEntity*)(e))
+#define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
+#define PED(e) (&((CPedStruct*)(e))->ped)
+#define OBJ(e) (&((CObjectStruct*)(e))->object)
+#define MINFO(id) ModelInfo_GetData(ModelRegistry_Get(id))
+
+// The position of an entity
+static CVector
+EntityPos(void *e)
+{
+	CMatrix *m = MAT(e);
+	CVector r = { m->px, m->py, m->pz };
+	return r;
+}
+
+// The 2D part of a vector
+static CVector2D
+Vec2D(CVector v)
+{
+	CVector2D r = { v.x, v.y };
+	return r;
+}
+
+// The position of the player
+static CVector
+FindPlayerCoors(void)
+{
+	CVector v;
+	PlayerInfo_GetPlayerCoors(&v);
+	return v;
+}
+
+// Whether a model info is a simple one (CBaseModelInfo::IsSimple)
+static bool
+MI_IsSimple(CBaseModelInfoData *mi)
+{
+	return mi->m_type == MITYPE_SIMPLE || mi->m_type == MITYPE_TIME || mi->m_type == MITYPE_WEAPON;
+}
+//- rouz edit (Claude)
 
 //+ rouz edit (ChatGPT)
 void StreamingFlush_ProcessLoadingChannel(int32_t channel)
@@ -74,26 +133,26 @@ bool StreamingRemove_TryVehicleFallback(void)
 void StreamingRemove_RemoveVehicleClass(int32_t id)
 {
     // Remove the original vehicle class entry after streaming removal
-    CVehicleModelInfo *info = (CVehicleModelInfo *)((CBaseModelInfo *)ModelRegistry_Get(id));
+    VehicleModelInfoC *info = (VehicleModelInfoC *)ModelRegistry_Get(id); // rouz edit (Claude)
     if (info->m_vehicleClass != -1)
         CarCtrl_RemoveFromLoadedVehicleArray(id, info->m_vehicleClass);
 }
 void StreamingRemove_AddVehicleClass(int32_t id)
 {
     // Register the original vehicle class and frequency
-    CVehicleModelInfo *info = (CVehicleModelInfo *)((CBaseModelInfo *)ModelRegistry_Get(id));
+    VehicleModelInfoC *info = (VehicleModelInfoC *)ModelRegistry_Get(id); // rouz edit (Claude)
     if (info->m_vehicleClass != -1)
         CarCtrl_AddToLoadedVehicleArray(id, info->m_vehicleClass, info->m_frequency);
 }
 int StreamingRemove_ModelRefs(int32_t id)
 {
     // Read the original native model reference count
-    return ((CBaseModelInfo *)ModelRegistry_Get(id))->GetNumRefs();
+    return MINFO(id)->m_refCount; // rouz edit (Claude)
 }
 void StreamingRemove_DeleteModel(int32_t id)
 {
     // Preserve the original virtual render-object deletion
-    ((CBaseModelInfo *)ModelRegistry_Get(id))->DeleteRwObject();
+    ModelInfo_DeleteRwObject(ModelRegistry_Get(id)); // rouz edit (Claude)
 }
 void StreamingRemove_RemoveCol(int32_t id)
 {
@@ -103,29 +162,29 @@ void StreamingRemove_RemoveCol(int32_t id)
 int32_t StreamingDependencies_AnimIndex(void *model)
 {
     // Preserve the base-model virtual animation-file lookup
-    return ((CBaseModelInfo *)model)->GetAnimFileIndex();
+    return ModelInfo_GetAnimFileIndex(model); // rouz edit (Claude)
 }
 int16_t StreamingOwnership_TxdSlot(void *model)
 {
     // Read the original base-model texture slot
-    return ((CBaseModelInfo *)model)->GetTxdSlot();
+    return ModelInfo_GetData(model)->m_txdSlot; // rouz edit (Claude)
 }
 int16_t StreamingRequest_TxdSlot(void *model)
 {
     // Read the texture slot from the captured native model
-    return ((CSimpleModelInfo *)((CBaseModelInfo *)model))->GetTxdSlot();
+    return ModelInfo_GetData(model)->m_txdSlot; // rouz edit (Claude)
 }
 int32_t StreamingRequest_AnimIndex(void *model)
 {
     // Preserve the original virtual animation-file lookup
-    return ((CSimpleModelInfo *)((CBaseModelInfo *)model))->GetAnimFileIndex();
+    return ModelInfo_GetAnimFileIndex(model); // rouz edit (Claude)
 }
 void StreamingRequest_SetOpaqueIfSimple(void *model)
 {
     // Preserve the original simple-model test and alpha write
-    CSimpleModelInfo *info = (CSimpleModelInfo *)((CBaseModelInfo *)model);
-    if (info->IsSimple())
-        info->m_alpha = 255;
+    CBaseModelInfoData *info = ModelInfo_GetData(model); // rouz edit (Claude)
+    if (MI_IsSimple(info)) // rouz edit (Claude)
+        SimpleModelInfo_GetData(model)->m_alpha = 255; // rouz edit (Claude)
 }
 //- rouz edit (ChatGPT)
 
@@ -213,12 +272,12 @@ Streaming_Init2(void)
 	// init stream info, mark things that are already loaded
 
 	for(i = 0; i < MODELINFOSIZE; i++){
-		CBaseModelInfo *mi = ((CBaseModelInfo*)ModelRegistry_Get(i)); // rouz edit (ChatGPT)
-		if(mi && mi->GetRwObject()){
+		CBaseModelInfoData *mi = MINFO((i)); // rouz edit (ChatGPT)
+		if(mi && ModelInfo_GetRwObject(mi)){
 			Streaming_modelInfo[i].m_loadState = STREAMSTATE_LOADED; // rouz edit (ChatGPT)
 			Streaming_modelInfo[i].m_flags = STREAMFLAGS_DONT_REMOVE; // rouz edit (ChatGPT)
-			if(mi->IsSimple())
-				((CSimpleModelInfo*)mi)->m_alpha = 255;
+			if(MI_IsSimple(mi))
+				SimpleModelInfo_GetData(mi)->m_alpha = 255; // rouz edit (Claude)
 		}
 	}
 
@@ -289,8 +348,8 @@ Streaming_Init2(void)
 	pIslandLODbeachEntity = nil;
 	islandLODmainland = -1;
 	islandLODbeach = -1;
-	(CBaseModelInfo*)ModelRegistry_Find("IslandLODmainland", 0, MODELINFOSIZE-1, &islandLODmainland); // rouz edit (ChatGPT)
-	(CBaseModelInfo*)ModelRegistry_Find("IslandLODbeach", 0, MODELINFOSIZE-1, &islandLODbeach); // rouz edit (ChatGPT)
+	ModelRegistry_Find("IslandLODmainland", 0, MODELINFOSIZE-1, &islandLODmainland); // rouz edit (ChatGPT)
+	ModelRegistry_Find("IslandLODbeach", 0, MODELINFOSIZE-1, &islandLODbeach); // rouz edit (ChatGPT)
 
 #ifndef MASTER
 	VarConsole_AddBool(&VarConsole,"Streaming Debug", &gbPrintStats, true); // rouz edit (ChatGPT)
@@ -336,7 +395,7 @@ Streaming_ReInit(void)
 	Streaming_DeleteAllRwObjects();
 	Streaming_RemoveAllUnusedModels(); // rouz edit (ChatGPT)
 	for(i = 0; i < MODELINFOSIZE; i++)
-		if(((CBaseModelInfo*)ModelRegistry_Get(i)) && Streaming_modelInfo[i].m_flags & STREAMFLAGS_SCRIPTOWNED) // rouz edit (ChatGPT)
+		if(MINFO((i)) && Streaming_modelInfo[i].m_flags & STREAMFLAGS_SCRIPTOWNED) // rouz edit (ChatGPT)
 			Streaming_SetMissionDoesntRequireModel(i); // rouz edit (ChatGPT)
 	Streaming_ms_disableStreaming = false;
 }
@@ -365,7 +424,6 @@ void
 Streaming_Update(void)
 {
 	CStreamingInfo *si, *prev;
-	bool requestedSubway = false;
 
 #ifndef MASTER
 	timeProcessingTXD = 0;
@@ -383,11 +441,11 @@ Streaming_Update(void)
 		return;
 
 	Streaming_LoadBigBuildingsWhenNeeded();
-	if(!Streaming_ms_disableStreaming && TheCamera.GetPosition().z < 55.0f)
-		Streaming_AddModelsToRequestList(TheCamera.GetPosition(), 0);
+	if(!Streaming_ms_disableStreaming && Camera_GetPositionPtr()->z < 55.0f)
+		Streaming_AddModelsToRequestList(Camera_GetPositionPtr(), 0); // rouz edit (Claude)
 
 	if (rouz.no_unstreaming)
-		Streaming_DeleteFarAwayRwObjects(TheCamera.GetPosition());
+		Streaming_DeleteFarAwayRwObjects(Camera_GetPositionPtr()); // rouz edit (Claude)
 
 	if(!Streaming_ms_disableStreaming &&
 	   !Cutscene_IsProcessing() && // rouz edit (ChatGPT)
@@ -396,18 +454,26 @@ Streaming_Update(void)
 	   Game_currArea == AREA_MAIN_MAP &&
 	   !Replay_IsPlayingBack()){ // rouz edit (ChatGPT)
 		Streaming_StreamVehiclesAndPeds();
-		Streaming_StreamZoneModels(FindPlayerCoors());
+		CVector playerCoors = FindPlayerCoors(); // rouz edit (Claude)
+		Streaming_StreamZoneModels(&playerCoors); // rouz edit (Claude)
 	}
 
 	Streaming_LoadRequestedModels();
 
 	if(World_Players[0].m_pRemoteVehicle){
-		ColStore_AddCollisionNeededAtPosn(FindPlayerCoors());
-		ColStore_LoadCollision(World_Players[0].m_pRemoteVehicle->GetPosition());
-		ColStore_EnsureCollisionIsInMemory(World_Players[0].m_pRemoteVehicle->GetPosition());
+		//+ rouz edit (Claude)
+		CVector2D colPos = Vec2D(FindPlayerCoors());
+		ColStore_AddCollisionNeededAtPosnP(&colPos);
+		colPos = Vec2D(EntityPos(World_Players[0].m_pRemoteVehicle));
+		ColStore_LoadCollisionP(&colPos);
+		ColStore_EnsureCollisionIsInMemoryP(&colPos);
+		//- rouz edit (Claude)
 	}else{
-		ColStore_LoadCollision(FindPlayerCoors());
-		ColStore_EnsureCollisionIsInMemory(FindPlayerCoors());
+		//+ rouz edit (Claude)
+		CVector2D colPos = Vec2D(FindPlayerCoors());
+		ColStore_LoadCollisionP(&colPos);
+		ColStore_EnsureCollisionIsInMemoryP(&colPos);
+		//- rouz edit (Claude)
 	}
 
 	// TODO: PrintRequestList
@@ -443,7 +509,7 @@ Streaming_LoadCdDirectory(void)
 	while(i-- >= 1){
 		strcpy(dirname, CdStreamGetImageName(i));
 		strncpy(strrchr(dirname, '.') + 1, "DIR", 3);
-		Streaming_LoadCdDirectory(dirname, i);
+		Streaming_LoadCdDirectoryFile(dirname, i);
 	}
 
 	Streaming_lastImageRead = 0; // rouz edit (ChatGPT)
@@ -451,7 +517,7 @@ Streaming_LoadCdDirectory(void)
 }
 
 void
-Streaming_LoadCdDirectory(const char *dirname, int n)
+Streaming_LoadCdDirectoryFile(const char *dirname, int n)
 {
 	int fd, lastID, imgSelector;
 	int modelId;
@@ -480,7 +546,7 @@ Streaming_LoadCdDirectory(const char *dirname, int n)
 		*dot = '\0';
 
 		if(strncasecmp(dot+1, "DFF", 3) == 0){
-			if((CBaseModelInfo*)ModelRegistry_Find(direntry.name, 0, MODELINFOSIZE-1, &modelId)){ // rouz edit (ChatGPT)
+			if(ModelRegistry_Find(direntry.name, 0, MODELINFOSIZE-1, &modelId)){ // rouz edit (ChatGPT)
 				bAddToStreaming = true;
 			}else{
 #ifdef FIX_BUGS
@@ -537,7 +603,7 @@ GetObjectName(int streamId)
 {
 	static char objname[32];
 	if(streamId < STREAM_OFFSET_TXD)
-		sprintf(objname, "%s.dff", ((CBaseModelInfo*)ModelRegistry_Get(streamId))->GetModelName()); // rouz edit (ChatGPT)
+		sprintf(objname, "%s.dff", MINFO((streamId))->m_name); // rouz edit (ChatGPT)
 	else if(streamId >= STREAM_OFFSET_TXD && streamId < STREAM_OFFSET_COL)
 		// Use the complete C texture dictionary owner with the original live arguments
 		sprintf(objname, "%s.txd", TxdStore_GetTxdName(streamId-STREAM_OFFSET_TXD));
@@ -567,7 +633,7 @@ Streaming_ConvertBufferToObject(int8 *buf, int32 streamId)
 	RwStream *stream;
 	int cdsize;
 	uint32 startTime, endTime, timeDiff;
-	CBaseModelInfo *mi;
+	CBaseModelInfoData *mi;
 	bool success;
 
 	startTime = Timer_GetCurrentTimeInCycles() / Timer_GetCyclesPerMillisecond();
@@ -579,16 +645,16 @@ Streaming_ConvertBufferToObject(int8 *buf, int32 streamId)
 
 	if(streamId < STREAM_OFFSET_TXD){
 		// Model
-		mi = ((CBaseModelInfo*)ModelRegistry_Get(streamId)); // rouz edit (ChatGPT)
+		mi = MINFO((streamId)); // rouz edit (ChatGPT)
 
 		// Txd and anim have to be loaded
-		int animId = mi->GetAnimFileIndex();
+		int animId = ModelInfo_GetAnimFileIndex(mi);
 #ifdef FIX_BUGS
-		if(!Streaming_HasTxdLoaded(mi->GetTxdSlot()) || // rouz edit (ChatGPT)
+		if(!Streaming_HasTxdLoaded(mi->m_txdSlot) || // rouz edit (ChatGPT)
 #else
 		// texDict will exist even if only first part has loaded
 		// Use the complete C texture dictionary owner with the original live arguments
-		if(((RwTexDictionary*)TxdStore_GetSlot(mi->GetTxdSlot())->texDict) == nil ||
+		if(((RwTexDictionary*)TxdStore_GetSlot(mi->m_txdSlot)->texDict) == nil ||
 #endif
 		   // Use the complete C animation manager at the original call boundary
 		   animId != -1 && !AnimManager_GetAnimationBlockById(animId)->isLoaded){
@@ -600,7 +666,7 @@ Streaming_ConvertBufferToObject(int8 *buf, int32 streamId)
 
 		// Set Txd and anims to use
 		// Use the complete C texture dictionary owner with the original live arguments
-		TxdStore_AddRef(mi->GetTxdSlot());
+		TxdStore_AddRef(mi->m_txdSlot);
 #if GTA_VERSION > GTAVC_PS2
 		if(animId != -1)
 			// Use the complete C animation manager at the original call boundary
@@ -609,21 +675,21 @@ Streaming_ConvertBufferToObject(int8 *buf, int32 streamId)
 
 		PUSH_MEMID(MEMID_STREAM_MODELS);
 		// Use the complete C texture dictionary owner with the original live arguments
-		TxdStore_SetCurrentTxd(mi->GetTxdSlot());
-		if(mi->IsSimple()){
+		TxdStore_SetCurrentTxd(mi->m_txdSlot);
+		if(MI_IsSimple(mi)){
 			success = FileLoader_LoadAtomicFile(stream, streamId);
 			// TODO(MIAMI)? complain if file is not pre-instanced. we hardly are interested in that
-		} else if (mi->GetModelType() == MITYPE_VEHICLE) {
+		} else if (mi->m_type == MITYPE_VEHICLE) {
 			// load vehicles in two parts
-			((CBaseModelInfo*)ModelRegistry_Get(streamId))->AddRef(); // rouz edit (ChatGPT)
+			BaseModelInfo_AddRef(MINFO((streamId))); // rouz edit (ChatGPT)
 			success = FileLoader_StartLoadClumpFile(stream, streamId);
 			if(success)
 				Streaming_modelInfo[streamId].m_loadState = STREAMSTATE_STARTED; // rouz edit (ChatGPT)
 		}else{
-			success = FileLoader_LoadClumpFile(stream, streamId);
+			success = FileLoader_LoadClumpFileStream(stream, streamId);
 #ifdef USE_CUSTOM_ALLOCATOR
 			if(success)
-				RpClumpForAllAtomics((RpClump*)mi->GetRwObject(), RegisterAtomicMemPtrsCB, nil);
+				RpClumpForAllAtomics((RpClump*)ModelInfo_GetRwObject(mi), RegisterAtomicMemPtrsCB, nil);
 #endif
 		}
 		POP_MEMID();
@@ -632,7 +698,7 @@ Streaming_ConvertBufferToObject(int8 *buf, int32 streamId)
 		// Txd and anims no longer needed unless we only read part of the file
 		if(Streaming_modelInfo[streamId].m_loadState != STREAMSTATE_STARTED){ // rouz edit (ChatGPT)
 			// Use the complete C texture dictionary owner with the original live arguments
-			TxdStore_RemoveRefWithoutDelete(mi->GetTxdSlot());
+			TxdStore_RemoveRefWithoutDelete(mi->m_txdSlot);
 #if GTA_VERSION > GTAVC_PS2
 			if(animId != -1)
 				// Use the complete C animation manager at the original call boundary
@@ -641,7 +707,7 @@ Streaming_ConvertBufferToObject(int8 *buf, int32 streamId)
 		}
 
 		if(!success){
-			debug("Failed to load %s\n", ((CBaseModelInfo*)ModelRegistry_Get(streamId))->GetModelName()); // rouz edit (ChatGPT)
+			debug("Failed to load %s\n", MINFO((streamId))->m_name); // rouz edit (ChatGPT)
 			Streaming_RemoveModel(streamId); // rouz edit (ChatGPT)
 			Streaming_ReRequestModel(streamId); // rouz edit (ChatGPT)
 			RwStreamClose(stream, &mem);
@@ -708,11 +774,11 @@ Streaming_ConvertBufferToObject(int8 *buf, int32 streamId)
 	if(streamId < STREAM_OFFSET_TXD){
 		// Model
 		// Vehicles and Peds not in loaded list
-		if (mi->GetModelType() != MITYPE_VEHICLE && mi->GetModelType() != MITYPE_PED) {
-			CSimpleModelInfo *smi = (CSimpleModelInfo*)mi;
+		if (mi->m_type != MITYPE_VEHICLE && mi->m_type != MITYPE_PED) {
+			CSimpleModelInfoData *smi = SimpleModelInfo_GetData(mi); // rouz edit (Claude)
 
 			// Set fading for some objects
-			if(mi->IsSimple() && !smi->m_isBigBuilding){
+			if(MI_IsSimple(mi) && !smi->m_isBigBuilding){
 				if(Streaming_modelInfo[streamId].m_flags & STREAMFLAGS_NOFADE) // rouz edit (ChatGPT)
 					smi->m_alpha = 255;
 				else
@@ -752,14 +818,14 @@ Streaming_FinishLoadingLargeFile(int8 *buf, int32 streamId)
 	RwMemory mem;
 	RwStream *stream;
 	uint32 startTime, endTime, timeDiff;
-	CBaseModelInfo *mi;
+	CBaseModelInfoData *mi;
 	bool success;
 
 	startTime = Timer_GetCurrentTimeInCycles() / Timer_GetCyclesPerMillisecond();
 
 	if(Streaming_modelInfo[streamId].m_loadState != STREAMSTATE_STARTED){ // rouz edit (ChatGPT)
 		if(streamId < STREAM_OFFSET_TXD)
-			((CBaseModelInfo*)ModelRegistry_Get(streamId))->RemoveRef(); // rouz edit (ChatGPT)
+			BaseModelInfo_RemoveRef(MINFO((streamId))); // rouz edit (ChatGPT)
 		return false;
 	}
 
@@ -769,25 +835,25 @@ Streaming_FinishLoadingLargeFile(int8 *buf, int32 streamId)
 
 	if(streamId < STREAM_OFFSET_TXD){
 		// Model
-		mi = ((CBaseModelInfo*)ModelRegistry_Get(streamId)); // rouz edit (ChatGPT)
+		mi = MINFO((streamId)); // rouz edit (ChatGPT)
 		PUSH_MEMID(MEMID_STREAM_MODELS);
 		// Use the complete C texture dictionary owner with the original live arguments
-		TxdStore_SetCurrentTxd(mi->GetTxdSlot());
+		TxdStore_SetCurrentTxd(mi->m_txdSlot);
 		success = FileLoader_FinishLoadClumpFile(stream, streamId);
 		if(success){
 #ifdef USE_CUSTOM_ALLOCATOR
-			RpClumpForAllAtomics((RpClump*)mi->GetRwObject(), RegisterAtomicMemPtrsCB, nil);
+			RpClumpForAllAtomics((RpClump*)ModelInfo_GetRwObject(mi), RegisterAtomicMemPtrsCB, nil);
 #endif
 			success = Streaming_AddToLoadedVehiclesList(streamId); // rouz edit (ChatGPT)
 		}
 		POP_MEMID();
-		mi->RemoveRef();
+		BaseModelInfo_RemoveRef(mi);
 		// Use the complete C texture dictionary owner with the original live arguments
-		TxdStore_RemoveRefWithoutDelete(mi->GetTxdSlot());
+		TxdStore_RemoveRefWithoutDelete(mi->m_txdSlot);
 #if GTA_VERSION > GTAVC_PS2
-		if(mi->GetAnimFileIndex() != -1)
+		if(ModelInfo_GetAnimFileIndex(mi) != -1)
 			// Use the complete C animation manager at the original call boundary
-			AnimManager_RemoveAnimBlockRefWithoutDelete(mi->GetAnimFileIndex());
+			AnimManager_RemoveAnimBlockRefWithoutDelete(ModelInfo_GetAnimFileIndex(mi));
 #endif
 	}else if(streamId >= STREAM_OFFSET_TXD && streamId < STREAM_OFFSET_COL){
 		// Txd
@@ -833,101 +899,101 @@ void
 Streaming_RequestBigBuildings(eLevelName level)
 {
 	int i, n;
-	CBuilding *b;
+	CEntity *b;
 
 		// Access raw storage through the C store or pool API
 	n = CPool_GetSize(Pools_GetBuildingPool())-1;
 		for(i = n; i >= 0; i--){
 				// Access raw storage through the C store or pool API
-		b = ((CBuilding*)CPool_GetSlot(Pools_GetBuildingPool(), i));
-				if(b && b->bIsBIGBuilding
+		b = ((CEntity*)CPool_GetSlot(Pools_GetBuildingPool(), i));
+				if(b && ENT(b)->bIsBIGBuilding
 #ifdef NO_ISLAND_LOADING
-		   && (((FrontEndMenuManager.m_PrefsIslandLoading != CMenuManager::ISLAND_LOADING_LOW) && (b != pIslandLODmainlandEntity) &&
+		   && (((Frontend_GetPrefsIslandLoading() != ISLAND_LOADING_LOW) && (b != pIslandLODmainlandEntity) &&
 		        (b != pIslandLODbeachEntity)) ||
-		       (b->m_level == level))
+		       (ENT(b)->m_level == level))
 #else
-		   && b->m_level == level
+		   && ENT(b)->m_level == level
 #endif
 			)
-			if(!b->bStreamBIGBuilding)
-				Streaming_RequestModel(b->GetModelIndex(), BIGBUILDINGFLAGS); // rouz edit (ChatGPT)
+			if(!ENT(b)->bStreamBIGBuilding)
+				Streaming_RequestModel(ENT(b)->m_modelIndex, BIGBUILDINGFLAGS); // rouz edit (ChatGPT)
 	}
 	Streaming_RequestIslands(level);
 }
 
 void
-Streaming_RequestBigBuildings(eLevelName level, const CVector &pos)
+Streaming_RequestBigBuildingsPos(eLevelName level, const CVector *pos)
 {
 	int i, n;
-	CBuilding *b;
+	CEntity *b;
 
 		// Access raw storage through the C store or pool API
 	n = CPool_GetSize(Pools_GetBuildingPool())-1;
 		for(i = n; i >= 0; i--){
 				// Access raw storage through the C store or pool API
-		b = ((CBuilding*)CPool_GetSlot(Pools_GetBuildingPool(), i));
-				if(b && b->bIsBIGBuilding
+		b = ((CEntity*)CPool_GetSlot(Pools_GetBuildingPool(), i));
+				if(b && ENT(b)->bIsBIGBuilding
 #ifdef NO_ISLAND_LOADING
-		    && (((FrontEndMenuManager.m_PrefsIslandLoading != CMenuManager::ISLAND_LOADING_LOW) && (b != pIslandLODmainlandEntity) && (b != pIslandLODbeachEntity)
-				) || (b->m_level == level))
+		    && (((Frontend_GetPrefsIslandLoading() != ISLAND_LOADING_LOW) && (b != pIslandLODmainlandEntity) && (b != pIslandLODbeachEntity)
+				) || (ENT(b)->m_level == level))
 #else
-		   && b->m_level == level
+		   && ENT(b)->m_level == level
 #endif
 		)
-			if(b->bStreamBIGBuilding){
-				if(Renderer_ShouldModelBeStreamed(b, pos))
-					Streaming_RequestModel(b->GetModelIndex(), 0); // rouz edit (ChatGPT)
+			if(ENT(b)->bStreamBIGBuilding){
+				if(Renderer_ShouldModelBeStreamedP(b, pos))
+					Streaming_RequestModel(ENT(b)->m_modelIndex, 0); // rouz edit (ChatGPT)
 			}else
-				Streaming_RequestModel(b->GetModelIndex(), BIGBUILDINGFLAGS); // rouz edit (ChatGPT)
+				Streaming_RequestModel(ENT(b)->m_modelIndex, BIGBUILDINGFLAGS); // rouz edit (ChatGPT)
 	}
 	Streaming_RequestIslands(level);
 }
 
 void
-Streaming_InstanceBigBuildings(eLevelName level, const CVector &pos)
+Streaming_InstanceBigBuildings(eLevelName level, const CVector *pos)
 {
 	int i, n;
-	CBuilding *b;
+	CEntity *b;
 
 		// Access raw storage through the C store or pool API
 	n = CPool_GetSize(Pools_GetBuildingPool())-1;
 		for(i = n; i >= 0; i--){
 				// Access raw storage through the C store or pool API
-		b = ((CBuilding*)CPool_GetSlot(Pools_GetBuildingPool(), i));
-				if(b && b->bIsBIGBuilding && b->m_level == level &&
-		   b->bStreamBIGBuilding && b->m_rwObject == nil)
-			if(Renderer_ShouldModelBeStreamed(b, pos))
-				b->CreateRwObject();
+		b = ((CEntity*)CPool_GetSlot(Pools_GetBuildingPool(), i));
+				if(b && ENT(b)->bIsBIGBuilding && ENT(b)->m_level == level &&
+		   ENT(b)->bStreamBIGBuilding && ENT(b)->m_rwObject == nil)
+			if(Renderer_ShouldModelBeStreamedP(b, pos))
+				Entity_CreateRwObject((CEntity*)b);
 	}
 }
 
 void
-Streaming_InstanceLoadedModelsInSectorList(CPtrList &list)
+Streaming_InstanceLoadedModelsInSectorList(CPtrList *list)
 {
 	CPtrNode *node;
 	CEntity *e;
-	for(node = list.first; node; node = node->next) {
+	for(node = list->first; node; node = node->next) {
 		e = (CEntity *)node->item;
-		if(IsAreaVisible(e->m_area) && e->m_rwObject == nil)
-			e->CreateRwObject();
+		if(IsAreaVisible(ENT(e)->m_area) && ENT(e)->m_rwObject == nil)
+			Entity_CreateRwObject((CEntity*)e);
 	}
 }
 
 void
-Streaming_InstanceLoadedModels(const CVector &pos)
+Streaming_InstanceLoadedModels(const CVector *pos)
 {
 	// Delegate the range of sectors to the C implementation
 	int32_t minX, minY, maxX, maxY;
-	World_SectorRange(pos.x - 80.0f, pos.y - 80.0f, pos.x + 80.0f, pos.y + 80.0f, &minX, &minY, &maxX, &maxY);
+	World_SectorRange(pos->x - 80.0f, pos->y - 80.0f, pos->x + 80.0f, pos->y + 80.0f, &minX, &minY, &maxX, &maxY);
 
 	int x, y;
 	for(y = minY; y <= maxY; y++){
 		for(x = minX; x <= maxX; x++){
 			CSector *sector = World_GetSector(x, y);
-			Streaming_InstanceLoadedModelsInSectorList(sector->m_lists[ENTITYLIST_BUILDINGS]);
-			Streaming_InstanceLoadedModelsInSectorList(sector->m_lists[ENTITYLIST_BUILDINGS_OVERLAP]);
-			Streaming_InstanceLoadedModelsInSectorList(sector->m_lists[ENTITYLIST_OBJECTS]);
-			Streaming_InstanceLoadedModelsInSectorList(sector->m_lists[ENTITYLIST_DUMMIES]);
+			Streaming_InstanceLoadedModelsInSectorList(&sector->m_lists[ENTITYLIST_BUILDINGS]);
+			Streaming_InstanceLoadedModelsInSectorList(&sector->m_lists[ENTITYLIST_BUILDINGS_OVERLAP]);
+			Streaming_InstanceLoadedModelsInSectorList(&sector->m_lists[ENTITYLIST_OBJECTS]);
+			Streaming_InstanceLoadedModelsInSectorList(&sector->m_lists[ENTITYLIST_DUMMIES]);
 		}
 	}
 }
@@ -1002,15 +1068,15 @@ static char *CSnames[] = {
 void
 Streaming_RequestSpecialModel(int32 modelId, const char *modelName, int32 flags)
 {
-	CBaseModelInfo *mi;
+	CBaseModelInfoData *mi;
 	int txdId;
 	char oldName[48];
 	uint32 pos, size;
 	int i, n;
 
-	mi = ((CBaseModelInfo*)ModelRegistry_Get(modelId)); // rouz edit (ChatGPT)
+	mi = MINFO((modelId)); // rouz edit (ChatGPT)
 	if(strncasecmp("CSPlay", modelName, 6) == 0){
-		char *curname = ((CBaseModelInfo*)ModelRegistry_Get(MI_PLAYER))->GetModelName(); // rouz edit (ChatGPT)
+		char *curname = MINFO((MI_PLAYER))->m_name; // rouz edit (ChatGPT)
 		for(int i = 0; CSnames[i][0]; i++){
 			if(strcasecmp(curname, IGnames[i]) == 0){
 				modelName = CSnames[i];
@@ -1018,43 +1084,43 @@ Streaming_RequestSpecialModel(int32 modelId, const char *modelName, int32 flags)
 			}
 		}
 	}
-	if(!General_faststrcmp(mi->GetModelName(), modelName)){
+	if(!General_faststrcmp(mi->m_name, modelName)){
 		// Already have the correct name, just request it
 		Streaming_RequestModel(modelId, flags); // rouz edit (ChatGPT)
 		return;
 	}
 
-	if(mi->GetNumRefs() > 0){
+	if(mi->m_refCount > 0){
 				// Access raw storage through the C store or pool API
 		n = CPool_GetSize(Pools_GetPedPool())-1;
-				for(i = n; i >= 0 && mi->GetNumRefs() > 0; i--){
+				for(i = n; i >= 0 && mi->m_refCount > 0; i--){
 						// Access raw storage through the C store or pool API
 			CPed *ped = ((CPed*)CPool_GetSlot(Pools_GetPedPool(), i));
-						if(ped && ped->GetModelIndex() == modelId &&
-			   !ped->IsPlayer() && ped->CanBeDeletedEvenInVehicle())
+						if(ped && ENT(ped)->m_modelIndex == modelId &&
+			   !Ped_IsPlayer((CEntity*)ped) && PedLogic_CanBeDeletedEvenInVehicle(PED(ped)))
 				TheScripts_RemoveThisPed(ped);
 		}
 				// Access raw storage through the C store or pool API
 		n = CPool_GetSize(Pools_GetObjectPool())-1;
-				for(i = n; i >= 0 && mi->GetNumRefs() > 0; i--){
+				for(i = n; i >= 0 && mi->m_refCount > 0; i--){
 						// Access raw storage through the C store or pool API
-			CObject *obj = ((CObject*)CPool_GetSlot(Pools_GetObjectPool(), i));
-						if(obj && obj->GetModelIndex() == modelId && obj->CanBeDeleted()){
-				World_Remove(obj);
-				World_RemoveReferencesToDeletedObject(obj);
+			CEntity *obj = (CEntity*)CPool_GetSlot(Pools_GetObjectPool(), i); // rouz edit (Claude)
+						if(obj && ENT(obj)->m_modelIndex == modelId && Object_CanBeDeleted(OBJ(obj))){
+				World_Remove((CEntity*)obj);
+				World_RemoveReferencesToDeletedObject((CEntity*)obj);
 				// Destroy and release the swapped object without invoking C++ delete.
-				obj->DestructEntity();
+				Entity_DestructEntity((CEntity*)obj);
 								// Access raw storage through the C store or pool API
 				CPool_Delete(Pools_GetObjectPool(), obj);
 							}
 		}
 	}
 
-	strcpy(oldName, mi->GetModelName());
-	mi->SetModelName(modelName);
+	strcpy(oldName, mi->m_name);
+	strncpy(mi->m_name, modelName, MAX_MODEL_NAME); // rouz edit (Claude)
 
 	// What exactly is going on here?
-	if((CBaseModelInfo*)ModelRegistry_Find(oldName, 0, MODELINFOSIZE-1, nil)){ // rouz edit (ChatGPT)
+	if(ModelRegistry_Find(oldName, 0, MODELINFOSIZE-1, nil)){ // rouz edit (ChatGPT)
 		// Use the complete C texture dictionary owner with the original live arguments
 		txdId = TxdStore_FindTxdSlot(oldName);
 		// Use the complete C texture dictionary owner with the original live arguments
@@ -1071,12 +1137,12 @@ Streaming_RequestSpecialModel(int32 modelId, const char *modelName, int32 flags)
 
 	bool found = Directory_FindItem(Streaming_ms_pExtraObjectsDir, modelName, &pos, &size);
 	assert(found);
-	mi->ClearTexDictionary();
+	mi->m_txdSlot = -1; // rouz edit (Claude)
 	// Use the complete C texture dictionary owner with the original live arguments
 	if(TxdStore_FindTxdSlot(modelName) == -1)
-		mi->SetTexDictionary("generic");
+		BaseModelInfo_SetTexDictionary(mi, "generic");
 	else
-		mi->SetTexDictionary(modelName);
+		BaseModelInfo_SetTexDictionary(mi, modelName);
 	StreamingInfo_SetCdPosnAndSize(&Streaming_modelInfo[modelId], pos, size); // rouz edit (ChatGPT)
 	Streaming_RequestModel(modelId, flags); // rouz edit (ChatGPT)
 }
@@ -1107,19 +1173,19 @@ Streaming_RemoveBuildings(eLevelName level)
 {
 	int i, n;
 	CEntity *e;
-	CBaseModelInfo *mi;
+	CBaseModelInfoData *mi;
 
 		// Access raw storage through the C store or pool API
 	n = CPool_GetSize(Pools_GetBuildingPool())-1;
 		for(i = n; i >= 0; i--){
 				// Access raw storage through the C store or pool API
-		e = ((CBuilding*)CPool_GetSlot(Pools_GetBuildingPool(), i));
-				if(e && e->m_level == level){
-			mi = ((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex())); // rouz edit (ChatGPT)
-			if(!e->bImBeingRendered){
-				e->DeleteRwObject();
-				if (mi->GetNumRefs() == 0)
-					Streaming_RemoveModel(e->GetModelIndex()); // rouz edit (ChatGPT)
+		e = ((CEntity*)CPool_GetSlot(Pools_GetBuildingPool(), i));
+				if(e && ENT(e)->m_level == level){
+			mi = MINFO((ENT(e)->m_modelIndex)); // rouz edit (ChatGPT)
+			if(!ENT(e)->bImBeingRendered){
+				Entity_DeleteRwObject((CEntity*)e);
+				if (mi->m_refCount == 0)
+					Streaming_RemoveModel(ENT(e)->m_modelIndex); // rouz edit (ChatGPT)
 			}
 		}
 	}
@@ -1128,13 +1194,13 @@ Streaming_RemoveBuildings(eLevelName level)
 	n = CPool_GetSize(Pools_GetTreadablePool())-1;
 		for(i = n; i >= 0; i--){
 				// Access raw storage through the C store or pool API
-		e = ((CTreadable*)CPool_GetSlot(Pools_GetTreadablePool(), i));
-				if(e && e->m_level == level){
-			mi = ((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex())); // rouz edit (ChatGPT)
-			if(!e->bImBeingRendered){
-				e->DeleteRwObject();
-				if (mi->GetNumRefs() == 0)
-					Streaming_RemoveModel(e->GetModelIndex()); // rouz edit (ChatGPT)
+		e = ((CEntity*)CPool_GetSlot(Pools_GetTreadablePool(), i));
+				if(e && ENT(e)->m_level == level){
+			mi = MINFO((ENT(e)->m_modelIndex)); // rouz edit (ChatGPT)
+			if(!ENT(e)->bImBeingRendered){
+				Entity_DeleteRwObject((CEntity*)e);
+				if (mi->m_refCount == 0)
+					Streaming_RemoveModel(ENT(e)->m_modelIndex); // rouz edit (ChatGPT)
 			}
 		}
 	}
@@ -1143,13 +1209,13 @@ Streaming_RemoveBuildings(eLevelName level)
 	n = CPool_GetSize(Pools_GetObjectPool())-1;
 		for(i = n; i >= 0; i--){
 				// Access raw storage through the C store or pool API
-		e = ((CObject*)CPool_GetSlot(Pools_GetObjectPool(), i));
-				if(e && e->m_level == level){
-			mi = ((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex())); // rouz edit (ChatGPT)
-			if(!e->bImBeingRendered && ((CObject*)e)->ObjectCreatedBy == GAME_OBJECT){
-				e->DeleteRwObject();
-				if (mi->GetNumRefs() == 0)
-					Streaming_RemoveModel(e->GetModelIndex()); // rouz edit (ChatGPT)
+		e = ((CEntity*)CPool_GetSlot(Pools_GetObjectPool(), i));
+				if(e && ENT(e)->m_level == level){
+			mi = MINFO((ENT(e)->m_modelIndex)); // rouz edit (ChatGPT)
+			if(!ENT(e)->bImBeingRendered && OBJ(e)->ObjectCreatedBy == GAME_OBJECT){
+				Entity_DeleteRwObject((CEntity*)e);
+				if (mi->m_refCount == 0)
+					Streaming_RemoveModel(ENT(e)->m_modelIndex); // rouz edit (ChatGPT)
 			}
 		}
 	}
@@ -1158,13 +1224,13 @@ Streaming_RemoveBuildings(eLevelName level)
 	n = CPool_GetSize(Pools_GetDummyPool())-1;
 		for(i = n; i >= 0; i--){
 				// Access raw storage through the C store or pool API
-		e = ((CDummy*)CPool_GetSlot(Pools_GetDummyPool(), i));
-				if(e && e->m_level == level){
-			mi = ((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex())); // rouz edit (ChatGPT)
-			if(!e->bImBeingRendered){
-				e->DeleteRwObject();
-				if (mi->GetNumRefs() == 0)
-					Streaming_RemoveModel(e->GetModelIndex()); // rouz edit (ChatGPT)
+		e = ((CEntity*)CPool_GetSlot(Pools_GetDummyPool(), i));
+				if(e && ENT(e)->m_level == level){
+			mi = MINFO((ENT(e)->m_modelIndex)); // rouz edit (ChatGPT)
+			if(!ENT(e)->bImBeingRendered){
+				Entity_DeleteRwObject((CEntity*)e);
+				if (mi->m_refCount == 0)
+					Streaming_RemoveModel(ENT(e)->m_modelIndex); // rouz edit (ChatGPT)
 			}
 		}
 	}
@@ -1180,13 +1246,13 @@ Streaming_RemoveBuildingsNotInArea(int32 area)
 	n = CPool_GetSize(Pools_GetBuildingPool())-1;
 		for(i = n; i >= 0; i--){
 				// Access raw storage through the C store or pool API
-		e = ((CBuilding*)CPool_GetSlot(Pools_GetBuildingPool(), i));
-				if(e && e->m_rwObject && !IsAreaVisible(area) &&
-		   (!e->bIsBIGBuilding || e->bStreamBIGBuilding)){
-			if(e->bIsBIGBuilding)
-				Streaming_RequestModel(e->GetModelIndex(), 0); // rouz edit (ChatGPT)
-			if(!e->bImBeingRendered)
-				e->DeleteRwObject();
+		e = ((CEntity*)CPool_GetSlot(Pools_GetBuildingPool(), i));
+				if(e && ENT(e)->m_rwObject && !IsAreaVisible(area) &&
+		   (!ENT(e)->bIsBIGBuilding || ENT(e)->bStreamBIGBuilding)){
+			if(ENT(e)->bIsBIGBuilding)
+				Streaming_RequestModel(ENT(e)->m_modelIndex, 0); // rouz edit (ChatGPT)
+			if(!ENT(e)->bImBeingRendered)
+				Entity_DeleteRwObject((CEntity*)e);
 		}
 	}
 
@@ -1194,13 +1260,13 @@ Streaming_RemoveBuildingsNotInArea(int32 area)
 	n = CPool_GetSize(Pools_GetTreadablePool())-1;
 		for(i = n; i >= 0; i--){
 				// Access raw storage through the C store or pool API
-		e = ((CTreadable*)CPool_GetSlot(Pools_GetTreadablePool(), i));
-				if(e && e->m_rwObject && !IsAreaVisible(area) &&
-		   (!e->bIsBIGBuilding || e->bStreamBIGBuilding)){
-			if(e->bIsBIGBuilding)
-				Streaming_RequestModel(e->GetModelIndex(), 0); // rouz edit (ChatGPT)
-			if(!e->bImBeingRendered)
-				e->DeleteRwObject();
+		e = ((CEntity*)CPool_GetSlot(Pools_GetTreadablePool(), i));
+				if(e && ENT(e)->m_rwObject && !IsAreaVisible(area) &&
+		   (!ENT(e)->bIsBIGBuilding || ENT(e)->bStreamBIGBuilding)){
+			if(ENT(e)->bIsBIGBuilding)
+				Streaming_RequestModel(ENT(e)->m_modelIndex, 0); // rouz edit (ChatGPT)
+			if(!ENT(e)->bImBeingRendered)
+				Entity_DeleteRwObject((CEntity*)e);
 		}
 	}
 
@@ -1208,13 +1274,13 @@ Streaming_RemoveBuildingsNotInArea(int32 area)
 	n = CPool_GetSize(Pools_GetObjectPool())-1;
 		for(i = n; i >= 0; i--){
 				// Access raw storage through the C store or pool API
-		e = ((CObject*)CPool_GetSlot(Pools_GetObjectPool(), i));
-				if(e && e->m_rwObject && !IsAreaVisible(area) &&
-		   (!e->bIsBIGBuilding || e->bStreamBIGBuilding)){
-			if(e->bIsBIGBuilding)
-				Streaming_RequestModel(e->GetModelIndex(), 0); // rouz edit (ChatGPT)
-			if(!e->bImBeingRendered)
-				e->DeleteRwObject();
+		e = ((CEntity*)CPool_GetSlot(Pools_GetObjectPool(), i));
+				if(e && ENT(e)->m_rwObject && !IsAreaVisible(area) &&
+		   (!ENT(e)->bIsBIGBuilding || ENT(e)->bStreamBIGBuilding)){
+			if(ENT(e)->bIsBIGBuilding)
+				Streaming_RequestModel(ENT(e)->m_modelIndex, 0); // rouz edit (ChatGPT)
+			if(!ENT(e)->bImBeingRendered)
+				Entity_DeleteRwObject((CEntity*)e);
 		}
 	}
 
@@ -1222,13 +1288,13 @@ Streaming_RemoveBuildingsNotInArea(int32 area)
 	n = CPool_GetSize(Pools_GetDummyPool())-1;
 		for(i = n; i >= 0; i--){
 				// Access raw storage through the C store or pool API
-		e = ((CDummy*)CPool_GetSlot(Pools_GetDummyPool(), i));
-				if(e && e->m_rwObject && !IsAreaVisible(area) &&
-		   (!e->bIsBIGBuilding || e->bStreamBIGBuilding)){
-			if(e->bIsBIGBuilding)
-				Streaming_RequestModel(e->GetModelIndex(), 0); // rouz edit (ChatGPT)
-			if(!e->bImBeingRendered)
-				e->DeleteRwObject();
+		e = ((CEntity*)CPool_GetSlot(Pools_GetDummyPool(), i));
+				if(e && ENT(e)->m_rwObject && !IsAreaVisible(area) &&
+		   (!ENT(e)->bIsBIGBuilding || ENT(e)->bStreamBIGBuilding)){
+			if(ENT(e)->bIsBIGBuilding)
+				Streaming_RequestModel(ENT(e)->m_modelIndex, 0); // rouz edit (ChatGPT)
+			if(!ENT(e)->bImBeingRendered)
+				Entity_DeleteRwObject((CEntity*)e);
 		}
 	}
 }
@@ -1254,11 +1320,11 @@ DeleteIsland(CEntity *island)
 {
 	if(island == nil)
 		return;
-	if(island->bImBeingRendered)
+	if(ENT(island)->bImBeingRendered)
 		debug("Didn't delete island because it was being rendered\n");
 	else{
-		island->DeleteRwObject();
-		Streaming_RemoveModel(island->GetModelIndex()); // rouz edit (ChatGPT)
+		Entity_DeleteRwObject((CEntity*)island);
+		Streaming_RemoveModel(ENT(island)->m_modelIndex); // rouz edit (ChatGPT)
 	}
 }
 
@@ -1270,16 +1336,16 @@ Streaming_RemoveIslandsNotUsed(eLevelName level)
 		// Access raw storage through the C store or pool API
 	for(i = CPool_GetSize(Pools_GetBuildingPool())-1; i >= 0; i--){
 		// Access raw storage through the C store or pool API
-		CBuilding *building = ((CBuilding*)CPool_GetSlot(Pools_GetBuildingPool(), i));
+		CEntity *building = ((CEntity*)CPool_GetSlot(Pools_GetBuildingPool(), i));
 			if(building == nil)
 			continue;
-		if(building->GetModelIndex() == islandLODmainland)
+		if(ENT(building)->m_modelIndex == islandLODmainland)
 			pIslandLODmainlandEntity = building;
-		if(building->GetModelIndex() == islandLODbeach)
+		if(ENT(building)->m_modelIndex == islandLODbeach)
 			pIslandLODbeachEntity = building;
 	}
 #ifdef NO_ISLAND_LOADING
-	if(FrontEndMenuManager.m_PrefsIslandLoading == CMenuManager::ISLAND_LOADING_HIGH) {
+	if(Frontend_GetPrefsIslandLoading() == ISLAND_LOADING_HIGH) {
 		DeleteIsland(pIslandLODmainlandEntity);
 		DeleteIsland(pIslandLODbeachEntity);
 	} else
@@ -1292,6 +1358,7 @@ Streaming_RemoveIslandsNotUsed(eLevelName level)
 		DeleteIsland(pIslandLODbeachEntity);
 
 		break;
+	default: break; // rouz edit (Claude)
 	}
 }
 
@@ -1300,19 +1367,19 @@ Streaming_RemoveBigBuildings(eLevelName level)
 {
 	int i, n;
 	CEntity *e;
-	CBaseModelInfo *mi;
+	CBaseModelInfoData *mi;
 
 		// Access raw storage through the C store or pool API
 	n = CPool_GetSize(Pools_GetBuildingPool())-1;
 		for(i = n; i >= 0; i--){
 				// Access raw storage through the C store or pool API
-		e = ((CBuilding*)CPool_GetSlot(Pools_GetBuildingPool(), i));
-				if(e && e->bIsBIGBuilding && e->m_level == level){
-			mi = ((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex())); // rouz edit (ChatGPT)
-			if(!e->bImBeingRendered){
-				e->DeleteRwObject();
-				if (mi->GetNumRefs() == 0)
-					Streaming_RemoveModel(e->GetModelIndex()); // rouz edit (ChatGPT)
+		e = ((CEntity*)CPool_GetSlot(Pools_GetBuildingPool(), i));
+				if(e && ENT(e)->bIsBIGBuilding && ENT(e)->m_level == level){
+			mi = MINFO((ENT(e)->m_modelIndex)); // rouz edit (ChatGPT)
+			if(!ENT(e)->bImBeingRendered){
+				Entity_DeleteRwObject((CEntity*)e);
+				if (mi->m_refCount == 0)
+					Streaming_RemoveModel(ENT(e)->m_modelIndex); // rouz edit (ChatGPT)
 			}
 		}
 	}
@@ -1353,7 +1420,6 @@ Streaming_StreamVehiclesAndPeds(void)
 {
 	int model;
 	static int timeBeforeNextLoad = 0;
-	static int modelQualityClass = 0;
 
 	if(RecordGame_IsRecording() || // rouz edit (ChatGPT)
 	   RecordGame_IsPlayingBack() // rouz edit (ChatGPT)
@@ -1367,7 +1433,7 @@ Streaming_StreamVehiclesAndPeds(void)
 	if(FindPlayerPed()==NULL)
 		return;
 
-	if(Wanted_AreSwatRequired(FindPlayerPed()->m_pWanted)){
+	if(Wanted_AreSwatRequired(PlayerPed_GetWanted(FindPlayerPed()))){
 		Streaming_RequestModel(MI_ENFORCER, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
 		Streaming_RequestModel(MI_SWAT, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
 	}else{
@@ -1376,7 +1442,7 @@ Streaming_StreamVehiclesAndPeds(void)
 			Streaming_SetModelIsDeletable(MI_SWAT); // rouz edit (ChatGPT)
 	}
 
-	if(Wanted_AreFbiRequired(FindPlayerPed()->m_pWanted)){
+	if(Wanted_AreFbiRequired(PlayerPed_GetWanted(FindPlayerPed()))){
 		Streaming_RequestModel(MI_FBIRANCH, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
 		Streaming_RequestModel(MI_FBI, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
 	}else{
@@ -1385,7 +1451,7 @@ Streaming_StreamVehiclesAndPeds(void)
 			Streaming_SetModelIsDeletable(MI_FBI); // rouz edit (ChatGPT)
 	}
 
-	if(Wanted_AreArmyRequired(FindPlayerPed()->m_pWanted)){
+	if(Wanted_AreArmyRequired(PlayerPed_GetWanted(FindPlayerPed()))){
 		Streaming_RequestModel(MI_RHINO, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
 		Streaming_RequestModel(MI_BARRACKS, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
 		Streaming_RequestModel(MI_ARMY, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
@@ -1396,12 +1462,12 @@ Streaming_StreamVehiclesAndPeds(void)
 			Streaming_SetModelIsDeletable(MI_ARMY); // rouz edit (ChatGPT)
 	}
 
-	if(Wanted_NumOfHelisRequired(FindPlayerPed()->m_pWanted) > 0)
+	if(Wanted_NumOfHelisRequired(PlayerPed_GetWanted(FindPlayerPed())) > 0)
 		Streaming_RequestModel(MI_CHOPPER, STREAMFLAGS_DONT_REMOVE); // rouz edit (ChatGPT)
 	else
 		Streaming_SetModelIsDeletable(MI_CHOPPER); // rouz edit (ChatGPT)
 
-	if (Wanted_AreMiamiViceRequired(FindPlayerPed()->m_pWanted)) {
+	if (Wanted_AreMiamiViceRequired(PlayerPed_GetWanted(FindPlayerPed()))) {
 		Streaming_SetModelIsDeletable(MI_VICE1); // rouz edit (ChatGPT)
 		Streaming_SetModelIsDeletable(MI_VICE2); // rouz edit (ChatGPT)
 		Streaming_SetModelIsDeletable(MI_VICE3); // rouz edit (ChatGPT)
@@ -1448,7 +1514,7 @@ Streaming_StreamVehiclesAndPeds(void)
 	else if(Streaming_numVehiclesLoaded <= desiredNumVehiclesLoaded){ // rouz edit (ChatGPT)
 		CZoneInfo zone;
 		CVector coors = FindPlayerCoors();
-		Zones_GetZoneInfoForTimeOfDay(ZonesPosition_FromVector(*(&coors)), &zone);
+		Zones_GetZoneInfoForTimeOfDay(*(ZonesPosition*)&coors, &zone); // rouz edit (Claude)
 		// Delegate to the C implementation
 		int32 mostRequestedRating = Streaming_MostRequestedRating(CarCtrl_NumRequestsOfCarRating, zone.carThreshold, zone.boatThreshold);
 		model = CarCtrl_ChooseCarModelToLoad(mostRequestedRating);
@@ -1461,14 +1527,14 @@ Streaming_StreamVehiclesAndPeds(void)
 }
 
 void
-Streaming_StreamZoneModels(const CVector &pos)
+Streaming_StreamZoneModels(const CVector *pos)
 {
 	int i, j;
 	uint16 gangsToLoad, gangCarsToLoad, bit;
 	CZoneInfo info;
 	static int timeBeforeNextLoad = 0;
 
-	Zones_GetZoneInfoForTimeOfDay(ZonesPosition_FromVector(*(&pos)), &info);
+	Zones_GetZoneInfoForTimeOfDay(*(ZonesPosition*)pos, &info);
 
 	if(info.pedGroup != Streaming_currentPedGroup){ // rouz edit (ChatGPT)
 
@@ -1505,7 +1571,7 @@ Streaming_StreamZoneModels(const CVector &pos)
 		for(i = 0; i < NUMMODELSPERPEDGROUP; i++)
 			if(Streaming_pedGroupLoaded[i]){ // rouz edit (ChatGPT)
 				oldMI = Population_pedGroups[Streaming_currentPedGroup].models[i]; // rouz edit (ChatGPT)
-				if(oldMI != -1 && ((CBaseModelInfo*)ModelRegistry_Get(oldMI))->GetNumRefs() == 0) // rouz edit (ChatGPT)
+				if(oldMI != -1 && MINFO((oldMI))->m_refCount == 0) // rouz edit (ChatGPT)
 					break;
 			}
 		// And load a new one
@@ -1519,11 +1585,11 @@ Streaming_StreamZoneModels(const CVector &pos)
 			int newMI = Population_pedGroups[Streaming_currentPedGroup].models[j]; // rouz edit (ChatGPT)
 			if(newMI != oldMI){
 				Streaming_RequestModel(newMI, STREAMFLAGS_DEPENDENCY); // rouz edit (ChatGPT)
-				debug("Request Ped %s\n", ((CBaseModelInfo*)ModelRegistry_Get(newMI))->GetModelName()); // rouz edit (ChatGPT)
+				debug("Request Ped %s\n", MINFO((newMI))->m_name); // rouz edit (ChatGPT)
 				if(Streaming_numPedsLoaded == MAXZONEPEDSLOADED){ // rouz edit (ChatGPT)
 					Streaming_SetModelIsDeletable(oldMI); // rouz edit (ChatGPT)
 					Streaming_SetModelTxdIsDeletable(oldMI); // rouz edit (ChatGPT)
-					debug("Remove Ped %s\n", ((CBaseModelInfo*)ModelRegistry_Get(oldMI))->GetModelName()); // rouz edit (ChatGPT)
+					debug("Remove Ped %s\n", MINFO((oldMI))->m_name); // rouz edit (ChatGPT)
 				}else
 					Streaming_numPedsLoaded++; // rouz edit (ChatGPT)
 				timeBeforeNextLoad = 300;
@@ -1587,7 +1653,7 @@ Streaming_LoadBigBuildingsWhenNeeded(void)
 	ISLAND_LOADING_IS(LOW)
 	{
 		DMAudio_SetEffectsFadeVol(0);
-		CPad::StopPadsShaking();
+		Pad_StopPadsShaking();
 		Collision_LoadCollisionScreen(Game_currLevel);
 		DMAudio_Service();
 
@@ -1601,9 +1667,9 @@ Streaming_LoadBigBuildingsWhenNeeded(void)
 		LoadSplash(GetLevelSplashScreen(Game_currLevel));
 
 	ISLAND_LOADING_IS(LOW)
-		Streaming_RequestBigBuildings(Game_currLevel, TheCamera.GetPosition());
+		Streaming_RequestBigBuildingsPos(Game_currLevel, Camera_GetPositionPtr());
 #ifdef NO_ISLAND_LOADING
-	else if(FrontEndMenuManager.m_PrefsIslandLoading == CMenuManager::ISLAND_LOADING_MEDIUM) {
+	else if(Frontend_GetPrefsIslandLoading() == ISLAND_LOADING_MEDIUM) {
 		Streaming_RemoveIslandsNotUsed(Game_currLevel);
 		Streaming_RequestIslands(Game_currLevel);
 	}
@@ -1689,10 +1755,10 @@ Streaming_RequestModelStream(int32 ch)
 
 		// Can't load certain combinations of files together
 		if(streamId < STREAM_OFFSET_TXD){
-			if (havePed && ((CBaseModelInfo*)ModelRegistry_Get(streamId))->GetModelType() == MITYPE_PED || // rouz edit (ChatGPT)
-			    haveBigFile && ((CBaseModelInfo*)ModelRegistry_Get(streamId))->GetModelType() == MITYPE_VEHICLE || // rouz edit (ChatGPT)
-			    Streaming_TxdNotLoaded(((CBaseModelInfo*)ModelRegistry_Get(streamId))->GetTxdSlot()) || // rouz edit (ChatGPT)
-			    Streaming_AnimNotLoaded(((CBaseModelInfo*)ModelRegistry_Get(streamId))->GetAnimFileIndex())) // rouz edit (ChatGPT)
+			if (havePed && MINFO((streamId))->m_type == MITYPE_PED || // rouz edit (ChatGPT)
+			    haveBigFile && MINFO((streamId))->m_type == MITYPE_VEHICLE || // rouz edit (ChatGPT)
+			    Streaming_TxdNotLoaded(MINFO((streamId))->m_txdSlot) || // rouz edit (ChatGPT)
+			    Streaming_AnimNotLoaded(ModelInfo_GetAnimFileIndex(MINFO((streamId))))) // rouz edit (ChatGPT)
 				break;
 		}else{
 			if(haveBigFile && size > 200)
@@ -1710,9 +1776,9 @@ Streaming_RequestModelStream(int32 ch)
 			break;
 		}
 		if(streamId < STREAM_OFFSET_TXD){
-			if (((CBaseModelInfo*)ModelRegistry_Get(streamId))->GetModelType() == MITYPE_PED) // rouz edit (ChatGPT)
+			if (MINFO((streamId))->m_type == MITYPE_PED) // rouz edit (ChatGPT)
 				havePed = 1;
-			if (((CBaseModelInfo*)ModelRegistry_Get(streamId))->GetModelType() == MITYPE_VEHICLE) // rouz edit (ChatGPT)
+			if (MINFO((streamId))->m_type == MITYPE_VEHICLE) // rouz edit (ChatGPT)
 				haveBigFile = 1;
 		}else{
 			if(size > 200)
@@ -1770,7 +1836,7 @@ Streaming_ProcessLoadingChannel(int32 ch)
 				continue;
 
 			cdsize = StreamingInfo_GetCdSize(&Streaming_modelInfo[id]); // rouz edit (ChatGPT)
-			if(id < STREAM_OFFSET_TXD && ((CBaseModelInfo*)ModelRegistry_Get(id))->GetModelType() == MITYPE_VEHICLE && // rouz edit (ChatGPT)
+			if(id < STREAM_OFFSET_TXD && MINFO((id))->m_type == MITYPE_VEHICLE && // rouz edit (ChatGPT)
 			   Streaming_numVehiclesLoaded >= desiredNumVehiclesLoaded && // rouz edit (ChatGPT)
 			   !Streaming_RemoveLoadedVehicle() && // rouz edit (ChatGPT)
 			   (Streaming_CanRemoveModel(id) || Streaming_GetAvailableVehicleSlot() == -1)){ // rouz edit (ChatGPT)
@@ -1779,8 +1845,8 @@ Streaming_ProcessLoadingChannel(int32 ch)
 				if(!Streaming_CanRemoveModel(id)) // rouz edit (ChatGPT)
 					Streaming_ReRequestModel(id); // rouz edit (ChatGPT)
 				// Use the complete C texture dictionary owner with the original live arguments
-				else if(TxdStore_GetNumRefs(((CBaseModelInfo*)ModelRegistry_Get(id))->GetTxdSlot()) == 0) // rouz edit (ChatGPT)
-					Streaming_RemoveTxd(((CBaseModelInfo*)ModelRegistry_Get(id))->GetTxdSlot()); // rouz edit (ChatGPT)
+				else if(TxdStore_GetNumRefs(MINFO((id))->m_txdSlot) == 0) // rouz edit (ChatGPT)
+					Streaming_RemoveTxd(MINFO((id))->m_txdSlot); // rouz edit (ChatGPT)
 			}else{
 				Streaming_MakeSpaceFor(cdsize * CDSTREAM_SECTOR_SIZE);
 				Streaming_ConvertBufferToObject(&Streaming_ms_pStreamingBuffer[ch][Streaming_channel[ch].offsets[i]*CDSTREAM_SECTOR_SIZE], // rouz edit (ChatGPT)
@@ -1814,7 +1880,7 @@ Streaming_RetryLoadFile(int32 ch)
 {
 	Const char *key;
 
-	CPad::StopPadsShaking();
+	Pad_StopPadsShaking();
 
 	if(Streaming_channel[ch].numTries >= 3){ // rouz edit (ChatGPT)
 		switch(Streaming_channel[ch].status){ // rouz edit (ChatGPT)
@@ -1981,9 +2047,9 @@ Streaming_LoadAllRequestedModels(bool priority)
 			Streaming_FinishLoadingLargeFile(Streaming_ms_pStreamingBuffer[nextChannel], streamIds[nextChannel]);
 
 		if(streamIds[nextChannel] < STREAM_OFFSET_TXD){
-			CSimpleModelInfo *mi = (CSimpleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(streamIds[nextChannel])); // rouz edit (ChatGPT)
-			if(mi->IsSimple())
-				mi->m_alpha = 255;
+			CBaseModelInfoData *mi = MINFO((streamIds[nextChannel])); // rouz edit (Claude)
+			if(MI_IsSimple(mi))
+				SimpleModelInfo_GetData(mi)->m_alpha = 255; // rouz edit (Claude)
 		}
 		streamIds[nextChannel] = -1;
 		readOrder[processI] = -1;
@@ -2041,9 +2107,9 @@ Streaming_LoadAllRequestedModels(bool priority)
 				Streaming_FinishLoadingLargeFile(Streaming_ms_pStreamingBuffer[0], streamId);
 
 			if(streamId < STREAM_OFFSET_TXD){
-				CSimpleModelInfo *mi = (CSimpleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(streamId)); // rouz edit (ChatGPT)
-				if(mi->IsSimple())
-					mi->m_alpha = 255;
+				CBaseModelInfoData *mi = MINFO((streamId)); // rouz edit (Claude)
+				if(MI_IsSimple(mi))
+					SimpleModelInfo_GetData(mi)->m_alpha = 255; // rouz edit (Claude)
 			}
 		}else{
 			// empty
@@ -2091,7 +2157,7 @@ Streaming_UpdateMemoryUsed(void)
 #define STREAM_DIST 80.0f
 
 void
-Streaming_AddModelsToRequestList(const CVector &pos, int32 flags)
+Streaming_AddModelsToRequestList(const CVector *pos, int32 flags)
 {
 	float xmin, xmax, ymin, ymax;
 	int ixmin, ixmax, iymin, iymax;
@@ -2099,10 +2165,10 @@ Streaming_AddModelsToRequestList(const CVector &pos, int32 flags)
 	int dx, dy, d;
 	CSector *sect;
 
-	xmin = pos.x - STREAM_DIST;
-	ymin = pos.y - STREAM_DIST;
-	xmax = pos.x + STREAM_DIST;
-	ymax = pos.y + STREAM_DIST;
+	xmin = pos->x - STREAM_DIST;
+	ymin = pos->y - STREAM_DIST;
+	xmax = pos->x + STREAM_DIST;
+	ymax = pos->y + STREAM_DIST;
 
 	// Delegate to the C implementation
 	World_SectorRangeClamped(xmin, ymin, xmax, ymax, &ixmin, &iymin, &ixmax, &iymax);
@@ -2110,89 +2176,89 @@ Streaming_AddModelsToRequestList(const CVector &pos, int32 flags)
 	World_AdvanceCurrentScanCode();
 
 	for(iy = iymin; iy <= iymax; iy++){
-		dy = iy - World_GetSectorIndexY(pos.y);
+		dy = iy - World_GetSectorIndexY(pos->y);
 		for(ix = ixmin; ix <= ixmax; ix++){
 
 			if(Renderer_m_loadingPriority && Streaming_numModelsRequested > 5) // rouz edit (ChatGPT)
 				return;
 
-			dx = ix - World_GetSectorIndexX(pos.x);
+			dx = ix - World_GetSectorIndexX(pos->x);
 			d = World_SectorStreamRing(dx, dy);
 			sect = World_GetSector(ix, iy);
 			if(d == 0){
-				Streaming_ProcessEntitiesInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS], flags);
-				Streaming_ProcessEntitiesInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP], flags);
-				Streaming_ProcessEntitiesInSectorList(sect->m_lists[ENTITYLIST_OBJECTS], flags);
-				Streaming_ProcessEntitiesInSectorList(sect->m_lists[ENTITYLIST_DUMMIES], flags);
+				Streaming_ProcessEntitiesInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS], flags);
+				Streaming_ProcessEntitiesInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP], flags);
+				Streaming_ProcessEntitiesInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS], flags);
+				Streaming_ProcessEntitiesInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES], flags);
 			}else if(d == 1){
-				Streaming_ProcessEntitiesInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS], pos.x, pos.y, xmin, ymin, xmax, ymax, flags);
-				Streaming_ProcessEntitiesInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP], pos.x, pos.y, xmin, ymin, xmax, ymax, flags);
-				Streaming_ProcessEntitiesInSectorList(sect->m_lists[ENTITYLIST_OBJECTS], pos.x, pos.y, xmin, ymin, xmax, ymax, flags);
-				Streaming_ProcessEntitiesInSectorList(sect->m_lists[ENTITYLIST_DUMMIES], pos.x, pos.y, xmin, ymin, xmax, ymax, flags);
+				Streaming_ProcessEntitiesInSectorListArea(&sect->m_lists[ENTITYLIST_BUILDINGS], pos->x, pos->y, xmin, ymin, xmax, ymax, flags);
+				Streaming_ProcessEntitiesInSectorListArea(&sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP], pos->x, pos->y, xmin, ymin, xmax, ymax, flags);
+				Streaming_ProcessEntitiesInSectorListArea(&sect->m_lists[ENTITYLIST_OBJECTS], pos->x, pos->y, xmin, ymin, xmax, ymax, flags);
+				Streaming_ProcessEntitiesInSectorListArea(&sect->m_lists[ENTITYLIST_DUMMIES], pos->x, pos->y, xmin, ymin, xmax, ymax, flags);
 			}
 		}
 	}
 }
 
 void
-Streaming_ProcessEntitiesInSectorList(CPtrList &list, float x, float y, float xmin, float ymin, float xmax, float ymax, int32 flags)
+Streaming_ProcessEntitiesInSectorListArea(CPtrList *list, float x, float y, float xmin, float ymin, float xmax, float ymax, int32 flags)
 {
 	CPtrNode *node;
 	CEntity *e;
 	float lodDistSq;
 	CVector2D pos;
 
-	for(node = list.first; node; node = node->next){
+	for(node = list->first; node; node = node->next){
 		e = (CEntity*)node->item;
 
-		if(e->m_scanCode == World_GetCurrentScanCode())
+		if(ENT(e)->m_scanCode == World_GetCurrentScanCode())
 			continue;
 
-		e->m_scanCode = World_GetCurrentScanCode();
-		if(!e->bStreamingDontDelete && IsAreaVisible(e->m_area) && !e->bDontStream && e->bIsVisible){
-			CTimeModelInfo *mi = (CTimeModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex())); // rouz edit (ChatGPT)
-			if (mi->GetModelType() != MITYPE_TIME || Clock_GetIsTimeInRange(mi->m_timeData.timeOn, mi->m_timeData.timeOff)) { // rouz edit (ChatGPT)
-				lodDistSq = sq(SimpleModel_LargestDistance(mi->m_lodDistances, mi->m_numAtomics, mi->m_firstDamaged, mi->m_isDamaged, TheCamera.LODDistMultiplier)); // rouz edit (ChatGPT)
-				pos = CVector2D(e->GetPosition());
+		ENT(e)->m_scanCode = World_GetCurrentScanCode();
+		if(!ENT(e)->bStreamingDontDelete && IsAreaVisible(ENT(e)->m_area) && !ENT(e)->bDontStream && ENT(e)->bIsVisible){
+			TimeModelInfoC *mi = (TimeModelInfoC*)ModelRegistry_Get(ENT(e)->m_modelIndex); // rouz edit (Claude)
+			if (mi->simple.base.m_type != MITYPE_TIME || Clock_GetIsTimeInRange(mi->m_timeData.timeOn, mi->m_timeData.timeOff)) { // rouz edit (ChatGPT)
+				lodDistSq = sq(SimpleModel_LargestDistance(mi->simple.simple.m_lodDistances, mi->simple.simple.m_numAtomics, mi->simple.simple.m_firstDamaged, mi->simple.simple.m_isDamaged, Camera_GetLODDistMultiplier())); // rouz edit (ChatGPT)
+				pos = Vec2D(EntityPos(e)); // rouz edit (Claude)
 				// Delegate the check that the entity should be requested to the C implementation
 				if(Streaming_ShouldRequestEntity(pos.x, pos.y, xmin, ymin, xmax, ymax, x, y, lodDistSq, sq(STREAM_DIST)))
-					Streaming_RequestModel(e->GetModelIndex(), flags); // rouz edit (ChatGPT)
+					Streaming_RequestModel(ENT(e)->m_modelIndex, flags); // rouz edit (ChatGPT)
 			}
 		}
 	}
 }
 
 void
-Streaming_ProcessEntitiesInSectorList(CPtrList &list, int32 flags)
+Streaming_ProcessEntitiesInSectorList(CPtrList *list, int32 flags)
 {
 	CPtrNode *node;
 	CEntity *e;
 
-	for(node = list.first; node; node = node->next){
+	for(node = list->first; node; node = node->next){
 		e = (CEntity*)node->item;
 
-		if(e->m_scanCode == World_GetCurrentScanCode())
+		if(ENT(e)->m_scanCode == World_GetCurrentScanCode())
 			continue;
 
-		e->m_scanCode = World_GetCurrentScanCode();
-		if(!e->bStreamingDontDelete && IsAreaVisible(e->m_area) && !e->bDontStream && e->bIsVisible){
-			CTimeModelInfo *mi = (CTimeModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex())); // rouz edit (ChatGPT)
-			if (mi->GetModelType() != MITYPE_TIME || Clock_GetIsTimeInRange(mi->m_timeData.timeOn, mi->m_timeData.timeOff)) // rouz edit (ChatGPT)
-				Streaming_RequestModel(e->GetModelIndex(), flags); // rouz edit (ChatGPT)
+		ENT(e)->m_scanCode = World_GetCurrentScanCode();
+		if(!ENT(e)->bStreamingDontDelete && IsAreaVisible(ENT(e)->m_area) && !ENT(e)->bDontStream && ENT(e)->bIsVisible){
+			TimeModelInfoC *mi = (TimeModelInfoC*)ModelRegistry_Get(ENT(e)->m_modelIndex); // rouz edit (Claude)
+			if (mi->simple.base.m_type != MITYPE_TIME || Clock_GetIsTimeInRange(mi->m_timeData.timeOn, mi->m_timeData.timeOff)) // rouz edit (ChatGPT)
+				Streaming_RequestModel(ENT(e)->m_modelIndex, flags); // rouz edit (ChatGPT)
 		}
 	}
 }
 
 void
-Streaming_DeleteFarAwayRwObjects(const CVector &pos)
+Streaming_DeleteFarAwayRwObjects(const CVector *pos)
 {
 	int posx, posy;
 	int x, y;
 	int r, i;
 	CSector *sect;
 
-	posx = World_GetSectorIndexX(pos.x);
-	posy = World_GetSectorIndexY(pos.y);
+	posx = World_GetSectorIndexX(pos->x);
+	posy = World_GetSectorIndexY(pos->y);
 
 	// Move oldSectorX/Y to new sector and delete RW objects in its "wake" for every step:
 	// O is the old sector, <- is the direction in which we move it,
@@ -2224,10 +2290,10 @@ Streaming_DeleteFarAwayRwObjects(const CVector &pos)
 						break;
 
 					sect = World_GetSector(x, y);
-					Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS]);
-					Streaming_DeleteRwObjectsInOverlapSectorList(sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP], Streaming_ms_oldSectorX, Streaming_ms_oldSectorY);
-					Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_OBJECTS]);
-					Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_DUMMIES]);
+					Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS]);
+					Streaming_DeleteRwObjectsInOverlapSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP], Streaming_ms_oldSectorX, Streaming_ms_oldSectorY);
+					Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS]);
+					Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES]);
 				}
 			}
 			Streaming_ms_oldSectorX--;
@@ -2247,10 +2313,10 @@ Streaming_DeleteFarAwayRwObjects(const CVector &pos)
 						break;
 
 					sect = World_GetSector(x, y);
-					Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS]);
-					Streaming_DeleteRwObjectsInOverlapSectorList(sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP], Streaming_ms_oldSectorX, Streaming_ms_oldSectorY);
-					Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_OBJECTS]);
-					Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_DUMMIES]);
+					Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS]);
+					Streaming_DeleteRwObjectsInOverlapSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP], Streaming_ms_oldSectorX, Streaming_ms_oldSectorY);
+					Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS]);
+					Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES]);
 				}
 			}
 			Streaming_ms_oldSectorX++;
@@ -2274,10 +2340,10 @@ Streaming_DeleteFarAwayRwObjects(const CVector &pos)
 						break;
 
 					sect = World_GetSector(x, y);
-					Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS]);
-					Streaming_DeleteRwObjectsInOverlapSectorList(sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP], Streaming_ms_oldSectorX, Streaming_ms_oldSectorY);
-					Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_OBJECTS]);
-					Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_DUMMIES]);
+					Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS]);
+					Streaming_DeleteRwObjectsInOverlapSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP], Streaming_ms_oldSectorX, Streaming_ms_oldSectorY);
+					Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS]);
+					Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES]);
 				}
 			}
 			Streaming_ms_oldSectorY--;
@@ -2297,10 +2363,10 @@ Streaming_DeleteFarAwayRwObjects(const CVector &pos)
 						break;
 
 					sect = World_GetSector(x, y);
-					Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS]);
-					Streaming_DeleteRwObjectsInOverlapSectorList(sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP], Streaming_ms_oldSectorX, Streaming_ms_oldSectorY);
-					Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_OBJECTS]);
-					Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_DUMMIES]);
+					Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS]);
+					Streaming_DeleteRwObjectsInOverlapSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP], Streaming_ms_oldSectorX, Streaming_ms_oldSectorY);
+					Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS]);
+					Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES]);
 				}
 			}
 			Streaming_ms_oldSectorY++;
@@ -2320,36 +2386,36 @@ Streaming_DeleteAllRwObjects(void)
 	for(x = 0; x < NUMSECTORS_X; x++)
 		for(y = 0; y < NUMSECTORS_Y; y++){
 			sect = World_GetSector(x, y);
-			Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS]);
-			Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP]);
-			Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_OBJECTS]);
-			Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_OBJECTS_OVERLAP]);
-			Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_DUMMIES]);
-			Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_DUMMIES_OVERLAP]);
+			Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS]);
+			Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP]);
+			Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS]);
+			Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS_OVERLAP]);
+			Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES]);
+			Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES_OVERLAP]);
 		}
 }
 
 void
-Streaming_DeleteRwObjectsAfterDeath(const CVector &pos)
+Streaming_DeleteRwObjectsAfterDeath(const CVector *pos)
 {
 	int ix, iy;
 	int x, y;
 	CSector *sect;
 
-	ix = World_GetSectorIndexX(pos.x);
-	iy = World_GetSectorIndexY(pos.y);
+	ix = World_GetSectorIndexX(pos->x);
+	iy = World_GetSectorIndexY(pos->y);
 
 	for(x = 0; x < NUMSECTORS_X; x++)
 		for(y = 0; y < NUMSECTORS_Y; y++)
 			// Delegate the check that the sector is far from the player to the C implementation
 			if(Streaming_SectorIsFar(ix, iy, x, y)){
 				sect = World_GetSector(x, y);
-				Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS]);
-				Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP]);
-				Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_OBJECTS]);
-				Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_OBJECTS_OVERLAP]);
-				Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_DUMMIES]);
-				Streaming_DeleteRwObjectsInSectorList(sect->m_lists[ENTITYLIST_DUMMIES_OVERLAP]);
+				Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS]);
+				Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS_OVERLAP]);
+				Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS]);
+				Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS_OVERLAP]);
+				Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES]);
+				Streaming_DeleteRwObjectsInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES_OVERLAP]);
 			}
 }
 
@@ -2368,10 +2434,14 @@ Streaming_DeleteRwObjectsBehindCamera(size_t mem)
 	if(Streaming_memoryUsed < mem) // rouz edit (ChatGPT)
 		return;
 
-	ix = World_GetSectorIndexX(TheCamera.GetPosition().x);
-	iy = World_GetSectorIndexY(TheCamera.GetPosition().y);
+	// Get the camera direction once
+	CVector camFwd; // rouz edit (Claude)
+	Camera_GetForward(&camFwd); // rouz edit (Claude)
 
-	if(General_AbsGreater(TheCamera.GetForward().x, TheCamera.GetForward().y)){
+	ix = World_GetSectorIndexX(Camera_GetPositionPtr()->x);
+	iy = World_GetSectorIndexY(Camera_GetPositionPtr()->y);
+
+	if(General_AbsGreater(camFwd.x, camFwd.y)){
 		// looking west/east
 
 		// Delegate the span of sectors to the C implementation
@@ -2380,13 +2450,13 @@ Streaming_DeleteRwObjectsBehindCamera(size_t mem)
 
 		// Delete a block of sectors that we know is behind the camera
 		// Delegate the range of sectors to scan to the C implementation
-		Streaming_SectorRange(ix, TheCamera.GetForward().x > 0.0f, true, NUMSECTORS_X, &xmin, &xmax, &inc);
+		Streaming_SectorRange(ix, camFwd.x > 0.0f, true, NUMSECTORS_X, &xmin, &xmax, &inc);
 		for(y = ymin; y <= ymax; y++){
 			for(x = xmin; x != xmax; x += inc){
 				sect = World_GetSector(x, y);
-				if(Streaming_DeleteRwObjectsBehindCameraInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS], mem) ||
-				   Streaming_DeleteRwObjectsBehindCameraInSectorList(sect->m_lists[ENTITYLIST_DUMMIES], mem) ||
-				   Streaming_DeleteRwObjectsBehindCameraInSectorList(sect->m_lists[ENTITYLIST_OBJECTS], mem))
+				if(Streaming_DeleteRwObjectsBehindCameraInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS], mem) ||
+				   Streaming_DeleteRwObjectsBehindCameraInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES], mem) ||
+				   Streaming_DeleteRwObjectsBehindCameraInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS], mem))
 					return;
 			}
 		}
@@ -2398,13 +2468,13 @@ Streaming_DeleteRwObjectsBehindCamera(size_t mem)
 
 		// Now a block that intersects with the camera's frustum
 		// Delegate the range of sectors to scan to the C implementation
-		Streaming_SectorRange(ix, TheCamera.GetForward().x > 0.0f, false, NUMSECTORS_X, &xmin, &xmax, &inc);
+		Streaming_SectorRange(ix, camFwd.x > 0.0f, false, NUMSECTORS_X, &xmin, &xmax, &inc);
 		for(y = ymin; y <= ymax; y++){
 			for(x = xmin; x != xmax; x += inc){
 				sect = World_GetSector(x, y);
-				if(Streaming_DeleteRwObjectsNotInFrustumInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS], mem) ||
-				   Streaming_DeleteRwObjectsNotInFrustumInSectorList(sect->m_lists[ENTITYLIST_DUMMIES], mem) ||
-				   Streaming_DeleteRwObjectsNotInFrustumInSectorList(sect->m_lists[ENTITYLIST_OBJECTS], mem))
+				if(Streaming_DeleteRwObjectsNotInFrustumInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS], mem) ||
+				   Streaming_DeleteRwObjectsNotInFrustumInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES], mem) ||
+				   Streaming_DeleteRwObjectsNotInFrustumInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS], mem))
 					return;
 			}
 		}
@@ -2413,9 +2483,9 @@ Streaming_DeleteRwObjectsBehindCamera(size_t mem)
 		for(y = ymin; y <= ymax; y++){
 			for(x = xmax; x != xmin; x -= inc){
 				sect = World_GetSector(x, y);
-				if(Streaming_DeleteRwObjectsBehindCameraInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS], mem) ||
-				   Streaming_DeleteRwObjectsBehindCameraInSectorList(sect->m_lists[ENTITYLIST_DUMMIES], mem) ||
-				   Streaming_DeleteRwObjectsBehindCameraInSectorList(sect->m_lists[ENTITYLIST_OBJECTS], mem))
+				if(Streaming_DeleteRwObjectsBehindCameraInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS], mem) ||
+				   Streaming_DeleteRwObjectsBehindCameraInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES], mem) ||
+				   Streaming_DeleteRwObjectsBehindCameraInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS], mem))
 					return;
 			}
 		}
@@ -2428,13 +2498,13 @@ Streaming_DeleteRwObjectsBehindCamera(size_t mem)
 
 		// Delete a block of sectors that we know is behind the camera
 		// Delegate the range of sectors to scan to the C implementation
-		Streaming_SectorRange(iy, TheCamera.GetForward().y > 0.0f, true, NUMSECTORS_Y, &ymin, &ymax, &inc);
+		Streaming_SectorRange(iy, camFwd.y > 0.0f, true, NUMSECTORS_Y, &ymin, &ymax, &inc);
 		for(x = xmin; x <= xmax; x++){
 			for(y = ymin; y != ymax; y += inc){
 				sect = World_GetSector(x, y);
-				if(Streaming_DeleteRwObjectsBehindCameraInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS], mem) ||
-				   Streaming_DeleteRwObjectsBehindCameraInSectorList(sect->m_lists[ENTITYLIST_DUMMIES], mem) ||
-				   Streaming_DeleteRwObjectsBehindCameraInSectorList(sect->m_lists[ENTITYLIST_OBJECTS], mem))
+				if(Streaming_DeleteRwObjectsBehindCameraInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS], mem) ||
+				   Streaming_DeleteRwObjectsBehindCameraInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES], mem) ||
+				   Streaming_DeleteRwObjectsBehindCameraInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS], mem))
 					return;
 			}
 		}
@@ -2445,13 +2515,13 @@ Streaming_DeleteRwObjectsBehindCamera(size_t mem)
 
 		// Now a block that intersects with the camera's frustum
 		// Delegate the range of sectors to scan to the C implementation
-		Streaming_SectorRange(iy, TheCamera.GetForward().y > 0.0f, false, NUMSECTORS_Y, &ymin, &ymax, &inc);
+		Streaming_SectorRange(iy, camFwd.y > 0.0f, false, NUMSECTORS_Y, &ymin, &ymax, &inc);
 		for(x = xmin; x <= xmax; x++){
 			for(y = ymin; y != ymax; y += inc){
 				sect = World_GetSector(x, y);
-				if(Streaming_DeleteRwObjectsNotInFrustumInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS], mem) ||
-				   Streaming_DeleteRwObjectsNotInFrustumInSectorList(sect->m_lists[ENTITYLIST_DUMMIES], mem) ||
-				   Streaming_DeleteRwObjectsNotInFrustumInSectorList(sect->m_lists[ENTITYLIST_OBJECTS], mem))
+				if(Streaming_DeleteRwObjectsNotInFrustumInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS], mem) ||
+				   Streaming_DeleteRwObjectsNotInFrustumInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES], mem) ||
+				   Streaming_DeleteRwObjectsNotInFrustumInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS], mem))
 					return;
 			}
 		}
@@ -2464,9 +2534,9 @@ Streaming_DeleteRwObjectsBehindCamera(size_t mem)
 		for(x = xmin; x <= xmax; x++){
 			for(y = ymax; y != ymin; y -= inc){
 				sect = World_GetSector(x, y);
-				if(Streaming_DeleteRwObjectsBehindCameraInSectorList(sect->m_lists[ENTITYLIST_BUILDINGS], mem) ||
-				   Streaming_DeleteRwObjectsBehindCameraInSectorList(sect->m_lists[ENTITYLIST_DUMMIES], mem) ||
-				   Streaming_DeleteRwObjectsBehindCameraInSectorList(sect->m_lists[ENTITYLIST_OBJECTS], mem))
+				if(Streaming_DeleteRwObjectsBehindCameraInSectorList(&sect->m_lists[ENTITYLIST_BUILDINGS], mem) ||
+				   Streaming_DeleteRwObjectsBehindCameraInSectorList(&sect->m_lists[ENTITYLIST_DUMMIES], mem) ||
+				   Streaming_DeleteRwObjectsBehindCameraInSectorList(&sect->m_lists[ENTITYLIST_OBJECTS], mem))
 					return;
 			}
 		}
@@ -2476,54 +2546,54 @@ Streaming_DeleteRwObjectsBehindCamera(size_t mem)
 }
 
 void
-Streaming_DeleteRwObjectsInSectorList(CPtrList &list)
+Streaming_DeleteRwObjectsInSectorList(CPtrList *list)
 {
 	CPtrNode *node;
 	CEntity *e;
 
-	for(node = list.first; node; node = node->next){
+	for(node = list->first; node; node = node->next){
 		e = (CEntity*)node->item;
-		if(!e->bStreamingDontDelete && !e->bImBeingRendered)
-			e->DeleteRwObject();
+		if(!ENT(e)->bStreamingDontDelete && !ENT(e)->bImBeingRendered)
+			Entity_DeleteRwObject((CEntity*)e);
 	}
 }
 
 void
-Streaming_DeleteRwObjectsInOverlapSectorList(CPtrList &list, int32 x, int32 y)
+Streaming_DeleteRwObjectsInOverlapSectorList(CPtrList *list, int32 x, int32 y)
 {
 	CPtrNode *node;
 	CEntity *e;
 
-	for(node = list.first; node; node = node->next){
+	for(node = list->first; node; node = node->next){
 		e = (CEntity*)node->item;
-		if(e->m_rwObject && !e->bStreamingDontDelete && !e->bImBeingRendered){
+		if(ENT(e)->m_rwObject && !ENT(e)->bStreamingDontDelete && !ENT(e)->bImBeingRendered){
 			// Now this is pretty weird...
-			if(Abs(World_GetSectorIndexX(e->GetPosition().x) - x) >= 1.6f)
+			if(Abs(World_GetSectorIndexX(EntityPos(e).x) - x) >= 1.6f)
 //			{
-				e->DeleteRwObject();
+				Entity_DeleteRwObject((CEntity*)e);
 //				return;		// BUG?
 //			}
 			else	// FIX?
-			if(Abs(World_GetSectorIndexY(e->GetPosition().y) - y) >= 1.6f)
-				e->DeleteRwObject();
+			if(Abs(World_GetSectorIndexY(EntityPos(e).y) - y) >= 1.6f)
+				Entity_DeleteRwObject((CEntity*)e);
 		}
 	}
 }
 
 bool
-Streaming_DeleteRwObjectsBehindCameraInSectorList(CPtrList &list, size_t mem)
+Streaming_DeleteRwObjectsBehindCameraInSectorList(CPtrList *list, size_t mem)
 {
 	CPtrNode *node;
 	CEntity *e;
 
-	for(node = list.first; node; node = node->next){
+	for(node = list->first; node; node = node->next){
 		e = (CEntity*)node->item;
-		if(!e->bStreamingDontDelete && !e->bImBeingRendered &&
-		   e->m_rwObject && Streaming_modelInfo[e->GetModelIndex()].m_next && // rouz edit (ChatGPT)
-		   FindPlayerPed()->m_pCurSurface != e){
-			e->DeleteRwObject();
-			if (((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex()))->GetNumRefs() == 0) { // rouz edit (ChatGPT)
-				Streaming_RemoveModel(e->GetModelIndex()); // rouz edit (ChatGPT)
+		if(!ENT(e)->bStreamingDontDelete && !ENT(e)->bImBeingRendered &&
+		   ENT(e)->m_rwObject && Streaming_modelInfo[ENT(e)->m_modelIndex].m_next && // rouz edit (ChatGPT)
+		   PED(FindPlayerPed())->m_pCurSurface != e){
+			Entity_DeleteRwObject((CEntity*)e);
+			if (MINFO((ENT(e)->m_modelIndex))->m_refCount == 0) { // rouz edit (ChatGPT)
+				Streaming_RemoveModel(ENT(e)->m_modelIndex); // rouz edit (ChatGPT)
 				if(Streaming_memoryUsed < mem) // rouz edit (ChatGPT)
 					return true;
 			}
@@ -2533,18 +2603,18 @@ Streaming_DeleteRwObjectsBehindCameraInSectorList(CPtrList &list, size_t mem)
 }
 
 bool
-Streaming_DeleteRwObjectsNotInFrustumInSectorList(CPtrList &list, size_t mem)
+Streaming_DeleteRwObjectsNotInFrustumInSectorList(CPtrList *list, size_t mem)
 {
 	CPtrNode *node;
 	CEntity *e;
 
-	for(node = list.first; node; node = node->next){
+	for(node = list->first; node; node = node->next){
 		e = (CEntity*)node->item;
-		if(!e->bStreamingDontDelete && !e->bImBeingRendered &&
-		   e->m_rwObject && (!e->IsVisible() || e->bOffscreen) && Streaming_modelInfo[e->GetModelIndex()].m_next){ // rouz edit (ChatGPT)
-			e->DeleteRwObject();
-			if (((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex()))->GetNumRefs() == 0) { // rouz edit (ChatGPT)
-				Streaming_RemoveModel(e->GetModelIndex()); // rouz edit (ChatGPT)
+		if(!ENT(e)->bStreamingDontDelete && !ENT(e)->bImBeingRendered &&
+		   ENT(e)->m_rwObject && (!Entity_IsVisibleImpl(e) || ENT(e)->bOffscreen) && Streaming_modelInfo[ENT(e)->m_modelIndex].m_next){ // rouz edit (ChatGPT)
+			Entity_DeleteRwObject((CEntity*)e);
+			if (MINFO((ENT(e)->m_modelIndex))->m_refCount == 0) { // rouz edit (ChatGPT)
+				Streaming_RemoveModel(ENT(e)->m_modelIndex); // rouz edit (ChatGPT)
 				if(Streaming_memoryUsed < mem) // rouz edit (ChatGPT)
 					return true;
 			}
@@ -2576,12 +2646,12 @@ Streaming_MakeSpaceFor(int32 size)
 }
 
 void
-Streaming_LoadScene(const CVector &pos)
+Streaming_LoadScene(const CVector *pos)
 {
 	CStreamingInfo *si, *prev;
 	eLevelName level;
 
-	level = Zones_GetLevelFromPosition(ZonesPosition_FromVector(*(&pos)));
+	level = Zones_GetLevelFromPosition(*(ZonesPosition*)pos);
 	debug("Start load scene\n");
 	for(si = Streaming_endRequestedList.m_prev; si != &Streaming_startRequestedList; si = prev){ // rouz edit (ChatGPT)
 		prev = si->m_prev;
@@ -2594,19 +2664,19 @@ Streaming_LoadScene(const CVector &pos)
 		level = Game_currLevel;
 	Game_currLevel = level;
 	Streaming_RemoveUnusedBigBuildings(level);
-	Streaming_RequestBigBuildings(level, pos);
-	Streaming_RequestBigBuildings(LEVEL_GENERIC, pos);
+	Streaming_RequestBigBuildingsPos(level, pos);
+	Streaming_RequestBigBuildingsPos(LEVEL_GENERIC, pos);
 	Streaming_RemoveIslandsNotUsed(level);
 	Streaming_LoadAllRequestedModels(false);
 	Streaming_InstanceBigBuildings(level, pos);
 	Streaming_InstanceBigBuildings(LEVEL_GENERIC, pos);
 	Streaming_AddModelsToRequestList(pos, STREAMFLAGS_20);
-	Radar_StreamRadarSections(pos);
+	Radar_StreamRadarSections(pos); // rouz edit (Claude)
 
 	if (!Game_IsInInterior()) {
 		for (int i = 0; i < 5; i++) {
 			CZoneInfo zone;
-			Zones_GetZoneInfoForTimeOfDay(ZonesPosition_FromVector(*(&pos)), &zone);
+			Zones_GetZoneInfoForTimeOfDay(*(ZonesPosition*)pos, &zone);
 			int32 model = CarCtrl_ChooseCarModelToLoad(CarCtrl_ChooseCarRating(&zone));
 			Streaming_RequestModel(model, STREAMFLAGS_DEPENDENCY); // rouz edit (ChatGPT)
 		}
@@ -2620,9 +2690,9 @@ Streaming_LoadScene(const CVector &pos)
 }
 
 void
-Streaming_LoadSceneCollision(const CVector &pos)
+Streaming_LoadSceneCollision(const CVector *pos)
 {
-	ColStore_LoadCollision(pos);
+	{ CVector2D pos2 = Vec2D(*pos); ColStore_LoadCollisionP(&pos2); } // rouz edit (Claude)
 	Streaming_LoadAllRequestedModels(false);
 }
 
@@ -2655,7 +2725,8 @@ void
 Streaming_UpdateForAnimViewer(void)
 {
 	if (Streaming_ms_channelError == -1) { // rouz edit (ChatGPT)
-		Streaming_AddModelsToRequestList(CVector(0.0f, 0.0f, 0.0f), 0);
+		CVector origin = { 0.0f, 0.0f, 0.0f }; // rouz edit (Claude)
+		Streaming_AddModelsToRequestList(&origin, 0); // rouz edit (Claude)
 		Streaming_LoadRequestedModels();
 		// original modifier was %d
 		sprintf(gString, "Requested %d, memory size %zuK\n", Streaming_numModelsRequested, 2 * Streaming_memoryUsed); // rouz edit (ChatGPT)
@@ -2679,14 +2750,12 @@ Streaming_PrintStreamingBufferState()
 		while (true) {
 			int j = 0;
 			DoRWStuffStartOfFrame(50, 50, 50, 0, 0, 0, 255);
-			CPad::UpdatePads();
+			Pad_UpdatePads();
 			// Preserve the original operation through the C sprite interface
 			Sprite2d_InitPerFrame();
 			Font_InitPerFrame();
 			DefinedState();
 
-			CRect unusedRect = Rect_Make(0, 0, RsGlobal.maximumWidth, RsGlobal.maximumHeight);
-			CRGBA unusedColor(255, 255, 255, 255);
 			Font_SetFontStyle(FONT_BANK);
 			Font_SetBackgroundOff();
 			Font_SetWrapx(DEFAULT_SCREEN_WIDTH);
@@ -2694,14 +2763,14 @@ Streaming_PrintStreamingBufferState()
 			Font_SetCentreOff();
 			Font_SetCentreSize(DEFAULT_SCREEN_WIDTH);
 			Font_SetJustifyOff();
-			Font_SetColor(CRGBA(200, 200, 200, 200));
+			Font_SetColor(RGBA_Make(200, 200, 200, 200));
 			Font_SetBackGroundOnlyTextOff();
 			int modelIndex = i;
 			if (modelIndex < NUMSTREAMINFO) {
 				int y = 24;
 				for ( ; j < 34 && modelIndex < NUMSTREAMINFO; modelIndex++) {
 					CStreamingInfo *streamingInfo = &Streaming_modelInfo[modelIndex]; // rouz edit (ChatGPT)
-					CBaseModelInfo *modelInfo = ((CBaseModelInfo*)ModelRegistry_Get(modelIndex)); // rouz edit (ChatGPT)
+					CBaseModelInfoData *modelInfo = MINFO((modelIndex)); // rouz edit (ChatGPT)
 					if (streamingInfo->m_loadState != STREAMSTATE_LOADED || !StreamingInfo_GetCdPosnAndSize(streamingInfo, &offset, &size))
 						continue;
 
@@ -2711,7 +2780,7 @@ Streaming_PrintStreamingBufferState()
 						        // Use the complete C texture dictionary owner with the original live arguments
 						        TxdStore_GetNumRefs(modelIndex - STREAM_OFFSET_TXD), 2 * size, streamingInfo->m_flags);
 					else
-						sprintf(str, "model %d,%s, refs%d, size%dK, flags%x", modelIndex, modelInfo->GetModelName(), modelInfo->GetNumRefs(), 2 * size,
+						sprintf(str, "model %d,%s, refs%d, size%dK, flags%x", modelIndex, modelInfo->m_name, modelInfo->m_refCount, 2 * size,
 						        streamingInfo->m_flags);
 					AsciiToUnicode(str, wstr);
 					Font_PrintString(24.0f, y, wstr);
@@ -2720,10 +2789,10 @@ Streaming_PrintStreamingBufferState()
 				}
 			}
 
-			if (CPad::GetPad(1)->GetCrossJustDown())
+			if (Pad_GetCrossJustDown(Pad_GetPad(1)))
 				i = modelIndex;
 
-			if (!CPad::GetPad(1)->GetTriangleJustDown())
+			if (!Pad_GetTriangleJustDown(Pad_GetPad(1)))
 				break;
 
 			i = 0;
@@ -2753,19 +2822,19 @@ Streaming_PrintStreamingBufferState()
 void
 Streaming_LoadSceneP(const CVector *pos)
 {
-	Streaming_LoadScene(*pos);
+	Streaming_LoadScene(pos); // rouz edit (Claude)
 }
 
 void
 Streaming_LoadSceneCollisionP(const CVector *pos)
 {
-	Streaming_LoadSceneCollision(*pos);
+	Streaming_LoadSceneCollision(pos); // rouz edit (Claude)
 }
 
 void
 Streaming_StreamZoneModelsP(const CVector *pos)
 {
-	Streaming_StreamZoneModels(*pos);
+	Streaming_StreamZoneModels(pos); // rouz edit (Claude)
 }
 
 void
@@ -2777,6 +2846,6 @@ Streaming_RequestBigBuildingsLevel(int32 level)
 void
 Streaming_DeleteRwObjectsAfterDeathP(const CVector *pos)
 {
-	Streaming_DeleteRwObjectsAfterDeath(*pos);
+	Streaming_DeleteRwObjectsAfterDeath(pos); // rouz edit (Claude)
 }
 //- rouz edit (Claude)

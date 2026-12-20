@@ -182,9 +182,9 @@ FillMenuWithMemCardFileListing(CMenuMultiChoiceTwoLinesTriggered *widget, void (
 		widget->m_numOptions = 0;
 		widget->AddTitle(nil, 0.0f, 0.0f, 0);
 		
-		TheMemoryCard.PopulateSlotInfo(CARD_ONE);
+		MemoryCard_PopulateSlotInfo(&TheMemoryCard, CARD_ONE); // rouz edit (Claude)
 		
-		if ( TheMemoryCard.GetError() == CMemoryCard::NO_ERR_SUCCESS)
+		if ( MemoryCard_GetError(&TheMemoryCard) == NO_ERR_SUCCESS) // rouz edit (Claude)
 		{
 			widget->AddOption(Text_Get(&TheText,"FES_CAN"), 0.0f, YF(y), cancelTrigger, 0, 0);
 			
@@ -194,7 +194,7 @@ FillMenuWithMemCardFileListing(CMenuMultiChoiceTwoLinesTriggered *widget, void (
 			
 			char buff[100];
 			
-			for ( int32 i = 0; i < CMemoryCard::MAX_SLOTS; i++ )
+			for ( int32 i = 0; i < MAX_SLOTS; i++ ) // rouz edit (Claude)
 			{
 				// SAVE FILE
 				sprintf(buff, "%s %d ", UnicodeToAscii(Text_Get(&TheText,"FES_SLO")), i+1);
@@ -202,32 +202,32 @@ FillMenuWithMemCardFileListing(CMenuMultiChoiceTwoLinesTriggered *widget, void (
 				
 				wchar *datetime = nil;
 				
-				switch ( TheMemoryCard.GetInfoOnSpecificSlot(i) )
+				switch ( MemoryCard_GetInfoOnSpecificSlot(&TheMemoryCard, i) ) // rouz edit (Claude)
 				{
-					case CMemoryCard::SLOT_CORRUPTED:
+					case MCSLOT_CORRUPTED: // rouz edit (Claude)
 					{
 						UnicodeStrcat(MemoryCard_FileNames[i], Text_Get(&TheText,"FES_ISC")); // IS CORRUPTED
-						datetime = TheMemoryCard.GetDateAndTimeOfSavedGame(i);
+						datetime = MemoryCard_GetDateAndTimeOfSavedGame(&TheMemoryCard, i); // rouz edit (Claude)
 						break;
 					}
-					case CMemoryCard::SLOT_PRESENT:
+					case MCSLOT_PRESENT: // rouz edit (Claude)
 					{
-						if ( TheMemoryCard.GetNameOfSavedGame(i) != nil )
+						if ( MemoryCard_GetNameOfSavedGame(&TheMemoryCard, i) != nil ) // rouz edit (Claude)
 						{
-							UnicodeStrcpy(MemoryCard_FileNames[i], TheMemoryCard.GetNameOfSavedGame(i));
-							datetime = TheMemoryCard.GetDateAndTimeOfSavedGame(i);
+							UnicodeStrcpy(MemoryCard_FileNames[i], MemoryCard_GetNameOfSavedGame(&TheMemoryCard, i)); // rouz edit (Claude)
+							datetime = MemoryCard_GetDateAndTimeOfSavedGame(&TheMemoryCard, i); // rouz edit (Claude)
 						}
 						else
 						{
 							UnicodeStrcpy(MemoryCard_FileNames[i], Text_Get(&TheText,"FES_SAG")); // PRESENT
-							datetime = TheMemoryCard.GetDateAndTimeOfSavedGame(i);
+							datetime = MemoryCard_GetDateAndTimeOfSavedGame(&TheMemoryCard, i); // rouz edit (Claude)
 						}
 						break;
 					}
-					case CMemoryCard::SLOT_NOTPRESENT:
+					case MCSLOT_NOTPRESENT: // rouz edit (Claude)
 					{
 						UnicodeStrcat(MemoryCard_FileNames[i], Text_Get(&TheText,"FES_ISF"));
-						datetime = TheMemoryCard.GetDateAndTimeOfSavedGame(i);
+						datetime = MemoryCard_GetDateAndTimeOfSavedGame(&TheMemoryCard, i); // rouz edit (Claude)
 						break;
 					}
 				}
@@ -251,11 +251,11 @@ FillMenuWithMemCardFileListing(CMenuMultiChoiceTwoLinesTriggered *widget, void (
 			
 			y += height;
 			
-			TheMemoryCard.PopulateErrorMessage();
+			MemoryCard_PopulateErrorMessage(&TheMemoryCard); // rouz edit (Claude)
 			
 			// Error Reading Memory Card (PS2) in MEMORY CARD slot 1 please check and try again.
-			if ( TheMemoryCard.GetErrorMessage())
-				widget->AddTitle(TheMemoryCard.GetErrorMessage(), 0.0f, YF(y), 0);
+			if ( MemoryCard_GetErrorMessage(&TheMemoryCard)) // rouz edit (Claude)
+				widget->AddTitle(MemoryCard_GetErrorMessage(&TheMemoryCard), 0.0f, YF(y), 0); // rouz edit (Claude)
 			else
 				widget->AddTitle(Text_Get(&TheText,"FES_GME"), 0.0f, YF(y), 0);
 		}
@@ -306,7 +306,7 @@ TriggerSaveZone_FormatCard(CMenuMultiChoiceTriggered *widget)
 	{
 		FillMenuWithMemCardFileListing(&MenuSaveZoneSSL_1, TriggerSaveZone_BackToMainMenuTwoLines, TriggerSaveZone_SaveSlots, nil, 0, 34, 22);
 		
-		if ( TheMemoryCard.GetError() == CMemoryCard::NO_ERR_SUCCESS)
+		if ( MemoryCard_GetError(&TheMemoryCard) == NO_ERR_SUCCESS) // rouz edit (Claude)
 		{
 			MenuSaveZoneMSG_1.m_numTexts = 0;
 			MenuSaveZoneMSG_1.AddText(Text_Get(&TheText,"FES_AFO"), X(-80.0f), 0.0f, TEXT_COLOR, 0);
@@ -317,10 +317,10 @@ TriggerSaveZone_FormatCard(CMenuMultiChoiceTriggered *widget)
 			MenuPageSaveZone_Message.ActivatePage();
 			pActiveMenuPage = &MenuPageSaveZone_Message;
 		}
-		else if ( TheMemoryCard.GetError() != CMemoryCard::ERR_NOFORMAT)
+		else if ( MemoryCard_GetError(&TheMemoryCard) != ERR_NOFORMAT) // rouz edit (Claude)
 		{
 			MenuSaveZoneMSG_1.m_numTexts = 0;
-			MenuSaveZoneMSG_1.AddText(TheMemoryCard.GetErrorMessage(), X(-80.0f), 0.0f, TEXT_COLOR, 0);
+			MenuSaveZoneMSG_1.AddText(MemoryCard_GetErrorMessage(&TheMemoryCard), X(-80.0f), 0.0f, TEXT_COLOR, 0); // rouz edit (Claude)
 			
 			MenuSaveZoneMSG_2.m_numOptions = 0;
 			MenuSaveZoneMSG_2.AddOption(Text_Get(&TheText,"FESZ_OK"), X(100.0f), YF(15.0f), TriggerSaveZone_BackToMainMenu, 0, 0);
@@ -336,13 +336,13 @@ TriggerSaveZone_FormatCard(CMenuMultiChoiceTriggered *widget)
 			{
 				// Formatting Memory Card (PS2) in MEMORY CARD slot 1.  Please do not remove the Memory Card (PS2), reset or switch off the console.
 				DisplayMemoryCardAccessMsg(Text_Get(&TheText,"FEFD_WR"), CRGBA(200, 50, 50, 192));
-				TheMemoryCard.FormatCard(CARD_ONE);
+				MemoryCard_FormatCard(&TheMemoryCard, CARD_ONE); // rouz edit (Claude)
 				
-				if ( TheMemoryCard.GetError() == CMemoryCard::NO_ERR_SUCCESS )
+				if ( MemoryCard_GetError(&TheMemoryCard) == NO_ERR_SUCCESS ) // rouz edit (Claude)
 					pActiveMenuPage = &MenuPageSaveZone_SaveGame;
 				else
 				{
-					TheMemoryCard.PopulateErrorMessage();
+					MemoryCard_PopulateErrorMessage(&TheMemoryCard); // rouz edit (Claude)
 					
 					wchar *error = Text_Get(&TheText,"FESZ_FF"); // Format Failed! Check Memory Card (PS2) in MEMORY CARD slot 1 and please try again.
 					
@@ -360,7 +360,7 @@ TriggerSaveZone_FormatCard(CMenuMultiChoiceTriggered *widget)
 					pActiveMenuPage = &MenuPageSaveZone_Message;
 				}
 				
-				if ( TheMemoryCard.GetError() == CMemoryCard::NO_ERR_SUCCESS )
+				if ( MemoryCard_GetError(&TheMemoryCard) == NO_ERR_SUCCESS ) // rouz edit (Claude)
 				{
 					FillMenuWithMemCardFileListing(&MenuSaveZoneSSL_1, TriggerSaveZone_BackToMainMenuTwoLines, TriggerSaveZone_SaveSlots, nil, 0, 34, 22);
 					pActiveMenuPage = &MenuPageSaveZone_SaveSlots;
@@ -370,18 +370,18 @@ TriggerSaveZone_FormatCard(CMenuMultiChoiceTriggered *widget)
 				}
 				else
 				{
-					TheMemoryCard.PopulateErrorMessage();
+					MemoryCard_PopulateErrorMessage(&TheMemoryCard); // rouz edit (Claude)
 					
 					// Format Failed! Check Memory Card (PS2) in MEMORY CARD slot 1 and please try again.
 					wchar *error = Text_Get(&TheText,"FESZ_FF");
 					
-					switch ( TheMemoryCard.GetError() )
+					switch ( MemoryCard_GetError(&TheMemoryCard) ) // rouz edit (Claude)
 					{
-						case CMemoryCard::ERR_WRITEFULLDEVICE:
-						case CMemoryCard::ERR_DIRFULLDEVICE:
-						case CMemoryCard::ERR_SAVEFAILED:
+						case ERR_WRITEFULLDEVICE: // rouz edit (Claude)
+						case ERR_DIRFULLDEVICE: // rouz edit (Claude)
+						case ERR_SAVEFAILED: // rouz edit (Claude)
 						{
-							error = TheMemoryCard.GetErrorMessage();
+							error = MemoryCard_GetErrorMessage(&TheMemoryCard); // rouz edit (Claude)
 							break;
 						}
 					}
@@ -410,7 +410,7 @@ TriggerSaveZone_FormatCardSelect(CMenuMultiChoiceTriggered *widget)
 	{
 		FillMenuWithMemCardFileListing(&MenuSaveZoneSSL_1, TriggerSaveZone_BackToMainMenuTwoLines, TriggerSaveZone_SaveSlots, nil, 0, 34, 22);
 		
-		if ( TheMemoryCard.GetError() == CMemoryCard::NO_ERR_SUCCESS )
+		if ( MemoryCard_GetError(&TheMemoryCard) == NO_ERR_SUCCESS ) // rouz edit (Claude)
 		{
 			// This Memory Card (PS2) is already formatted.
 			MenuSaveZoneMSG_1.m_numTexts = 0;
@@ -422,10 +422,10 @@ TriggerSaveZone_FormatCardSelect(CMenuMultiChoiceTriggered *widget)
 			MenuPageSaveZone_Message.ActivatePage();
 			pActiveMenuPage = &MenuPageSaveZone_Message;
 		}
-		else if ( TheMemoryCard.GetError() != CMemoryCard::ERR_NOFORMAT )
+		else if ( MemoryCard_GetError(&TheMemoryCard) != ERR_NOFORMAT ) // rouz edit (Claude)
 		{
 			MenuSaveZoneMSG_1.m_numTexts = 0;
-			MenuSaveZoneMSG_1.AddText(TheMemoryCard.GetErrorMessage(), X(-80.0f), 0.0f, TEXT_COLOR, 0);
+			MenuSaveZoneMSG_1.AddText(MemoryCard_GetErrorMessage(&TheMemoryCard), X(-80.0f), 0.0f, TEXT_COLOR, 0); // rouz edit (Claude)
 			
 			MenuSaveZoneMSG_2.m_numOptions = 0;
 			MenuSaveZoneMSG_2.AddOption(Text_Get(&TheText,"FESZ_OK"), X(100.0f), YF(15.0f), TriggerSaveZone_BackToMainMenu, 0, 0);
@@ -464,11 +464,11 @@ TriggerSaveZone_DeleteSaveGame(CMenuMultiChoiceTriggered *widget)
 			// Overwriting data. Please do not remove the Memory Card (PS2) in MEMORY CARD slot 1, reset or switch off the console.
 			DisplayMemoryCardAccessMsg(Text_Get(&TheText,"FESZ_OW"), CRGBA(200, 50, 50, 192));
 			
-			TheMemoryCard.DeleteSlot(MemoryCardSlotSelected);
+			MemoryCard_DeleteSlot(&TheMemoryCard, MemoryCardSlotSelected); // rouz edit (Claude)
 			
-			if ( TheMemoryCard.GetError() != CMemoryCard::NO_ERR_SUCCESS )
+			if ( MemoryCard_GetError(&TheMemoryCard) != NO_ERR_SUCCESS ) // rouz edit (Claude)
 			{
-				TheMemoryCard.PopulateErrorMessage();
+				MemoryCard_PopulateErrorMessage(&TheMemoryCard); // rouz edit (Claude)
 				
 				wchar *error = Text_Get(&TheText,"FES_DEE"); // Deleting Failed! Check Memory Card (PS2) in MEMORY CARD slot 1 and please try again.
 				
@@ -487,9 +487,9 @@ TriggerSaveZone_DeleteSaveGame(CMenuMultiChoiceTriggered *widget)
 			}
 			else
 			{
-				TheMemoryCard.SaveSlot(MemoryCardSlotSelected);
+				MemoryCard_SaveSlot(&TheMemoryCard, MemoryCardSlotSelected); // rouz edit (Claude)
 				
-				if ( TheMemoryCard.GetError() == CMemoryCard::NO_ERR_SUCCESS )
+				if ( MemoryCard_GetError(&TheMemoryCard) == NO_ERR_SUCCESS ) // rouz edit (Claude)
 				{
 					// Game saved successfully!
 					MenuSaveZoneMSG_1.m_numTexts = 0;
@@ -503,17 +503,17 @@ TriggerSaveZone_DeleteSaveGame(CMenuMultiChoiceTriggered *widget)
 				}
 				else
 				{
-					TheMemoryCard.PopulateErrorMessage();
+					MemoryCard_PopulateErrorMessage(&TheMemoryCard); // rouz edit (Claude)
 					
 					wchar *error = Text_Get(&TheText,"FESZ_SR"); // Save Failed! Check Memory Card (PS2) in MEMORY CARD slot 1 and please try again.
 					
-					switch ( TheMemoryCard.GetError() )
+					switch ( MemoryCard_GetError(&TheMemoryCard) ) // rouz edit (Claude)
 					{
-						case CMemoryCard::ERR_WRITEFULLDEVICE:
-						case CMemoryCard::ERR_DIRFULLDEVICE:
-						case CMemoryCard::ERR_SAVEFAILED:
+						case ERR_WRITEFULLDEVICE: // rouz edit (Claude)
+						case ERR_DIRFULLDEVICE: // rouz edit (Claude)
+						case ERR_SAVEFAILED: // rouz edit (Claude)
 						{
-							error = TheMemoryCard.GetErrorMessage();
+							error = MemoryCard_GetErrorMessage(&TheMemoryCard); // rouz edit (Claude)
 							break;
 						}
 					}
@@ -547,9 +547,9 @@ TriggerSaveZone_SaveGame(CMenuMultiChoiceTriggered *widget)
 		{
 			DisplayMemoryCardAccessMsg(Text_Get(&TheText,"FESZ_WR"), CRGBA(200, 50, 50, 192));
 			
-			TheMemoryCard.SaveSlot(MemoryCardSlotSelected);
+			MemoryCard_SaveSlot(&TheMemoryCard, MemoryCardSlotSelected); // rouz edit (Claude)
 			
-			if ( TheMemoryCard.GetError() == CMemoryCard::NO_ERR_SUCCESS )
+			if ( MemoryCard_GetError(&TheMemoryCard) == NO_ERR_SUCCESS ) // rouz edit (Claude)
 			{
 				// Game saved successfully!
 				MenuSaveZoneMSG_1.m_numTexts = 0;
@@ -563,17 +563,17 @@ TriggerSaveZone_SaveGame(CMenuMultiChoiceTriggered *widget)
 			}
 			else
 			{
-				TheMemoryCard.PopulateErrorMessage();
+				MemoryCard_PopulateErrorMessage(&TheMemoryCard); // rouz edit (Claude)
 				
 				wchar *error = Text_Get(&TheText,"FESZ_SR"); // Save Failed! Check Memory Card (PS2) in MEMORY CARD slot 1 and please try again.
 				
-				switch ( TheMemoryCard.GetError() )
+				switch ( MemoryCard_GetError(&TheMemoryCard) ) // rouz edit (Claude)
 				{
-					case CMemoryCard::ERR_WRITEFULLDEVICE:
-					case CMemoryCard::ERR_DIRFULLDEVICE:
-					case CMemoryCard::ERR_SAVEFAILED:
+					case ERR_WRITEFULLDEVICE: // rouz edit (Claude)
+					case ERR_DIRFULLDEVICE: // rouz edit (Claude)
+					case ERR_SAVEFAILED: // rouz edit (Claude)
 					{
-						error = TheMemoryCard.GetErrorMessage();
+						error = MemoryCard_GetErrorMessage(&TheMemoryCard); // rouz edit (Claude)
 						break;
 					}
 				}
@@ -602,10 +602,10 @@ TriggerSaveZone_SaveSlots(CMenuMultiChoiceTwoLinesTriggered *widget)
 		{
 			MemoryCardSlotSelected = widget->GetMenuSelection() - 1;
 			
-			switch ( TheMemoryCard.GetInfoOnSpecificSlot(MemoryCardSlotSelected) )
+			switch ( MemoryCard_GetInfoOnSpecificSlot(&TheMemoryCard, MemoryCardSlotSelected) ) // rouz edit (Claude)
 			{
-				case CMemoryCard::SLOT_PRESENT:
-				case CMemoryCard::SLOT_CORRUPTED:
+				case MCSLOT_PRESENT: // rouz edit (Claude)
+				case MCSLOT_CORRUPTED: // rouz edit (Claude)
 				{
 					// Proceed with overwriting this saved game? 
 					MenuSaveZoneQYN_1.m_numTexts = 0;
@@ -621,7 +621,7 @@ TriggerSaveZone_SaveSlots(CMenuMultiChoiceTwoLinesTriggered *widget)
 					break;
 				}
 				
-				case CMemoryCard::SLOT_NOTPRESENT:
+				case MCSLOT_NOTPRESENT: // rouz edit (Claude)
 				{
 					// PROCEED WITH SAVE ?
 					MenuSaveZoneQYN_1.m_numTexts = 0;
@@ -648,7 +648,7 @@ TriggerSaveZone_SaveGameSelect(CMenuMultiChoiceTriggered *widget)
 	{
 		FillMenuWithMemCardFileListing(&MenuSaveZoneSSL_1, TriggerSaveZone_BackToMainMenuTwoLines, TriggerSaveZone_SaveSlots, nil, 0, 34, 22);
 		
-		if ( TheMemoryCard.GetError() == CMemoryCard::ERR_NOFORMAT)
+		if ( MemoryCard_GetError(&TheMemoryCard) == ERR_NOFORMAT) // rouz edit (Claude)
 		{
 			gErrorSampleTriggered = false;
 			pActiveMenuPage = &MenuPageSaveZone_FormatCard;
@@ -928,9 +928,9 @@ TriggerSave_DeleteGameDeleteGame(CMenuMultiChoiceTriggered *widget)
 			// Deleting data. Please do not remove the Memory Card (PS2) in MEMORY CARD slot 1, reset or switch off the console.
 			DisplayMemoryCardAccessMsg(Text_Get(&TheText,"FEDL_WR"), CRGBA(200, 50, 50, 192));
 			
-			TheMemoryCard.DeleteSlot(MemoryCardSlotSelected);
+			MemoryCard_DeleteSlot(&TheMemoryCard, MemoryCardSlotSelected); // rouz edit (Claude)
 			
-			if ( TheMemoryCard.GetError() != CMemoryCard::NO_ERR_SUCCESS)
+			if ( MemoryCard_GetError(&TheMemoryCard) != NO_ERR_SUCCESS) // rouz edit (Claude)
 			{
 				// Deleting Failed! Check Memory Card (PS2) in MEMORY CARD slot 1 and please try again.
 				MenuSaveZoneMSG_1.m_numTexts = 0;
@@ -966,14 +966,14 @@ TriggerSave_DeleteGameDeleteGameSelect(CMenuMultiChoiceTwoLinesTriggered *widget
 		{
 			MemoryCardSlotSelected = widget->GetMenuSelection() - 1;
 			
-			switch ( TheMemoryCard.GetInfoOnSpecificSlot(MemoryCardSlotSelected) )
+			switch ( MemoryCard_GetInfoOnSpecificSlot(&TheMemoryCard, MemoryCardSlotSelected) ) // rouz edit (Claude)
 			{
-				case CMemoryCard::SLOT_NOTPRESENT:
+				case MCSLOT_NOTPRESENT: // rouz edit (Claude)
 				{
 					break;
 				}
-				case CMemoryCard::SLOT_CORRUPTED:
-				case CMemoryCard::SLOT_PRESENT:
+				case MCSLOT_CORRUPTED: // rouz edit (Claude)
+				case MCSLOT_PRESENT: // rouz edit (Claude)
 				{
 					// Proceed with deleting this saved game? 
 					MenuSaveZoneQYN_1.m_numTexts = 0;
@@ -1021,9 +1021,9 @@ TriggerSave_LoadGameLoadGame(CMenuMultiChoiceTriggered *widget)
 		{
 			// Loading data. Please do not remove the Memory Card (PS2) in MEMORY CARD slot 1, reset or switch off the console.
 			DisplayMemoryCardAccessMsg(Text_Get(&TheText,"FELD_WR"), CRGBA(200, 50, 50, 192));
-			TheMemoryCard.LoadSlotToBuffer(MemoryCardSlotSelected);
+			MemoryCard_LoadSlotToBuffer(&TheMemoryCard, MemoryCardSlotSelected); // rouz edit (Claude)
 			
-			if ( TheMemoryCard.GetError() == CMemoryCard::NO_ERR_SUCCESS)
+			if ( MemoryCard_GetError(&TheMemoryCard) == NO_ERR_SUCCESS) // rouz edit (Claude)
 			{
 				FrontEndMenuManager.m_bWantToRestart = true;
 				FrontEndMenuManager.AnaliseMenuContents();
@@ -1066,13 +1066,13 @@ TriggerSave_LoadGameLoadGameSelect(CMenuMultiChoiceTwoLinesTriggered *widget)
 		{
 			MemoryCardSlotSelected = widget->GetMenuSelection() - 1;
 			
-			switch ( TheMemoryCard.GetInfoOnSpecificSlot(MemoryCardSlotSelected) )
+			switch ( MemoryCard_GetInfoOnSpecificSlot(&TheMemoryCard, MemoryCardSlotSelected) ) // rouz edit (Claude)
 			{
-				case CMemoryCard::SLOT_NOTPRESENT:
+				case MCSLOT_NOTPRESENT: // rouz edit (Claude)
 				{
 					break;
 				}
-				case CMemoryCard::SLOT_CORRUPTED:
+				case MCSLOT_CORRUPTED: // rouz edit (Claude)
 				{
 					// Load Failed.
 					MenuSaveZoneMSG_1.m_numTexts = 0;
@@ -1086,7 +1086,7 @@ TriggerSave_LoadGameLoadGameSelect(CMenuMultiChoiceTwoLinesTriggered *widget)
 					bMemoryCardSpecialZone = false;
 					break;
 				}
-				case CMemoryCard::SLOT_PRESENT:
+				case MCSLOT_PRESENT: // rouz edit (Claude)
 				{
 					// All unsaved progress in your current game will be lost. Proceed with loading? 
 					MenuSaveZoneQYN_1.m_numTexts = 0;

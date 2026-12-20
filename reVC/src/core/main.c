@@ -96,6 +96,50 @@
 #include "GitSHA1.h"
 #endif
 
+//+ rouz edit (Claude)
+// The C entity layouts, accessors and vector helpers used by the rouz code
+#include "Bike.h"
+#include "BikeLayout.h"
+#include "AutomobileLayout.h"
+#include "EntityLayout.h"
+#include "Entity.h"
+#include "EntityLogic.h"
+#include "Physical.h"
+#include "PhysicalForces.h"
+#include "Vehicle.h"
+#include "PlayerPed.h"
+#include "PlayerInfo.h"
+#include "Pools.h"
+#include "AnimManager.h"
+#include "Timer.h"
+#include "Matrix.h"
+
+#define ENT(e) Entity_GetData((CEntity*)(e))
+#define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
+#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
+#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
+#define PED(e) (&((CPedStruct*)(e))->ped)
+#define AUTO(e) (&((CAutomobileStruct*)(e))->automobile)
+#define BIKE(e) (&((CBikeStruct*)(e))->bike)
+#define MOVESPEED(e) (*(CVector*)&PHYS(e)->m_vecMoveSpeed)
+#define TURNSPEED(e) (*(CVector*)&PHYS(e)->m_vecTurnSpeed)
+
+static CVector V3(float x, float y, float z) { CVector v = { x, y, z }; return v; }
+static CVector VAdd(CVector a, CVector b) { return V3(a.x+b.x, a.y+b.y, a.z+b.z); }
+static CVector VSub(CVector a, CVector b) { return V3(a.x-b.x, a.y-b.y, a.z-b.z); }
+static CVector VScale(CVector a, float s) { return V3(a.x*s, a.y*s, a.z*s); }
+static CVector VNeg(CVector a) { return V3(-a.x, -a.y, -a.z); }
+static float VDot(CVector a, CVector b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
+static float VMagSqr(CVector a) { return VDot(a, a); }
+static float VMag(CVector a) { return Sqrt(VMagSqr(a)); }
+static CVector Right(void *e) { CMatrix *m = MAT(e); return V3(m->rx, m->ry, m->rz); }
+static CVector Forward(void *e) { CMatrix *m = MAT(e); return V3(m->fx, m->fy, m->fz); }
+static CVector Up(void *e) { CMatrix *m = MAT(e); return V3(m->ux, m->uy, m->uz); }
+static CVector Position(void *e) { CMatrix *m = MAT(e); return V3(m->px, m->py, m->pz); }
+static void AddTurnSpeed(void *e, CVector v) { TURNSPEED(e) = VAdd(TURNSPEED(e), v); }
+static void AddMoveSpeed(void *e, CVector v) { MOVESPEED(e) = VAdd(MOVESPEED(e), v); }
+//- rouz edit (Claude)
+
 GlobalScene Scene;
 
 
@@ -142,7 +186,7 @@ bool gbPrintMemoryUsage;
 #define WANT_TO_LOAD TheMemoryCard.m_bWantToLoad
 #define FOUND_GAME_TO_LOAD TheMemoryCard.b_FoundRecentSavedGameWantToLoad
 #else
-#define WANT_TO_LOAD FrontEndMenuManager.m_bWantToLoad
+#define WANT_TO_LOAD (*Frontend_GetWantToLoadPtr())
 #define FOUND_GAME_TO_LOAD b_FoundRecentSavedGameWantToLoad
 #endif
 
@@ -159,6 +203,14 @@ bool gbNewRenderer;
 
 bool bDisplayNumOfAtomicsRendered = false;
 bool bDisplayPosn = false;
+
+//+ rouz edit (Claude)
+// The sprite drawing calls with rectangles and colours passed by value, as the C++ lambdas took them
+static void MainDrawSolidRect(CRect r, CRGBA col) { Sprite2d_DrawSolidRect(&r, Sprite_ColourRef(&col.r, &col.g, &col.b, &col.a)); }
+static void MainDrawFourColourRect(CRect r, CRGBA c0, CRGBA c1, CRGBA c2, CRGBA c3) { Sprite2d_DrawFourColourRect(&r, Sprite_ColourRef(&c0.r, &c0.g, &c0.b, &c0.a), Sprite_ColourRef(&c1.r, &c1.g, &c1.b, &c1.a), Sprite_ColourRef(&c2.r, &c2.g, &c2.b, &c2.a), Sprite_ColourRef(&c3.r, &c3.g, &c3.b, &c3.a)); }
+static void MainDrawRect(Sprite2d *sprite, CRect r, CRGBA col) { Sprite2d_DrawRect(sprite, &r, Sprite_ColourRef(&col.r, &col.g, &col.b, &col.a)); }
+static void MainDrawRectColours(Sprite2d *sprite, CRect r, CRGBA c0, CRGBA c1, CRGBA c2, CRGBA c3) { Sprite2d_DrawRectColours(sprite, &r, Sprite_ColourRef(&c0.r, &c0.g, &c0.b, &c0.a), Sprite_ColourRef(&c1.r, &c1.g, &c1.b, &c1.a), Sprite_ColourRef(&c2.r, &c2.g, &c2.b, &c2.a), Sprite_ColourRef(&c3.r, &c3.g, &c3.b, &c3.a)); }
+//- rouz edit (Claude)
 
 #ifdef __MWERKS__
 void
@@ -216,13 +268,13 @@ ValidateVersion()
 bool
 DoRWStuffStartOfFrame(int16 TopRed, int16 TopGreen, int16 TopBlue, int16 BottomRed, int16 BottomGreen, int16 BottomBlue, int16 Alpha)
 {
-	CRGBA TopColor(TopRed, TopGreen, TopBlue, Alpha);
-	CRGBA BottomColor(BottomRed, BottomGreen, BottomBlue, Alpha);
+	CRGBA TopColor = RGBA_Make(TopRed, TopGreen, TopBlue, Alpha);
+	CRGBA BottomColor = RGBA_Make(BottomRed, BottomGreen, BottomBlue, Alpha);
 
 	Draw_CalculateAspectRatio();
 	CameraSize(Scene.camera, nil, SCREEN_VIEWWINDOW, SCREEN_ASPECT_RATIO);
-	CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
-	RwCameraClear(Scene.camera, &TopColor.rwRGBA, CLEARMODE);
+	VisibilityPlugins_SetRenderWareCamera(Scene.camera);
+	RwCameraClear(Scene.camera, (RwRGBA *)&TopColor, CLEARMODE);
 
 	if(!RsCameraBeginUpdate(Scene.camera))
 		return false;
@@ -231,10 +283,7 @@ DoRWStuffStartOfFrame(int16 TopRed, int16 TopGreen, int16 TopBlue, int16 BottomR
 	Sprite2d_InitPerFrame();
 
 	if(Alpha != 0)
-		([](const CRect &r,const CRGBA &c0,const CRGBA &c1,const CRGBA &c2,const CRGBA &c3){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawFourColourRect(&r,Sprite_ColourRef(&c0.r,&c0.g,&c0.b,&c0.a),Sprite_ColourRef(&c1.r,&c1.g,&c1.b,&c1.a),Sprite_ColourRef(&c2.r,&c2.g,&c2.b,&c2.a),Sprite_ColourRef(&c3.r,&c3.g,&c3.b,&c3.a));
-})(Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), BottomColor, BottomColor, TopColor, TopColor);
+		MainDrawFourColourRect(Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), BottomColor, BottomColor, TopColor, TopColor); // rouz edit (Claude)
 
 	return true;
 }
@@ -244,13 +293,13 @@ DoRWStuffStartOfFrame_Horizon(int16 TopRed, int16 TopGreen, int16 TopBlue, int16
 {
 	Draw_CalculateAspectRatio();
 	CameraSize(Scene.camera, nil, SCREEN_VIEWWINDOW, SCREEN_ASPECT_RATIO);
-	CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
+	VisibilityPlugins_SetRenderWareCamera(Scene.camera);
 	RwCameraClear(Scene.camera, &gColourTop, CLEARMODE);
 
 	if(!RsCameraBeginUpdate(Scene.camera))
 		return false;
 
-	TheCamera.m_viewMatrix.Update();
+	Camera_UpdateViewMatrix(); // rouz edit (Claude)
 	// Enter the C sky background and horizon algorithms with the original arguments
 	Clouds_RenderBackground(TopRed, TopGreen, TopBlue, BottomRed, BottomGreen, BottomBlue, Alpha);
 
@@ -292,18 +341,18 @@ DoFade(void)
 		if((*Timer_GetTimeInMilliseconds()) - TimeStartedCountingForFade > TimeToStayFadedBeforeFadeOut){
 			StillToFadeOut = false;
 #endif
-			TheCamera.Fade(3.0f, FADE_IN);
-			TheCamera.ProcessFade();
-			TheCamera.ProcessMusicFade();
+			Camera_Fade(3.0f, FADE_IN);
+			Camera_ProcessFade();
+			Camera_ProcessMusicFade();
 		}else{
-			TheCamera.SetFadeColour(0, 0, 0);
-			TheCamera.Fade(0.0f, FADE_OUT);
-			TheCamera.ProcessFade();
+			Camera_SetFadeColour(0, 0, 0);
+			Camera_Fade(0.0f, FADE_OUT);
+			Camera_ProcessFade();
 		}
 	}
 
 	// Route gameplay fades through the active framebuffer capture // rouz edit (ChatGPT)
-	if(Draw_FadeValue != 0 || FrontEndMenuManager.m_PrefsBrightness < 256){
+	if(Draw_FadeValue != 0 || Frontend_GetPrefsBrightness() < 256){
 		Sprite2d *splash = LoadSplash(nil);
 
 		CRGBA fadeColor;
@@ -311,13 +360,13 @@ DoFade(void)
 		// Initialize rectangle bounds at the former local constructor boundary
 		Rect_Init(&rect);
 		int fadeValue = Draw_FadeValue;
-		float brightness = Min(FrontEndMenuManager.m_PrefsBrightness, 256);
+		float brightness = Min(Frontend_GetPrefsBrightness(), 256);
 		if(brightness <= 50)
 			brightness = 50;
-		if(FrontEndMenuManager.m_bMenuActive)
+		if(Frontend_GetMenuActive())
 			brightness = 256;
 
-		if(TheCamera.m_FadeTargetIsSplashScreen)
+		if(Camera_GetFadeTargetIsSplashScreen())
 			fadeValue = 0;
 
 		float fade = fadeValue + 256 - brightness;
@@ -336,22 +385,16 @@ DoFade(void)
 			fadeColor.a = alpha;
 		}
 
-		TheCamera.GetScreenRect(rect);
-		([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(rect, fadeColor);
+		Camera_GetScreenRect(&rect);
+		MainDrawSolidRect(rect, fadeColor); // rouz edit (Claude)
 
-		if(Draw_FadeValue != 0 && TheCamera.m_FadeTargetIsSplashScreen){
+		if(Draw_FadeValue != 0 && Camera_GetFadeTargetIsSplashScreen()){
 			RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void*)rwFILTERLINEAR);
 			fadeColor.r = 255;
 			fadeColor.g = 255;
 			fadeColor.b = 255;
 			fadeColor.a = Draw_FadeValue;
-			([](Sprite2d *spriteSelf,const CRect &rect,const CRGBA &c0,const CRGBA &c1,const CRGBA &c2,const CRGBA &c3){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawRectColours(spriteSelf,&rect,Sprite_ColourRef(&c0.r,&c0.g,&c0.b,&c0.a),Sprite_ColourRef(&c1.r,&c1.g,&c1.b,&c1.a),Sprite_ColourRef(&c2.r,&c2.g,&c2.b,&c2.a),Sprite_ColourRef(&c3.r,&c3.g,&c3.b,&c3.a));
-})(splash,Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), fadeColor, fadeColor, fadeColor, fadeColor);
+			MainDrawRectColours(splash,Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), fadeColor, fadeColor, fadeColor, fadeColor); // rouz edit (Claude)
 		}
 	}
 }
@@ -383,7 +426,7 @@ RwGrabScreen(RwCamera *camera, RwChar *filename)
 #define TILE_HEIGHT 432
 
 #ifdef REVC_SOFTWARE_POLYGONS
-static std::atomic<unsigned long long> softwareDisplayedFrames(0);
+static volatile unsigned long long softwareDisplayedFrames = 0; // rouz edit (Claude): read by the controls window thread, a torn read only affects the displayed count
 #endif
 
 void
@@ -395,23 +438,23 @@ DoRWStuffEndOfFrame(void)
 	FlushObrsPrintfs();
 	#ifdef REVC_SOFTWARE_POLYGONS
 	// Present the completed software scene and overlays together
-	if(SoftwarePolygons::FramePending()){
-		SoftwarePolygons::EndWorldEffects();
-		SoftwarePolygons::Present();
+	if(SoftwarePolygons_FramePending()){
+		SoftwarePolygons_EndWorldEffects();
+		SoftwarePolygons_Present();
 	}
 #endif
 		RwCameraEndUpdate(Scene.camera);
 	RsCameraShowRaster(Scene.camera);
 	// Count completed game presentations for the auxiliary FPS display
 	#ifdef REVC_SOFTWARE_POLYGONS
-	softwareDisplayedFrames.fetch_add(1, std::memory_order_relaxed);
+	softwareDisplayedFrames++; // rouz edit (Claude)
 #endif
 	#ifndef MASTER
 	char s[48];
 #ifdef THIS_IS_STUPID
-	if (CPad::GetPad(1)->GetLeftShockJustDown()) {
+	if (Pad_GetLeftShockJustDown(Pad_GetPad(1))) {
 		// try using both controllers for this thing... crazy bastards
-		if (CPad::GetPad(0)->GetRightStickY() > 0) {
+		if (Pad_GetRightStickY(Pad_GetPad(0)) > 0) {
 			sprintf(s, "screen%d%d.ras", Clock_hours, Clock_minutes);
 			// TODO
 			//RtTileRender(Scene.camera, TILE_WIDTH * 2, TILE_HEIGHT * 2, TILE_WIDTH, TILE_HEIGHT, &NewTileRendererCB, nil, s);
@@ -421,7 +464,7 @@ DoRWStuffEndOfFrame(void)
 		}
 	}
 #else
-	if (CPad::GetPad(1)->GetLeftShockJustDown() || Input_GetFJustDown(11)) { // rouz edit (ChatGPT)
+	if (Pad_GetLeftShockJustDown(Pad_GetPad(1)) || Input_GetFJustDown(11)) { // rouz edit (ChatGPT)
 		sprintf(s, "screen_%011lld.png", time(nil));
 		RwGrabScreen(Scene.camera, s);
 	}
@@ -465,7 +508,7 @@ PluginAttach(void)
 		return FALSE;
 	}
 	
-	if( !CVisibilityPlugins::PluginAttach() )
+	if( !VisibilityPlugins_PluginAttach() )
 	{
 		printf("Couldn't attach visibility plugins\n");
 		
@@ -489,7 +532,7 @@ PluginAttach(void)
 	RpAnisotPluginAttach();
 #endif
 #ifdef EXTENDED_PIPELINES
-	CustomPipes::CustomPipeRegister();
+	CustomPipes_CustomPipeRegister();
 #endif
 
 	return TRUE;
@@ -604,7 +647,24 @@ static int Sprite2d_Start_splash(void)
     // Initialize at the original definition boundary and retain its exit registration position
     Sprite2d_InitArray(&splash,(size_t)(1));atexit(Sprite2d_Exit_splash);return 0;
 }
-static const int Sprite2d_Started_splash=Sprite2d_Start_splash();
+//+ rouz edit (Claude)
+// Initialise the splash sprite at startup like its C++ static constructor did
+#if !defined(_MSC_VER) && (defined(__GNUC__) || defined(__clang__))
+static void Sprite2d_Started_splash(void) __attribute__((constructor));
+#endif
+static void Sprite2d_Started_splash(void) { Sprite2d_Start_splash(); }
+#if defined(_MSC_VER)
+#pragma section(".CRT$XCU",read)
+__declspec(allocate(".CRT$XCU")) void (__cdecl *const Sprite2d_Started_splash_initializer)(void)=Sprite2d_Started_splash;
+#if defined(_M_IX86)
+#pragma comment(linker,"/include:_Sprite2d_Started_splash_initializer")
+#else
+#pragma comment(linker,"/include:Sprite2d_Started_splash_initializer")
+#endif
+#elif !defined(__GNUC__) && !defined(__clang__)
+#error "Register Sprite2d_Started_splash with the platform C runtime startup"
+#endif
+//- rouz edit (Claude)
 int splashTxdId = -1;
 
 Sprite2d*
@@ -630,10 +690,7 @@ LoadSplash(const char *name)
 		FileMgr_SetDir("TXD\\");
 		sprintf(filename, "%s.txd", name);
 		if(splash.m_pTexture)
-			([](Sprite2d *spriteSelf){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_Delete(spriteSelf);
-})(&(splash));
+			Sprite2d_Delete(&(splash)); // rouz edit (Claude)
 		if(txd)
 			// Use the complete C texture dictionary owner with the original live arguments
 			TxdStore_RemoveTxd(splashTxdId);
@@ -645,10 +702,7 @@ LoadSplash(const char *name)
 		TxdStore_PushCurrentTxd();
 		// Use the complete C texture dictionary owner with the original live arguments
 		TxdStore_SetCurrentTxd(splashTxdId);
-		([](Sprite2d *spriteSelf,const char *name){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_SetTexture(spriteSelf,name);
-})(&(splash),name);
+		Sprite2d_SetTexture(&(splash),name); // rouz edit (Claude)
 		// Use the complete C texture dictionary owner with the original live arguments
 		TxdStore_PopCurrentTxd();
 		FileMgr_SetDir("");
@@ -660,10 +714,7 @@ LoadSplash(const char *name)
 void
 DestroySplashScreen(void)
 {
-	([](Sprite2d *spriteSelf){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_Delete(spriteSelf);
-})(&(splash));
+	Sprite2d_Delete(&(splash)); // rouz edit (Claude)
 	if(splashTxdId != -1)
 		// Use the complete C texture dictionary owner with the original live arguments
 		TxdStore_RemoveTxdSlot(splashTxdId);
@@ -741,10 +792,7 @@ LoadingScreen(const char *str1, const char *str2, const char *splashscreen)
 		Font_InitPerFrame();
 		DefinedState();
 		RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void*)rwTEXTUREADDRESSCLAMP);
-		([](Sprite2d *spriteSelf,const CRect &rect,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawRect(spriteSelf,&rect,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(splash,Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), CRGBA(255, 255, 255, 255));
+		MainDrawRect(splash,Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), RGBA_Make(255, 255, 255, 255)); // rouz edit (Claude)
 
 		if(str1){
 			NumberOfChunksLoaded += 1;
@@ -762,21 +810,12 @@ LoadingScreen(const char *str1, const char *str2, const char *splashscreen)
 			float bottom = SCREEN_STRETCH_Y(407.4f + 7.0f/3.0f);
 #endif
 
-			([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(Rect_Make(hpos-1.0f, top-1.0f, hpos+length+1.0f, bottom+1.0f), CRGBA(40, 53, 68, 255));
+			MainDrawSolidRect(Rect_Make(hpos-1.0f, top-1.0f, hpos+length+1.0f, bottom+1.0f), RGBA_Make(40, 53, 68, 255)); // rouz edit (Claude)
 
-			([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(Rect_Make(hpos, top, hpos+length, bottom), CRGBA(155, 50, 125, 255));
+			MainDrawSolidRect(Rect_Make(hpos, top, hpos+length, bottom), RGBA_Make(155, 50, 125, 255)); // rouz edit (Claude)
 
 			length *= NumberOfChunksLoaded/TOTALNUMCHUNKS;
-			([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(Rect_Make(hpos, top, hpos+length, bottom), CRGBA(255, 150, 225, 255));
+			MainDrawSolidRect(Rect_Make(hpos, top, hpos+length, bottom), RGBA_Make(255, 150, 225, 255)); // rouz edit (Claude)
 
 			// this is done by the game but is unused
 			Font_SetBackgroundOff();
@@ -784,7 +823,7 @@ LoadingScreen(const char *str1, const char *str2, const char *splashscreen)
 			Font_SetPropOn();
 			Font_SetRightJustifyOn();
 			Font_SetDropShadowPosition(1);
-			Font_SetDropColor(CRGBA(0, 0, 0, 255));
+			Font_SetDropColor(RGBA_Make(0, 0, 0, 255));
 			Font_SetFontStyle(FONT_HEADING);
 
 #ifdef CHATTYSPLASH
@@ -796,7 +835,7 @@ LoadingScreen(const char *str1, const char *str2, const char *splashscreen)
 			Font_SetPropOn();
 			Font_SetRightJustifyOff();
 			Font_SetFontStyle(FONT_STANDARD);
-			Font_SetColor(CRGBA(255, 255, 255, 255));
+			Font_SetColor(RGBA_Make(255, 255, 255, 255));
 			AsciiToUnicode(str1, tmpstr);
 			Font_PrintString(hpos, top, tmpstr);
 			top += 22*yscale;
@@ -827,16 +866,10 @@ LoadingIslandScreen(const char *levelName)
 	Sprite2d_InitPerFrame();
 	Font_InitPerFrame();
 	DefinedState();
-	CRGBA col = CRGBA(255, 255, 255, 255);
-	CRGBA col2 = CRGBA(0, 0, 0, 255);
-	([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), col2);
-	([](Sprite2d *spriteSelf,const CRect &rect,const CRGBA &c0,const CRGBA &c1,const CRGBA &c2,const CRGBA &c3){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawRectColours(spriteSelf,&rect,Sprite_ColourRef(&c0.r,&c0.g,&c0.b,&c0.a),Sprite_ColourRef(&c1.r,&c1.g,&c1.b,&c1.a),Sprite_ColourRef(&c2.r,&c2.g,&c2.b,&c2.a),Sprite_ColourRef(&c3.r,&c3.g,&c3.b,&c3.a));
-})(splash,Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), col, col, col, col);
+	CRGBA col = RGBA_Make(255, 255, 255, 255);
+	CRGBA col2 = RGBA_Make(0, 0, 0, 255);
+	MainDrawSolidRect(Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), col2); // rouz edit (Claude)
+	MainDrawRectColours(splash,Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), col, col, col, col); // rouz edit (Claude)
 	Font_DrawFonts();
 	DoRWStuffEndOfFrame();
 }
@@ -844,32 +877,32 @@ LoadingIslandScreen(const char *levelName)
 void
 ProcessSlowMode(void)
 {  
-	int16 lX = CPad::GetPad(0)->NewState.LeftStickX;
-	int16 lY = CPad::GetPad(0)->NewState.LeftStickY;
-	int16 rX = CPad::GetPad(0)->NewState.RightStickX;
-	int16 rY = CPad::GetPad(0)->NewState.RightStickY;
-	int16 L1 = CPad::GetPad(0)->NewState.LeftShoulder1;
-	int16 L2 = CPad::GetPad(0)->NewState.LeftShoulder2;
-	int16 R1 = CPad::GetPad(0)->NewState.RightShoulder1;
-	int16 R2 = CPad::GetPad(0)->NewState.RightShoulder2;
-	int16 up = CPad::GetPad(0)->NewState.DPadUp;
-	int16 down = CPad::GetPad(0)->NewState.DPadDown;
-	int16 left = CPad::GetPad(0)->NewState.DPadLeft;
-	int16 right = CPad::GetPad(0)->NewState.DPadRight;
-	int16 start = CPad::GetPad(0)->NewState.Start;
-	int16 select = CPad::GetPad(0)->NewState.Select;
-	int16 square = CPad::GetPad(0)->NewState.Square;
-	int16 triangle = CPad::GetPad(0)->NewState.Triangle;
-	int16 cross = CPad::GetPad(0)->NewState.Cross;
-	int16 circle = CPad::GetPad(0)->NewState.Circle;
-	int16 L3 = CPad::GetPad(0)->NewState.LeftShock;
-	int16 R3 = CPad::GetPad(0)->NewState.RightShock;
-	int16 networktalk = CPad::GetPad(0)->NewState.NetworkTalk;
+	int16 lX = Pad_GetPad(0)->NewState.LeftStickX;
+	int16 lY = Pad_GetPad(0)->NewState.LeftStickY;
+	int16 rX = Pad_GetPad(0)->NewState.RightStickX;
+	int16 rY = Pad_GetPad(0)->NewState.RightStickY;
+	int16 L1 = Pad_GetPad(0)->NewState.LeftShoulder1;
+	int16 L2 = Pad_GetPad(0)->NewState.LeftShoulder2;
+	int16 R1 = Pad_GetPad(0)->NewState.RightShoulder1;
+	int16 R2 = Pad_GetPad(0)->NewState.RightShoulder2;
+	int16 up = Pad_GetPad(0)->NewState.DPadUp;
+	int16 down = Pad_GetPad(0)->NewState.DPadDown;
+	int16 left = Pad_GetPad(0)->NewState.DPadLeft;
+	int16 right = Pad_GetPad(0)->NewState.DPadRight;
+	int16 start = Pad_GetPad(0)->NewState.Start;
+	int16 select = Pad_GetPad(0)->NewState.Select;
+	int16 square = Pad_GetPad(0)->NewState.Square;
+	int16 triangle = Pad_GetPad(0)->NewState.Triangle;
+	int16 cross = Pad_GetPad(0)->NewState.Cross;
+	int16 circle = Pad_GetPad(0)->NewState.Circle;
+	int16 L3 = Pad_GetPad(0)->NewState.LeftShock;
+	int16 R3 = Pad_GetPad(0)->NewState.RightShock;
+	int16 networktalk = Pad_GetPad(0)->NewState.NetworkTalk;
 	int16 stop = true;
 	
 	do
 	{
-		if ( CPad::GetPad(1)->GetSelectJustDown() || CPad::GetPad(1)->GetStart() )
+		if ( Pad_GetSelectJustDown(Pad_GetPad(1)) || Pad_GetStart(Pad_GetPad(1)) )
 			break;
 		
 		if ( stop )
@@ -878,56 +911,56 @@ ProcessSlowMode(void)
 			stop = false;
 		}
 		
-		CPad::UpdatePads();
+		Pad_UpdatePads();
 		
 		RwCameraBeginUpdate(Scene.camera);
 		RwCameraEndUpdate(Scene.camera);
 		
-	} while (!CPad::GetPad(1)->GetSelectJustDown() && !CPad::GetPad(1)->GetStart());
+	} while (!Pad_GetSelectJustDown(Pad_GetPad(1)) && !Pad_GetStart(Pad_GetPad(1)));
 	
 	
-	CPad::GetPad(0)->OldState.LeftStickX = lX;
-	CPad::GetPad(0)->OldState.LeftStickY = lY;
-	CPad::GetPad(0)->OldState.RightStickX = rX;
-	CPad::GetPad(0)->OldState.RightStickY = rY;
-	CPad::GetPad(0)->OldState.LeftShoulder1 = L1;
-	CPad::GetPad(0)->OldState.LeftShoulder2 = L2;
-	CPad::GetPad(0)->OldState.RightShoulder1 = R1;
-	CPad::GetPad(0)->OldState.RightShoulder2 = R2;
-	CPad::GetPad(0)->OldState.DPadUp = up;
-	CPad::GetPad(0)->OldState.DPadDown = down;
-	CPad::GetPad(0)->OldState.DPadLeft = left;
-	CPad::GetPad(0)->OldState.DPadRight = right;
-	CPad::GetPad(0)->OldState.Start = start;
-	CPad::GetPad(0)->OldState.Select = select;
-	CPad::GetPad(0)->OldState.Square = square;
-	CPad::GetPad(0)->OldState.Triangle = triangle;
-	CPad::GetPad(0)->OldState.Cross = cross;
-	CPad::GetPad(0)->OldState.Circle = circle;
-	CPad::GetPad(0)->OldState.LeftShock = L3;
-	CPad::GetPad(0)->OldState.RightShock = R3;
-	CPad::GetPad(0)->OldState.NetworkTalk = networktalk;
-	CPad::GetPad(0)->NewState.LeftStickX = lX;
-	CPad::GetPad(0)->NewState.LeftStickY = lY;
-	CPad::GetPad(0)->NewState.RightStickX = rX;
-	CPad::GetPad(0)->NewState.RightStickY = rY;
-	CPad::GetPad(0)->NewState.LeftShoulder1 = L1;
-	CPad::GetPad(0)->NewState.LeftShoulder2 = L2;
-	CPad::GetPad(0)->NewState.RightShoulder1 = R1;
-	CPad::GetPad(0)->NewState.RightShoulder2 = R2;
-	CPad::GetPad(0)->NewState.DPadUp = up;
-	CPad::GetPad(0)->NewState.DPadDown = down;
-	CPad::GetPad(0)->NewState.DPadLeft = left;
-	CPad::GetPad(0)->NewState.DPadRight = right;
-	CPad::GetPad(0)->NewState.Start = start;
-	CPad::GetPad(0)->NewState.Select = select;
-	CPad::GetPad(0)->NewState.Square = square;
-	CPad::GetPad(0)->NewState.Triangle = triangle;
-	CPad::GetPad(0)->NewState.Cross = cross;
-	CPad::GetPad(0)->NewState.Circle = circle;
-	CPad::GetPad(0)->NewState.LeftShock = L3;
-	CPad::GetPad(0)->NewState.RightShock = R3;
-	CPad::GetPad(0)->NewState.NetworkTalk = networktalk;
+	Pad_GetPad(0)->OldState.LeftStickX = lX;
+	Pad_GetPad(0)->OldState.LeftStickY = lY;
+	Pad_GetPad(0)->OldState.RightStickX = rX;
+	Pad_GetPad(0)->OldState.RightStickY = rY;
+	Pad_GetPad(0)->OldState.LeftShoulder1 = L1;
+	Pad_GetPad(0)->OldState.LeftShoulder2 = L2;
+	Pad_GetPad(0)->OldState.RightShoulder1 = R1;
+	Pad_GetPad(0)->OldState.RightShoulder2 = R2;
+	Pad_GetPad(0)->OldState.DPadUp = up;
+	Pad_GetPad(0)->OldState.DPadDown = down;
+	Pad_GetPad(0)->OldState.DPadLeft = left;
+	Pad_GetPad(0)->OldState.DPadRight = right;
+	Pad_GetPad(0)->OldState.Start = start;
+	Pad_GetPad(0)->OldState.Select = select;
+	Pad_GetPad(0)->OldState.Square = square;
+	Pad_GetPad(0)->OldState.Triangle = triangle;
+	Pad_GetPad(0)->OldState.Cross = cross;
+	Pad_GetPad(0)->OldState.Circle = circle;
+	Pad_GetPad(0)->OldState.LeftShock = L3;
+	Pad_GetPad(0)->OldState.RightShock = R3;
+	Pad_GetPad(0)->OldState.NetworkTalk = networktalk;
+	Pad_GetPad(0)->NewState.LeftStickX = lX;
+	Pad_GetPad(0)->NewState.LeftStickY = lY;
+	Pad_GetPad(0)->NewState.RightStickX = rX;
+	Pad_GetPad(0)->NewState.RightStickY = rY;
+	Pad_GetPad(0)->NewState.LeftShoulder1 = L1;
+	Pad_GetPad(0)->NewState.LeftShoulder2 = L2;
+	Pad_GetPad(0)->NewState.RightShoulder1 = R1;
+	Pad_GetPad(0)->NewState.RightShoulder2 = R2;
+	Pad_GetPad(0)->NewState.DPadUp = up;
+	Pad_GetPad(0)->NewState.DPadDown = down;
+	Pad_GetPad(0)->NewState.DPadLeft = left;
+	Pad_GetPad(0)->NewState.DPadRight = right;
+	Pad_GetPad(0)->NewState.Start = start;
+	Pad_GetPad(0)->NewState.Select = select;
+	Pad_GetPad(0)->NewState.Square = square;
+	Pad_GetPad(0)->NewState.Triangle = triangle;
+	Pad_GetPad(0)->NewState.Cross = cross;
+	Pad_GetPad(0)->NewState.Circle = circle;
+	Pad_GetPad(0)->NewState.LeftShock = L3;
+	Pad_GetPad(0)->NewState.RightShock = R3;
+	Pad_GetPad(0)->NewState.NetworkTalk = networktalk;
 }
 
 
@@ -935,34 +968,35 @@ float FramesPerSecondCounter;
 int32 FrameSamples;
 
 #ifndef MASTER
-struct tZonePrint
+typedef struct tZonePrint // rouz edit (Claude)
 {
 	char name[11];
 	char area[5];
 	CRect rect;
-};
+} tZonePrint; // rouz edit (Claude)
 
+// rouz edit (Claude): the rectangles are in CRect field order, left, bottom, right, top
 tZonePrint ZonePrint[] =
 {
-	{ "DOWNTOWN", "GM", Rect_Make(-1500.0f, 1500.0f, -300.0f, 980.0f)},
-	{ "DOWNTOWS", "KB", Rect_Make(-1200.0f, 980.0f, -300.0f, 435.0f)},
-	{ "GOLF", "NT", Rect_Make(-300.0f, 660.0f, 320.0f, -255.0f)},
-	{ "LITTLEHA", "AG", Rect_Make(-1250.0f, -310.0f, -746.0f, -926.0f)},
-	{ "HAITI", "CJ", Rect_Make(-1355.0f, 30.0f, -637.0f, -304.0f)},
-	{ "HAITIN", "SM", Rect_Make(-1355.0f, 435.0f, -637.0f, 30.0f)},
-	{ "DOCKS", "AW", Rect_Make(-1122.0f, -926.0f, -609.0f, -1575.0f)},
-	{ "AIRPORT", "NT", Rect_Make(-2000.0f, 200.0f, -871.0f, -2000.0f)},
-	{ "STARISL", "CJ", Rect_Make(-724.0f, -320.0f, -40.0f, -380.0f)},
-	{ "CENT.ISLA", "NT", Rect_Make(-163.0f, 1260.0f,  120.0f, 830.0f)},
-	{ "MALL", "AW", Rect_Make( 300.0f, 1266.0f,  483.0f, 995.0f)},
-	{ "MANSION", "KB", Rect_Make(-724.0f, -500.0f, -40.0f, -670.0f)},
-	{ "NBEACH", "AS", Rect_Make( 120.0f,  1340.0f,  900.0f,  600.0f)},
-	{ "NBEACHBT", "AS", Rect_Make( 200.0f, 680.0f,  660.0f, -50.0f)},
-	{ "NBEACHW", "AS", Rect_Make(-93.0f, 80.0f,  410.0f, -680.0f)},
-	{ "OCEANDRV", "AC", Rect_Make( 200.0f, -964.0f,  955.0f, -1797.0f)},
-	{ "OCEANDN", "WS", Rect_Make( 400.0f, 50.0f,  955.0f,  -964.0f)},
-	{ "WASHINGTN", "AC", Rect_Make(-320.0f, -487.0f,  500.0f, -1200.0f)},
-	{ "WASHINBTM", "AC", Rect_Make(-255.0f, -1200.0f,  500.0f, -1690.0f)}
+	{ "DOWNTOWN", "GM", { -1500.0f, 980.0f, -300.0f, 1500.0f }},
+	{ "DOWNTOWS", "KB", { -1200.0f, 435.0f, -300.0f, 980.0f }},
+	{ "GOLF", "NT", { -300.0f, -255.0f, 320.0f, 660.0f }},
+	{ "LITTLEHA", "AG", { -1250.0f, -926.0f, -746.0f, -310.0f }},
+	{ "HAITI", "CJ", { -1355.0f, -304.0f, -637.0f, 30.0f }},
+	{ "HAITIN", "SM", { -1355.0f, 30.0f, -637.0f, 435.0f }},
+	{ "DOCKS", "AW", { -1122.0f, -1575.0f, -609.0f, -926.0f }},
+	{ "AIRPORT", "NT", { -2000.0f, -2000.0f, -871.0f, 200.0f }},
+	{ "STARISL", "CJ", { -724.0f, -380.0f, -40.0f, -320.0f }},
+	{ "CENT.ISLA", "NT", { -163.0f, 830.0f, 120.0f, 1260.0f }},
+	{ "MALL", "AW", { 300.0f, 995.0f, 483.0f, 1266.0f }},
+	{ "MANSION", "KB", { -724.0f, -670.0f, -40.0f, -500.0f }},
+	{ "NBEACH", "AS", { 120.0f, 600.0f, 900.0f, 1340.0f }},
+	{ "NBEACHBT", "AS", { 200.0f, -50.0f, 660.0f, 680.0f }},
+	{ "NBEACHW", "AS", { -93.0f, -680.0f, 410.0f, 80.0f }},
+	{ "OCEANDRV", "AC", { 200.0f, -1797.0f, 955.0f, -964.0f }},
+	{ "OCEANDN", "WS", { 400.0f, -964.0f, 955.0f, 50.0f }},
+	{ "WASHINGTN", "AC", { -320.0f, -1200.0f, 500.0f, -487.0f }},
+	{ "WASHINBTM", "AC", { -255.0f, -1690.0f, 500.0f, -1200.0f }}
 };
 
 void
@@ -973,17 +1007,17 @@ if(Pools_GetPtrNodePool() == nil)
 return;
 
 	// Style taken from LCS, modified for III
-//	CFont::SetFontStyle(FONT_PAGER);
+//	Font_SetFontStyle(FONT_PAGER);
 	Font_SetFontStyle(FONT_BANK);
 	Font_SetBackgroundOff();
 	Font_SetWrapx(640.0f);
-//	CFont::SetScale(0.5f, 0.75f);
+//	Font_SetScale(0.5f, 0.75f);
 	Font_SetScale(0.4f, 0.75f);
 	Font_SetCentreOff();
 	Font_SetCentreSize(640.0f);
 	Font_SetJustifyOff();
 	Font_SetPropOn();
-	Font_SetColor(CRGBA(200, 200, 200, 200));
+	Font_SetColor(RGBA_Make(200, 200, 200, 200));
 	Font_SetBackGroundOnlyTextOff();
 	Font_SetDropShadowPosition(0);
 
@@ -1171,18 +1205,13 @@ return;
 	y += 12.0f;
 }
 
+bool bDisplayCheatStr = false; // custom, rouz edit (Claude): a global so its debug menu tweak in re3.cpp can reach it
+
 void
 DisplayGameDebugText()
 {
-	static bool bDisplayCheatStr = false; // custom
-
 #ifndef FINAL
-	{
-		SETTWEAKPATH("Debug");
-		TWEAKBOOL(bDisplayPosn);
-		TWEAKBOOL(bDisplayCheatStr);
-	}
-
+	// rouz edit (Claude): the bDisplayPosn and bDisplayCheatStr tweaks are registered in re3.cpp
 	if(gbPrintMemoryUsage)
 		PrintMemoryUsage();
 #endif
@@ -1247,7 +1276,7 @@ DisplayGameDebugText()
 	Font_SetWrapx(SCREEN_WIDTH);
 	Font_SetJustifyOff();
 	Font_SetBackGroundOnlyTextOff();
-	Font_SetColor(CRGBA(255, 108, 0, 255));
+	Font_SetColor(RGBA_Make(255, 108, 0, 255));
 	Font_PrintString(SCREEN_SCALE_X(10.0f), SCREEN_SCALE_Y(10.0f), ver);
 	}
 #endif // #ifdef DRAW_GAME_VERSION_TEXT
@@ -1272,7 +1301,7 @@ DisplayGameDebugText()
 
 	if ( bDisplayPosn )
 	{
-		CVector pos = FindPlayerCoors();
+		CVector pos; PlayerInfo_GetPlayerCoors(&pos); // rouz edit (Claude)
 		int32 ZoneId = ARRAY_SIZE(ZonePrint)-1; // no zone
 		
 		for ( int32 i = 0; i < ARRAY_SIZE(ZonePrint)-1; i++ )
@@ -1301,12 +1330,12 @@ DisplayGameDebugText()
 		Font_SetBackGroundOnlyTextOff();
 		Font_SetWrapx(SCREEN_STRETCH_X(DEFAULT_SCREEN_WIDTH));
 		Font_SetFontStyle(FONT_STANDARD);
-		Font_SetDropColor(CRGBA(0, 0, 0, 255));
+		Font_SetDropColor(RGBA_Make(0, 0, 0, 255));
 		Font_SetDropShadowPosition(2);
-		Font_SetColor(CRGBA(0, 0, 0, 255));
+		Font_SetColor(RGBA_Make(0, 0, 0, 255));
 		Font_PrintString(41.0f, 41.0f, ustr);
 		
-		Font_SetColor(CRGBA(205, 205, 0, 255));
+		Font_SetColor(RGBA_Make(205, 205, 0, 255));
 		Font_PrintString(40.0f, 40.0f, ustr);
 	}
 
@@ -1324,10 +1353,10 @@ DisplayGameDebugText()
 		Font_SetWrapx(SCREEN_STRETCH_X(DEFAULT_SCREEN_WIDTH));
 		Font_SetFontStyle(FONT_STANDARD);
 
-		Font_SetColor(CRGBA(0, 0, 0, 255));
+		Font_SetColor(RGBA_Make(0, 0, 0, 255));
 		Font_PrintString(SCREEN_SCALE_X(DEFAULT_SCREEN_WIDTH * 0.5f)+2.f, SCREEN_SCALE_FROM_BOTTOM(20.0f)+2.f, ustr);
 
-		Font_SetColor(CRGBA(255, 150, 225, 255));
+		Font_SetColor(RGBA_Make(255, 150, 225, 255));
 		Font_PrintString(SCREEN_SCALE_X(DEFAULT_SCREEN_WIDTH * 0.5f), SCREEN_SCALE_FROM_BOTTOM(20.0f), ustr);
 	}
 }
@@ -1349,28 +1378,28 @@ void
 MattRenderScene(void)
 {
 	// this calls CMattRenderer::Render
-	/// CWorld::AdvanceCurrentScanCode();
+	/// World_AdvanceCurrentScanCode();
 	// CMattRenderer::ResetRenderStates
-	/// CRenderer::ClearForFrame();		// before ConstructRenderList
+	/// Renderer_ClearForFrame();		// before ConstructRenderList
 	// CClock::CalcEnvMapTimeMultiplicator
 	RwRenderStateSet(rwRENDERSTATECULLMODE, (void*)rwCULLMODECULLNONE);
 	// Keep water independent from other world geometry in the software renderer
 	#ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::renderWaterStage.load(std::memory_order_relaxed))
+	if(SoftwarePolygons_Get(SOFTPOLY_renderWaterStage))
 #endif
 		WaterLevel_RenderWater();	// actually CMattRenderer::RenderWater
 		// CClock::ms_EnvMapTimeMultiplicator = 1.0f;
 	// cWorldStream::ClearDynamics
-	/// CRenderer::ConstructRenderList();	// before PreRender
+	/// Renderer_ConstructRenderList();	// before PreRender
 if(gbRenderWorld0)
 	Renderer_RenderWorld(0);	// roads
 	// CMattRenderer::ResetRenderStates
-	/// CRenderer::PreRender();	// has to be called before BeginUpdate because of cutscene shadows
+	/// Renderer_PreRender();	// has to be called before BeginUpdate because of cutscene shadows
 	// Avoid building road reflections when world effects are disabled
 	#ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::renderWorldEffectsStage.load(std::memory_order_relaxed))
+	if(SoftwarePolygons_Get(SOFTPOLY_renderWorldEffectsStage))
 #endif
-		CCoronas::RenderReflections();
+		Coronas_RenderReflections();
 	if(gbRenderWorld1)
 	Renderer_RenderWorld(1);	// opaque
 if(gbRenderRoads)
@@ -1378,7 +1407,7 @@ if(gbRenderRoads)
 
 	// Submit pedestrians only when their software stage is enabled
 	#ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::renderPedsStage.load(std::memory_order_relaxed))
+	if(SoftwarePolygons_Get(SOFTPOLY_renderPedsStage))
 #endif
 		Renderer_RenderPeds();
 	
@@ -1391,7 +1420,7 @@ if(gbRenderFadingInUnderwaterEntities)
 	// Keep transparent water under the same runtime water switch
 	if(gbRenderWater
 #ifdef REVC_SOFTWARE_POLYGONS
-	&& SoftwarePolygons::renderWaterStage.load(std::memory_order_relaxed)
+	&& SoftwarePolygons_Get(SOFTPOLY_renderWaterStage)
 #endif
 )
 	Renderer_RenderTransparentWater();
@@ -1400,7 +1429,7 @@ if(gbRenderEverythingBarRoads)
 	Renderer_RenderEverythingBarRoads();
 	#ifdef REVC_SOFTWARE_POLYGONS
 	// Submit vehicle geometry before the scene framebuffer is uploaded
-	if(gbRenderVehicles && SoftwarePolygons::renderVehiclesStage.load(std::memory_order_relaxed)) // rouz edit (ChatGPT)
+	if(gbRenderVehicles && SoftwarePolygons_Get(SOFTPOLY_renderVehiclesStage)) // rouz edit (ChatGPT)
 		Renderer_RenderSoftwareVehicles();
 	// Submit the transparent world and fading entities before the framebuffer upload
 		if(gbRenderWorld2)
@@ -1410,7 +1439,7 @@ if(gbRenderEverythingBarRoads)
 	#endif
 		// seam fixer
 	// moved this:
-	// CRenderer::RenderFadingInEntities();
+	// Renderer_RenderFadingInEntities();
 }
 
 void
@@ -1419,7 +1448,7 @@ RenderScene_new(void)
 	PUSH_RENDERGROUP("RenderScene_new");
 	// Render sky primitives only when their software stage is enabled
 	#ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::renderSkyStage.load(std::memory_order_relaxed)){
+	if(SoftwarePolygons_Get(SOFTPOLY_renderSkyStage)){
 #endif
 	// Enter the complete C cloud effect with the original arguments
 	Clouds_Render();
@@ -1438,16 +1467,16 @@ RenderScene_new(void)
 bool FredIsInFirstPersonCam(void)
 {
 	// Detect whether the active camera is using the first-person mode
-	return TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_1STPERSON; // rouz edit (ChatGPT)
+	return Camera_GetActiveCamMode() == CAMERA_MODE_1STPERSON; // rouz edit (ChatGPT)
 }
 void
 RenderEffects_new(void)
 {
 	PUSH_RENDERGROUP("RenderEffects_new");
 /*	// stupid to do this before the whole world is drawn!
-	CShadows::RenderStaticShadows();
+	Shadows_RenderStaticShadows();
 	// CRenderer::GenerateEnvironmentMap
-	CShadows::RenderStoredShadows();
+	Shadows_RenderStoredShadows();
 	// Enter the C skidmark algorithm with the original owner expressions
 	Skidmarks_Render();
 	// Enter the C rubbish algorithm with the original owner expressions
@@ -1482,8 +1511,8 @@ if(gbRenderFadingInEntities)
 	// actual effects here
 
 	// from above
-	CShadows::RenderStaticShadows();
-	CShadows::RenderStoredShadows();
+	Shadows_RenderStaticShadows();
+	Shadows_RenderStoredShadows();
 	// Enter the C skidmark algorithm with the original owner expressions
 	Skidmarks_Render();
 	// Enter the C rubbish algorithm with the original owner expressions
@@ -1492,7 +1521,7 @@ if(gbRenderFadingInEntities)
 	Glass_Render();
 	// CMattRenderer::ResetRenderStates
 	DefinedState();
-	CCoronas::RenderSunReflection();
+	Coronas_RenderSunReflection();
 	Weather_RenderRainStreaks();
 	// Weather_AddSnow
 	// Enter the C water-cannon algorithm with the original owner expressions
@@ -1503,8 +1532,8 @@ if(gbRenderFadingInEntities)
 	SpecialFX_Render();
 	// Enter the C rope algorithm with the original owner expressions
 	Ropes_Render();
-	CCoronas::Render();
-	CParticle::Render();
+	Coronas_Render();
+	Particle_Render();
 	PacManPickups_Render();
 	// Enter the complete C weapon effect operation
 	WeaponEffects_Render();
@@ -1521,23 +1550,22 @@ if(gbRenderFadingInEntities)
 static void ApplySoftwarePostFX(void) // rouz edit (ChatGPT)
 {
 	// Apply software post-processing before HUD and menu overlays are rasterized
-	if(!SoftwarePolygons::FramePending())
+	if(!SoftwarePolygons_FramePending())
 		return;
 	// Drop temporal history when camera post effects are disabled
-		if(!SoftwarePolygons::renderPostEffectsStage.load(std::memory_order_relaxed)){
-		SoftwarePolygons::SavePreviousFrame(false);
+		if(!SoftwarePolygons_Get(SOFTPOLY_renderPostEffectsStage)){
+		SoftwarePolygons_SavePreviousFrame(false);
 		return;
 	}
 	#ifdef EXTENDED_COLOURFILTER
 	// Apply the configured postfx and temporal overlays before saving a history frame
 		bool historyActive = false;
-	if(TheCamera.m_BlurType != MOTION_BLUR_NONE){
-		int red = TheCamera.m_BlurRed;
-		int green = TheCamera.m_BlurGreen;
-		int blue = TheCamera.m_BlurBlue;
-		if(TheCamera.m_BlurType == MOTION_BLUR_LIGHT_SCENE){
+	if(Camera_GetBlurType() != MOTION_BLUR_NONE){
+		int red, green, blue;
+		Camera_GetBlurColour(&red, &green, &blue); // rouz edit (Claude)
+		if(Camera_GetBlurType() == MOTION_BLUR_LIGHT_SCENE){
 			// Use the complete C post-processing owner and its live shared state
-			PostFX_SmoothColor(red, green, blue, TheCamera.m_motionBlur);
+			PostFX_SmoothColor(red, green, blue, Camera_GetMotionBlur());
 			// Use the complete C post-processing owner and its live shared state
 			red = PostFX_AvgRed;
 			// Use the complete C post-processing owner and its live shared state
@@ -1549,38 +1577,37 @@ static void ApplySoftwarePostFX(void) // rouz edit (ChatGPT)
 		const bool applyColourFilter = PostFX_EffectSwitch == POSTFX_MOBILE ||
 			// Use the complete C post-processing owner and its live shared state
 			(PostFX_EffectSwitch == POSTFX_NORMAL && !PostFX_MotionBlurOn);
-		if(applyColourFilter && TheCamera.m_BlurType != MOTION_BLUR_SNIPER)
+		if(applyColourFilter && Camera_GetBlurType() != MOTION_BLUR_SNIPER)
 			// Use the complete C post-processing owner and its live shared state
-			SoftwarePolygons::ApplyColourFilter(PostFX_EffectSwitch, red, green, blue, PostFX_Intensity);
-		if(TheCamera.m_BlurType == MOTION_BLUR_SNIPER){
-			SoftwarePolygons::ApplyPreviousFrameOverlay(red, green, blue, 80); // rouz edit (ChatGPT)
+			SoftwarePolygons_ApplyColourFilter(PostFX_EffectSwitch, red, green, blue, PostFX_Intensity);
+		if(Camera_GetBlurType() == MOTION_BLUR_SNIPER){
+			SoftwarePolygons_ApplyPreviousFrameOverlay(red, green, blue, 80); // rouz edit (ChatGPT)
 			historyActive = true;
 		// Use the complete C post-processing owner and its live shared state
 		}else if(PostFX_EffectSwitch == POSTFX_NORMAL && PostFX_MotionBlurOn){
 			// Use the complete C post-processing owner and its live shared state
-			SoftwarePolygons::ApplyPreviousFrameBlur(red, green, blue, PostFX_BlurOn);
+			SoftwarePolygons_ApplyPreviousFrameBlur(red, green, blue, PostFX_BlurOn);
 			historyActive = true;
 		}
 		// Apply drunk-camera blur alongside the active camera postfx mode
 				// Use the complete C motion-blur owner and its live shared state
 				if(MBlur_Drunkness > 0.0f){
 			// Use the complete C motion-blur owner and its live shared state
-			SoftwarePolygons::ApplyPreviousFrameOverlay(255, 255, 255, (int)(175.0f*MBlur_Drunkness));
+			SoftwarePolygons_ApplyPreviousFrameOverlay(255, 255, 255, (int)(175.0f*MBlur_Drunkness));
 			historyActive = true;
 		}
 			}
-	SoftwarePolygons::SavePreviousFrame(historyActive);
+	SoftwarePolygons_SavePreviousFrame(historyActive);
 	#else
 	// Preserve classic camera motion blur modes in the CPU framebuffer
 		bool historyActive = false;
 	// Composite temporal blur according to the active camera mode
-	if(TheCamera.m_BlurType != MOTION_BLUR_NONE){
-		int red = TheCamera.m_BlurRed;
-		int green = TheCamera.m_BlurGreen;
-		int blue = TheCamera.m_BlurBlue;
-		int alpha = TheCamera.m_motionBlur;
+	if(Camera_GetBlurType() != MOTION_BLUR_NONE){
+		int red, green, blue;
+		Camera_GetBlurColour(&red, &green, &blue); // rouz edit (Claude)
+		int alpha = Camera_GetMotionBlur();
 		// Match classic camera tint overrides for special modes
-		switch(TheCamera.m_BlurType){
+		switch(Camera_GetBlurType()){
 		case MOTION_BLUR_SECURITY_CAM: red = 0; green = 255; blue = 0; alpha = 128; break;
 		case MOTION_BLUR_INTRO: red = 100; green = 220; blue = 230; alpha = 158; break;
 		case MOTION_BLUR_INTRO2: red = 80; green = 255; blue = 230; alpha = 138; break;
@@ -1588,23 +1615,23 @@ static void ApplySoftwarePostFX(void) // rouz edit (ChatGPT)
 		case MOTION_BLUR_INTRO4: red = 255; green = 180; blue = 180; alpha = 128; break;
 		default: break;
 		}
-		if(TheCamera.m_BlurType == MOTION_BLUR_SNIPER)
-			SoftwarePolygons::ApplyPreviousFrameOverlay(red, green, blue, 80);
+		if(Camera_GetBlurType() == MOTION_BLUR_SNIPER)
+			SoftwarePolygons_ApplyPreviousFrameOverlay(red, green, blue, 80);
 		// Use the complete C motion-blur owner and its live shared state
 		else if(MBlur_BlurOn)
-			SoftwarePolygons::ApplyPreviousFrameBlur(red, green, blue, true);
+			SoftwarePolygons_ApplyPreviousFrameBlur(red, green, blue, true);
 		else
-			SoftwarePolygons::ApplyPreviousFrameOverlay(red, green, blue, alpha*3/5);
+			SoftwarePolygons_ApplyPreviousFrameOverlay(red, green, blue, alpha*3/5);
 		historyActive = true;
 	}
 	// Add the drunk-camera tint over the same saved frame
 	// Use the complete C motion-blur owner and its live shared state
 	if(MBlur_Drunkness > 0.0f){
 		// Use the complete C motion-blur owner and its live shared state
-		SoftwarePolygons::ApplyPreviousFrameOverlay(255, 255, 255, (int)(175.0f*MBlur_Drunkness));
+		SoftwarePolygons_ApplyPreviousFrameOverlay(255, 255, 255, (int)(175.0f*MBlur_Drunkness));
 		historyActive = true;
 	}
-	SoftwarePolygons::SavePreviousFrame(historyActive);
+	SoftwarePolygons_SavePreviousFrame(historyActive);
 	#endif
 }
 
@@ -1620,9 +1647,9 @@ static void RegisterSoftwarePedShadows(void)
 	for(int i = 0; i < CPool_GetSize(pedPool); i++){
 		// Access raw storage through the C store or pool API
 		CPed *ped = ((CPed*)CPool_GetSlot(pedPool, i));
-			if(!ped || !ped->bIsVisible)
+			if(!ped || !Entity_GetData((CEntity*)ped)->bIsVisible) // rouz edit (Claude)
 			continue;
-		CShadows::StoreShadowForPed(ped,
+		Shadows_StoreShadowForPed(ped,
 			TimeCycle_GetShadowDisplacementX(), TimeCycle_GetShadowDisplacementY(),
 			TimeCycle_GetShadowFrontX(), TimeCycle_GetShadowFrontY(),
 			TimeCycle_GetShadowSideX(), TimeCycle_GetShadowSideY());
@@ -1633,21 +1660,21 @@ static void RenderSoftwareWorldEffects(void)
 {
 	// Draw immediate world effects into CPU pixels before the presentation upload
 	// Consume effect queues while capturing only when this stage is enabled
-		const bool captureEffects = SoftwarePolygons::renderWorldEffectsStage.load(std::memory_order_relaxed) != 0; // rouz edit (ChatGPT)
+		const bool captureEffects = SoftwarePolygons_Get(SOFTPOLY_renderWorldEffectsStage) != 0; // rouz edit (ChatGPT)
 	if(captureEffects) // rouz edit (ChatGPT)
-		SoftwarePolygons::BeginWorldEffects();
+		SoftwarePolygons_BeginWorldEffects();
 	else
-		SoftwarePolygons::EndWorldEffects();
-		CShadows::RenderStaticShadows();
+		SoftwarePolygons_EndWorldEffects();
+		Shadows_RenderStaticShadows();
 	// Add regular pedestrian shadows before capturing and drawing temporary shadows
 	if(captureEffects) // rouz edit (ChatGPT)
 		RegisterSoftwarePedShadows(); // rouz edit (ChatGPT)
 	// Cache temporary shadows before the main software pass consumes the queue
 	#if defined(LIBRW) && defined(EXTENDED_PIPELINES)
 	if(captureEffects) // rouz edit (ChatGPT)
-		CustomPipes::CaptureStoredShadowsForEnvMap();
+		CustomPipes_CaptureStoredShadowsForEnvMap();
 #endif
-		CShadows::RenderStoredShadows();
+		Shadows_RenderStoredShadows();
 	// Enter the C skidmark algorithm with the original owner expressions
 	Skidmarks_Render();
 	// Enter the C rubbish algorithm with the original owner expressions
@@ -1656,7 +1683,7 @@ static void RenderSoftwareWorldEffects(void)
 	// Restore the standard effect states after glass highlights
 		DefinedState();
 		// Draw sky reflections and rain after deferred transparent world geometry
-		CCoronas::RenderSunReflection();
+		Coronas_RenderSunReflection();
 	Weather_RenderRainStreaks();
 	// Capture world-space rain, water cannon, antenna, special, and rope geometry
 	// Enter the C water-cannon algorithm with the original owner expressions
@@ -1674,8 +1701,8 @@ static void RenderSoftwareWorldEffects(void)
 		// Enter the C rope algorithm with the original owner expressions
 		Ropes_Render();
 	// Capture sprite based effects and first-person vehicle geometry on the CPU
-	CCoronas::Render();
-	CParticle::Render();
+	Coronas_Render();
+	Particle_Render();
 	PacManPickups_Render();
 	// Enter the complete C weapon effect operation
 	WeaponEffects_Render();
@@ -1684,7 +1711,7 @@ static void RenderSoftwareWorldEffects(void)
 	// Enter the C moving-scenery algorithm at the original call point
 	MovingThings_Render();
 	Renderer_RenderFirstPersonVehicle();
-		SoftwarePolygons::EndWorldEffects();
+		SoftwarePolygons_EndWorldEffects();
 }
 #endif
 
@@ -1693,21 +1720,25 @@ RenderScene(void)
 {
 	#ifdef REVC_SOFTWARE_POLYGONS
 	// Clear the CPU framebuffer with the current sky colors before rendering the scene
-	rw::RGBA softwareSkyTop = { (rw::uint8)TimeCycle_GetSkyTopRed(), (rw::uint8)TimeCycle_GetSkyTopGreen(), (rw::uint8)TimeCycle_GetSkyTopBlue(), 255 };
-	rw::RGBA softwareSkyBottom = { (rw::uint8)TimeCycle_GetSkyBottomRed(), (rw::uint8)TimeCycle_GetSkyBottomGreen(), (rw::uint8)TimeCycle_GetSkyBottomBlue(), 255 };
+	RwRGBA softwareSkyTop = { (RwUInt8)TimeCycle_GetSkyTopRed(), (RwUInt8)TimeCycle_GetSkyTopGreen(), (RwUInt8)TimeCycle_GetSkyTopBlue(), 255 }; // rouz edit (Claude)
+	RwRGBA softwareSkyBottom = { (RwUInt8)TimeCycle_GetSkyBottomRed(), (RwUInt8)TimeCycle_GetSkyBottomGreen(), (RwUInt8)TimeCycle_GetSkyBottomBlue(), 255 }; // rouz edit (Claude)
 	// Match the existing white sky clear used during visible lightning flashes
 		if(Weather_LightningFlash && !CullZones_CamNoRain()){
 		softwareSkyTop.red = softwareSkyTop.green = softwareSkyTop.blue = 255;
 		softwareSkyBottom.red = softwareSkyBottom.green = softwareSkyBottom.blue = 255;
 	}
 		// Use a flat clear when the software sky stage is disabled
-		if(!SoftwarePolygons::renderSkyStage.load(std::memory_order_relaxed))
-		softwareSkyTop = softwareSkyBottom = { 0, 0, 0, 255 };
-		SoftwarePolygons::BeginFrame(Scene.camera, Scene.camera->frameBuffer->width, Scene.camera->frameBuffer->height, softwareSkyTop, softwareSkyBottom);
+		if(!SoftwarePolygons_Get(SOFTPOLY_renderSkyStage))
+		{
+			// Clear both sky colours to opaque black
+			RwRGBA black = { 0, 0, 0, 255 }; // rouz edit (Claude)
+			softwareSkyTop = softwareSkyBottom = black; // rouz edit (Claude)
+		}
+		SoftwarePolygons_BeginFrame(Scene.camera, RwRasterGetWidth(RwCameraGetRaster(Scene.camera)), RwRasterGetHeight(RwCameraGetRaster(Scene.camera)), &softwareSkyTop, &softwareSkyBottom); // rouz edit (Claude)
 	// Capture 2D and immediate geometry emitted by the ordinary world passes
-	SoftwarePolygons::BeginWorldEffects();
+	SoftwarePolygons_BeginWorldEffects();
 	// Reproduce the horizon-aware sky background inside the CPU framebuffer
-		if(SoftwarePolygons::renderSkyStage.load(std::memory_order_relaxed)) // rouz edit (ChatGPT)
+		if(SoftwarePolygons_Get(SOFTPOLY_renderSkyStage)) // rouz edit (ChatGPT)
 		// Enter the C sky background and horizon algorithms with the original arguments
 		Clouds_RenderBackground(softwareSkyTop.red, softwareSkyTop.green, softwareSkyTop.blue,
 			softwareSkyBottom.red, softwareSkyBottom.green, softwareSkyBottom.blue, 255);
@@ -1717,13 +1748,13 @@ RenderScene(void)
 		RenderScene_new();
 		#ifdef REVC_SOFTWARE_POLYGONS
 		// Composite material transparency after opaque world rendering
-		SoftwarePolygons::FlushTransparentTriangles(); // rouz edit (ChatGPT)
+		SoftwarePolygons_FlushTransparentTriangles(); // rouz edit (ChatGPT)
 		// End world-pass capture before the dedicated effects pass begins
-		SoftwarePolygons::EndWorldEffects();
+		SoftwarePolygons_EndWorldEffects();
 		// Add world effects to the CPU framebuffer before presenting it
 		RenderSoftwareWorldEffects(); // rouz edit (ChatGPT)
 		// Resume capture for debug geometry and screen overlays
-		SoftwarePolygons::BeginWorldEffects();
+		SoftwarePolygons_BeginWorldEffects();
 #endif
 				return;
 	}
@@ -1731,7 +1762,7 @@ RenderScene(void)
 	PUSH_RENDERGROUP("RenderScene");
 	// Render sky primitives only when their software stage is enabled
 	#ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::renderSkyStage.load(std::memory_order_relaxed)){
+	if(SoftwarePolygons_Get(SOFTPOLY_renderSkyStage)){
 #endif
 	// Enter the complete C cloud effect with the original arguments
 	Clouds_Render();
@@ -1742,19 +1773,19 @@ RenderScene(void)
 		Renderer_RenderRoads();
 	// Avoid building road reflections when world effects are disabled
 	#ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::renderWorldEffectsStage.load(std::memory_order_relaxed))
+	if(SoftwarePolygons_Get(SOFTPOLY_renderWorldEffectsStage))
 #endif
-		CCoronas::RenderReflections();
+		Coronas_RenderReflections();
 		Renderer_RenderEverythingBarRoads();
 	#ifdef REVC_SOFTWARE_POLYGONS
 	// Submit vehicles deferred outside the new renderer scene path
-	if(gbRenderVehicles && SoftwarePolygons::renderVehiclesStage.load(std::memory_order_relaxed)) // rouz edit (ChatGPT)
+	if(gbRenderVehicles && SoftwarePolygons_Get(SOFTPOLY_renderVehiclesStage)) // rouz edit (ChatGPT)
 		Renderer_RenderSoftwareVehicles();
 #endif
 		RwRenderStateSet(rwRENDERSTATECULLMODE, (void*)rwCULLMODECULLNONE);
 	// Keep water independent from opaque world geometry
 	#ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::renderWaterStage.load(std::memory_order_relaxed))
+	if(SoftwarePolygons_Get(SOFTPOLY_renderWaterStage))
 #endif
 		WaterLevel_RenderWater();
 		Renderer_RenderBoats();
@@ -1762,7 +1793,7 @@ RenderScene(void)
 	RwRenderStateSet(rwRENDERSTATECULLMODE, (void*)rwCULLMODECULLNONE);
 	// Skip transparent water when the water stage is disabled
 	#ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::renderWaterStage.load(std::memory_order_relaxed))
+	if(SoftwarePolygons_Get(SOFTPOLY_renderWaterStage))
 #endif
 		WaterLevel_RenderTransparentWater();
 		Renderer_RenderFadingInEntities();
@@ -1770,18 +1801,18 @@ RenderScene(void)
 	// Leave these effects to the software pass after transparent triangles are composited
 	#ifndef REVC_SOFTWARE_POLYGONS
 	Weather_RenderRainStreaks();
-	CCoronas::RenderSunReflection();
+	Coronas_RenderSunReflection();
 #endif
 		POP_RENDERGROUP();
 	#ifdef REVC_SOFTWARE_POLYGONS
 	// Composite material transparency after opaque world rendering
-	SoftwarePolygons::FlushTransparentTriangles(); // rouz edit (ChatGPT)
+	SoftwarePolygons_FlushTransparentTriangles(); // rouz edit (ChatGPT)
 	// End world-pass capture before the dedicated effects pass begins
-	SoftwarePolygons::EndWorldEffects();
+	SoftwarePolygons_EndWorldEffects();
 	// Add world effects to the CPU framebuffer before presenting it
 	RenderSoftwareWorldEffects(); // rouz edit (ChatGPT)
 	// Resume capture for debug geometry and screen overlays
-	SoftwarePolygons::BeginWorldEffects();
+	SoftwarePolygons_BeginWorldEffects();
 #endif
 	}
 
@@ -1794,7 +1825,7 @@ RenderDebugShit(void)
 #ifndef FINAL
 	if(gbShowCollisionLines)
 		Renderer_RenderCollisionLines();
-	ThePaths.DisplayPathData();
+	PathFind_DisplayPathData();
 	Debug_DrawLines();
 	DefinedState();
 #endif
@@ -1822,16 +1853,16 @@ RenderEffects(void)
 	SpecialFX_Render();
 	// Enter the C rope algorithm with the original owner expressions
 	Ropes_Render();
-	CShadows::RenderStaticShadows();
-	CShadows::RenderStoredShadows();
+	Shadows_RenderStaticShadows();
+	Shadows_RenderStoredShadows();
 	// Enter the C skidmark algorithm with the original owner expressions
 	Skidmarks_Render();
 	// Render the C antenna pool
 	Antennas_Render();
 	// Enter the C rubbish algorithm with the original owner expressions
 	Rubbish_Render();
-	CCoronas::Render();
-	CParticle::Render();
+	Coronas_Render();
+	Particle_Render();
 	PacManPickups_Render();
 	// Enter the complete C weapon effect operation
 	WeaponEffects_Render();
@@ -1849,7 +1880,7 @@ Render2dStuff(void)
 	// Rasterize HUD and other screen overlays into the active software frame // rouz edit (ChatGPT)
 	// Leave menu rendering separate from the in-game HUD switch
 	#ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::FramePending() && !SoftwarePolygons::renderHudStage.load(std::memory_order_relaxed))
+	if(SoftwarePolygons_FramePending() && !SoftwarePolygons_Get(SOFTPOLY_renderHudStage))
 		return;
 #endif
 		PUSH_RENDERGROUP("Render2dStuff");
@@ -1863,60 +1894,42 @@ Render2dStuff(void)
 	Replay_Display(); // rouz edit (Claude)
 	Pickups_RenderPickUpText();
 
-	if(TheCamera.m_WideScreenOn
+	if(Camera_GetWideScreenOn()
 #ifdef CUTSCENE_BORDERS_SWITCH
-		&& CMenuManager::m_PrefsCutsceneBorders
+		&& Frontend_GetPrefsCutsceneBorders()
 #endif
 		)
-		TheCamera.DrawBordersForWideScreen();
+		Camera_DrawBordersForWideScreen();
 
-	CPed *player = FindPlayerPed();
+	CPlayerPed *player = FindPlayerPed(); // rouz edit (Claude)
 	int weaponType = 0;
 	if(player)
-		weaponType = player->GetWeapon()->m_eWeaponType;
+		weaponType = (&PED(player)->m_weapons[PED(player)->m_currentWeapon])->m_eWeaponType; // rouz edit (Claude)
 
 	bool firstPersonWeapon = false;
-	int cammode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
-	if(cammode == CCam::MODE_SNIPER ||
-	   cammode == CCam::MODE_SNIPER_RUNABOUT ||
-	   cammode == CCam::MODE_ROCKETLAUNCHER ||
-	   cammode == CCam::MODE_ROCKETLAUNCHER_RUNABOUT ||
-	   cammode == CCam::MODE_CAMERA)
+	int cammode = Camera_GetActiveCamMode();
+	if(cammode == CAMERA_MODE_SNIPER ||
+	   cammode == CAMERA_MODE_SNIPER_RUNABOUT ||
+	   cammode == CAMERA_MODE_ROCKETLAUNCHER ||
+	   cammode == CAMERA_MODE_ROCKETLAUNCHER_RUNABOUT ||
+	   cammode == CAMERA_MODE_CAMERA)
 		firstPersonWeapon = true;
 
 	// Draw black border for sniper and rocket launcher
 	if((weaponType == WEAPONTYPE_SNIPERRIFLE || weaponType == WEAPONTYPE_ROCKETLAUNCHER || weaponType == WEAPONTYPE_LASERSCOPE) && firstPersonWeapon){
-		CRGBA black(0, 0, 0, 255);
+		CRGBA black = RGBA_Make(0, 0, 0, 255);
 
 		// top and bottom strips
 		if (weaponType == WEAPONTYPE_ROCKETLAUNCHER) {
-			([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT / 2 - SCREEN_SCALE_Y(180)), black);
-			([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(Rect_Make(0.0f, SCREEN_HEIGHT / 2 + SCREEN_SCALE_Y(170), SCREEN_WIDTH, SCREEN_HEIGHT), black);
+			MainDrawSolidRect(Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT / 2 - SCREEN_SCALE_Y(180)), black); // rouz edit (Claude)
+			MainDrawSolidRect(Rect_Make(0.0f, SCREEN_HEIGHT / 2 + SCREEN_SCALE_Y(170), SCREEN_WIDTH, SCREEN_HEIGHT), black); // rouz edit (Claude)
 		}
 		else {
-			([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT / 2 - SCREEN_SCALE_Y(210)), black);
-			([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(Rect_Make(0.0f, SCREEN_HEIGHT / 2 + SCREEN_SCALE_Y(210), SCREEN_WIDTH, SCREEN_HEIGHT), black);
+			MainDrawSolidRect(Rect_Make(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT / 2 - SCREEN_SCALE_Y(210)), black); // rouz edit (Claude)
+			MainDrawSolidRect(Rect_Make(0.0f, SCREEN_HEIGHT / 2 + SCREEN_SCALE_Y(210), SCREEN_WIDTH, SCREEN_HEIGHT), black); // rouz edit (Claude)
 		}
-		([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(Rect_Make(0.0f, 0.0f, SCREEN_WIDTH / 2 - SCREEN_SCALE_X(210), SCREEN_HEIGHT), black);
-		([](const CRect &r,const CRGBA &col){
-    // Retain actual native reference objects through the complete synchronous C operation
-    Sprite2d_DrawSolidRect(&r,Sprite_ColourRef(&col.r,&col.g,&col.b,&col.a));
-})(Rect_Make(SCREEN_WIDTH / 2 + SCREEN_SCALE_X(210), 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), black);
+		MainDrawSolidRect(Rect_Make(0.0f, 0.0f, SCREEN_WIDTH / 2 - SCREEN_SCALE_X(210), SCREEN_HEIGHT), black); // rouz edit (Claude)
+		MainDrawSolidRect(Rect_Make(SCREEN_WIDTH / 2 + SCREEN_SCALE_X(210), 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), black); // rouz edit (Claude)
 	}
 
 	MusicDisplay_StationName(&MusicManager);
@@ -1935,7 +1948,7 @@ Render2dStuff(void)
 	Messages_Display();
 	Darkel_DrawMessages();
 	Garages_PrintMessages();
-	CPad::PrintErrorMessage();
+	Pad_PrintErrorMessage();
 	Font_DrawFonts();
 #ifndef MASTER
 	Occlusion_Render();
@@ -1951,10 +1964,10 @@ void
 RenderMenus(void)
 {
 	// Keep menus and the console on the same active framebuffer path // rouz edit (ChatGPT)
-	if (FrontEndMenuManager.m_bMenuActive)
+	if (Frontend_GetMenuActive())
 	{
 		PUSH_RENDERGROUP("RenderMenus");
-		FrontEndMenuManager.DrawFrontEnd();
+		Frontend_DrawFrontEnd();
 		POP_RENDERGROUP();
 	}
 #ifndef MASTER
@@ -1969,8 +1982,8 @@ Render2dStuffAfterFade(void)
 	// Draw post-fade text and credits into the active software frame // rouz edit (ChatGPT)
 	// Skip post-fade HUD elements while keeping the frontend menu available
 	#ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::FramePending() && !SoftwarePolygons::renderHudStage.load(std::memory_order_relaxed) &&
-	   !FrontEndMenuManager.m_bMenuActive)
+	if(SoftwarePolygons_FramePending() && !SoftwarePolygons_Get(SOFTPOLY_renderHudStage) &&
+	   !Frontend_GetMenuActive())
 		return;
 #endif
 		PUSH_RENDERGROUP("Render2dStuffAfterFade");
@@ -2014,11 +2027,11 @@ Idle(void *arg)
 
 	if(Game_bDemoMode && (*Timer_GetTimeInMilliseconds()) > (3*60 + 30)*1000 && !Cutscene_IsProcessing()){ // rouz edit (ChatGPT)
 		WANT_TO_LOAD = false;
-		FrontEndMenuManager.m_bWantToRestart = true;
+		(*Frontend_GetWantToRestartPtr()) = true;
 		return;
 	}
 
-	if(FrontEndMenuManager.m_bWantToRestart || FOUND_GAME_TO_LOAD)
+	if((*Frontend_GetWantToRestartPtr()) || FOUND_GAME_TO_LOAD)
 	{
 		return;
 	}
@@ -2031,7 +2044,7 @@ Idle(void *arg)
 
 	PUSH_MEMID(MEMID_RENDER);
 
-	if(!FrontEndMenuManager.m_bMenuActive && TheCamera.GetScreenFadeStatus() != FADE_2)
+	if(!Frontend_GetMenuActive() && Camera_GetScreenFadeStatus() != FADE_2)
 	{
 		// This is from SA, but it's nice for windowed mode
 #if defined(GTA_PC) && !defined(RW_GL3)
@@ -2090,9 +2103,9 @@ Idle(void *arg)
 			#ifdef EXTENDED_PIPELINES
 		// Generate the vehicle environment map only for advanced material shading
 		#ifdef REVC_SOFTWARE_POLYGONS
-		if(SoftwarePolygons::renderAdvancedMaterialsStage.load(std::memory_order_relaxed))
+		if(SoftwarePolygons_Get(SOFTPOLY_renderAdvancedMaterialsStage))
 #endif
-			CustomPipes::EnvMapRender();
+			CustomPipes_EnvMapRender();
 			#endif
 		
 		RenderDebugShit();
@@ -2101,14 +2114,14 @@ Idle(void *arg)
 #ifdef SCREEN_DROPLETS
 		// Process and draw screen-space droplets after debug geometry and before camera postfx
 		// Skip droplet processing with the software camera post effects
-				if(SoftwarePolygons::renderPostEffectsStage.load(std::memory_order_relaxed)){
-			ScreenDroplets::Process();
-			ScreenDroplets::Render();
+				if(SoftwarePolygons_Get(SOFTPOLY_renderPostEffectsStage)){
+			ScreenDroplets_Process();
+			ScreenDroplets_Render();
 		}
 				#endif
 		// Composite queued refraction and splash effects over the completed screen-effects image
 		// Skip refraction and splash compositing with camera post effects
-		if(SoftwarePolygons::renderPostEffectsStage.load(std::memory_order_relaxed)) // rouz edit (ChatGPT)
+		if(SoftwarePolygons_Get(SOFTPOLY_renderPostEffectsStage)) // rouz edit (ChatGPT)
 			// Use the complete C motion-blur owner and its live shared state
 			MBlur_OverlayRenderFx(Scene.camera, MBlur_pFrontBuffer); // rouz edit (ChatGPT)
 		// Apply temporal blur after screen effects and before HUD drawing
@@ -2118,19 +2131,19 @@ Idle(void *arg)
 #ifndef REVC_SOFTWARE_POLYGONS
 		RenderEffects();
 
-		if((TheCamera.m_BlurType == MOTION_BLUR_NONE || TheCamera.m_BlurType == MOTION_BLUR_LIGHT_SCENE) &&
-		   TheCamera.m_ScreenReductionPercentage > 0.0f)
-		        TheCamera.SetMotionBlurAlpha(150);
+		if((Camera_GetBlurType() == MOTION_BLUR_NONE || Camera_GetBlurType() == MOTION_BLUR_LIGHT_SCENE) &&
+		   Camera_GetScreenReductionPercentage() > 0.0f)
+		        Camera_SetMotionBlurAlpha(150);
 
 #ifdef SCREEN_DROPLETS
 		// Use the complete C post-processing owner and its live shared state
 		PostFX_GetBackBuffer(Scene.camera);
-		ScreenDroplets::Process();
-		ScreenDroplets::Render();
+		ScreenDroplets_Process();
+		ScreenDroplets_Render();
 #endif
 
 		tbStartTimer(0, "RenderMotionBlur");
-		TheCamera.RenderMotionBlur();
+		Camera_RenderMotionBlur();
 		tbEndTimer("RenderMotionBlur");
 #endif
 		
@@ -2144,7 +2157,7 @@ Idle(void *arg)
 #else
 		CameraSize(Scene.camera, nil, SCREEN_VIEWWINDOW, DEFAULT_ASPECT_RATIO);
 #endif
-		CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
+		VisibilityPlugins_SetRenderWareCamera(Scene.camera);
 		RwCameraClear(Scene.camera, &gColourTop, CLEARMODE);
 		if(!RsCameraBeginUpdate(Scene.camera))
 			goto popret;
@@ -2170,9 +2183,9 @@ Idle(void *arg)
 #ifdef XBOX_MESSAGE_SCREEN
 	// Keep frontend overlays tied to the visible menu in the software target
 	#ifdef REVC_SOFTWARE_POLYGONS
-	if(FrontEndMenuManager.m_bMenuActive)
+	if(Frontend_GetMenuActive())
 #endif
-		FrontEndMenuManager.DrawOverlays();
+		Frontend_DrawOverlays();
 	#endif
 
 	// Capture optional timebar diagnostics in the completed software frame // rouz edit (ChatGPT)
@@ -2202,14 +2215,14 @@ FrontendIdle(void)
 	// Preserve the original operation through the C sprite interface
 	Sprite2d_InitPerFrame();
 	Font_InitPerFrame();
-	CPad::UpdatePads();
-	FrontEndMenuManager.Process();
+	Pad_UpdatePads();
+	Frontend_Process();
 
 	if(RsGlobal.quit)
 		return;
 
 	CameraSize(Scene.camera, nil, SCREEN_VIEWWINDOW, SCREEN_ASPECT_RATIO);
-	CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
+	VisibilityPlugins_SetRenderWareCamera(Scene.camera);
 	RwCameraClear(Scene.camera, &gColourTop, CLEARMODE);
 	if(!RsCameraBeginUpdate(Scene.camera))
 		return;
@@ -2217,7 +2230,7 @@ FrontendIdle(void)
 	DefinedState(); // seems redundant, but breaks resolution change.
 	RenderMenus();
 #ifdef XBOX_MESSAGE_SCREEN
-	FrontEndMenuManager.DrawOverlays();
+	Frontend_DrawOverlays();
 #endif
 	DoFade();
 	Render2dStuffAfterFade();
@@ -2333,19 +2346,19 @@ TheModelViewer(void)
 		255);
 	// Start the software framebuffer before the animation viewer submits its model
 	#ifdef REVC_SOFTWARE_POLYGONS
-	rw::RGBA viewerSkyTop = {
-		(rw::uint8)(TimeCycle_GetSkyTopRed()*0.5f),
-		(rw::uint8)(TimeCycle_GetSkyTopGreen()*0.5f),
-		(rw::uint8)(TimeCycle_GetSkyTopBlue()*0.5f), 255
+	RwRGBA viewerSkyTop = { // rouz edit (Claude)
+		(RwUInt8)(TimeCycle_GetSkyTopRed()*0.5f),
+		(RwUInt8)(TimeCycle_GetSkyTopGreen()*0.5f),
+		(RwUInt8)(TimeCycle_GetSkyTopBlue()*0.5f), 255
 	};
-	rw::RGBA viewerSkyBottom = {
-		(rw::uint8)TimeCycle_GetSkyBottomRed(),
-		(rw::uint8)TimeCycle_GetSkyBottomGreen(),
-		(rw::uint8)TimeCycle_GetSkyBottomBlue(), 255
+	RwRGBA viewerSkyBottom = { // rouz edit (Claude)
+		(RwUInt8)TimeCycle_GetSkyBottomRed(),
+		(RwUInt8)TimeCycle_GetSkyBottomGreen(),
+		(RwUInt8)TimeCycle_GetSkyBottomBlue(), 255
 	};
-	SoftwarePolygons::BeginFrame(Scene.camera, Scene.camera->frameBuffer->width,
-		Scene.camera->frameBuffer->height, viewerSkyTop, viewerSkyBottom);
-	SoftwarePolygons::BeginWorldEffects();
+	SoftwarePolygons_BeginFrame(Scene.camera, RwRasterGetWidth(RwCameraGetRaster(Scene.camera)), // rouz edit (Claude)
+		RwRasterGetHeight(RwCameraGetRaster(Scene.camera)), &viewerSkyTop, &viewerSkyBottom);
+	SoftwarePolygons_BeginWorldEffects();
 #endif
 	
 	// Preserve the original operation through the C sprite interface
@@ -2354,7 +2367,7 @@ TheModelViewer(void)
 	Sprite2d_InitPerFrame(); // X
 	Font_InitPerFrame(); // X
 	DefinedState();
-	CVisibilityPlugins::InitAlphaEntityList();
+	VisibilityPlugins_InitAlphaEntityList();
 	AnimViewer_Render(); // rouz edit (ChatGPT)
 	Render2dStuff(); // X
 	DoRWStuffEndOfFrame();
@@ -2381,22 +2394,22 @@ void TheGame(void)
 
 #ifdef GTA_PS2
 	// TODO(MIAMI): not checked yet
-	if (   TheMemoryCard.CheckCardInserted(CARD_ONE) == CMemoryCard::NO_ERR_SUCCESS
-		&& TheMemoryCard.ChangeDirectory(CARD_ONE, TheMemoryCard.Cards[CARD_ONE].dir)
-		&& TheMemoryCard.FindMostRecentFileName(CARD_ONE, TheMemoryCard.MostRecentFile) == true
-		&& TheMemoryCard.CheckDataNotCorrupt(TheMemoryCard.MostRecentFile))
+	if (   MemoryCard_CheckCardInserted(&TheMemoryCard, CARD_ONE) == NO_ERR_SUCCESS // rouz edit (Claude)
+		&& MemoryCard_ChangeDirectory(&TheMemoryCard, CARD_ONE, TheMemoryCard.Cards[CARD_ONE].dir) // rouz edit (Claude)
+		&& MemoryCard_FindMostRecentFileName(&TheMemoryCard, CARD_ONE, TheMemoryCard.MostRecentFile) == true // rouz edit (Claude)
+		&& MemoryCard_CheckDataNotCorrupt(&TheMemoryCard, TheMemoryCard.MostRecentFile)) // rouz edit (Claude)
 	{
 		strcpy(TheMemoryCard.LoadFileName, TheMemoryCard.MostRecentFile);
 		TheMemoryCard.b_FoundRecentSavedGameWantToLoad = true;
 
-		if (FrontEndMenuManager.m_PrefsLanguage != TheMemoryCard.GetLanguageToLoad())
+		if (Frontend_GetPrefsLanguage() != MemoryCard_GetLanguageToLoad(&TheMemoryCard)) // rouz edit (Claude)
 		{
-			FrontEndMenuManager.m_PrefsLanguage = TheMemoryCard.GetLanguageToLoad();
+			Frontend_SetPrefsLanguage(MemoryCard_GetLanguageToLoad(&TheMemoryCard)); // rouz edit (Claude)
 			Text_Unload(&TheText);
 			Text_Load(&TheText);
 		}
 
-		Game_currLevel = TheMemoryCard.GetLevelToLoad();
+		Game_currLevel = MemoryCard_GetLevelToLoad(&TheMemoryCard); // rouz edit (Claude)
 	}
 #else
 	//TODO
@@ -2414,7 +2427,7 @@ void TheGame(void)
 
 		Timer_Update();
 
-		while (!(FrontEndMenuManager.m_bWantToRestart || FOUND_GAME_TO_LOAD))
+		while (!((*Frontend_GetWantToRestartPtr()) || FOUND_GAME_TO_LOAD))
 		{
 			// Preserve the original operation through the C sprite interface
 			Sprite2d_InitPerFrame();
@@ -2431,11 +2444,11 @@ void TheGame(void)
 			if (Game_bDemoMode && (*Timer_GetTimeInMilliseconds()) > (3*60 + 30)*1000 && !Cutscene_IsProcessing()) // rouz edit (ChatGPT)
 			{
 				WANT_TO_LOAD = false;
-				FrontEndMenuManager.m_bWantToRestart = true;
+				(*Frontend_GetWantToRestartPtr()) = true;
 				break;
 			}
 
-			if (FrontEndMenuManager.m_bWantToRestart || FOUND_GAME_TO_LOAD)
+			if ((*Frontend_GetWantToRestartPtr()) || FOUND_GAME_TO_LOAD)
 				break;
 
 			// Use the complete C lighting owner and its borrowed SDK handles
@@ -2445,7 +2458,7 @@ void TheGame(void)
 
 			Renderer_ConstructRenderList();
 
-			if ((!FrontEndMenuManager.m_bMenuActive || FrontEndMenuManager.m_bRenderGameInMenu == true) && TheCamera.GetScreenFadeStatus() != FADE_2 )
+			if ((!Frontend_GetMenuActive() || Frontend_GetRenderGameInMenu() == true) && Camera_GetScreenFadeStatus() != FADE_2 )
 			{
 				Renderer_PreRender();
 				// TODO(MIAMI): something ps2all specific
@@ -2471,16 +2484,16 @@ void TheGame(void)
 				RenderDebugShit();
 				RenderEffects();
 
-				if ((TheCamera.m_BlurType == MOTION_BLUR_NONE || TheCamera.m_BlurType == MOTION_BLUR_LIGHT_SCENE) && TheCamera.m_ScreenReductionPercentage > 0.0f)
-					TheCamera.SetMotionBlurAlpha(150);
-				TheCamera.RenderMotionBlur();
+				if ((Camera_GetBlurType() == MOTION_BLUR_NONE || Camera_GetBlurType() == MOTION_BLUR_LIGHT_SCENE) && Camera_GetScreenReductionPercentage() > 0.0f)
+					Camera_SetMotionBlurAlpha(150);
+				Camera_RenderMotionBlur();
 
 				Render2dStuff();
 			}
 			else
 			{
 				CameraSize(Scene.camera, NULL, SCREEN_VIEWWINDOW, SCREEN_ASPECT_RATIO);
-				CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
+				VisibilityPlugins_SetRenderWareCamera(Scene.camera);
 				RwCameraClear(Scene.camera, &gColourTop, CLEARMODE);
 				RsCameraBeginUpdate(Scene.camera);
 			}
@@ -2513,23 +2526,23 @@ void TheGame(void)
 				ProcessSlowMode();
 		}
 
-		CPad::ResetCheats();
-		CPad::StopPadsShaking();
+		Pad_ResetCheats();
+		Pad_StopPadsShaking();
 		DMAudio_ChangeMusicMode(MUSICMODE_DISABLE);
 		Game_ShutDownForRestart();
 		Timer_Stop();
 
-		if (FrontEndMenuManager.m_bWantToRestart || FOUND_GAME_TO_LOAD)
+		if ((*Frontend_GetWantToRestartPtr()) || FOUND_GAME_TO_LOAD)
 		{
 			if (FOUND_GAME_TO_LOAD)
 			{
-				FrontEndMenuManager.m_bWantToRestart = true;
+				(*Frontend_GetWantToRestartPtr()) = true;
 				WANT_TO_LOAD = true;
 			}
 
 			Game_InitialiseWhenRestarting();
 			DMAudio_ChangeMusicMode(MUSICMODE_GAME);
-			FrontEndMenuManager.m_bWantToRestart = false;
+			(*Frontend_GetWantToRestartPtr()) = false;
 
 			continue;
 		}
@@ -2629,46 +2642,48 @@ void SystemInit()
 #endif
 	
 #ifdef GTA_PS2_STUFF
-	CPad::Initialise();
+	Pad_Initialise();
 #endif
-	CPad::GetPad(0)->Mode = 0;
+	Pad_GetPad(0)->Mode = 0;
 	
 	Game_frenchGame = false;
 	Game_germanGame = false;
 	Game_nastyGame = true;
-	FrontEndMenuManager.m_PrefsAllowNastyGame = true;
+	Frontend_SetPrefsAllowNastyGame(true);
 	
 #ifdef GTA_PS2
 	// TODO(MIAMI): this code probably went elsewhere?
 	int32 lang = sceScfGetLanguage();
 	if ( lang  == SCE_ITALIAN_LANGUAGE )
-		FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_ITALIAN;
+		Frontend_SetPrefsLanguage(LANGUAGE_ITALIAN);
 	else if ( lang  == SCE_SPANISH_LANGUAGE )
-		FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_SPANISH;
+		Frontend_SetPrefsLanguage(LANGUAGE_SPANISH);
 	else if ( lang  == SCE_GERMAN_LANGUAGE )
 	{
 		Game_germanGame = true;
 		Game_nastyGame = false;
-		FrontEndMenuManager.m_PrefsAllowNastyGame = false;
-		FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_GERMAN;
+		Frontend_SetPrefsAllowNastyGame(false);
+		Frontend_SetPrefsLanguage(LANGUAGE_GERMAN);
 	}
 	else if ( lang  == SCE_FRENCH_LANGUAGE )
 	{
 		Game_frenchGame = true;
 		Game_nastyGame = false;
-		FrontEndMenuManager.m_PrefsAllowNastyGame = false;
-		FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_FRENCH;
+		Frontend_SetPrefsAllowNastyGame(false);
+		Frontend_SetPrefsLanguage(LANGUAGE_FRENCH);
 	}
 	else
-		FrontEndMenuManager.m_PrefsLanguage = LANGUAGE_AMERICAN;
+		Frontend_SetPrefsLanguage(LANGUAGE_AMERICAN);
 	
-	FrontEndMenuManager.InitialiseMenuContentsAfterLoadingGame();
+	Frontend_InitialiseMenuContentsAfterLoadingGame();
 #else
 	//
 #endif
 	
 #ifdef GTA_PS2
-	TheMemoryCard.Init();
+	// Construct the memory card state the C++ global constructor used to set up
+	MemoryCard_Construct(&TheMemoryCard); // rouz edit (Claude)
+	MemoryCard_Init(&TheMemoryCard); // rouz edit (Claude)
 #endif
 }
 
@@ -2923,9 +2938,9 @@ main(int argc, char *argv[])
 		return 0;
 
 #ifdef GTA_PS2
-	int32 r = TheMemoryCard.CheckCardStateAtGameStartUp(CARD_ONE);
+	int32 r = MemoryCard_CheckCardStateAtGameStartUp(&TheMemoryCard, CARD_ONE); // rouz edit (Claude)
 		
-	if ( r == CMemoryCard::ERR_DIRNOENTRY  || r == CMemoryCard::ERR_NOFORMAT )
+	if ( r == ERR_DIRNOENTRY  || r == ERR_NOFORMAT ) // rouz edit (Claude)
 	{
 		GameInit(true);
 		
@@ -2934,10 +2949,10 @@ main(int argc, char *argv[])
 		
 		Font_Initialise();
 		
-		FrontEndMenuManager.DrawMemoryCardStartUpMenus();
-	}else if(r == CMemoryCard::ERR_OPENNOENTRY)
+		Frontend_DrawMemoryCardStartUpMenus();
+	}else if(r == ERR_OPENNOENTRY) // rouz edit (Claude)
 		gMemoryStickLoadOK = false;
-	else if(r == CMemoryCard::ERR_NONE)
+	else if(r == ERR_NONE) // rouz edit (Claude)
 		gMemoryStickLoadOK = true;
 #endif
 
@@ -2968,7 +2983,6 @@ main(int argc, char *argv[])
 #endif
 
 // rouz edits
-#include "Bike.h"
 
 rouz_t rouz={0};
 
@@ -2997,7 +3011,7 @@ void revc_pos_track()
 	static xyz_t *pos_hist = NULL;
 	static col_t *pos_col = NULL;
 	static int pos_count=0, pos_as=0, pos_col_as=0;
-	CPed *player = FindPlayerPed();
+	CPlayerPed *player = FindPlayerPed(); // rouz edit (Claude)
 	static double last_rec_time=NAN, time_thresh = 0.25, map_scale = 0.004*4.;
 	col_t col;
 	xyz_t pos;
@@ -3012,7 +3026,7 @@ void revc_pos_track()
 
 		// Only add record if moved more than 50 cm
 		if (pos_hist && pos_count > 1)
-			if (hypot_xyz(CVector_to_xyz(player->GetPosition()), pos_hist[pos_count-2]) < 0.5)
+			if (hypot_xyz(CVector_to_xyz(Position(player)), pos_hist[pos_count-2]) < 0.5)
 				skip_add = 1;
 
 		// Allocate position and height colour
@@ -3030,7 +3044,7 @@ void revc_pos_track()
 	// Continuous update position and colour
 	if (player && pos_hist)
 	{
-		pos_hist[pos_count-1] = CVector_to_xyz(player->GetPosition());
+		pos_hist[pos_count-1] = CVector_to_xyz(Position(player));
 		//pos_col[pos_count-1] = get_colour_seq_fullarg(pos_hist[pos_count-1].z*0.1, xyz(0.36, 0.187, 0.13), set_xyz(0.2), 0.3, 0.7);
 		pos_col[pos_count-1] = get_colour_seq_linear(pos_hist[pos_count-1].z*0.1, xyz(0.36, 0.187, 0.13), set_xyz(0.2), 0.43, 0.57);
 	}
@@ -3055,7 +3069,7 @@ void revc_pos_track()
 			CObject *obj = ((CObject*)CPool_GetSlot(Pools_GetObjectPool(), i));
 						if (obj)
 			{
-				pos = CVector_to_xyz(obj->GetPosition());
+				pos = CVector_to_xyz(Position(obj));
 				xy_t p0 = mul_xy(xyz_to_xy(sub_xyz(pos, pos_hist[pos_count-1])), set_xy(map_scale));
 				draw_circle(HOLLOWCIRCLE, sc_xy(p0), 2.*map_scale*zc.scrscale, drawing_thickness, col, blend_add, 1.);
 			}
@@ -3074,7 +3088,7 @@ void revc_pos_track()
 			CPed *ped = ((CPed*)CPool_GetSlot(Pools_GetPedPool(), i));
 						if (ped)
 			{
-				pos = CVector_to_xyz(ped->GetPosition());
+				pos = CVector_to_xyz(Position(ped));
 				xy_t p0 = mul_xy(xyz_to_xy(sub_xyz(pos, pos_hist[pos_count-1])), set_xy(map_scale));
 				draw_circle(HOLLOWCIRCLE, sc_xy(p0), 0.75*map_scale*zc.scrscale, drawing_thickness, col, blend_add, 1.);
 			}
@@ -3094,8 +3108,8 @@ void revc_pos_track()
 			CBuilding *building = ((CBuilding*)CPool_GetSlot(Pools_GetBuildingPool(), i));
 						if (building)
 			{
-				pos = CVector_to_xyz(building->GetPosition());
-				CColModel *model = ((CColModel*)ModelRegistry_Collision(ModelRegistry_Get(building->m_modelIndex))); // rouz edit (ChatGPT)
+				pos = CVector_to_xyz(Position(building));
+				CColModel *model = ((CColModel*)ModelRegistry_Collision(ModelRegistry_Get(ENT(building)->m_modelIndex))); // rouz edit (ChatGPT)
 				/*if (model)
 				{
 					if (model->numTriangles > 0 && model->boundingBox.max.z - model->boundingBox.min.z < 1.)
@@ -3128,10 +3142,10 @@ void rouz_veh_apply_controls_from_window(void *veh_ptr)
 	// Copy values to game
 	if (veh && veh==rouz.ctrl_veh && rouz.veh_window_control)
 	{
-		veh->m_fGasPedal = rouz.gas_v;
-		veh->m_fBrakePedal = rouz.brake_v;
-		veh->m_fSteerAngle = rouz.steer_v;
-		veh->bIsHandbrakeOn = rouz.handbrake;
+		VEH(veh)->m_fGasPedal = rouz.gas_v;
+		VEH(veh)->m_fBrakePedal = rouz.brake_v;
+		VEH(veh)->m_fSteerAngle = rouz.steer_v;
+		VEH(veh)->bIsHandbrakeOn = rouz.handbrake;
 		rouz.pitch = rouz.pitch_v;
 		rouz.yaw = rouz.yaw_v;
 	}
@@ -3191,7 +3205,7 @@ void veh_control_window()
 	// Copy values from game
 	if (veh)
 	{
-		rouz.handbrake = veh->bIsHandbrakeOn;
+		rouz.handbrake = VEH(veh)->bIsHandbrakeOn;
 	}
 	else
 	{
@@ -3526,19 +3540,19 @@ void renderer_controls_window()
 	static int sky=1, geometry=1, peds=1, vehicles=1, water=1, effects=1, hud=1;
 	static int sortTransparent=1, dynamicLights=1, advancedMaterials=1, fog=1, colourFilter=1, postEffects=1, fast=0;
 	int changed=0;
-	if(ctrl_checkbox_fromlayout(&sky, &layout, 10)){ SoftwarePolygons::renderSkyStage.store(sky, std::memory_order_relaxed); changed=1; }
-	if(ctrl_checkbox_fromlayout(&geometry, &layout, 20)){ SoftwarePolygons::renderGeometryStage.store(geometry, std::memory_order_relaxed); changed=1; }
-	if(ctrl_checkbox_fromlayout(&peds, &layout, 30)){ SoftwarePolygons::renderPedsStage.store(peds, std::memory_order_relaxed); changed=1; }
-	if(ctrl_checkbox_fromlayout(&vehicles, &layout, 40)){ SoftwarePolygons::renderVehiclesStage.store(vehicles, std::memory_order_relaxed); changed=1; }
-	if(ctrl_checkbox_fromlayout(&water, &layout, 50)){ SoftwarePolygons::renderWaterStage.store(water, std::memory_order_relaxed); changed=1; }
-	if(ctrl_checkbox_fromlayout(&effects, &layout, 60)){ SoftwarePolygons::renderWorldEffectsStage.store(effects, std::memory_order_relaxed); changed=1; }
-	if(ctrl_checkbox_fromlayout(&hud, &layout, 70)){ SoftwarePolygons::renderHudStage.store(hud, std::memory_order_relaxed); changed=1; }
-	if(ctrl_checkbox_fromlayout(&sortTransparent, &layout, 80)){ SoftwarePolygons::deferTransparentStage.store(sortTransparent, std::memory_order_relaxed); changed=1; }
-	if(ctrl_checkbox_fromlayout(&dynamicLights, &layout, 90)){ SoftwarePolygons::renderDynamicLightsStage.store(dynamicLights, std::memory_order_relaxed); changed=1; }
-	if(ctrl_checkbox_fromlayout(&advancedMaterials, &layout, 100)){ SoftwarePolygons::renderAdvancedMaterialsStage.store(advancedMaterials, std::memory_order_relaxed); changed=1; }
-	if(ctrl_checkbox_fromlayout(&fog, &layout, 110)){ SoftwarePolygons::renderFogStage.store(fog, std::memory_order_relaxed); changed=1; }
-	if(ctrl_checkbox_fromlayout(&colourFilter, &layout, 120)){ SoftwarePolygons::renderColourFilterStage.store(colourFilter, std::memory_order_relaxed); changed=1; }
-	if(ctrl_checkbox_fromlayout(&postEffects, &layout, 130)){ SoftwarePolygons::renderPostEffectsStage.store(postEffects, std::memory_order_relaxed); changed=1; }
+	if(ctrl_checkbox_fromlayout(&sky, &layout, 10)){ SoftwarePolygons_Set(SOFTPOLY_renderSkyStage, sky); changed=1; }
+	if(ctrl_checkbox_fromlayout(&geometry, &layout, 20)){ SoftwarePolygons_Set(SOFTPOLY_renderGeometryStage, geometry); changed=1; }
+	if(ctrl_checkbox_fromlayout(&peds, &layout, 30)){ SoftwarePolygons_Set(SOFTPOLY_renderPedsStage, peds); changed=1; }
+	if(ctrl_checkbox_fromlayout(&vehicles, &layout, 40)){ SoftwarePolygons_Set(SOFTPOLY_renderVehiclesStage, vehicles); changed=1; }
+	if(ctrl_checkbox_fromlayout(&water, &layout, 50)){ SoftwarePolygons_Set(SOFTPOLY_renderWaterStage, water); changed=1; }
+	if(ctrl_checkbox_fromlayout(&effects, &layout, 60)){ SoftwarePolygons_Set(SOFTPOLY_renderWorldEffectsStage, effects); changed=1; }
+	if(ctrl_checkbox_fromlayout(&hud, &layout, 70)){ SoftwarePolygons_Set(SOFTPOLY_renderHudStage, hud); changed=1; }
+	if(ctrl_checkbox_fromlayout(&sortTransparent, &layout, 80)){ SoftwarePolygons_Set(SOFTPOLY_deferTransparentStage, sortTransparent); changed=1; }
+	if(ctrl_checkbox_fromlayout(&dynamicLights, &layout, 90)){ SoftwarePolygons_Set(SOFTPOLY_renderDynamicLightsStage, dynamicLights); changed=1; }
+	if(ctrl_checkbox_fromlayout(&advancedMaterials, &layout, 100)){ SoftwarePolygons_Set(SOFTPOLY_renderAdvancedMaterialsStage, advancedMaterials); changed=1; }
+	if(ctrl_checkbox_fromlayout(&fog, &layout, 110)){ SoftwarePolygons_Set(SOFTPOLY_renderFogStage, fog); changed=1; }
+	if(ctrl_checkbox_fromlayout(&colourFilter, &layout, 120)){ SoftwarePolygons_Set(SOFTPOLY_renderColourFilterStage, colourFilter); changed=1; }
+	if(ctrl_checkbox_fromlayout(&postEffects, &layout, 130)){ SoftwarePolygons_Set(SOFTPOLY_renderPostEffectsStage, postEffects); changed=1; }
 	if(changed)
 		fast=0;
 
@@ -3547,7 +3561,7 @@ void renderer_controls_window()
 	gui_layout_selmenu_set_count((int)(sizeof(samplingModes)/sizeof(samplingModes[0])), &layout, 160);
 	static int samplingInitialized=0;
 	if(!samplingInitialized){
-		gui_layout_selmenu_set_entry_id(SoftwarePolygons::materialTextureSamplingMode.load(std::memory_order_relaxed), &layout, 160);
+		gui_layout_selmenu_set_entry_id(SoftwarePolygons_Get(SOFTPOLY_materialTextureSamplingMode), &layout, 160);
 		samplingInitialized=1;
 	}
 
@@ -3555,29 +3569,29 @@ void renderer_controls_window()
 	if(ctrl_checkbox_fromlayout(&fast, &layout, 140)){
 		sky=geometry=peds=vehicles=1;
 		water=effects=hud=sortTransparent=dynamicLights=advancedMaterials=fog=colourFilter=postEffects=fast ? 0 : 1;
-		SoftwarePolygons::renderSkyStage.store(sky, std::memory_order_relaxed);
-		SoftwarePolygons::renderGeometryStage.store(geometry, std::memory_order_relaxed);
-		SoftwarePolygons::renderPedsStage.store(peds, std::memory_order_relaxed);
-		SoftwarePolygons::renderVehiclesStage.store(vehicles, std::memory_order_relaxed);
-		SoftwarePolygons::renderWaterStage.store(water, std::memory_order_relaxed);
-		SoftwarePolygons::renderWorldEffectsStage.store(effects, std::memory_order_relaxed);
-		SoftwarePolygons::renderHudStage.store(hud, std::memory_order_relaxed);
-		SoftwarePolygons::deferTransparentStage.store(sortTransparent, std::memory_order_relaxed);
-		SoftwarePolygons::renderDynamicLightsStage.store(dynamicLights, std::memory_order_relaxed);
-		SoftwarePolygons::renderAdvancedMaterialsStage.store(advancedMaterials, std::memory_order_relaxed);
-		SoftwarePolygons::renderFogStage.store(fog, std::memory_order_relaxed);
-		SoftwarePolygons::renderColourFilterStage.store(colourFilter, std::memory_order_relaxed);
-		SoftwarePolygons::renderPostEffectsStage.store(postEffects, std::memory_order_relaxed);
-		const int mode=fast ? SoftwarePolygons::TEXTURE_SAMPLING_NEAREST : SoftwarePolygons::TEXTURE_SAMPLING_NEAREST_MIP;
+		SoftwarePolygons_Set(SOFTPOLY_renderSkyStage, sky);
+		SoftwarePolygons_Set(SOFTPOLY_renderGeometryStage, geometry);
+		SoftwarePolygons_Set(SOFTPOLY_renderPedsStage, peds);
+		SoftwarePolygons_Set(SOFTPOLY_renderVehiclesStage, vehicles);
+		SoftwarePolygons_Set(SOFTPOLY_renderWaterStage, water);
+		SoftwarePolygons_Set(SOFTPOLY_renderWorldEffectsStage, effects);
+		SoftwarePolygons_Set(SOFTPOLY_renderHudStage, hud);
+		SoftwarePolygons_Set(SOFTPOLY_deferTransparentStage, sortTransparent);
+		SoftwarePolygons_Set(SOFTPOLY_renderDynamicLightsStage, dynamicLights);
+		SoftwarePolygons_Set(SOFTPOLY_renderAdvancedMaterialsStage, advancedMaterials);
+		SoftwarePolygons_Set(SOFTPOLY_renderFogStage, fog);
+		SoftwarePolygons_Set(SOFTPOLY_renderColourFilterStage, colourFilter);
+		SoftwarePolygons_Set(SOFTPOLY_renderPostEffectsStage, postEffects);
+		const int mode=fast ? SOFTPOLY_TEXTURE_SAMPLING_NEAREST : SOFTPOLY_TEXTURE_SAMPLING_NEAREST_MIP;
 		gui_layout_selmenu_set_entry_id(mode, &layout, 160);
-		SoftwarePolygons::materialTextureSamplingMode.store(mode, std::memory_order_relaxed);
-		SoftwarePolygons::worldEffectTextureSamplingMode.store(mode, std::memory_order_relaxed);
+		SoftwarePolygons_Set(SOFTPOLY_materialTextureSamplingMode, mode);
+		SoftwarePolygons_Set(SOFTPOLY_worldEffectTextureSamplingMode, mode);
 	}
 	draw_label_fromlayout(&layout, 150, ALIG_LEFT);
 	if(ctrl_selmenu_fromlayout(&layout, 160)){
 		const int mode=get_selmenu_selid_fromlayout(&layout, 160);
-		SoftwarePolygons::materialTextureSamplingMode.store(mode, std::memory_order_relaxed);
-		SoftwarePolygons::worldEffectTextureSamplingMode.store(mode, std::memory_order_relaxed);
+		SoftwarePolygons_Set(SOFTPOLY_materialTextureSamplingMode, mode);
+		SoftwarePolygons_Set(SOFTPOLY_worldEffectTextureSamplingMode, mode);
 		fast=0;
 	}
 	for(int mode=0; mode<(int)(sizeof(samplingModes)/sizeof(samplingModes[0])); mode++)
@@ -3588,7 +3602,7 @@ void renderer_controls_window()
 	static unsigned long long lastFpsFrames=0;
 	static int fpsInitialized=0;
 	const double now=get_time_hr();
-	const unsigned long long completedFrames=softwareDisplayedFrames.load(std::memory_order_relaxed);
+	const unsigned long long completedFrames=softwareDisplayedFrames;
 	if(!fpsInitialized){
 		lastFpsTime=now;
 		lastFpsFrames=completedFrames;
@@ -3750,23 +3764,29 @@ void move_entity(CEntity *p, xyz_t new_offset, int moves)
 
 	if (p)
 	{
-		if (((CPlaceable *) p)->orig_pos_set == 0)
+		//+ rouz edit (Claude)
+		CPlaceableData *pl = Entity_GetPlaceable(p);
+		xyz_t *orig_pos = (xyz_t *) &pl->orig_pos;
+
+		// Remember the position before any world offset was applied
+		if (pl->orig_pos_set == 0)
 		{
-			((CPlaceable *) p)->orig_pos = sub_xyz(CVector_to_xyz(((CPlaceable *) p)->GetPosition()), rouz.world_offset);
-			((CPlaceable *) p)->orig_pos_set = 1;
+			*orig_pos = sub_xyz(CVector_to_xyz(Position(p)), rouz.world_offset);
+			pl->orig_pos_set = 1;
 		}
 
 		if (moves == 0)
-			v = add_xyz(((CPlaceable *) p)->orig_pos, new_offset);
+			v = add_xyz(*orig_pos, new_offset);
 		else
-			v = add_xyz(CVector_to_xyz(((CPlaceable *) p)->GetPosition()), sub_xyz(new_offset, rouz.world_offset));
+			v = add_xyz(CVector_to_xyz(Position(p)), sub_xyz(new_offset, rouz.world_offset));
 
-		((CPlaceable *) p)->m_matrix.px = v.x;
-		((CPlaceable *) p)->m_matrix.py = v.y;
-		((CPlaceable *) p)->m_matrix.pz = v.z;
+		MAT(p)->px = v.x;
+		MAT(p)->py = v.y;
+		MAT(p)->pz = v.z;
 
-		((CEntity *) p)->GetMatrix().UpdateRW();
-		((CEntity *) p)->UpdateRwFrame();
+		Matrix_UpdateRW(MAT(p));
+		Entity_UpdateRwFrame(p);
+		//- rouz edit (Claude)
 	}
 }
 
@@ -3779,37 +3799,37 @@ void move_everything(xyz_t new_offset)
 				// Access raw storage through the C store or pool API
 		for (i=0; i < CPool_GetSize(Pools_GetBuildingPool()); i++)
 			// Access raw storage through the C store or pool API
-			move_entity(((CBuilding*)CPool_GetSlot(Pools_GetBuildingPool(), i)), new_offset, 0);
+			move_entity(((CEntity*)CPool_GetSlot(Pools_GetBuildingPool(), i)), new_offset, 0);
 		
 	if (Pools_GetObjectPool())
 				// Access raw storage through the C store or pool API
 		for (i=0; i < CPool_GetSize(Pools_GetObjectPool()); i++)
 			// Access raw storage through the C store or pool API
-			move_entity(((CObject*)CPool_GetSlot(Pools_GetObjectPool(), i)), new_offset, 0);
+			move_entity(((CEntity*)CPool_GetSlot(Pools_GetObjectPool(), i)), new_offset, 0);
 		
 	if (Pools_GetTreadablePool())
 				// Access raw storage through the C store or pool API
 		for (i=0; i < CPool_GetSize(Pools_GetTreadablePool()); i++)
 			// Access raw storage through the C store or pool API
-			move_entity(((CTreadable*)CPool_GetSlot(Pools_GetTreadablePool(), i)), new_offset, 0);
+			move_entity(((CEntity*)CPool_GetSlot(Pools_GetTreadablePool(), i)), new_offset, 0);
 		
 	if (Pools_GetDummyPool())
 				// Access raw storage through the C store or pool API
 		for (i=0; i < CPool_GetSize(Pools_GetDummyPool()); i++)
 			// Access raw storage through the C store or pool API
-			move_entity(((CDummy*)CPool_GetSlot(Pools_GetDummyPool(), i)), new_offset, 0);
+			move_entity(((CEntity*)CPool_GetSlot(Pools_GetDummyPool(), i)), new_offset, 0);
 		
 	if (Pools_GetPedPool())
 				// Access raw storage through the C store or pool API
 		for (i=0; i < CPool_GetSize(Pools_GetPedPool()); i++)
 			// Access raw storage through the C store or pool API
-			move_entity(((CPed*)CPool_GetSlot(Pools_GetPedPool(), i)), new_offset, 1);
+			move_entity(((CEntity*)CPool_GetSlot(Pools_GetPedPool(), i)), new_offset, 1);
 		
 	if (Pools_GetVehiclePool())
 				// Access raw storage through the C store or pool API
 		for (i=0; i < CPool_GetSize(Pools_GetVehiclePool()); i++)
 			// Access raw storage through the C store or pool API
-			move_entity(((CVehicle*)CPool_GetSlot(Pools_GetVehiclePool(), i)), new_offset, 1);
+			move_entity(((CEntity*)CPool_GetSlot(Pools_GetVehiclePool(), i)), new_offset, 1);
 		
 	rouz.world_offset = new_offset;
 }
@@ -3840,8 +3860,8 @@ void rouz_update()
 						// Access raw storage through the C store or pool API
 			CVehicle *veh = ((CVehicle*)CPool_GetSlot(Pools_GetVehiclePool(), i));
 						if (veh)
-				if (veh->GetStatus() == STATUS_SIMPLE)
-					veh->SetStatus(STATUS_PHYSICS);
+				if (ENT(veh)->m_status == STATUS_SIMPLE)
+					ENT(veh)->m_status = STATUS_PHYSICS; // rouz edit (Claude)
 		}
 
 				// Access raw storage through the C store or pool API
@@ -3852,9 +3872,9 @@ void rouz_update()
 			CPed *ped = ((CPed*)CPool_GetSlot(Pools_GetPedPool(), i));
 						if (ped)
 			{
-				ped->bPedPhysics = 1;
+				ENT(ped)->bPedPhysics = 1;
 				//if (ped->GetStatus() == STATUS_SIMPLE)
-					ped->SetStatus(STATUS_PHYSICS);
+					ENT(ped)->m_status = STATUS_PHYSICS; // rouz edit (Claude)
 			}
 		}
 	}
@@ -3868,19 +3888,19 @@ void rouz_update()
 				// Access raw storage through the C store or pool API
 		CPed *ped = ((CPed*)CPool_GetSlot(Pools_GetPedPool(), i));
 				if (ped)
-			if (ped->InVehicle() && !ped->bCarPassenger && ped != FindPlayerPed())
+			if (PED(ped)->bInVehicle && PED(ped)->m_pMyVehicle && !PED(ped)->bCarPassenger && (void *) ped != (void *) FindPlayerPed()) // rouz edit (Claude)
 				rouz.driver_ped_count++;
 	}
 
 	// Count "locked" vehs (vehs that won't despawn)
 	/*rouz.veh_locked_count = 0;
-	if (CPools::GetVehiclePool())
+	if (Pools_GetVehiclePool())
 				// Access raw storage through the C store or pool API
-		for (i=0; i < CPool_GetSize(CPools::GetVehiclePool()); i++)
+		for (i=0; i < CPool_GetSize(Pools_GetVehiclePool()); i++)
 			// Access raw storage through the C store or pool API
-			if (((CVehicle*)CPool_GetSlot(CPools::GetVehiclePool(), i)))
+			if (((CVehicle*)CPool_GetSlot(Pools_GetVehiclePool(), i)))
 				// Access raw storage through the C store or pool API
-				if (((CVehicle*)CPool_GetSlot(CPools::GetVehiclePool(), i))->bIsLocked)
+				if (((CVehicle*)CPool_GetSlot(Pools_GetVehiclePool(), i))->bIsLocked)
 							rouz.veh_locked_count++;*/
 
 	// Move everything
@@ -3895,64 +3915,62 @@ void rouz_update()
 
 float get_airflow_angle_of_attack(void *p_ptr, void *normal_vec_ptr)
 {
-	CPhysical *p = (CPhysical *) p_ptr;
 	CVector normal_vec = *(CVector *) normal_vec_ptr;
 
-	return General_AcosClamped(DotProduct(p->m_vecMoveSpeed, normal_vec) / (p->m_vecMoveSpeed.Magnitude() * normal_vec.Magnitude())) - 0.5f*PI;
+	return General_AcosClamped(VDot(MOVESPEED(p_ptr), normal_vec) / (VMag(MOVESPEED(p_ptr)) * VMag(normal_vec))) - 0.5f*PI; // rouz edit (Claude)
 }
 
 float get_horizon_angle_of_attack(void *p_ptr)
 {
-	CPhysical *p = (CPhysical *) p_ptr;
-
-	return 0.5f*PI - General_AcosClamped(DotProduct(CVector(0.f, 0.f, 1.f), p->GetForward()));
+	return 0.5f*PI - General_AcosClamped(VDot(V3(0.f, 0.f, 1.f), Forward(p_ptr))); // rouz edit (Claude)
 }
 
-void command_warp_player_from_car_to_coord(CPlayerPed *ped, CVector pos, CVector speed)
+void command_warp_player_from_car_to_coord(CPlayerPed *ped, CVector pos, CVector speed) // rouz edit (Claude): called from Pad.c
 {
-	int was_in_veh = ped->bInVehicle;
+	int was_in_veh = PED(ped)->bInVehicle;
+	CVehicle *veh = PED(ped)->m_pMyVehicle;
 
 	// adapted from control/Script.cpp
-	if (ped->bInVehicle)
+	if (PED(ped)->bInVehicle)
 	{
-		if (ped->m_pMyVehicle->bIsBus)
-			ped->bRenderPedInCar = true;
-		if (ped->m_pMyVehicle->pDriver == ped){
-			ped->m_pMyVehicle->RemoveDriver();
-			ped->m_pMyVehicle->SetStatus(STATUS_ABANDONED);
-			ped->m_pMyVehicle->bEngineOn = false;
-			ped->m_pMyVehicle->AutoPilot.m_nCruiseSpeed = 0;
+		if (VEH(veh)->bIsBus)
+			PED(ped)->bRenderPedInCar = true;
+		if (VEH(veh)->pDriver == (CPed *) ped){
+			Vehicle_RemoveDriver(veh);
+			ENT(veh)->m_status = STATUS_ABANDONED;
+			VEH(veh)->bEngineOn = false;
+			VEH(veh)->AutoPilot.m_nCruiseSpeed = 0;
 		}else{
-			ped->m_pMyVehicle->RemovePassenger(ped);
+			Vehicle_RemovePassenger(veh, (CPed *) ped);
 		}
 	}
-	ped->RemoveInCarAnims();
-	ped->bInVehicle = false;
-	ped->m_pMyVehicle = nil;
-	ped->SetPedState(PED_IDLE);
-	ped->m_nLastPedState = PED_NONE;
-	ped->bUsesCollision = true;
-	ped->ReplaceWeaponWhenExitingVehicle();
-	ped->m_pVehicleAnim = nil;
-	ped->SetMoveState(PEDMOVE_NONE);
+	Ped_RemoveInCarAnims((CPed *) ped);
+	PED(ped)->bInVehicle = false;
+	PED(ped)->m_pMyVehicle = nil;
+	Ped_SetPedState((CEntity *) ped, PED_IDLE);
+	PED(ped)->m_nLastPedState = PED_NONE;
+	ENT(ped)->bUsesCollision = true;
+	Ped_ReplaceWeaponWhenExitingVehicle((CPed *) ped);
+	PED(ped)->m_pVehicleAnim = nil;
+	Ped_SetMoveState((CEntity *) ped, PEDMOVE_NONE);
 	// Use the complete C animation manager at the original call boundary
-	AnimManager_BlendAnimation(ped->GetClump(), ped->m_animGroup, ANIM_STD_IDLE, 1000.0f);
+	AnimManager_BlendAnimation((RpClump *) ENT(ped)->m_rwObject, PED(ped)->m_animGroup, ANIM_STD_IDLE, 1000.0f);
 	//ped->RestartNonPartialAnims();
-	pos.z += ped->GetDistanceFromCentreOfMassToBaseOfModel();
+	pos.z += Entity_GetDistanceFromCentreOfMassToBaseOfModel(ENT(ped));
 
 	// Necessary to make speed modifiable
 	if (was_in_veh == 0)
 	{
-		ped->bIsStanding = false;
-		ped->bWasStanding = false;
-		ped->bIsInTheAir = true;
+		PED(ped)->bIsStanding = false;
+		PED(ped)->bWasStanding = false;
+		PED(ped)->bIsInTheAir = true;
 	}
 
-	ped->Teleport(pos);
-	ped->SetMoveSpeed(speed);
-	ped->bIsFrozen = 0;
-	ped->ApplyMoveSpeed();
-	TheScripts_ClearSpaceForMissionEntity(pos, ped);
+	Entity_Teleport((CEntity *) ped, &pos);
+	MOVESPEED(ped) = speed;
+	PHYS(ped)->bIsFrozen = 0;
+	Physical_ApplyMoveSpeed(Entity_GetPlaceable((CEntity *) ped), PHYS(ped), *Timer_GetTimeStep());
+	TheScripts_ClearSpaceForMissionEntityP(&pos, (CEntity *) ped);
 }
 
 void update_kb_flag(int *state, int input)
@@ -3963,9 +3981,15 @@ void update_kb_flag(int *state, int input)
 		*state = -1 - (*state > 0);
 }
 
+//+ rouz edit (Claude)
+static bool VehIsCar(void *p) { return VEH(p)->m_vehType == VEHICLE_TYPE_CAR; }
+static bool VehIsBoat(void *p) { return VEH(p)->m_vehType == VEHICLE_TYPE_BOAT; }
+static bool VehIsBike(void *p) { return VEH(p)->m_vehType == VEHICLE_TYPE_BIKE; }
+//- rouz edit (Claude)
+
 int rouz_acceleration_cheats(void *ptr)
 {
-	CPhysical *p = (CPhysical *) ptr;
+	void *p = ptr; // rouz edit (Claude)
 	static int print_counter = 0;
 
 	// Flight
@@ -3981,20 +4005,20 @@ int rouz_acceleration_cheats(void *ptr)
 		float lift_mul[4] = {0.06f, 0.015f, 0.0002f, 0.01f};
 		#endif
 
-		//air_density = expf(-Max(0.f, p->GetPosition().z-26.f) / 1200.f);	// a denominator of 10400.f is realistic, but lower is better (1200.f), 20.f is funny
-		cur_altitude = p->GetPosition().z;
-		air_density = atmosphere_eval_altitude(&altitude_prog1, p->GetPosition().z);
+		//air_density = expf(-Max(0.f, Position(p).z-26.f) / 1200.f);	// a denominator of 10400.f is realistic, but lower is better (1200.f), 20.f is funny
+		cur_altitude = Position(p).z;
+		air_density = atmosphere_eval_altitude(&altitude_prog1, Position(p).z);
 
-		tas = p->m_vecMoveSpeed.Magnitude();
+		tas = VMag(MOVESPEED(p)); // rouz edit (Claude)
 		ias = tas * air_density;
-		float alt_100kt = p->GetPosition().z + (sqf(tas * 50.f) - sqf(51.44444444444444f)) * (1.f/(1.85f*2.f*9.81f));
+		float alt_100kt = Position(p).z + (sqf(tas * 50.f) - sqf(51.44444444444444f)) * (1.f/(1.85f*2.f*9.81f));
 		if (print_counter==0)
 			debug("IAS %.1f kt, TAS %.1f kt, 100 kt alt %.0f ft\n", ias * 50.f * 3600.f/1852.f, tas * 50.f * 3600.f/1852.f, alt_100kt * 0.3048f);
 		print_counter++;
 
 		// Car pitch
-		if (((CVehicle *) p)->IsCar() || ((CVehicle *) p)->IsBoat())
-			p->m_vecTurnSpeed += (*Timer_GetTimeStep()) * p->GetRight() * ((float) -rouz.pitch + (float) CPad::GetPad(0)->GetCarGunUpDown()/128.f + (float) Input_GetChar('P')-(float) Input_GetChar(';')) * -0.0006f * (1.f + 4.f*(((CAutomobile *) p)->m_nWheelsOnGround==4)); // rouz edit (ChatGPT)
+		if (VehIsCar(p) || VehIsBoat(p)) // rouz edit (Claude)
+			AddTurnSpeed(p, VScale(Right(p), (*Timer_GetTimeStep()) * ((float) -rouz.pitch + (float) Pad_GetCarGunUpDown(Pad_GetPad(0))/128.f + (float) Input_GetChar('P')-(float) Input_GetChar(';')) * -0.0006f * (1.f + 4.f*(AUTO(p)->m_nWheelsOnGround==4)))); // rouz edit (Claude)
 
 		if (tas > 0.01f)
 		{
@@ -4002,56 +4026,56 @@ int rouz_acceleration_cheats(void *ptr)
 			float angle_of_attack, lift;
 
 			// Horizontal plane
-			normal_vec = p->GetUp();
+			normal_vec = Up(p); // rouz edit (Claude)
 			angle_of_attack = get_airflow_angle_of_attack(p, &normal_vec);
 			lift = sinf(angle_of_attack) * sqf(ias);
 			//debug("aoa %.2f, lift %.4f\n", RADTODEG(angle_of_attack), lift);
-			acc = normal_vec * lift * lift_mul[0];
+			acc = VScale(normal_vec, lift * lift_mul[0]); // rouz edit (Claude)
 
 			// Lateral plane
-			normal_vec = p->GetRight();
+			normal_vec = Right(p); // rouz edit (Claude)
 			angle_of_attack = get_airflow_angle_of_attack(p, &normal_vec);
 			lift = sinf(angle_of_attack) * sqf(ias);
 			//debug("lateral aoa %.2f, lift %.4f\n", RADTODEG(angle_of_attack), lift);
-			acc += normal_vec * lift * lift_mul[1];
+			acc = VAdd(acc, VScale(normal_vec, lift * lift_mul[1])); // rouz edit (Claude)
 
 			// Spin vehicle if lateral wind
-			p->m_vecTurnSpeed += (*Timer_GetTimeStep()) * p->GetUp() * lift * lift_mul[3];
+			AddTurnSpeed(p, VScale(Up(p), (*Timer_GetTimeStep()) * lift * lift_mul[3])); // rouz edit (Claude)
 
 			// Front plane
-			normal_vec = p->GetForward();
+			normal_vec = Forward(p); // rouz edit (Claude)
 			angle_of_attack = get_airflow_angle_of_attack(p, &normal_vec);
 			lift = sinf(angle_of_attack) * sqf(ias);
 			//debug("front aoa %.2f, lift %.4f\n", RADTODEG(angle_of_attack), lift);
-			acc += normal_vec * lift * lift_mul[2];
+			acc = VAdd(acc, VScale(normal_vec, lift * lift_mul[2])); // rouz edit (Claude)
 
 			// Integrate
-			p->m_vecMoveSpeed += (*Timer_GetTimeStep()) * acc;
+			AddMoveSpeed(p, VScale(acc, (*Timer_GetTimeStep()))); // rouz edit (Claude)
 		}
 
 		// Rotation drag
-		p->m_vecTurnSpeed *= powf(0.5f, Timer_GetTimeStepInMilliseconds()*0.001f);
+		TURNSPEED(p) = VScale(TURNSPEED(p), powf(0.5f, Timer_GetTimeStepInMilliseconds()*0.001f)); // rouz edit (Claude)
 
 		// Thrust and turning
-		if ((((CVehicle *) p)->IsBike() && ((CBike *) p)->m_nWheelsOnGround == 0) || (((CVehicle *) p)->IsCar() && ((CAutomobile *) p)->m_nWheelsOnGround == 0) || ((CVehicle *) p)->IsBoat())
+		if ((VehIsBike(p) && BIKE(p)->m_nWheelsOnGround == 0) || (VehIsCar(p) && AUTO(p)->m_nWheelsOnGround == 0) || VehIsBoat(p)) // rouz edit (Claude)
 		{
 			// Thrust
-			float fwd_tas = DotProduct(p->m_vecMoveSpeed, p->GetForward());
+			float fwd_tas = VDot(MOVESPEED(p), Forward(p)); // rouz edit (Claude)
 			float thrust = rouz.thrust_power * mix(air_density, 1., rouz.thrust_in_vacuum);		// initial thrust
 			float zero_speed = rouz.zero_thrust_speed_kt / (50.f * 3600.f/1852.f);
-			if (((CVehicle *) p)->m_fGasPedal > 0.f)
+			if (VEH(p)->m_fGasPedal > 0.f) // rouz edit (Claude)
 				thrust *= (zero_speed - rangelimitf(fwd_tas, 0., zero_speed)) / zero_speed;		// thrust goes down to 0 at ~250 kt
 			else
 				thrust *= 0.3 * (-zero_speed + rangelimitf(-fwd_tas, 0., zero_speed)) / -zero_speed;
-			p->m_vecMoveSpeed += (*Timer_GetTimeStep()) * p->GetForward() * ((CVehicle *) p)->m_fGasPedal * thrust;
+			AddMoveSpeed(p, VScale(Forward(p), (*Timer_GetTimeStep()) * VEH(p)->m_fGasPedal * thrust)); // rouz edit (Claude)
 
 			// Turning
-			if (((CVehicle *) p)->IsBike())
-				p->m_vecTurnSpeed += (*Timer_GetTimeStep()) * (-p->GetForward() + p->GetUp()*0.005f) * ((CVehicle *) p)->m_fSteerAngle * 0.09f;
+			if (VehIsBike(p)) // rouz edit (Claude)
+				AddTurnSpeed(p, VScale(VAdd(VNeg(Forward(p)), VScale(Up(p), 0.005f)), (*Timer_GetTimeStep()) * VEH(p)->m_fSteerAngle * 0.09f)); // rouz edit (Claude)
 			else
 			{
-				p->m_vecTurnSpeed += (*Timer_GetTimeStep()) * -p->GetForward() * ((CVehicle *) p)->m_fSteerAngle * 0.0018f;	// bank
-				p->m_vecTurnSpeed += (*Timer_GetTimeStep()) * p->GetUp() * (sqf(ias)+0.08f + 0.16f*erff(ias*10.f)*(float)p->bIsInWater) * ((float) CPad::GetPad(0)->GetCarGunLeftRight()/128.f + (float) Input_GetChar('O')-(float) Input_GetChar('U') + rouz.yaw) * -0.002f;	// rudder // rouz edit (ChatGPT)
+				AddTurnSpeed(p, VScale(VNeg(Forward(p)), (*Timer_GetTimeStep()) * VEH(p)->m_fSteerAngle * 0.0018f));	// bank // rouz edit (Claude)
+				AddTurnSpeed(p, VScale(Up(p), (*Timer_GetTimeStep()) * (sqf(ias)+0.08f + 0.16f*erff(ias*10.f)*(float)PHYS(p)->bIsInWater) * ((float) Pad_GetCarGunLeftRight(Pad_GetPad(0))/128.f + (float) Input_GetChar('O')-(float) Input_GetChar('U') + rouz.yaw) * -0.002f));	// rudder // rouz edit (Claude)
 			}
 			// GetRight -> point nose up (+) or down (-)
 			// -GetForward -> banking
@@ -4076,16 +4100,16 @@ int rouz_acceleration_cheats(void *ptr)
 		update_kb_flag(&right_key, Input_GetChar('D')); // rouz edit (ChatGPT)
 
 		// Wheels on ground
-		if (((CVehicle *) p)->IsCar())
+		if (VehIsCar(p)) // rouz edit (Claude)
 		{
 			wheel_count = 4;
-			wheels_on_ground = ((CAutomobile*) p)->m_nWheelsOnGround;
+			wheels_on_ground = AUTO(p)->m_nWheelsOnGround; // rouz edit (Claude)
 		}
 
-		if (((CVehicle *) p)->IsBike())
+		if (VehIsBike(p)) // rouz edit (Claude)
 		{
 			wheel_count = 2;
-			wheels_on_ground = ((CBike *) p)->m_nWheelsOnGround;
+			wheels_on_ground = BIKE(p)->m_nWheelsOnGround; // rouz edit (Claude)
 		}
 
 		// Register jump preparation
@@ -4120,7 +4144,7 @@ int rouz_acceleration_cheats(void *ptr)
 			else
 				jump_pending = 0;
 
-			p->m_vecMoveSpeed += p->GetUp() * thrust_ratio;
+			AddMoveSpeed(p, VScale(Up(p), thrust_ratio)); // rouz edit (Claude)
 		}
 
 		// Don't do tricks if flying
@@ -4128,47 +4152,47 @@ int rouz_acceleration_cheats(void *ptr)
 		{
 			// Do the flip
 			if (flip_key + left_key >= 3)
-				p->m_vecTurnSpeed += -p->GetForward() * (wheels_on_ground == 0 ? 0.1 : 0.04);	// was 0.1 until 2025
+				AddTurnSpeed(p, VScale(VNeg(Forward(p)), (wheels_on_ground == 0 ? 0.1 : 0.04))); // rouz edit (Claude)	// was 0.1 until 2025
 
 			if (flip_key + right_key >= 3)
-				p->m_vecTurnSpeed += p->GetForward() * (wheels_on_ground == 0 ? 0.1 : 0.04);
+				AddTurnSpeed(p, VScale(Forward(p), (wheels_on_ground == 0 ? 0.1 : 0.04))); // rouz edit (Claude)
 
 			if (flip_key + up_key >= 3)
-				p->m_vecTurnSpeed += -p->GetRight() * 0.05;
+				AddTurnSpeed(p, VScale(VNeg(Right(p)), 0.05)); // rouz edit (Claude)
 				//p->m_vecTurnSpeed += -p->GetUp() * 0.1;
 
 			if (flip_key + down_key >= 3)
-				p->m_vecTurnSpeed += p->GetRight() * 0.12;
+				AddTurnSpeed(p, VScale(Right(p), 0.12)); // rouz edit (Claude)
 
 			if (grab_key + right_key >= 3)
-				p->m_vecTurnSpeed += -p->GetUp() * (wheels_on_ground >= 2 ? 0.03 : 0.09);	// was 0.1 until 2025
+				AddTurnSpeed(p, VScale(VNeg(Up(p)), (wheels_on_ground >= 2 ? 0.03 : 0.09))); // rouz edit (Claude)	// was 0.1 until 2025
 
 			if (grab_key + left_key >= 3)
-				p->m_vecTurnSpeed += p->GetUp() * (wheels_on_ground >= 2 ? 0.03 : 0.09);
+				AddTurnSpeed(p, VScale(Up(p), (wheels_on_ground >= 2 ? 0.03 : 0.09))); // rouz edit (Claude)
 		}
 
 		// Thrust forward
 		if (thrust_key == 2)
-			p->m_vecMoveSpeed += p->GetForward() * 0.2;
+			AddMoveSpeed(p, VScale(Forward(p), 0.2)); // rouz edit (Claude)
 	}
 
 	// Building attraction
 	if (rouz.screwy_gravity & 1)
 	{
-		CVector acc, attractor(-764.f, 360.f, 120.f);
+		CVector acc, attractor = V3(-764.f, 360.f, 120.f); // rouz edit (Claude)
 		//attractor(117.f, -352.f, 80.f);
 		float dbb2, dbb, fmag, mass = 5.9736e24f * 6.67428e-11f * 1e-9f;
 
-		dbb2 = (attractor - p->GetPosition()).MagnitudeSqr();
+		dbb2 = VMagSqr(VSub(attractor, Position(p))); // rouz edit (Claude)
 		dbb = sqrtf(dbb2);
 		fmag = mass / dbb2;
 		if (p == FindPlayerVehicle() && print_counter==0)
 			debug("fmag = %.3f N, dbb = %.4f m\n", fmag, dbb);
 		print_counter++;
 		fmag = Min(fmag, 9.8f * 1.f);
-		acc = fmag * (attractor - p->GetPosition()) / dbb;
-		acc *= GRAVITY / 9.8;					// Newtons to retarded GTA units
-		p->m_vecMoveSpeed += (*Timer_GetTimeStep()) * acc;
+		acc = VScale(VSub(attractor, Position(p)), fmag / dbb); // rouz edit (Claude)
+		acc = VScale(acc, GRAVITY / 9.8); // rouz edit (Claude)					// Newtons to retarded GTA units
+		AddMoveSpeed(p, VScale(acc, (*Timer_GetTimeStep()))); // rouz edit (Claude)
 	}
 
 	// Vehicle antigravity
@@ -4180,31 +4204,31 @@ int rouz_acceleration_cheats(void *ptr)
 		CVehicle *player_veh = FindPlayerVehicle();
 		if (player_veh)
 		{
-			attractor = player_veh->GetPosition();
-			dbb2 = (attractor - p->GetPosition()).MagnitudeSqr();
+			attractor = Position(player_veh); // rouz edit (Claude)
+			dbb2 = VMagSqr(VSub(attractor, Position(p))); // rouz edit (Claude)
 			dbb = sqrtf(dbb2);
 			fmag = mass / dbb2;
-			acc = fmag * (attractor - p->GetPosition()) / dbb;
-			acc *= GRAVITY / 9.8;					// Newtons to retarded GTA units
+			acc = VScale(VSub(attractor, Position(p)), fmag / dbb); // rouz edit (Claude)
+			acc = VScale(acc, GRAVITY / 9.8); // rouz edit (Claude)					// Newtons to retarded GTA units
 			if (p != FindPlayerVehicle())
-				p->m_vecMoveSpeed += (*Timer_GetTimeStep()) * acc;
+				AddMoveSpeed(p, VScale(acc, (*Timer_GetTimeStep()))); // rouz edit (Claude)
 		}
 
-		p->m_vecMoveSpeed.z -= GRAVITY * (*Timer_GetTimeStep());		// add regular GTA gravity
+		MOVESPEED(p).z -= GRAVITY * (*Timer_GetTimeStep()); // rouz edit (Claude)		// add regular GTA gravity
 	}
 
 	// Falling upwards attraction
 	if (rouz.screwy_gravity & 4)
 	{
-		CVector acc, attractor(0.f, 0.f, -6374121.f);	// Earth depth at Miami sea level
+		CVector acc, attractor = V3(0.f, 0.f, -6374121.f); // rouz edit (Claude)	// Earth depth at Miami sea level
 		float dbb2, dbb, fmag, mass = 5.9736e24f * 6.67428e-11f * 0.7f;
 
-		dbb2 = (attractor - p->GetPosition()).MagnitudeSqr();
+		dbb2 = VMagSqr(VSub(attractor, Position(p))); // rouz edit (Claude)
 		dbb = sqrtf(dbb2);
 		fmag = mass / dbb2;
-		acc = fmag * (attractor - p->GetPosition()) / dbb;
-		acc *= GRAVITY / 9.8;						// Newtons to retarded GTA units
-		p->m_vecMoveSpeed += (*Timer_GetTimeStep()) * acc;
+		acc = VScale(VSub(attractor, Position(p)), fmag / dbb); // rouz edit (Claude)
+		acc = VScale(acc, GRAVITY / 9.8); // rouz edit (Claude)						// Newtons to retarded GTA units
+		AddMoveSpeed(p, VScale(acc, (*Timer_GetTimeStep()))); // rouz edit (Claude)
 	}
 
 	print_counter &= 31;

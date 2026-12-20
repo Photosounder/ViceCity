@@ -124,36 +124,19 @@ extern int32 CarCtrl_NumRequestsOfCarRating[CARCLASS_TOTAL_CUSTOM_CLASSES];
 extern int32 CarCtrl_NumOfLoadedCarsOfRating[CARCLASS_TOTAL_CUSTOM_CLASSES];
 extern int32 CarCtrl_CarFreqArrays[CARCLASS_TOTAL_CUSTOM_CLASSES][MAX_CAR_MODELS_IN_ARRAY];
 extern int32 CarCtrl_LoadedCarsArray[CARCLASS_TOTAL_CUSTOM_CLASSES][MAX_CAR_MODELS_IN_ARRAY];
-#ifdef __cplusplus
-}
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-void CarCtrl_SlowCarDownForCarsSectorList(CPtrList&, CVehicle*, float, float, float, float, float*, float);
-void CarCtrl_SlowCarDownForPedsSectorList(CPtrList&, CVehicle*, float, float, float, float, float*, float);
-void CarCtrl_WeaveThroughCarsSectorList(CPtrList&, CVehicle*, CPhysical*, float, float, float, float, float*, float*);
-void CarCtrl_WeaveThroughPedsSectorList(CPtrList&, CVehicle*, CPhysical*, float, float, float, float, float*, float*);
-void CarCtrl_WeaveThroughObjectsSectorList(CPtrList&, CVehicle*, float, float, float, float, float*, float*);
+void CarCtrl_SlowCarDownForCarsSectorList(CPtrList*, CVehicle*, float, float, float, float, float*, float); // rouz edit (Claude)
+void CarCtrl_SlowCarDownForPedsSectorList(CPtrList*, CVehicle*, float, float, float, float, float*, float); // rouz edit (Claude)
+void CarCtrl_WeaveThroughCarsSectorList(CPtrList*, CVehicle*, CPhysical*, float, float, float, float, float*, float*); // rouz edit (Claude)
+void CarCtrl_WeaveThroughPedsSectorList(CPtrList*, CVehicle*, CPhysical*, float, float, float, float, float*, float*); // rouz edit (Claude)
+void CarCtrl_WeaveThroughObjectsSectorList(CPtrList*, CVehicle*, float, float, float, float, float*, float*); // rouz edit (Claude)
 #ifdef FIX_PATHFIND_BUG
 void CarCtrl_PickNextNodeToChaseCar(CVehicle*, float, float, float, CVehicle*);
 #else
 void CarCtrl_PickNextNodeToChaseCar(CVehicle*, float, float, CVehicle*);
 #endif
-static inline float CarCtrl_GetPositionAlongCurrentCurve(CVehicle* pVehicle);
-static inline float CarCtrl_LimitRadianAngle(float angle);
-static inline float CarCtrl_GetPositionAlongCurrentCurve(CVehicle* pVehicle)
-	{
-		uint32 timeInCurve = (*Timer_GetTimeInMilliseconds()) - pVehicle->AutoPilot.m_nTimeEnteredCurve;
-		return (float)timeInCurve / pVehicle->AutoPilot.m_nTimeToSpendOnCurrentCurve;
-	}
-static inline float CarCtrl_LimitRadianAngle(float angle)
-	{
-		while (angle < -PI)
-			angle += TWOPI;
-		while (angle > PI)
-			angle -= TWOPI;
-		return angle;
-	}
+extern CVehicle* apCarsToKeep[MAX_CARS_TO_KEEP]; // rouz edit (Claude)
+#ifdef __cplusplus
+}
 #endif
 //- rouz edit (Claude)
-
-extern CVehicle* apCarsToKeep[MAX_CARS_TO_KEEP];
 //- rouz edit (ChatGPT)

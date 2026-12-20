@@ -2,6 +2,7 @@
 #pragma once
 #ifndef __cplusplus // rouz edit (Claude)
 typedef struct CMemoryCard CMemoryCard;
+typedef struct CMemoryCardInfo CMemoryCardInfo; // rouz edit (Claude)
 #endif // rouz edit (Claude)
 #include "common.h"
 #ifdef PS2_MENU
@@ -20,10 +21,13 @@ enum
 	MAX_CARDS,
 };
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CMemoryCardInfo
+//+ rouz edit (Claude): plain structs shared by C and C++, the former member functions are MemoryCard_* in MemoryCard.c
+#if !defined(PS2)
+typedef struct {unsigned char Sec,Min,Hour; unsigned char Day,Month; unsigned short Year;} MemoryCardTime;
+#endif
+
+struct CMemoryCardInfo
 {
-public:
 	int port;
 	int slot;
 	int type;
@@ -35,46 +39,80 @@ public:
 #else
 	struct
 	{
-		typedef struct {unsigned char Sec,Min,Hour; unsigned char Day,Month; unsigned short Year;} _time;
-		_time _Create;
-		_time _Modify;
+		MemoryCardTime _Create;
+		MemoryCardTime _Modify;
 		unsigned int FileSizeByte;
 		unsigned short AttrFile;
 		unsigned char EntryName[32];
 	}table[15];
 #endif
-	CMemoryCardInfo(void);
 };
-#endif // rouz edit (Claude)
+//- rouz edit (Claude)
 
 
 #define GUFF_FILE_SIZE 147096
 #define SAVE_FILE_SIZE 201729
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CMemoryCard
+//+ rouz edit (Claude): the former CMemoryCard enums at file scope
+enum
 {
-public:
-	enum
-	{
-		MAX_SLOTS = 8,
-	};
-	
-	enum MCSTATE
-	{
-		MCSTATE_OK = 0,
-		MCSTATE_NEED_500KB,
-		MCSTATE_NEED_200KB,
-		MCSTATE_NOCARD,
-	};
-	
-	enum SLOTINFO
-	{
-		SLOT_PRESENT = 0,
-		SLOT_NOTPRESENT,
-		SLOT_CORRUPTED,
-	};
+	MAX_SLOTS = 8,
+};
 
+enum MCSTATE
+{
+	MCSTATE_OK = 0,
+	MCSTATE_NEED_500KB,
+	MCSTATE_NEED_200KB,
+	MCSTATE_NOCARD,
+};
+
+enum SLOTINFO
+{
+	MCSLOT_PRESENT = 0,
+	MCSLOT_NOTPRESENT,
+	MCSLOT_CORRUPTED,
+};
+
+enum
+{
+	ERR_NONE = 0,
+	ERR_NOFORMAT = 1,
+	ERR_DIRNOENTRY = 2,
+	ERR_OPENNOENTRY = 3,
+	ERR_DELETENOENTRY = 4,
+	ERR_DELETEDENIED = 5,
+	ERR_DELETEFAILED = 6,
+	ERR_WRITEFULLDEVICE = 7,
+	ERR_WRITENOENTRY = 8,
+	ERR_WRITEDENIED = 9,
+	ERR_FLUSHNOENTRY,
+	ERR_WRITEFAILED,
+	ERR_FORMATFAILED = 12,
+	ERR_FILETABLENOENTRY = 13,
+	ERR_DIRFULLDEVICE = 14,
+	ERR_DIRBADENTRY = 15,
+	ERR_FILEFULLDEVICE = 16,
+	ERR_FILENOPATHENTRY = 17,
+	ERR_FILEDENIED = 18,
+	ERR_FILEUPLIMIT = 19,
+	ERR_READNOENTRY = 20,
+	ERR_READDENIED = 21,
+	ERR_LOADFAILED = 22, // unused
+	ERR_SAVEFAILED = 23,
+	ERR_DATACORRUPTED = 24,
+	ERR_NOROOTDIR = 25,
+	NO_ERR_SUCCESS = 26,
+};
+
+enum
+{
+	RES_SUCCESS = 1,
+	RES_FAILED  = -1,
+};
+
+struct CMemoryCard
+{
 	int             _unk0;
 	int             _unk1;
 	bool            m_bWantToLoad;
@@ -109,98 +147,60 @@ public:
 	wchar           SlotFileName[MAX_SLOTS][30];
 	wchar           SlotSaveDate[MAX_SLOTS][30];
 	char            _unk10[32];
-			
-	enum
-	{
-		ERR_NONE = 0,
-		ERR_NOFORMAT = 1,
-		ERR_DIRNOENTRY = 2,
-		ERR_OPENNOENTRY = 3,
-		ERR_DELETENOENTRY = 4,
-		ERR_DELETEDENIED = 5,
-		ERR_DELETEFAILED = 6,
-		ERR_WRITEFULLDEVICE = 7,
-		ERR_WRITENOENTRY = 8,
-		ERR_WRITEDENIED = 9,
-		ERR_FLUSHNOENTRY,
-		ERR_WRITEFAILED,
-		ERR_FORMATFAILED = 12,
-		ERR_FILETABLENOENTRY = 13,
-		ERR_DIRFULLDEVICE = 14,
-		ERR_DIRBADENTRY = 15,
-		ERR_FILEFULLDEVICE = 16,
-		ERR_FILENOPATHENTRY = 17,
-		ERR_FILEDENIED = 18,
-		ERR_FILEUPLIMIT = 19,
-		ERR_READNOENTRY = 20,
-		ERR_READDENIED = 21,
-		ERR_LOADFAILED = 22, // unused
-		ERR_SAVEFAILED = 23,
-		ERR_DATACORRUPTED = 24,
-		ERR_NOROOTDIR = 25,
-		NO_ERR_SUCCESS = 26,
-	};
-	
-	enum
-	{
-		RES_SUCCESS = 1,
-		RES_FAILED  = -1,
-	};
-
-	int32 GetError()
-	{
-		return nError;
-	}
-
-	wchar *GetErrorMessage()
-	{
-		return pErrorMsg;
-	}
-	
-	int32 Init(void);
-	CMemoryCard(void);
-	int32 RestoreForStartLoad(void);
-	int32 LoadSavedGame(void);
-	int32 CheckCardInserted(int32 cardID);
-	int32 PopulateCardFlags(int32 cardID, bool bSlotFlag, bool bTypeFlag, bool bFreeFlag, bool bFormatFlag);
-	int32 FormatCard(int32 cardID);
-	int32 PopulateFileTable(int32 cardID);
-	int32 CreateRootDirectory(int32 cardID);
-	int32 ChangeDirectory(int32 cardID, char *dir);
-	int32 CreateIconFiles(int32 cardID, char *icon_one, char *icon_two, char *icon_three);
-	int32 LoadIconFiles(int32 cardID, char *icon_one, char *icon_two, char *icon_three);
-	int32 CloseMemCardFile(int32 file);
-	int32 CreateMemCardFileReadWrite(int32 cardID, char *filename);
-	int32 OpenMemCardFileForReading(int32 cardID, char *filename);
-	int32 ReadFromMemCard(int32 file, void *buff, int32 size);
-	int32 DeleteMemoryCardFile(int32 cardID, char *filename);
-	void PopulateErrorMessage();
-	int32 WritetoMemCard(int32 file, void *buff, int32 size);
-	bool SaveGame(void);
-	bool DoHackRoundSTUPIDSonyDateTimeStuff(int32 port, char *filename);
-	int32 LookForRootDirectory(int32 cardID);
-	int32 FillFirstFileWithGuff(int32 cardID);
-	bool FindMostRecentFileName(int32 cardID, char *filename);
-	void ClearFileTableBuffer(int32 cardID);
-	int32 GetClusterAmountForFileCreation(int32 port);
-	bool DeleteEverythingInGameRoot(int32 cardID);
-	int32 CheckDataNotCorrupt(char *filename);
-	int32 GetLanguageToLoad(void);
-	int32 GetLevelToLoad(void);
-	bool CreateGameDirectoryFromScratch(int32 cardID);
-	bool CheckGameDirectoryThere(int32 cardID);
-	void PopulateSlotInfo(int32 cardID);
-	int32 GetInfoOnSpecificSlot(int32 slotID);
-	wchar *GetDateAndTimeOfSavedGame(int32 slotID);
-	int32 CheckCardStateAtGameStartUp(int32 cardID);
-	void SaveSlot(int32 slotID);
-	void DeleteSlot(int32 slotID);
-	void LoadSlotToBuffer(int32 slotID);
-	wchar *GetNameOfSavedGame(int32 slotID);
-	int32 DoClassSaveRoutine(int32 file, uint8 *data, uint32 size);
 };
-#endif // rouz edit (Claude)
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+void MemoryCardInfo_Init(CMemoryCardInfo *info);
+void MemoryCard_Construct(CMemoryCard *mc);
+int32 MemoryCard_GetError(CMemoryCard *mc);
+wchar *MemoryCard_GetErrorMessage(CMemoryCard *mc);
+int32 MemoryCard_Init(CMemoryCard *mc);
+int32 MemoryCard_RestoreForStartLoad(CMemoryCard *mc);
+int32 MemoryCard_LoadSavedGame(CMemoryCard *mc);
+int32 MemoryCard_CheckCardInserted(CMemoryCard *mc, int32 cardID);
+int32 MemoryCard_PopulateCardFlags(CMemoryCard *mc, int32 cardID, bool bSlotFlag, bool bTypeFlag, bool bFreeFlag, bool bFormatFlag);
+int32 MemoryCard_FormatCard(CMemoryCard *mc, int32 cardID);
+int32 MemoryCard_PopulateFileTable(CMemoryCard *mc, int32 cardID);
+int32 MemoryCard_CreateRootDirectory(CMemoryCard *mc, int32 cardID);
+int32 MemoryCard_ChangeDirectory(CMemoryCard *mc, int32 cardID, char *dir);
+int32 MemoryCard_CreateIconFiles(CMemoryCard *mc, int32 cardID, char *icon_one, char *icon_two, char *icon_three);
+int32 MemoryCard_LoadIconFiles(CMemoryCard *mc, int32 cardID, char *icon_one, char *icon_two, char *icon_three);
+int32 MemoryCard_CloseMemCardFile(CMemoryCard *mc, int32 file);
+int32 MemoryCard_CreateMemCardFileReadWrite(CMemoryCard *mc, int32 cardID, char *filename);
+int32 MemoryCard_OpenMemCardFileForReading(CMemoryCard *mc, int32 cardID, char *filename);
+int32 MemoryCard_ReadFromMemCard(CMemoryCard *mc, int32 file, void *buff, int32 size);
+int32 MemoryCard_DeleteMemoryCardFile(CMemoryCard *mc, int32 cardID, char *filename);
+void MemoryCard_PopulateErrorMessage(CMemoryCard *mc);
+int32 MemoryCard_WritetoMemCard(CMemoryCard *mc, int32 file, void *buff, int32 size);
+bool MemoryCard_SaveGame(CMemoryCard *mc);
+bool MemoryCard_DoHackRoundSTUPIDSonyDateTimeStuff(CMemoryCard *mc, int32 port, char *filename);
+int32 MemoryCard_LookForRootDirectory(CMemoryCard *mc, int32 cardID);
+int32 MemoryCard_FillFirstFileWithGuff(CMemoryCard *mc, int32 cardID);
+bool MemoryCard_FindMostRecentFileName(CMemoryCard *mc, int32 cardID, char *filename);
+void MemoryCard_ClearFileTableBuffer(CMemoryCard *mc, int32 cardID);
+int32 MemoryCard_GetClusterAmountForFileCreation(CMemoryCard *mc, int32 port);
+bool MemoryCard_DeleteEverythingInGameRoot(CMemoryCard *mc, int32 cardID);
+int32 MemoryCard_CheckDataNotCorrupt(CMemoryCard *mc, char *filename);
+int32 MemoryCard_GetLanguageToLoad(CMemoryCard *mc);
+int32 MemoryCard_GetLevelToLoad(CMemoryCard *mc);
+bool MemoryCard_CreateGameDirectoryFromScratch(CMemoryCard *mc, int32 cardID);
+bool MemoryCard_CheckGameDirectoryThere(CMemoryCard *mc, int32 cardID);
+void MemoryCard_PopulateSlotInfo(CMemoryCard *mc, int32 cardID);
+int32 MemoryCard_GetInfoOnSpecificSlot(CMemoryCard *mc, int32 slotID);
+wchar *MemoryCard_GetDateAndTimeOfSavedGame(CMemoryCard *mc, int32 slotID);
+int32 MemoryCard_CheckCardStateAtGameStartUp(CMemoryCard *mc, int32 cardID);
+void MemoryCard_SaveSlot(CMemoryCard *mc, int32 slotID);
+void MemoryCard_DeleteSlot(CMemoryCard *mc, int32 slotID);
+void MemoryCard_LoadSlotToBuffer(CMemoryCard *mc, int32 slotID);
+wchar *MemoryCard_GetNameOfSavedGame(CMemoryCard *mc, int32 slotID);
+int32 MemoryCard_DoClassSaveRoutine(CMemoryCard *mc, int32 file, uint8 *data, uint32 size);
 
 extern CMemoryCard TheMemoryCard;
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 #endif
 //- rouz edit (ChatGPT)

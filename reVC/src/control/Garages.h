@@ -34,73 +34,6 @@ VALIDATE_SIZE(CStoredCar, 0x28);
 
 #define SWITCH_GARAGE_DISTANCE_CLOSE 40.0f
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CGarage : public CGarageData
-{
-public:
-
-	void OpenThisGarage();
-	void CloseThisGarage();
-	bool IsOpen() { return m_eGarageState == GS_OPENED || m_eGarageState == GS_OPENEDCONTAINSCAR; }
-	bool IsClosed() { return m_eGarageState == GS_FULLYCLOSED; }
-	bool IsUsed() { return m_eGarageType != GARAGE_NONE; }
-	void Update();
-	float GetGarageCenterX() { return (m_fInfX + m_fSupX) / 2; }
-	float GetGarageCenterY() { return (m_fInfY + m_fSupY) / 2; }
-	bool IsFar()
-	{ 
-#ifdef FIX_BUGS
-		return Abs(TheCamera.GetPosition().x - GetGarageCenterX()) > SWITCH_GARAGE_DISTANCE_CLOSE ||
-			Abs(TheCamera.GetPosition().y - GetGarageCenterY()) > SWITCH_GARAGE_DISTANCE_CLOSE;
-#else
-		return Abs(TheCamera.GetPosition().x - m_fInfX) > SWITCH_GARAGE_DISTANCE_CLOSE ||
-			Abs(TheCamera.GetPosition().y - m_fInfY) > SWITCH_GARAGE_DISTANCE_CLOSE;
-#endif
-	}
-	void TidyUpGarageClose();
-	void TidyUpGarage();
-	void RefreshDoorPointers(bool);
-	void UpdateCrusherAngle();
-	void UpdateDoorsHeight();
-	bool IsEntityEntirelyInside3D(CEntity*, float);
-	bool IsEntityEntirelyOutside(CEntity*, float);
-	float CalcDistToGarageRectangleSquared(float, float);
-	float CalcSmallestDistToGarageDoorSquared(float, float);
-	bool IsAnyOtherCarTouchingGarage(CVehicle* pException);
-	bool IsStaticPlayerCarEntirelyInside();
-	bool IsPlayerOutsideGarage();
-	bool IsAnyCarBlockingDoor();
-	void CenterCarInGarage(CVehicle*);
-	bool DoesCraigNeedThisCar(int32);
-	bool MarkThisCarAsCollectedForCraig(int32);
-	bool HasCraigCollectedThisCar(int32);
-	bool IsGarageEmpty();
-	void UpdateCrusherShake(float, float);
-	int32 CountCarsWithCenterPointWithinGarage(CEntity* pException);
-	void RemoveCarsBlockingDoorNotInside();
-	void StoreAndRemoveCarsForThisHideout(CStoredCar*, int32);
-	bool RestoreCarsForThisHideout(CStoredCar*);
-	bool IsEntityTouching3D(CEntity*);
-	bool EntityHasASphereWayOutsideGarage(CEntity*, float);
-	bool IsAnyOtherPedTouchingGarage(CPed* pException);
-	void BuildRotatedDoorMatrix(CEntity*, float);
-	void FindDoorsEntities();
-	void FindDoorsEntitiesSectorList(CPtrList&, bool);
-	void PlayerArrestedOrDied();
-	bool Does60SecondsNeedThisCarAtAll(int mi);
-	bool Does60SecondsNeedThisCar(int mi);
-	void MarkThisCarAsCollectedFor60Seconds(int mi);
-	bool IsPlayerEntirelyInsideGarage();
-
-	bool IsPointInsideGarage(CVector);
-	bool IsPointInsideGarage(CVector, float);
-	void ThrowCarsNearDoorOutOfGarage(CVehicle*);
-
-	int32 FindMaxNumStoredCarsForGarage() { return Min(NUM_GARAGE_STORED_CARS, m_nMaxStoredCars); }
-
-};
-#endif // rouz edit (Claude)
-
 //+ rouz edit (Claude)
 // Formerly the static class CGarages, now C globals and functions shared with C
 enum {
@@ -169,17 +102,56 @@ void Garages_SetFreeRespraysC(bool bValue);
 CGarageData *Garages_GetGarageData(int32 index);
 size_t Garages_GetGarageArraySize(void); // rouz edit (Claude)
 //- rouz edit (Claude)
+extern CGarageData Garages_aGarages[NUM_GARAGES];
+extern CStoredCar Garages_aCarsInSafeHouses[TOTAL_HIDEOUT_GARAGES][NUM_GARAGE_STORED_CARS];
+bool Garages_IsPointWithinHideOutGarage(CVector);
+bool Garages_IsPointWithinAnyGarage(CVector);
+// The members of the former CGarage class
+void Garage_Update(CGarageData *g);
+bool Garage_IsStaticPlayerCarEntirelyInside(CGarageData *g);
+bool Garage_IsPointInsideGarage(CGarageData *g, CVector pos);
+bool Garage_IsPointInsideGarageMargin(CGarageData *g, CVector pos, float fMargin);
+bool Garage_IsEntityEntirelyInside3D(CGarageData *g, void *pEntity, float fMargin);
+bool Garage_IsEntityEntirelyOutside(CGarageData *g, void *pEntity, float fMargin);
+bool Garage_IsGarageEmpty(CGarageData *g);
+bool Garage_IsPlayerOutsideGarage(CGarageData *g);
+bool Garage_IsEntityTouching3D(CGarageData *g, void *pEntity);
+bool Garage_EntityHasASphereWayOutsideGarage(CGarageData *g, void *pEntity, float fMargin);
+bool Garage_IsAnyOtherCarTouchingGarage(CGarageData *g, void *pException);
+void Garage_ThrowCarsNearDoorOutOfGarage(CGarageData *g, void *pException);
+bool Garage_IsAnyOtherPedTouchingGarage(CGarageData *g, void *pException);
+bool Garage_IsAnyCarBlockingDoor(CGarageData *g);
+int32 Garage_CountCarsWithCenterPointWithinGarage(CGarageData *g, void *pException);
+void Garage_RemoveCarsBlockingDoorNotInside(CGarageData *g);
+void Garage_UpdateDoorsHeight(CGarageData *g);
+void Garage_BuildRotatedDoorMatrix(CGarageData *g, void *pDoor, float fPosition);
+void Garage_UpdateCrusherAngle(CGarageData *g);
+void Garage_UpdateCrusherShake(CGarageData *g, float X, float Y);
+void Garage_RefreshDoorPointers(CGarageData *g, bool bCreate);
+bool Garage_DoesCraigNeedThisCar(CGarageData *g, int32 mi);
+bool Garage_HasCraigCollectedThisCar(CGarageData *g, int32 mi);
+bool Garage_MarkThisCarAsCollectedForCraig(CGarageData *g, int32 mi);
+void Garage_OpenThisGarage(CGarageData *g);
+void Garage_CloseThisGarage(CGarageData *g);
+float Garage_CalcDistToGarageRectangleSquared(CGarageData *g, float X, float Y);
+float Garage_CalcSmallestDistToGarageDoorSquared(CGarageData *g, float X, float Y);
+void Garage_FindDoorsEntities(CGarageData *g);
+void Garage_FindDoorsEntitiesSectorList(CGarageData *g, CPtrList *list, bool dummy);
+void Garage_StoreAndRemoveCarsForThisHideout(CGarageData *g, CStoredCar* aCars, int32 nMax);
+bool Garage_RestoreCarsForThisHideout(CGarageData *g, CStoredCar* aCars);
+void Garage_TidyUpGarage(CGarageData *g);
+void Garage_TidyUpGarageClose(CGarageData *g);
+void Garage_PlayerArrestedOrDied(CGarageData *g);
+void Garage_CenterCarInGarage(CGarageData *g, void *pVehicle);
+bool Garage_Does60SecondsNeedThisCarAtAll(CGarageData *g, int mi);
+bool Garage_Does60SecondsNeedThisCar(CGarageData *g, int mi);
+void Garage_MarkThisCarAsCollectedFor60Seconds(CGarageData *g, int mi);
+bool Garage_IsPlayerEntirelyInsideGarage(CGarageData *g);
 #ifdef __cplusplus
 }
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-extern CGarage Garages_aGarages[NUM_GARAGES];
-extern CStoredCar Garages_aCarsInSafeHouses[TOTAL_HIDEOUT_GARAGES][NUM_GARAGE_STORED_CARS];
-#ifndef PS2
 #endif
 static inline void Garages_OpenGarage(int16 garage);
 static inline void Garages_CloseGarage(int16 garage);
-bool Garages_IsPointWithinHideOutGarage(Const CVector&);
-bool Garages_IsPointWithinAnyGarage(Const CVector&);
 static inline void Garages_SetFreeBombs(bool bValue);
 static inline void Garages_SetFreeResprays(bool bValue);
 static inline void Garages_SetMaxNumStoredCarsForGarage(int16 garage, uint8 num);
@@ -187,8 +159,8 @@ static inline int32 Garages_GetBombTypeForGarageType(uint8 type);
 static inline int32 Garages_GetCarsCollectedIndexForGarageType(uint8 type);
 static inline int32 Garages_FindSafeHouseIndexForGarageType(uint8 type);
 static inline bool Garages_IsThisGarageTypeSafehouse(uint8 type);
-static inline void Garages_OpenGarage(int16 garage) { Garages_aGarages[garage].OpenThisGarage(); }
-static inline void Garages_CloseGarage(int16 garage) { Garages_aGarages[garage].CloseThisGarage(); }
+static inline void Garages_OpenGarage(int16 garage) { Garage_OpenThisGarage(&Garages_aGarages[garage]); }
+static inline void Garages_CloseGarage(int16 garage) { Garage_CloseThisGarage(&Garages_aGarages[garage]); }
 static inline void Garages_SetFreeBombs(bool bValue) { Garages_BombsAreFree = bValue; }
 static inline void Garages_SetFreeResprays(bool bValue) { Garages_RespraysAreFree = bValue; }
 static inline void Garages_SetMaxNumStoredCarsForGarage(int16 garage, uint8 num) { Garages_aGarages[garage].m_nMaxStoredCars = num; }
@@ -223,5 +195,4 @@ static inline int32 Garages_FindSafeHouseIndexForGarageType(uint8 type)
 		return -1;
 	}
 static inline bool Garages_IsThisGarageTypeSafehouse(uint8 type) { return Garages_FindSafeHouseIndexForGarageType(type) >= 0; }
-#endif
 //- rouz edit (Claude)

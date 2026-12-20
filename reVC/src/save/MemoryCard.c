@@ -46,6 +46,23 @@
 #include "World.h"
 #include "Zones.h"
 #include "Frontend_PS2.h"
+#include "Frontend.h" // rouz edit (Claude)
+#include "Object.h" // rouz edit (Claude)
+#include "ParticleObject.h" // rouz edit (Claude)
+#include "PlayerInfo.h" // rouz edit (Claude)
+#include "PedType.h" // rouz edit (Claude)
+#include "Collision.h" // rouz edit (Claude)
+#include "Text.h" // rouz edit (Claude)
+#include "Entity.h" // rouz edit (Claude)
+#include "EntityLayout.h" // rouz edit (Claude)
+#include "Placeable.h" // rouz edit (Claude)
+#include <stdio.h> // rouz edit (Claude)
+#include <stdlib.h> // rouz edit (Claude)
+#include <string.h> // rouz edit (Claude)
+#include <math.h> // rouz edit (Claude)
+
+#define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix) // rouz edit (Claude)
+#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)(e) + 1)) // rouz edit (Claude)
 
 CMemoryCard TheMemoryCard;
 
@@ -58,11 +75,33 @@ char TheGameRootDirectory[64] = "/BESLES-50330GTA30000";
 #define ReadDataFromBufferPointer(buf, to) memcpy(&to, buf, sizeof(to)); buf += align4bytes(sizeof(to));
 #define WriteDataToBufferPointer(buf, from) memcpy(buf, &from, sizeof(from)); buf += align4bytes(sizeof(from));
 	
-static int
-align4bytes(int32 size)
+// rouz edit (Claude): align4bytes comes from GenericGameStorage, which declares it non-static
+
+//+ rouz edit (Claude)
+static void
+MemoryCard_LoadPlayerInfo(uint8 *buf, uint32 size)
 {
-	return (size + 3) & 0xFFFFFFFC;
+	PlayerInfo_LoadPlayerInfo(&World_Players[World_PlayerInFocus], buf, size);
 }
+
+static void
+MemoryCard_SavePlayerInfo(uint8 *buf, uint32 *size)
+{
+	PlayerInfo_SavePlayerInfo(&World_Players[World_PlayerInFocus], buf, size);
+}
+
+static void
+Phones_LoadInfo(uint8 *buf, uint32 size)
+{
+	PhoneInfo_Load(&gPhoneInfo, buf, size);
+}
+
+static void
+Phones_SaveInfo(uint8 *buf, uint32 *size)
+{
+	PhoneInfo_Save(&gPhoneInfo, buf, size);
+}
+//- rouz edit (Claude)
 
 unsigned short ascii_table[3][2] =
 {
@@ -150,10 +189,7 @@ Ascii2Sjis(unsigned char ascii_code)
 
 #if defined(GTA_PC)
 
-extern "C"
-{
-	extern void HandleExit();
-}
+extern void HandleExit(void); // rouz edit (Claude)
 			
 char CardCurDir[MAX_CARDS][260] = { "", "" };
 char PCCardsPath[260];
@@ -162,7 +198,7 @@ char PCCardDir[MAX_CARDS][12] = { "memcard1", "memcard2" };
 void _psCreateFolder(LPCSTR path);
 
 void
-PCMCInit()
+PCMCInit(void)
 {
 	sprintf(PCCardsPath, "%s", _psGetUserFilesFolder());
 	
@@ -176,20 +212,35 @@ PCMCInit()
 }
 #endif
 
-CMemoryCardInfo::CMemoryCardInfo(void)
+void
+MemoryCardInfo_Init(CMemoryCardInfo *info) // rouz edit (Claude)
 {
-	type = 0;
-	free = 0;
-	format = 0;
-	
-	for ( int32 i = 0; i < sizeof(dir); i++ )
-		dir[i] = '\0';
-	
-	strncpy(dir, TheGameRootDirectory, sizeof(dir) - 1);
+	info->type = 0;
+	info->free = 0;
+	info->format = 0;
+
+	for ( int32 i = 0; i < sizeof(info->dir); i++ )
+		info->dir[i] = '\0';
+
+	strncpy(info->dir, TheGameRootDirectory, sizeof(info->dir) - 1);
 }
 
+//+ rouz edit (Claude)
 int32
-CMemoryCard::Init(void)
+MemoryCard_GetError(CMemoryCard *mc)
+{
+	return mc->nError;
+}
+
+wchar *
+MemoryCard_GetErrorMessage(CMemoryCard *mc)
+{
+	return mc->pErrorMsg;
+}
+//- rouz edit (Claude)
+
+int32
+MemoryCard_Init(CMemoryCard *mc)
 {
 #if defined(PS2)
 	if ( sceMcInit() == sceMcIniSucceed )
@@ -207,26 +258,30 @@ CMemoryCard::Init(void)
 #endif
 }
 
-CMemoryCard::CMemoryCard(void)
+void
+MemoryCard_Construct(CMemoryCard *mc) // rouz edit (Claude)
 {
+	// Construct the card infos the C++ member constructors used to set up
+	for ( int32 i = 0; i < MAX_CARDS; i++ )
+		MemoryCardInfo_Init(&mc->Cards[i]);
 	// Initialize the compile date before the memory-card constructor body uses it
-	Date_Initialize(&CompileDateAndTime);
-	_unk0 = 0;
-	CurrentCard = CARD_ONE;
-	Cards[CARD_ONE].port = 0;
-	Cards[CARD_TWO].port = 1;
+	Date_Initialize(&mc->CompileDateAndTime);
+	mc->_unk0 = 0;
+	mc->CurrentCard = CARD_ONE;
+	mc->Cards[CARD_ONE].port = 0;
+	mc->Cards[CARD_TWO].port = 1;
 	
-	for ( int32 i = 0; i < sizeof(_unkName3); i++ )
-		_unkName3[i] = '\0';
+	for ( int32 i = 0; i < sizeof(mc->_unkName3); i++ )
+		mc->_unkName3[i] = '\0';
 	
-	m_bWantToLoad = false;
-	_bunk2 = false;
-	_bunk7 = false;
-	JustLoadedDontFadeInYet = false;
-	StillToFadeOut = false;
-	TimeStartedCountingForFade = 0;
-	TimeToStayFadedBeforeFadeOut = 1750;
-	b_FoundRecentSavedGameWantToLoad = false;
+	mc->m_bWantToLoad = false;
+	mc->_bunk2 = false;
+	mc->_bunk7 = false;
+	mc->JustLoadedDontFadeInYet = false;
+	mc->StillToFadeOut = false;
+	mc->TimeStartedCountingForFade = 0;
+	mc->TimeToStayFadedBeforeFadeOut = 1750;
+	mc->b_FoundRecentSavedGameWantToLoad = false;
 	
 	char date[64];
 	char time[64];
@@ -261,57 +316,57 @@ CMemoryCard::CMemoryCard(void)
 	
 	#define _CMP(m) strncmp(month, m, sizeof(m)-1)
 	
-	if ( !_CMP("Jan") ) CompileDateAndTime.m_nMonth = 1;
+	if ( !_CMP("Jan") ) mc->CompileDateAndTime.m_nMonth = 1;
 	else
-	if ( !_CMP("Feb") ) CompileDateAndTime.m_nMonth = 2;
+	if ( !_CMP("Feb") ) mc->CompileDateAndTime.m_nMonth = 2;
 	else
-	if ( !_CMP("Mar") ) CompileDateAndTime.m_nMonth = 3;
+	if ( !_CMP("Mar") ) mc->CompileDateAndTime.m_nMonth = 3;
 	else
-	if ( !_CMP("Apr") ) CompileDateAndTime.m_nMonth = 4;
+	if ( !_CMP("Apr") ) mc->CompileDateAndTime.m_nMonth = 4;
 	else
-	if ( !_CMP("May") ) CompileDateAndTime.m_nMonth = 5;
+	if ( !_CMP("May") ) mc->CompileDateAndTime.m_nMonth = 5;
 	else
-	if ( !_CMP("Jun") ) CompileDateAndTime.m_nMonth = 6;
+	if ( !_CMP("Jun") ) mc->CompileDateAndTime.m_nMonth = 6;
 	else
-	if ( !_CMP("Jul") ) CompileDateAndTime.m_nMonth = 7;
+	if ( !_CMP("Jul") ) mc->CompileDateAndTime.m_nMonth = 7;
 	else
-	if ( !_CMP("Aug") ) CompileDateAndTime.m_nMonth = 8;
+	if ( !_CMP("Aug") ) mc->CompileDateAndTime.m_nMonth = 8;
 	else
-	if ( !_CMP("Oct") ) CompileDateAndTime.m_nMonth = 9;  // BUG: oct and sep is swapped here
+	if ( !_CMP("Oct") ) mc->CompileDateAndTime.m_nMonth = 9;  // BUG: oct and sep is swapped here
 	else
-	if ( !_CMP("Sep") ) CompileDateAndTime.m_nMonth = 10;
+	if ( !_CMP("Sep") ) mc->CompileDateAndTime.m_nMonth = 10;
 	else
-	if ( !_CMP("Nov") ) CompileDateAndTime.m_nMonth = 11;
+	if ( !_CMP("Nov") ) mc->CompileDateAndTime.m_nMonth = 11;
 	else
-	if ( !_CMP("Dec") ) CompileDateAndTime.m_nMonth = 12;
+	if ( !_CMP("Dec") ) mc->CompileDateAndTime.m_nMonth = 12;
 	
 	#undef _CMP
 	
-	CompileDateAndTime.m_nDay    = atoi(day);
-	CompileDateAndTime.m_nYear   = atoi(year);
-	CompileDateAndTime.m_nHour   = atoi(hour);
-	CompileDateAndTime.m_nMinute = atoi(minute);
-	CompileDateAndTime.m_nSecond = atoi(second);
+	mc->CompileDateAndTime.m_nDay    = atoi(day);
+	mc->CompileDateAndTime.m_nYear   = atoi(year);
+	mc->CompileDateAndTime.m_nHour   = atoi(hour);
+	mc->CompileDateAndTime.m_nMinute = atoi(minute);
+	mc->CompileDateAndTime.m_nSecond = atoi(second);
 }
 
 int32
-CMemoryCard::RestoreForStartLoad(void)
+MemoryCard_RestoreForStartLoad(CMemoryCard *mc)
 {
 	uint8 buf[30];
 	
-	int32 file = OpenMemCardFileForReading(CurrentCard, LoadFileName);
-	if ( nError != NO_ERR_SUCCESS )
+	int32 file = MemoryCard_OpenMemCardFileForReading(mc, mc->CurrentCard, mc->LoadFileName);
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
-	ReadFromMemCard(file, buf, sizeof(buf) - 1);
-	if ( nError != NO_ERR_SUCCESS )
+	MemoryCard_ReadFromMemCard(mc, file, buf, sizeof(buf) - 1);
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
 	uint8 *pBuf = buf + sizeof(uint32) + sizeof(uint32);
 	ReadDataFromBufferPointer(pBuf, Game_currLevel);
-	ReadDataFromBufferPointer(pBuf, TheCamera.GetMatrix().GetPosition().x);
-	ReadDataFromBufferPointer(pBuf, TheCamera.GetMatrix().GetPosition().y);
-	ReadDataFromBufferPointer(pBuf, TheCamera.GetMatrix().GetPosition().z);
+	ReadDataFromBufferPointer(pBuf, Camera_GetMatrixMutable()->px);
+	ReadDataFromBufferPointer(pBuf, Camera_GetMatrixMutable()->py);
+	ReadDataFromBufferPointer(pBuf, Camera_GetMatrixMutable()->pz);
 	
 	if ( Game_currLevel != LEVEL_INDUSTRIAL )
 		Streaming_RemoveBigBuildings(LEVEL_INDUSTRIAL);
@@ -326,19 +381,19 @@ CMemoryCard::RestoreForStartLoad(void)
 	Collision_SortOutCollisionAfterLoad();
 	Streaming_RequestBigBuildings(Game_currLevel);
 	Streaming_LoadAllRequestedModels(false);
-	CStreaming::HaveAllBigBuildingsLoaded(Game_currLevel);
+	Streaming_HaveAllBigBuildingsLoaded(Game_currLevel);
 	Game_TidyUpMemory(true, false);
 	
-	CloseMemCardFile(file);
+	MemoryCard_CloseMemCardFile(mc, file);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
 	return RES_SUCCESS;
 }
 
 int32
-CMemoryCard::LoadSavedGame(void)
+MemoryCard_LoadSavedGame(CMemoryCard *mc)
 {
 	CheckSum = 0;
 	CDate date;
@@ -348,28 +403,28 @@ CMemoryCard::LoadSavedGame(void)
 	int32 saveSize = 0;
 	uint32 size = 0;
 	
-	int32 oldLang = CMenuManager::m_PrefsLanguage;
+	int32 oldLang = FrontendPS2_GetPrefsLanguage();
 	
-	CPad::ResetCheats();
+	Pad_ResetCheats();
 	
-	ChangeDirectory(CurrentCard, Cards[CurrentCard].dir);
+	MemoryCard_ChangeDirectory(mc, mc->CurrentCard, mc->Cards[mc->CurrentCard].dir);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
-	int32 file = OpenMemCardFileForReading(CurrentCard, LoadFileName);
+	int32 file = MemoryCard_OpenMemCardFileForReading(mc, mc->CurrentCard, mc->LoadFileName);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
 	
 	#define LoadSaveDataBlock()\
 		do {\
-			ReadFromMemCard(file, &size, sizeof(size)); \
-			if ( nError != NO_ERR_SUCCESS ) return RES_FAILED; \
+			MemoryCard_ReadFromMemCard(mc, file, &size, sizeof(size)); \
+			if ( mc->nError != NO_ERR_SUCCESS ) return RES_FAILED; \
 			size = align4bytes(size); \
-			ReadFromMemCard(file, work_buff, size); \
-			if ( nError != NO_ERR_SUCCESS ) return RES_FAILED; \
+			MemoryCard_ReadFromMemCard(mc, file, work_buff, size); \
+			if ( mc->nError != NO_ERR_SUCCESS ) return RES_FAILED; \
 			buf = work_buff; \
 		} while (0)
 	
@@ -379,14 +434,14 @@ CMemoryCard::LoadSavedGame(void)
 	
 	ReadDataFromBufferPointer(buf, saveSize);
 	ReadDataFromBufferPointer(buf, Game_currLevel);
-	ReadDataFromBufferPointer(buf, TheCamera.GetMatrix().GetPosition().x);
-	ReadDataFromBufferPointer(buf, TheCamera.GetMatrix().GetPosition().y);
-	ReadDataFromBufferPointer(buf, TheCamera.GetMatrix().GetPosition().z);
+	ReadDataFromBufferPointer(buf, Camera_GetMatrixMutable()->px);
+	ReadDataFromBufferPointer(buf, Camera_GetMatrixMutable()->py);
+	ReadDataFromBufferPointer(buf, Camera_GetMatrixMutable()->pz);
 	ReadDataFromBufferPointer(buf, Clock_millisecondsPerMinute);
 	ReadDataFromBufferPointer(buf, Clock_lastTick);
 	ReadDataFromBufferPointer(buf, Clock_hours);
 	ReadDataFromBufferPointer(buf, Clock_minutes);
-	ReadDataFromBufferPointer(buf, CPad::GetPad(0)->Mode);
+	ReadDataFromBufferPointer(buf, *Pad_GetModePtr(Pad_GetPad(0)));
 	ReadDataFromBufferPointer(buf, Timer_timeMs);
 	ReadDataFromBufferPointer(buf, Timer_timeScale);
 	ReadDataFromBufferPointer(buf, Timer_timeStep);
@@ -399,18 +454,8 @@ CMemoryCard::LoadSavedGame(void)
 	ReadDataFromBufferPointer(buf, Weather_NewWeatherType);
 	ReadDataFromBufferPointer(buf, Weather_ForcedWeatherType);
 	ReadDataFromBufferPointer(buf, Weather_InterpolationValue);
-	ReadDataFromBufferPointer(buf, CMenuManager::m_PrefsMusicVolume);
-	ReadDataFromBufferPointer(buf, CMenuManager::m_PrefsSfxVolume);
-	ReadDataFromBufferPointer(buf, CMenuManager::m_PrefsControllerConfig);
-	ReadDataFromBufferPointer(buf, CMenuManager::m_PrefsUseVibration);
-	ReadDataFromBufferPointer(buf, CMenuManager::m_PrefsStereoMono);
-	ReadDataFromBufferPointer(buf, CMenuManager::m_PrefsRadioStation);
-	ReadDataFromBufferPointer(buf, CMenuManager::m_PrefsBrightness);
-	ReadDataFromBufferPointer(buf, CMenuManager::m_PrefsShowTrails);
-	ReadDataFromBufferPointer(buf, CMenuManager::m_PrefsShowSubtitles);
-	ReadDataFromBufferPointer(buf, CMenuManager::m_PrefsLanguage);
-	ReadDataFromBufferPointer(buf, CMenuManager::m_PrefsUseWideScreen);
-	ReadDataFromBufferPointer(buf, CPad::GetPad(0)->Mode);
+	FrontendPS2_ReadSavedPrefs(&buf); // rouz edit (Claude)
+	ReadDataFromBufferPointer(buf, *Pad_GetModePtr(Pad_GetPad(0)));
 #ifdef PS2
 	ReadDataFromBufferPointer(buf, BlurOn);
 #else
@@ -424,13 +469,19 @@ CMemoryCard::LoadSavedGame(void)
 	ReadDataFromBufferPointer(buf, date.m_nMonth);
 	ReadDataFromBufferPointer(buf, date.m_nYear);
 	ReadDataFromBufferPointer(buf, Weather_WeatherTypeInList);
-	ReadDataFromBufferPointer(buf, TheCamera.CarZoomIndicator);
-	ReadDataFromBufferPointer(buf, TheCamera.PedZoomIndicator);
+	//+ rouz edit (Claude)
+	// Read the zoom indicators into locals and hand them to the camera
+	float carZoom, pedZoom;
+	ReadDataFromBufferPointer(buf, carZoom);
+	ReadDataFromBufferPointer(buf, pedZoom);
+	Camera_SetCarZoomIndicator(carZoom);
+	Camera_SetPedZoomIndicator(pedZoom);
+	//- rouz edit (Claude)
 	
-	if ( Date_IsAfter(&date, &CompileDateAndTime) )
+	if ( Date_IsAfter(&date, &mc->CompileDateAndTime) )
 		;
 	else
-	if ( Date_IsBefore(&date, &CompileDateAndTime) )
+	if ( Date_IsBefore(&date, &mc->CompileDateAndTime) )
 		;
 	
 	#define ReadDataFromBlock(load_func)\
@@ -458,13 +509,13 @@ CMemoryCard::LoadSavedGame(void)
 	LoadSaveDataBlock();
 	
 	ProjectileInfo_RemoveAllProjectiles();
-	CObject::DeleteAllTempObjects();
+	Object_DeleteAllTempObjects();
 	
 	printf("Loading Objects \n");
 	ReadDataFromBlock(Pools_LoadObjectPool);
 	
 	printf("Loading Paths \n");
-	ReadDataFromBlock(ThePaths.Load);
+	ReadDataFromBlock(PathFind_Load);
 	
 	printf("Loading Cranes \n");
 	ReadDataFromBlock(Cranes_Load);
@@ -475,7 +526,7 @@ CMemoryCard::LoadSavedGame(void)
 	ReadDataFromBlock(Pickups_Load);
 	
 	printf("Loading Phoneinfo \n");
-	ReadDataFromBlock(gPhoneInfo.Load);
+	ReadDataFromBlock(Phones_LoadInfo); // rouz edit (Claude)
 	
 	printf("Loading Restart \n");
 	ReadDataFromBlock(Restart_LoadAllRestartPoints); // rouz edit (ChatGPT)
@@ -493,13 +544,13 @@ CMemoryCard::LoadSavedGame(void)
 	ReadDataFromBlock(TheCarGenerators_LoadAllCarGenerators);
 	
 	printf("Loading Particles \n");
-	ReadDataFromBlock(CParticleObject::LoadParticle);
+	ReadDataFromBlock(ParticleObject_LoadParticle);
 	
 	printf("Loading AudioScript Objects \n");
 	ReadDataFromBlock(AudioScriptObject_LoadAll);
 	
 	printf("Loading Player Info \n");
-	ReadDataFromBlock(World_Players[World_PlayerInFocus].LoadPlayerInfo);
+	ReadDataFromBlock(MemoryCard_LoadPlayerInfo); // rouz edit (Claude)
 	
 	printf("Loading Stats \n");
 	ReadDataFromBlock(Stats_LoadStats);
@@ -513,22 +564,21 @@ CMemoryCard::LoadSavedGame(void)
 	#undef LoadSaveDataBlock
 	#undef ReadDataFromBlock
 	
-	FrontEndMenuManager.SetSoundLevelsForMusicMenu();
-	FrontEndMenuManager.InitialiseMenuContentsAfterLoadingGame();
+	FrontendPS2_AfterLoadingGame(); // rouz edit (Claude)
 	
-	CloseMemCardFile(file);
+	MemoryCard_CloseMemCardFile(mc, file);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
-	if ( oldLang != CMenuManager::m_PrefsLanguage )
+	if ( oldLang != FrontendPS2_GetPrefsLanguage() )
 	{
 		Text_Unload(&TheText);
 		Text_Load(&TheText);
 	}
 	
-	JustLoadedDontFadeInYet = true;
-	StillToFadeOut = true;
+	mc->JustLoadedDontFadeInYet = true;
+	mc->StillToFadeOut = true;
 	
 	TheScripts_Process();
 	
@@ -538,7 +588,7 @@ CMemoryCard::LoadSavedGame(void)
 }
 
 int32
-CMemoryCard::CheckCardInserted(int32 cardID)
+MemoryCard_CheckCardInserted(CMemoryCard *mc, int32 cardID)
 {
 #if defined(PS2)
 	int cmd  = sceMcFuncNoCardInfo;
@@ -546,7 +596,7 @@ CMemoryCard::CheckCardInserted(int32 cardID)
 	
 	Timer_Stop();
 	
-	while ( sceMcGetInfo(Cards[cardID].port, 0, &type, 0, 0) != sceMcResSucceed )
+	while ( sceMcGetInfo(mc->Cards[cardID].port, 0, &type, 0, 0) != sceMcResSucceed )
 		;
 	
 	int result;
@@ -556,28 +606,28 @@ CMemoryCard::CheckCardInserted(int32 cardID)
 	{
 		if ( result == sceMcResChangedCard || result == sceMcResSucceed )
 		{
-			nError = NO_ERR_SUCCESS;
-			return nError;
+			mc->nError = NO_ERR_SUCCESS;
+			return mc->nError;
 		}
 		else if ( result == sceMcResNoFormat )
 		{
-			nError = ERR_NOFORMAT;
-			return nError;
+			mc->nError = ERR_NOFORMAT;
+			return mc->nError;
 		}
 	}
 	
 	printf("Memory card %i not present\n", cardID);
 	
-	nError = ERR_NONE;
-	return nError;
+	mc->nError = ERR_NONE;
+	return mc->nError;
 #else
-	nError = NO_ERR_SUCCESS;
-	return nError;
+	mc->nError = NO_ERR_SUCCESS;
+	return mc->nError;
 #endif
 }
 
 int32
-CMemoryCard::PopulateCardFlags(int32 cardID, bool bSlotFlag, bool bTypeFlag, bool bFreeFlag, bool bFormatFlag)
+MemoryCard_PopulateCardFlags(CMemoryCard *mc, int32 cardID, bool bSlotFlag, bool bTypeFlag, bool bFreeFlag, bool bFormatFlag)
 {
 #if defined(PS2)
 	int cmd = sceMcFuncNoCardInfo;
@@ -587,11 +637,11 @@ CMemoryCard::PopulateCardFlags(int32 cardID, bool bSlotFlag, bool bTypeFlag, boo
 	
 	Timer_Stop();
 	
-	Cards[cardID].type = 0;
-	Cards[cardID].free = 0;
-	Cards[cardID].format = 0;
+	mc->Cards[cardID].type = 0;
+	mc->Cards[cardID].free = 0;
+	mc->Cards[cardID].format = 0;
 	
-	while ( sceMcGetInfo(Cards[cardID].port, 0, &type, &free, &format) != sceMcResSucceed )
+	while ( sceMcGetInfo(mc->Cards[cardID].port, 0, &type, &free, &format) != sceMcResSucceed )
 		;
 	
 	int result;
@@ -602,71 +652,71 @@ CMemoryCard::PopulateCardFlags(int32 cardID, bool bSlotFlag, bool bTypeFlag, boo
 		if ( result == sceMcResChangedCard || result == sceMcResSucceed )
 		{
 			if ( bSlotFlag )
-				Cards[cardID].slot = 0;
+				mc->Cards[cardID].slot = 0;
 			
 			//if ( bTypeFlag )
-				Cards[cardID].type = type;
+				mc->Cards[cardID].type = type;
 			
 			if ( bFreeFlag )
-				Cards[cardID].free = free;
+				mc->Cards[cardID].free = free;
 			
 			if ( bFormatFlag )
-				Cards[cardID].format = format;
+				mc->Cards[cardID].format = format;
 			
 			printf("Memory card %i present\n", cardID);
 			
-			nError = NO_ERR_SUCCESS;
-			return nError;
+			mc->nError = NO_ERR_SUCCESS;
+			return mc->nError;
 		}
 		else if ( result == sceMcResNoFormat )
 		{
-			nError = ERR_NOFORMAT;
-			return nError;
+			mc->nError = ERR_NOFORMAT;
+			return mc->nError;
 		}
 	}
 	
 	printf("Memory card %i not present\n", cardID);
 	
-	nError = ERR_NONE;
-	return nError;
+	mc->nError = ERR_NONE;
+	return mc->nError;
 #else
 	Timer_Stop();
 	
-	Cards[cardID].type = 0;
-	Cards[cardID].free = 0;
-	Cards[cardID].format = 0;
+	mc->Cards[cardID].type = 0;
+	mc->Cards[cardID].free = 0;
+	mc->Cards[cardID].format = 0;
 	
 	if ( bSlotFlag )
-		Cards[cardID].slot = 0;
+		mc->Cards[cardID].slot = 0;
 			
 	//if ( bTypeFlag )
-		Cards[cardID].type = 0;
+		mc->Cards[cardID].type = 0;
 			
 	if ( bFreeFlag )
-		Cards[cardID].free = 1024 * 1024 * 4;
+		mc->Cards[cardID].free = 1024 * 1024 * 4;
 			
 	if ( bFormatFlag )
-		Cards[cardID].format = 0;
+		mc->Cards[cardID].format = 0;
 	
 	printf("Memory card %i present\n", cardID);
 	
-	nError = NO_ERR_SUCCESS;
-	return nError;
+	mc->nError = NO_ERR_SUCCESS;
+	return mc->nError;
 #endif
 }
 
 int32
-CMemoryCard::FormatCard(int32 cardID)
+MemoryCard_FormatCard(CMemoryCard *mc, int32 cardID)
 {
 	Timer_Stop();
 	
 #if defined(PS2)
 	int cmd = sceMcFuncNoFormat;
 	
-	int32 r = CheckCardInserted(cardID);
+	int32 r = MemoryCard_CheckCardInserted(mc, cardID);
 	if ( r == NO_ERR_SUCCESS )
 	{
-		while ( sceMcFormat(Cards[cardID].port, 0) != sceMcResSucceed )
+		while ( sceMcFormat(mc->Cards[cardID].port, 0) != sceMcResSucceed )
 			;
 		
 		int result;
@@ -676,36 +726,36 @@ CMemoryCard::FormatCard(int32 cardID)
 		{
 			printf("Memory card %i could not be formatted\n", cardID);
 			
-			nError = ERR_FORMATFAILED;
-			return nError;
+			mc->nError = ERR_FORMATFAILED;
+			return mc->nError;
 		}
 		
 		printf("Memory card %i present and formatted\n", cardID);
 			
-		nError = NO_ERR_SUCCESS;
-		return nError;
+		mc->nError = NO_ERR_SUCCESS;
+		return mc->nError;
 	}
 
 	return r;
 #else
 	printf("Memory card %i present and formatted\n", cardID);
 
-	nError = NO_ERR_SUCCESS;
-	return nError;
+	mc->nError = NO_ERR_SUCCESS;
+	return mc->nError;
 #endif
 }
 
 int32
-CMemoryCard::PopulateFileTable(int32 cardID)
+MemoryCard_PopulateFileTable(CMemoryCard *mc, int32 cardID)
 {
 	Timer_Stop();
 	
 #if defined (PS2)
 	int cmd = sceMcFuncNoGetDir;
 	
-	ClearFileTableBuffer(cardID);
+	MemoryCard_ClearFileTableBuffer(mc, cardID);
 	
-	while ( sceMcGetDir(Cards[cardID].port, 0, "*", 0, ARRAY_SIZE(Cards[cardID].table), Cards[cardID].table) != sceMcResSucceed )
+	while ( sceMcGetDir(mc->Cards[cardID].port, 0, "*", 0, ARRAY_SIZE(mc->Cards[cardID].table), mc->Cards[cardID].table) != sceMcResSucceed )
 		;
 		
 	int result;
@@ -715,74 +765,74 @@ CMemoryCard::PopulateFileTable(int32 cardID)
 	{
 		printf("Memory card %i present PopulateFileTables function successfull \n", cardID);
 		
-		nError = NO_ERR_SUCCESS;
-		return nError;
+		mc->nError = NO_ERR_SUCCESS;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoFormat )
 	{
 		printf("Memory card %i PopulateFileTables function successfull. MemoryCard not Formatted  \n", cardID);
 		
-		nError = ERR_NOFORMAT;
-		return nError;
+		mc->nError = ERR_NOFORMAT;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoEntry )
 	{
 		printf("Memory card %i  PopulateFileTables function unsuccessfull. Path does not exist  \n", cardID);
 		
-		nError = ERR_FILETABLENOENTRY;
-		return nError;
+		mc->nError = ERR_FILETABLENOENTRY;
+		return mc->nError;
 	}
 	
 	printf("Memory card %i not Present\n", cardID);
 		
-	nError = ERR_NONE;
-	return nError;
+	mc->nError = ERR_NONE;
+	return mc->nError;
 #else
-	ClearFileTableBuffer(cardID);
+	MemoryCard_ClearFileTableBuffer(mc, cardID);
 
 	char path[512];
 	sprintf(path, "%s\\%s\\%s\\*", PCCardsPath, PCCardDir[cardID], CardCurDir[cardID]);
 	
-	memset(Cards[cardID].table, 0, sizeof(Cards[cardID].table));
+	memset(mc->Cards[cardID].table, 0, sizeof(mc->Cards[cardID].table));
 	WIN32_FIND_DATA fd; HANDLE hFind; int32 num = 0;
 	if ( (hFind = FindFirstFile(path, &fd)) == INVALID_HANDLE_VALUE )
 	{
 		printf("Memory card %i not Present\n", cardID);
-		nError = ERR_NONE;
-		return nError;
+		mc->nError = ERR_NONE;
+		return mc->nError;
 	}
 	do
 	{
 		SYSTEMTIME st;
 		FileTimeToSystemTime(&fd.ftCreationTime, &st);
-		Cards[cardID].table[num]._Create.Sec = st.wSecond;Cards[cardID].table[num]._Create.Min = st.wMinute;Cards[cardID].table[num]._Create.Hour = st.wHour;Cards[cardID].table[num]._Create.Day = st.wDay;Cards[cardID].table[num]._Create.Month = st.wMonth;Cards[cardID].table[num]._Create.Year = st.wYear;
+		mc->Cards[cardID].table[num]._Create.Sec = st.wSecond;mc->Cards[cardID].table[num]._Create.Min = st.wMinute;mc->Cards[cardID].table[num]._Create.Hour = st.wHour;mc->Cards[cardID].table[num]._Create.Day = st.wDay;mc->Cards[cardID].table[num]._Create.Month = st.wMonth;mc->Cards[cardID].table[num]._Create.Year = st.wYear;
 		FileTimeToSystemTime(&fd.ftLastWriteTime, &st);
-		Cards[cardID].table[num]._Modify.Sec = st.wSecond;Cards[cardID].table[num]._Modify.Min = st.wMinute;Cards[cardID].table[num]._Modify.Hour = st.wHour;Cards[cardID].table[num]._Modify.Day = st.wDay;Cards[cardID].table[num]._Modify.Month = st.wMonth;Cards[cardID].table[num]._Modify.Year = st.wYear;
-		Cards[cardID].table[num].FileSizeByte = fd.nFileSizeLow;
-		strncpy((char *)Cards[cardID].table[num].EntryName, fd.cFileName, sizeof(Cards[cardID].table[num].EntryName) - 1);
+		mc->Cards[cardID].table[num]._Modify.Sec = st.wSecond;mc->Cards[cardID].table[num]._Modify.Min = st.wMinute;mc->Cards[cardID].table[num]._Modify.Hour = st.wHour;mc->Cards[cardID].table[num]._Modify.Day = st.wDay;mc->Cards[cardID].table[num]._Modify.Month = st.wMonth;mc->Cards[cardID].table[num]._Modify.Year = st.wYear;
+		mc->Cards[cardID].table[num].FileSizeByte = fd.nFileSizeLow;
+		strncpy((char *)mc->Cards[cardID].table[num].EntryName, fd.cFileName, sizeof(mc->Cards[cardID].table[num].EntryName) - 1);
 		num++;
-	} while( FindNextFile(hFind, &fd) && num < ARRAY_SIZE(Cards[cardID].table) );
+	} while( FindNextFile(hFind, &fd) && num < ARRAY_SIZE(mc->Cards[cardID].table) );
 	FindClose(hFind);
 	
 	//todo errors
 	
 	printf("Memory card %i present PopulateFileTables function successfull \n", cardID);
 
-	nError = NO_ERR_SUCCESS;
-	return nError;
+	mc->nError = NO_ERR_SUCCESS;
+	return mc->nError;
 #endif
 }
 
 int32
-CMemoryCard::CreateRootDirectory(int32 cardID)
+MemoryCard_CreateRootDirectory(CMemoryCard *mc, int32 cardID)
 {
 	Timer_Stop();
 #if defined(PS2)
 	int cmd = sceMcFuncNoMkdir;
 	
-	while ( sceMcMkdir(Cards[cardID].port, 0, Cards[cardID].dir) != sceMcResSucceed )
+	while ( sceMcMkdir(mc->Cards[cardID].port, 0, mc->Cards[cardID].dir) != sceMcResSucceed )
 		;
 	
 	int result;
@@ -792,59 +842,59 @@ CMemoryCard::CreateRootDirectory(int32 cardID)
 	{
 		printf("Memory card %i present. RootDirectory Created\n", cardID);
 		
-		nError = NO_ERR_SUCCESS;
-		return nError;
+		mc->nError = NO_ERR_SUCCESS;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoFormat )
 	{
 		printf("Memory card %i RootDirectory not created card unformatted\n", cardID);
 		
-		nError = ERR_NOFORMAT;
-		return nError;
+		mc->nError = ERR_NOFORMAT;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResFullDevice )
 	{
 		printf("Memory card %i RootDirectory not created due to insufficient memory card capacity\n", cardID);
 		
-		nError = ERR_DIRFULLDEVICE;
-		return nError;
+		mc->nError = ERR_DIRFULLDEVICE;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoEntry )
 	{
 		printf("Memory card %i RootDirectory not created due to problem with pathname\n", cardID);
 		
-		nError = ERR_DIRBADENTRY;
-		return nError;
+		mc->nError = ERR_DIRBADENTRY;
+		return mc->nError;
 	}
 	
 	printf("Memory card %i not present so RootDirectory not created \n", cardID);
 		
-	nError = ERR_NONE;
-	return nError;
+	mc->nError = ERR_NONE;
+	return mc->nError;
 #else
 	char path[512];
-	sprintf(path, "%s\\%s\\%s", PCCardsPath, PCCardDir[cardID], Cards[cardID].dir);
+	sprintf(path, "%s\\%s\\%s", PCCardsPath, PCCardDir[cardID], mc->Cards[cardID].dir);
 	_psCreateFolder(path);
 	
 	printf("Memory card %i present. RootDirectory Created\n", cardID);
 
-	nError = NO_ERR_SUCCESS;
-	return nError;	
+	mc->nError = NO_ERR_SUCCESS;
+	return mc->nError;	
 #endif
 }
 
 int32
-CMemoryCard::ChangeDirectory(int32 cardID, char *dir)
+MemoryCard_ChangeDirectory(CMemoryCard *mc, int32 cardID, char *dir)
 {
 	Timer_Stop();
 	
 #if defined(PS2)
 	int cmd = sceMcFuncNoChDir;
 	
-	while ( sceMcChdir(Cards[cardID].port, 0, dir, 0) != sceMcResSucceed )
+	while ( sceMcChdir(mc->Cards[cardID].port, 0, dir, 0) != sceMcResSucceed )
 		;
 	
 	int result;
@@ -854,38 +904,38 @@ CMemoryCard::ChangeDirectory(int32 cardID, char *dir)
 	{
 		printf("Memory Card %i. Changed to the directory %s \n", cardID, dir);
 		
-		nError = NO_ERR_SUCCESS;
-		return nError;
+		mc->nError = NO_ERR_SUCCESS;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoFormat )
 	{
 		printf("Memory card %i. Couldn't change to the directory %s. MemoryCard not Formatted  \n", cardID, dir);
 		
-		nError = ERR_NOFORMAT;
-		return nError;
+		mc->nError = ERR_NOFORMAT;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoEntry )
 	{
 		printf("Memory card %i  Couldn't change to the directory %s. Path does not exist  \n", cardID, dir);
 		
-		nError = ERR_DIRNOENTRY;
-		return nError;
+		mc->nError = ERR_DIRNOENTRY;
+		return mc->nError;
 	}
 	
 	printf("Memory card %i not Present. So could not change to directory %s.\n", cardID, dir);
 	
-	nError = ERR_NONE;
-	return nError;
+	mc->nError = ERR_NONE;
+	return mc->nError;
 #else
 	
 	if ( !strcmp(dir, "/" ) )
 	{
 		strncpy(CardCurDir[cardID], dir, sizeof(CardCurDir[cardID]) - 1);
 		printf("Memory Card %i. Changed to the directory %s \n", cardID, dir);
-		nError = NO_ERR_SUCCESS;
-		return nError;
+		mc->nError = NO_ERR_SUCCESS;
+		return mc->nError;
 	}
 
 	char path[512];
@@ -896,21 +946,21 @@ CMemoryCard::ChangeDirectory(int32 cardID, char *dir)
 	{
 		printf("Memory card %i  Couldn't change to the directory %s. Path does not exist  \n", cardID, dir);
 		
-		nError = ERR_DIRNOENTRY;
-		return nError;
+		mc->nError = ERR_DIRNOENTRY;
+		return mc->nError;
 	}
 
 	FindClose(hFind);
 
 	strncpy(CardCurDir[cardID], dir, sizeof(CardCurDir[cardID]) - 1);
 	printf("Memory Card %i. Changed to the directory %s \n", cardID, dir);
-	nError = NO_ERR_SUCCESS;
-	return nError;
+	mc->nError = NO_ERR_SUCCESS;
+	return mc->nError;
 #endif
 }
 
 int32
-CMemoryCard::CreateIconFiles(int32 cardID, char *icon_one, char *icon_two, char *icon_three)
+MemoryCard_CreateIconFiles(CMemoryCard *mc, int32 cardID, char *icon_one, char *icon_two, char *icon_three)
 {
 #if defined(PS2)
 	sceMcIconSys icon;
@@ -969,22 +1019,22 @@ CMemoryCard::CreateIconFiles(int32 cardID, char *icon_one, char *icon_two, char 
 	strncpy((char *)icon.FnameDel,  icon3, sizeof(icon.FnameDel) - 1);
 	strncpy((char *)icon.Head, head, sizeof(icon.Head));
 	
-	int32 iconFile = CreateMemCardFileReadWrite(Cards[cardID].port, "icon.sys");
+	int32 iconFile = MemoryCard_CreateMemCardFileReadWrite(mc, mc->Cards[cardID].port, "icon.sys");
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
-	WritetoMemCard(iconFile, &icon, sizeof(icon));
+	MemoryCard_WritetoMemCard(mc, iconFile, &icon, sizeof(icon));
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
-	CloseMemCardFile(iconFile);
+	MemoryCard_CloseMemCardFile(mc, iconFile);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
-	if ( LoadIconFiles(Cards[cardID].port, icon_one, icon_two, icon_three) == RES_SUCCESS )
+	if ( MemoryCard_LoadIconFiles(mc, mc->Cards[cardID].port, icon_one, icon_two, icon_three) == RES_SUCCESS )
 	{
 		printf("All Icon files Created and loaded. \n");
 		return RES_SUCCESS;
@@ -999,7 +1049,7 @@ CMemoryCard::CreateIconFiles(int32 cardID, char *icon_one, char *icon_two, char 
 }
 
 int32
-CMemoryCard::LoadIconFiles(int32 cardID, char *icon_one, char *icon_two, char *icon_three)
+MemoryCard_LoadIconFiles(CMemoryCard *mc, int32 cardID, char *icon_one, char *icon_two, char *icon_three)
 {
 #if defined(PS2)
 	const uint32 size = 50968;
@@ -1031,25 +1081,25 @@ CMemoryCard::LoadIconFiles(int32 cardID, char *icon_one, char *icon_two, char *i
 	FileMgr_Read(ico1file, (char *)data, size);
 	FileMgr_CloseFile(ico1file);
 	
-	int32 ico1mc = CreateMemCardFileReadWrite(Cards[cardID].port, icon1);
+	int32 ico1mc = MemoryCard_CreateMemCardFileReadWrite(mc, mc->Cards[cardID].port, icon1);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
 		free(data); // rouz edit (ChatGPT)
 		return RES_FAILED;
 	}
 	
-	WritetoMemCard(ico1mc, data, size);
+	MemoryCard_WritetoMemCard(mc, ico1mc, data, size);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
 		free(data); // rouz edit (ChatGPT)
 		return RES_FAILED;
 	}
 	
-	CloseMemCardFile(ico1mc);
+	MemoryCard_CloseMemCardFile(mc, ico1mc);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
 		free(data); // rouz edit (ChatGPT)
 		return RES_FAILED;
@@ -1060,25 +1110,25 @@ CMemoryCard::LoadIconFiles(int32 cardID, char *icon_one, char *icon_two, char *i
 	FileMgr_Read(ico2file, (char *)data, size);
 	FileMgr_CloseFile(ico2file);
 	
-	int32 ico2mc = CreateMemCardFileReadWrite(Cards[cardID].port, icon2);
+	int32 ico2mc = MemoryCard_CreateMemCardFileReadWrite(mc, mc->Cards[cardID].port, icon2);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
 		free(data); // rouz edit (ChatGPT)
 		return RES_FAILED;
 	}
 	
-	WritetoMemCard(ico2mc, data, size);
+	MemoryCard_WritetoMemCard(mc, ico2mc, data, size);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
 		free(data); // rouz edit (ChatGPT)
 		return RES_FAILED;
 	}
 	
-	CloseMemCardFile(ico2mc);
+	MemoryCard_CloseMemCardFile(mc, ico2mc);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
 		free(data); // rouz edit (ChatGPT)
 		return RES_FAILED;
@@ -1089,25 +1139,25 @@ CMemoryCard::LoadIconFiles(int32 cardID, char *icon_one, char *icon_two, char *i
 	FileMgr_Read(ico3file, (char *)data, size);
 	FileMgr_CloseFile(ico3file);
 	
-	int32 ico3mc = CreateMemCardFileReadWrite(Cards[cardID].port, icon3);
+	int32 ico3mc = MemoryCard_CreateMemCardFileReadWrite(mc, mc->Cards[cardID].port, icon3);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
 		free(data); // rouz edit (ChatGPT)
 		return RES_FAILED;
 	}
 	
-	WritetoMemCard(ico3mc, data, size);
+	MemoryCard_WritetoMemCard(mc, ico3mc, data, size);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
 		free(data); // rouz edit (ChatGPT)
 		return RES_FAILED;
 	}
 	
-	CloseMemCardFile(ico3mc);
+	MemoryCard_CloseMemCardFile(mc, ico3mc);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
 		free(data); // rouz edit (ChatGPT)
 		return RES_FAILED;
@@ -1122,7 +1172,7 @@ CMemoryCard::LoadIconFiles(int32 cardID, char *icon_one, char *icon_two, char *i
 }
 
 int32
-CMemoryCard::CloseMemCardFile(int32 file)
+MemoryCard_CloseMemCardFile(CMemoryCard *mc, int32 file)
 {
 	Timer_Stop();
 	
@@ -1139,39 +1189,39 @@ CMemoryCard::CloseMemCardFile(int32 file)
 	{
 		printf("File %i closed\n", file);
 	
-		nError = NO_ERR_SUCCESS;
-		return nError;
+		mc->nError = NO_ERR_SUCCESS;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoFormat )
 	{
 		printf("Memory Card is Unformatted");
 	
-		nError = ERR_NOFORMAT;
-		return nError;
+		mc->nError = ERR_NOFORMAT;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoEntry )
 	{
 		printf("Memory Card File Handle %i has not been opened", file);
 	
-		nError = ERR_OPENNOENTRY;
-		return nError;
+		mc->nError = ERR_OPENNOENTRY;
+		return mc->nError;
 	}
 	
-	nError = ERR_NONE;
-	return nError;
+	mc->nError = ERR_NONE;
+	return mc->nError;
 #else
 	FileMgr_CloseFile(file);
 	printf("File %i closed\n", file);
 	
-	nError = NO_ERR_SUCCESS;
-	return nError;	
+	mc->nError = NO_ERR_SUCCESS;
+	return mc->nError;	
 #endif
 }
 
 int32
-CMemoryCard::CreateMemCardFileReadWrite(int32 cardID, char *filename)
+MemoryCard_CreateMemCardFileReadWrite(CMemoryCard *mc, int32 cardID, char *filename)
 {
 	Timer_Stop();
 	
@@ -1182,7 +1232,7 @@ CMemoryCard::CreateMemCardFileReadWrite(int32 cardID, char *filename)
 	
 	strncpy(buff, filename, sizeof(buff));
 	
-	while ( sceMcOpen(Cards[cardID].port, 0, buff, SCE_RDWR|SCE_CREAT) != sceMcResSucceed )
+	while ( sceMcOpen(mc->Cards[cardID].port, 0, buff, SCE_RDWR|SCE_CREAT) != sceMcResSucceed )
 		;
 	
 	int result;
@@ -1192,38 +1242,38 @@ CMemoryCard::CreateMemCardFileReadWrite(int32 cardID, char *filename)
 	{
 		printf("%s File Created for MemoryCard. Its File handle is %i. \n", buff, result);
 	
-		nError = NO_ERR_SUCCESS;
+		mc->nError = NO_ERR_SUCCESS;
 		return result;
 	}
 	
 	if ( result == sceMcResNoFormat )
 	{
-		nError = ERR_NOFORMAT;
-		return nError;
+		mc->nError = ERR_NOFORMAT;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResFullDevice )
 	{
-		nError = ERR_FILEFULLDEVICE;
-		return nError;
+		mc->nError = ERR_FILEFULLDEVICE;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoEntry )
 	{
-		nError = ERR_FILENOPATHENTRY;
-		return nError;
+		mc->nError = ERR_FILENOPATHENTRY;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResDeniedPermit )
 	{
-		nError = ERR_FILEDENIED;
-		return nError;
+		mc->nError = ERR_FILEDENIED;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResUpLimitHandle )
 	{
-		nError = ERR_FILEUPLIMIT;
-		return nError;
+		mc->nError = ERR_FILEUPLIMIT;
+		return mc->nError;
 	}
 	
 	printf("File %s not created on memory card.\n", buff);
@@ -1242,19 +1292,19 @@ CMemoryCard::CreateMemCardFileReadWrite(int32 cardID, char *filename)
 	if ( file )
 	{
 		printf("%s File Created for MemoryCard. Its File handle is %i. \n", filename, file);
-		nError = NO_ERR_SUCCESS;
+		mc->nError = NO_ERR_SUCCESS;
 		return file;
 	}
 	
 	printf("File %s not created on memory card.\n", path);
 	
-	nError = ERR_NONE;
+	mc->nError = ERR_NONE;
 	return 0;
 #endif
 }
 
 int32
-CMemoryCard::OpenMemCardFileForReading(int32 cardID, char *filename)
+MemoryCard_OpenMemCardFileForReading(CMemoryCard *mc, int32 cardID, char *filename)
 {
 	Timer_Stop();
 	
@@ -1265,7 +1315,7 @@ CMemoryCard::OpenMemCardFileForReading(int32 cardID, char *filename)
 	
 	strncpy(buff, filename, sizeof(buff));
 	
-	while ( sceMcOpen(Cards[cardID].port, 0, buff, SCE_RDONLY) != sceMcResSucceed )
+	while ( sceMcOpen(mc->Cards[cardID].port, 0, buff, SCE_RDONLY) != sceMcResSucceed )
 		;
 	
 	int result;
@@ -1275,43 +1325,43 @@ CMemoryCard::OpenMemCardFileForReading(int32 cardID, char *filename)
 	{
 		printf("%s File Created for MemoryCard. Its File handle is %i. \n", buff, result);
 	
-		nError = NO_ERR_SUCCESS;
+		mc->nError = NO_ERR_SUCCESS;
 		return result;
 	}
 	
 	if ( result == sceMcResNoFormat )
 	{
-		nError = ERR_NOFORMAT;
-		return nError;
+		mc->nError = ERR_NOFORMAT;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResFullDevice )
 	{
-		nError = ERR_FILEFULLDEVICE;
-		return nError;
+		mc->nError = ERR_FILEFULLDEVICE;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoEntry )
 	{
-		nError = ERR_FILENOPATHENTRY;
-		return nError;
+		mc->nError = ERR_FILENOPATHENTRY;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResDeniedPermit )
 	{
-		nError = ERR_FILEDENIED;
-		return nError;
+		mc->nError = ERR_FILEDENIED;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResUpLimitHandle )
 	{
-		nError = ERR_FILEUPLIMIT;
-		return nError;
+		mc->nError = ERR_FILEUPLIMIT;
+		return mc->nError;
 	}
 	
 	printf("File %s not created on memory card.\n", buff);
-	nError = ERR_NONE;
-	return nError;
+	mc->nError = ERR_NONE;
+	return mc->nError;
 #else	
 	char path[512];
 	sprintf(path, "%s\\%s\\%s\\%s", PCCardsPath, PCCardDir[cardID], CardCurDir[cardID], filename);
@@ -1325,18 +1375,18 @@ CMemoryCard::OpenMemCardFileForReading(int32 cardID, char *filename)
 	if ( file )
 	{
 		printf("%s File Created for MemoryCard. Its File handle is %i. \n", filename, file);
-		nError = NO_ERR_SUCCESS;
+		mc->nError = NO_ERR_SUCCESS;
 		return file;
 	}
 	
 	printf("File %s not created on memory card.\n", path);
-	nError = ERR_NONE;
+	mc->nError = ERR_NONE;
 	return 0;
 #endif
 }
 
 int32
-CMemoryCard::ReadFromMemCard(int32 file, void *buff, int32 size)
+MemoryCard_ReadFromMemCard(CMemoryCard *mc, int32 file, void *buff, int32 size)
 {
 	Timer_Stop();
 	
@@ -1355,32 +1405,32 @@ CMemoryCard::ReadFromMemCard(int32 file, void *buff, int32 size)
 		{
 			printf("%i Bytes Read for Filehandle %i \n", result, file);
 			
-			nError = NO_ERR_SUCCESS;
+			mc->nError = NO_ERR_SUCCESS;
 			return result;
 		}
 	}
 	
 	if ( result == sceMcResNoFormat )
 	{
-		nError = ERR_NOFORMAT;
-		return nError;
+		mc->nError = ERR_NOFORMAT;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoEntry )
 	{
-		nError = ERR_READNOENTRY;
-		return nError;
+		mc->nError = ERR_READNOENTRY;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResDeniedPermit )
 	{
-		nError = ERR_READDENIED;
-		return nError;
+		mc->nError = ERR_READDENIED;
+		return mc->nError;
 	}
 	
 	printf("No Bytes Read for Filehandle %i \n", file);
 			
-	nError = ERR_NONE;
+	mc->nError = ERR_NONE;
 	return result;
 #else		
 	int32 s = FileMgr_Read(file, (const char *)buff, size);
@@ -1388,26 +1438,26 @@ CMemoryCard::ReadFromMemCard(int32 file, void *buff, int32 size)
 	{
 		printf("%i Bytes Read for Filehandle %i \n", s, file);
 		
-		nError = NO_ERR_SUCCESS;
+		mc->nError = NO_ERR_SUCCESS;
 		return s;
 	}
 	
 	printf("No Bytes Read for Filehandle %i \n", file);
 	
-	nError = ERR_NONE;
+	mc->nError = ERR_NONE;
 	return s;
 #endif
 }
 
 int32
-CMemoryCard::DeleteMemoryCardFile(int32 cardID, char *filename)
+MemoryCard_DeleteMemoryCardFile(CMemoryCard *mc, int32 cardID, char *filename)
 {
 	Timer_Stop();
 	
 #if defined(PS2)
 	int cmd = sceMcFuncNoDelete;
 	
-	while ( sceMcDelete(Cards[cardID].port, 0, filename) != sceMcResSucceed )
+	while ( sceMcDelete(mc->Cards[cardID].port, 0, filename) != sceMcResSucceed )
 		;
 	
 	int result;
@@ -1417,44 +1467,44 @@ CMemoryCard::DeleteMemoryCardFile(int32 cardID, char *filename)
 	{
 		printf("Memory Card %i, %s NO_ERR_SUCCESSfully deleted", cardID, filename);
 			
-		nError = NO_ERR_SUCCESS;
-		return nError;
+		mc->nError = NO_ERR_SUCCESS;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoFormat )
 	{
 		printf("Memory Card %i, %s not deleted as memory Card is unformatted", cardID, filename);
 			
-		nError = ERR_NOFORMAT;
-		return nError;
+		mc->nError = ERR_NOFORMAT;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoEntry )
 	{
 		printf("Memory Card %i, %s attempt made to delete non existing file", cardID, filename);
 			
-		nError = ERR_DELETENOENTRY;
-		return nError;
+		mc->nError = ERR_DELETENOENTRY;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResDeniedPermit )
 	{
 		printf("Memory Card %i, %s not deleted as file is in use or write protected", cardID, filename);
 		
-		nError = ERR_DELETEDENIED;
-		return nError;
+		mc->nError = ERR_DELETEDENIED;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNotEmpty )
 	{
 		printf("Memory Card %i, %s not deleted. Entries remain in subdirectory", cardID, filename);
 		
-		nError = ERR_DELETEFAILED;
-		return nError;
+		mc->nError = ERR_DELETEFAILED;
+		return mc->nError;
 	}
 	
-	nError = ERR_NONE;
-	return nError;
+	mc->nError = ERR_NONE;
+	return mc->nError;
 #else
 	char path[512];
 	sprintf(path, "%s\\%s\\%s\\%s", PCCardsPath, PCCardDir[cardID], CardCurDir[cardID], filename);
@@ -1473,41 +1523,41 @@ CMemoryCard::DeleteMemoryCardFile(int32 cardID, char *filename)
 		
 		printf("Memory Card %i, %s NO_ERR_SUCCESSfully deleted", cardID, filename);
 		
-		nError = NO_ERR_SUCCESS;
-		return nError;
+		mc->nError = NO_ERR_SUCCESS;
+		return mc->nError;
 	}
 	
 	printf("Memory Card %i, %s attempt made to delete non existing file", cardID, filename);
-	nError = ERR_DELETENOENTRY;
+	mc->nError = ERR_DELETENOENTRY;
 		
-	//nError = ERR_NONE;
-	return nError;
+	//mc->nError = ERR_NONE;
+	return mc->nError;
 		
 #endif
 }
 
 void
-CMemoryCard::PopulateErrorMessage()
+MemoryCard_PopulateErrorMessage(CMemoryCard *mc)
 {
-	switch ( nError )
+	switch ( mc->nError )
 	{
 		case ERR_WRITEFULLDEVICE:
 		case ERR_DIRFULLDEVICE:
-			pErrorMsg = Text_Get(&TheText,"SLONDR"); break; // Insufficient space to save. Please insert a Memory Card (PS2) with at least 500KB of free space available into MEMORY CARD slot 1.
+			mc->pErrorMsg = Text_Get(&TheText,"SLONDR"); break; // Insufficient space to save. Please insert a Memory Card (PS2) with at least 500KB of free space available into MEMORY CARD slot 1.
 		case ERR_FORMATFAILED:
-			pErrorMsg = Text_Get(&TheText,"SLONFM"); break; // Error formatting Memory Card (PS2) in MEMORY CARD slot 1.
+			mc->pErrorMsg = Text_Get(&TheText,"SLONFM"); break; // Error formatting Memory Card (PS2) in MEMORY CARD slot 1.
 		case ERR_SAVEFAILED:
-			pErrorMsg = Text_Get(&TheText,"SLNSP");  break; // Insufficient space to save. Please insert a Memory Card (PS2) with at least 200KB of free space available into MEMORY CARD slot 1.
+			mc->pErrorMsg = Text_Get(&TheText,"SLNSP");  break; // Insufficient space to save. Please insert a Memory Card (PS2) with at least 200KB of free space available into MEMORY CARD slot 1.
 		case ERR_DELETEDENIED:
 		case ERR_NOFORMAT:
-			pErrorMsg = Text_Get(&TheText,"SLONNF"); break; // Memory Card (PS2) in MEMORY CARD slot 1 is unformatted.
+			mc->pErrorMsg = Text_Get(&TheText,"SLONNF"); break; // Memory Card (PS2) in MEMORY CARD slot 1 is unformatted.
 		case ERR_NONE:
-			pErrorMsg = Text_Get(&TheText,"SLONNO"); break; // No Memory Card (PS2) in MEMORY CARD slot 1.
+			mc->pErrorMsg = Text_Get(&TheText,"SLONNO"); break; // No Memory Card (PS2) in MEMORY CARD slot 1.
 	}
 }
 
 int32
-CMemoryCard::WritetoMemCard(int32 file, void *buff, int32 size)
+MemoryCard_WritetoMemCard(CMemoryCard *mc, int32 file, void *buff, int32 size)
 {
 #if defined(PS2)
 	int cmd = sceMcFuncNoWrite;
@@ -1525,48 +1575,48 @@ CMemoryCard::WritetoMemCard(int32 file, void *buff, int32 size)
 	{
 		printf("No Bytes written for Filehandle %i \n", file);
 		
-		nError = ERR_NOFORMAT;
-		return nError;
+		mc->nError = ERR_NOFORMAT;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResFullDevice )
 	{
 		printf("No Bytes written for Filehandle %i \n", file);
 		
-		nError = ERR_WRITEFULLDEVICE;
-		return nError;
+		mc->nError = ERR_WRITEFULLDEVICE;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoEntry )
 	{
 		printf("No Bytes written for Filehandle %i \n", file);
 		
-		nError = ERR_WRITENOENTRY;
-		return nError;
+		mc->nError = ERR_WRITENOENTRY;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResDeniedPermit )
 	{
 		printf("No Bytes written for Filehandle %i \n", file);
 		
-		nError = ERR_WRITEDENIED;
-		return nError;
+		mc->nError = ERR_WRITEDENIED;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResFailReplace )
 	{
 		printf("No Bytes written for Filehandle %i \n", file);
 		
-		nError = ERR_WRITEFAILED;
-		return nError;
+		mc->nError = ERR_WRITEFAILED;
+		return mc->nError;
 	}
 	
 	if ( result <= -10 )
 	{
 		printf("No Bytes written for Filehandle %i \n", file);
 		
-		nError = ERR_NONE;
-		return nError;
+		mc->nError = ERR_NONE;
+		return mc->nError;
 	}
 	
 	cmd = sceMcFuncNoFlush;
@@ -1580,24 +1630,24 @@ CMemoryCard::WritetoMemCard(int32 file, void *buff, int32 size)
 	{
 		printf("No Bytes written for Filehandle %i \n", file);
 		
-		nError = ERR_NOFORMAT;
-		return nError;
+		mc->nError = ERR_NOFORMAT;
+		return mc->nError;
 	}
 	
 	if ( result1 == sceMcResNoEntry )
 	{
 		printf("No Bytes written for Filehandle %i \n", file);
 		
-		nError = ERR_FLUSHNOENTRY;
-		return nError;
+		mc->nError = ERR_FLUSHNOENTRY;
+		return mc->nError;
 	}
 	
 	if ( result1 <= -10 )
 	{
 		printf("No Bytes written for Filehandle %i \n", file);
 		
-		nError = ERR_NONE;
-		return nError;
+		mc->nError = ERR_NONE;
+		return mc->nError;
 	}
 	
 	if ( result > 0 && result1 == sceMcResSucceed )
@@ -1609,8 +1659,8 @@ CMemoryCard::WritetoMemCard(int32 file, void *buff, int32 size)
 		printf("Filehandle %i was flushed\n", file);
 	}
 	
-	nError = NO_ERR_SUCCESS;
-	return nError;
+	mc->nError = NO_ERR_SUCCESS;
+	return mc->nError;
 #else
 	Timer_Stop();
 
@@ -1618,61 +1668,61 @@ CMemoryCard::WritetoMemCard(int32 file, void *buff, int32 size)
 	if ( s == size )
 	{
 		printf("%i Bytes written for Filehandle %i \n", s, file);
-		nError = NO_ERR_SUCCESS;
+		mc->nError = NO_ERR_SUCCESS;
 		return s;
 	}
 	
-	nError = ERR_NONE;
+	mc->nError = ERR_NONE;
 	return s;
 #endif
 }
 
 static inline void
-MakeSpaceForSizeInBufferPointer(uint8 *&presize, uint8 *&buf, uint8 *&postsize)
+MakeSpaceForSizeInBufferPointer(uint8 **presize, uint8 **buf, uint8 **postsize) // rouz edit (Claude)
 {
-	presize = buf;
-	buf += sizeof(uint32);
-	postsize = buf;
+	*presize = *buf;
+	*buf += sizeof(uint32);
+	*postsize = *buf;
 }
 
 static inline void
-CopySizeAndPreparePointer(uint8 *&buf, uint8 *&postbuf, uint8 *&postbuf2, uint32 &unused, uint32 &size)
+CopySizeAndPreparePointer(uint8 **buf, uint8 **postbuf, uint8 **postbuf2, uint32 *unused, uint32 *size) // rouz edit (Claude)
 {
-	memcpy(buf, &size, sizeof(size));
-	size = align4bytes(size);
-	postbuf2 += size;
-	postbuf = postbuf2;
+	memcpy(*buf, size, sizeof(*size));
+	*size = align4bytes(*size);
+	*postbuf2 += *size;
+	*postbuf = *postbuf2;
 }
 
 bool
-CMemoryCard::SaveGame(void)
+MemoryCard_SaveGame(CMemoryCard *mc)
 {
 	uint32 saveSize = 0;
 	uint32 totalSize = 0;
 	
-	CurrentCard = CARD_ONE;
+	mc->CurrentCard = CARD_ONE;
 	
 	CheckSum = 0;
 	
 	GameLogic_PassTime(360);
 	CPlayerPed *ped = FindPlayerPed();
-	ped->m_fCurrentStamina = ped->m_fMaxStamina;
+	PLAYER(ped)->m_fCurrentStamina = PLAYER(ped)->m_fMaxStamina; // rouz edit (Claude)
 	Game_TidyUpMemory(true, false);
 	
 	saveSize = SAVE_FILE_SIZE;
 	int32 minfree = 198;
 	
-	PopulateCardFlags(CurrentCard, false, false, true, false);
+	MemoryCard_PopulateCardFlags(mc, mc->CurrentCard, false, false, true, false);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
-	minfree += GetClusterAmountForFileCreation(CurrentCard);
+	minfree += MemoryCard_GetClusterAmountForFileCreation(mc, mc->CurrentCard);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
-	if ( Cards[CurrentCard].free < 200 )
+	if ( mc->Cards[mc->CurrentCard].free < 200 )
 	{
 		Timer_Update();
 		uint32 startTime = Timer_GetTimeInMillisecondsPauseMode();
@@ -1685,11 +1735,11 @@ CMemoryCard::SaveGame(void)
 			Timer_Update();
 		}
 			
-		nError = ERR_SAVEFAILED;
+		mc->nError = ERR_SAVEFAILED;
 		return false;
 	}
 	
-	if ( Cards[CurrentCard].free < minfree )
+	if ( mc->Cards[mc->CurrentCard].free < minfree )
 	{
 		Timer_Update();
 		uint32 startTime = Timer_GetTimeInMillisecondsPauseMode();
@@ -1702,7 +1752,7 @@ CMemoryCard::SaveGame(void)
 			Timer_Update();
 		}
 			
-		nError = ERR_SAVEFAILED;
+		mc->nError = ERR_SAVEFAILED;
 		return false;
 	}
 	
@@ -1710,24 +1760,24 @@ CMemoryCard::SaveGame(void)
 	uint8 *buf = work_buff;
 	uint32 reserved = 0;
 	
-	int32 file = CreateMemCardFileReadWrite(CurrentCard, ValidSaveName);
+	int32 file = MemoryCard_CreateMemCardFileReadWrite(mc, mc->CurrentCard, mc->ValidSaveName);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
-		strncpy(SaveFileNameJustSaved, ValidSaveName, sizeof(SaveFileNameJustSaved) - 1);
+		strncpy(mc->SaveFileNameJustSaved, mc->ValidSaveName, sizeof(mc->SaveFileNameJustSaved) - 1);
 		return false;
 	}
 	
 	WriteDataToBufferPointer(buf, saveSize);
 	WriteDataToBufferPointer(buf, Game_currLevel);
-	WriteDataToBufferPointer(buf, TheCamera.GetPosition().x);
-	WriteDataToBufferPointer(buf, TheCamera.GetPosition().y);
-	WriteDataToBufferPointer(buf, TheCamera.GetPosition().z);
+	WriteDataToBufferPointer(buf, Camera_GetPositionPtr()->x);
+	WriteDataToBufferPointer(buf, Camera_GetPositionPtr()->y);
+	WriteDataToBufferPointer(buf, Camera_GetPositionPtr()->z);
 	WriteDataToBufferPointer(buf, Clock_millisecondsPerMinute);
 	WriteDataToBufferPointer(buf, Clock_lastTick);
 	WriteDataToBufferPointer(buf, Clock_hours);
 	WriteDataToBufferPointer(buf, Clock_minutes);
-	WriteDataToBufferPointer(buf, CPad::GetPad(0)->Mode);
+	WriteDataToBufferPointer(buf, *Pad_GetModePtr(Pad_GetPad(0)));
 	WriteDataToBufferPointer(buf, Timer_timeMs);
 	WriteDataToBufferPointer(buf, Timer_timeScale);
 	WriteDataToBufferPointer(buf, Timer_timeStep);
@@ -1740,37 +1790,32 @@ CMemoryCard::SaveGame(void)
 	WriteDataToBufferPointer(buf, Weather_NewWeatherType);
 	WriteDataToBufferPointer(buf, Weather_ForcedWeatherType);
 	WriteDataToBufferPointer(buf, Weather_InterpolationValue);
-	WriteDataToBufferPointer(buf, CMenuManager::m_PrefsMusicVolume);
-	WriteDataToBufferPointer(buf, CMenuManager::m_PrefsSfxVolume);
-	WriteDataToBufferPointer(buf, CMenuManager::m_PrefsControllerConfig);
-	WriteDataToBufferPointer(buf, CMenuManager::m_PrefsUseVibration);
-	WriteDataToBufferPointer(buf, CMenuManager::m_PrefsStereoMono);
-	WriteDataToBufferPointer(buf, CMenuManager::m_PrefsRadioStation);
-	WriteDataToBufferPointer(buf, CMenuManager::m_PrefsBrightness);
-	WriteDataToBufferPointer(buf, CMenuManager::m_PrefsShowTrails);
-	WriteDataToBufferPointer(buf, CMenuManager::m_PrefsShowSubtitles);
-	WriteDataToBufferPointer(buf, CMenuManager::m_PrefsLanguage);
-	WriteDataToBufferPointer(buf, CMenuManager::m_PrefsUseWideScreen);
-	WriteDataToBufferPointer(buf, CPad::GetPad(0)->Mode);
+	FrontendPS2_WriteSavedPrefs(&buf); // rouz edit (Claude)
+	WriteDataToBufferPointer(buf, *Pad_GetModePtr(Pad_GetPad(0)));
 #ifdef PS2
 	WriteDataToBufferPointer(buf, BlurOn);
 #else
 	// Use the complete C motion-blur owner and its live shared state
 	WriteDataToBufferPointer(buf, MBlur_BlurOn);
 #endif
-	WriteDataToBufferPointer(buf, CompileDateAndTime.m_nSecond);
-	WriteDataToBufferPointer(buf, CompileDateAndTime.m_nMinute);
-	WriteDataToBufferPointer(buf, CompileDateAndTime.m_nHour);
-	WriteDataToBufferPointer(buf, CompileDateAndTime.m_nDay);
-	WriteDataToBufferPointer(buf, CompileDateAndTime.m_nMonth);
-	WriteDataToBufferPointer(buf, CompileDateAndTime.m_nYear);
+	WriteDataToBufferPointer(buf, mc->CompileDateAndTime.m_nSecond);
+	WriteDataToBufferPointer(buf, mc->CompileDateAndTime.m_nMinute);
+	WriteDataToBufferPointer(buf, mc->CompileDateAndTime.m_nHour);
+	WriteDataToBufferPointer(buf, mc->CompileDateAndTime.m_nDay);
+	WriteDataToBufferPointer(buf, mc->CompileDateAndTime.m_nMonth);
+	WriteDataToBufferPointer(buf, mc->CompileDateAndTime.m_nYear);
 	WriteDataToBufferPointer(buf, Weather_WeatherTypeInList);
-	WriteDataToBufferPointer(buf, TheCamera.CarZoomIndicator);
-	WriteDataToBufferPointer(buf, TheCamera.PedZoomIndicator);
+	//+ rouz edit (Claude)
+	// Write the camera's zoom indicators through locals
+	float carZoom = Camera_GetCarZoomIndicator();
+	float pedZoom = Camera_GetPedZoomIndicator();
+	WriteDataToBufferPointer(buf, carZoom);
+	WriteDataToBufferPointer(buf, pedZoom);
+	//- rouz edit (Claude)
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
-		strncpy(SaveFileNameJustSaved, ValidSaveName, sizeof(SaveFileNameJustSaved) - 1);
+		strncpy(mc->SaveFileNameJustSaved, mc->ValidSaveName, sizeof(mc->SaveFileNameJustSaved) - 1);
 		return false;
 	}
 	
@@ -1779,9 +1824,9 @@ CMemoryCard::SaveGame(void)
 	
 	#define WriteSaveDataBlock(save_func)\
 		do {\
-			MakeSpaceForSizeInBufferPointer(presize, buf, postsize);\
+			MakeSpaceForSizeInBufferPointer(&presize, &buf, &postsize);\
 			save_func(buf, &size);\
-			CopySizeAndPreparePointer(presize, buf, postsize, reserved, size);\
+			CopySizeAndPreparePointer(&presize, &buf, &postsize, &reserved, &size);\
 		} while (0)
 	
 	WriteSaveDataBlock(TheScripts_SaveAllScripts);
@@ -1796,10 +1841,10 @@ CMemoryCard::SaveGame(void)
 	WriteSaveDataBlock(Pools_SaveVehiclePool);
 	printf("Vehicle Save Size %d, \n", size);
 	
-	DoClassSaveRoutine(file, work_buff, buf - work_buff);
+	MemoryCard_DoClassSaveRoutine(mc, file, work_buff, buf - work_buff);
 	totalSize += buf - work_buff;
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
 	buf = work_buff;
@@ -1808,16 +1853,16 @@ CMemoryCard::SaveGame(void)
 	WriteSaveDataBlock(Pools_SaveObjectPool);
 	printf("Object Save Size %d, \n", size);
 	
-	WriteSaveDataBlock(ThePaths.Save);
+	WriteSaveDataBlock(PathFind_Save);
 	printf("The Paths Save Size %d, \n", size);
 	
 	WriteSaveDataBlock(Cranes_Save);
 	printf("Cranes Save Size %d, \n", size);
 	
-	DoClassSaveRoutine(file, work_buff, buf - work_buff);
+	MemoryCard_DoClassSaveRoutine(mc, file, work_buff, buf - work_buff);
 	totalSize += buf - work_buff;
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
 	buf = work_buff;
@@ -1826,7 +1871,7 @@ CMemoryCard::SaveGame(void)
 	WriteSaveDataBlock(Pickups_Save);
 	printf("Pick Ups Save Size %d, \n", size);
 	
-	WriteSaveDataBlock(gPhoneInfo.Save);
+	WriteSaveDataBlock(Phones_SaveInfo); // rouz edit (Claude)
 	printf("Phones Save Size %d, \n", size);
 	
 	WriteSaveDataBlock(Restart_SaveAllRestartPoints); // rouz edit (ChatGPT)
@@ -1844,13 +1889,13 @@ CMemoryCard::SaveGame(void)
 	WriteSaveDataBlock(TheCarGenerators_SaveAllCarGenerators);
 	printf("Car Gens Save Size %d, \n", size);
 	
-	WriteSaveDataBlock(CParticleObject::SaveParticle);
+	WriteSaveDataBlock(ParticleObject_SaveParticle);
 	printf("Particles Save Size %d, \n", size);
 	
 	WriteSaveDataBlock(AudioScriptObject_SaveAll);
 	printf("Audio Script Save Size %d, \n", size);
 	
-	WriteSaveDataBlock(World_Players[World_PlayerInFocus].SavePlayerInfo);
+	WriteSaveDataBlock(MemoryCard_SavePlayerInfo); // rouz edit (Claude)
 	printf("Player Info Save Size %d, \n", size);
 	
 	WriteSaveDataBlock(Stats_SaveStats);
@@ -1862,10 +1907,10 @@ CMemoryCard::SaveGame(void)
 	WriteSaveDataBlock(PedType_Save);
 	printf("PedType Save Size %d, \n", size);
 	
-	DoClassSaveRoutine(file, work_buff, buf - work_buff);
+	MemoryCard_DoClassSaveRoutine(mc, file, work_buff, buf - work_buff);
 	totalSize += buf - work_buff;
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
 	buf = work_buff;
@@ -1877,31 +1922,31 @@ CMemoryCard::SaveGame(void)
 		if (size > sizeof(work_buff))
 			size = sizeof(work_buff);
 		if (size > 4) {
-			DoClassSaveRoutine(file, work_buff, size);
+			MemoryCard_DoClassSaveRoutine(mc, file, work_buff, size);
 			totalSize += size;
 		}
 	}
 
-	WritetoMemCard(file, &CheckSum, sizeof(CheckSum));
+	MemoryCard_WritetoMemCard(mc, file, &CheckSum, sizeof(CheckSum));
 	
-	CloseMemCardFile(file);
+	MemoryCard_CloseMemCardFile(mc, file);
 	
 	#undef WriteSaveDataBlock
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
-		strncpy(SaveFileNameJustSaved, ValidSaveName, sizeof(SaveFileNameJustSaved) - 1);
-		DoHackRoundSTUPIDSonyDateTimeStuff(CARD_ONE, ValidSaveName);
+		strncpy(mc->SaveFileNameJustSaved, mc->ValidSaveName, sizeof(mc->SaveFileNameJustSaved) - 1);
+		MemoryCard_DoHackRoundSTUPIDSonyDateTimeStuff(mc, CARD_ONE, mc->ValidSaveName);
 		return false;
 	}
 	
-	DoHackRoundSTUPIDSonyDateTimeStuff(CARD_ONE, ValidSaveName);
-	strncpy(SaveFileNameJustSaved, ValidSaveName, sizeof(SaveFileNameJustSaved) - 1);
+	MemoryCard_DoHackRoundSTUPIDSonyDateTimeStuff(mc, CARD_ONE, mc->ValidSaveName);
+	strncpy(mc->SaveFileNameJustSaved, mc->ValidSaveName, sizeof(mc->SaveFileNameJustSaved) - 1);
 	return true;
 }
 
 bool
-CMemoryCard::DoHackRoundSTUPIDSonyDateTimeStuff(int32 port, char *filename)
+MemoryCard_DoHackRoundSTUPIDSonyDateTimeStuff(CMemoryCard *mc, int32 port, char *filename)
 {
 #if defined(PS2)
 	int cmd = sceMcFuncNoFileInfo;
@@ -1937,14 +1982,14 @@ CMemoryCard::DoHackRoundSTUPIDSonyDateTimeStuff(int32 port, char *filename)
 }
 
 int32
-CMemoryCard::LookForRootDirectory(int32 cardID)
+MemoryCard_LookForRootDirectory(CMemoryCard *mc, int32 cardID)
 {
 	Timer_Stop();
 	
 #if defined(PS2)	
 	int cmd = sceMcFuncNoGetDir;
 	
-	while ( sceMcGetDir(Cards[cardID].port, 0, Cards[cardID].dir, 0, ARRAY_SIZE(Cards[cardID].table), Cards[cardID].table) != sceMcResSucceed )
+	while ( sceMcGetDir(mc->Cards[cardID].port, 0, mc->Cards[cardID].dir, 0, ARRAY_SIZE(mc->Cards[cardID].table), mc->Cards[cardID].table) != sceMcResSucceed )
 		;
 	
 	int result;
@@ -1952,7 +1997,7 @@ CMemoryCard::LookForRootDirectory(int32 cardID)
 	
 	if ( result == 0 )
 	{
-		nError = NO_ERR_SUCCESS;
+		mc->nError = NO_ERR_SUCCESS;
 		return ERR_NOROOTDIR;
 	}
 	
@@ -1960,57 +2005,57 @@ CMemoryCard::LookForRootDirectory(int32 cardID)
 	{
 		printf("Memory card %i present PopulateFileTables function NO_ERR_SUCCESSfull \n", cardID);
 		
-		nError = NO_ERR_SUCCESS;
-		return nError;
+		mc->nError = NO_ERR_SUCCESS;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoFormat )
 	{
 		printf("Memory card %i PopulateFileTables function unNO_ERR_SUCCESSfull. MemoryCard not Formatted  \n", cardID);
 		
-		nError = ERR_NOFORMAT;
-		return nError;
+		mc->nError = ERR_NOFORMAT;
+		return mc->nError;
 	}
 	
 	if ( result == sceMcResNoEntry )
 	{
 		printf("Memory card %i  PopulateFileTables function unNO_ERR_SUCCESSfull. Path does not exist  \n", cardID);
 		
-		nError = ERR_FILETABLENOENTRY;
-		return nError;
+		mc->nError = ERR_FILETABLENOENTRY;
+		return mc->nError;
 	}
 	
 	printf("Memory card %i not Present\n", cardID);
 		
-	nError = ERR_NONE;
-	return nError;
+	mc->nError = ERR_NONE;
+	return mc->nError;
 #else
 	char path[512];
-	sprintf(path, "%s\\%s\\%s", PCCardsPath, PCCardDir[cardID], Cards[cardID].dir);
+	sprintf(path, "%s\\%s\\%s", PCCardsPath, PCCardDir[cardID], mc->Cards[cardID].dir);
 	
-	memset(Cards[cardID].table, 0, sizeof(Cards[cardID].table));
+	memset(mc->Cards[cardID].table, 0, sizeof(mc->Cards[cardID].table));
 	WIN32_FIND_DATA fd; HANDLE hFind; int32 num = 0;
 	if ( (hFind = FindFirstFile(path, &fd)) == INVALID_HANDLE_VALUE )
 	{
-		nError = NO_ERR_SUCCESS;
+		mc->nError = NO_ERR_SUCCESS;
 		return ERR_NOROOTDIR;
 	}
 	do
 	{
 		SYSTEMTIME st;
 		FileTimeToSystemTime(&fd.ftCreationTime, &st);
-		Cards[cardID].table[num]._Create.Sec = st.wSecond;Cards[cardID].table[num]._Create.Min = st.wMinute;Cards[cardID].table[num]._Create.Hour = st.wHour;Cards[cardID].table[num]._Create.Day = st.wDay;Cards[cardID].table[num]._Create.Month = st.wMonth;Cards[cardID].table[num]._Create.Year = st.wYear;
+		mc->Cards[cardID].table[num]._Create.Sec = st.wSecond;mc->Cards[cardID].table[num]._Create.Min = st.wMinute;mc->Cards[cardID].table[num]._Create.Hour = st.wHour;mc->Cards[cardID].table[num]._Create.Day = st.wDay;mc->Cards[cardID].table[num]._Create.Month = st.wMonth;mc->Cards[cardID].table[num]._Create.Year = st.wYear;
 		FileTimeToSystemTime(&fd.ftLastWriteTime, &st);
-		Cards[cardID].table[num]._Modify.Sec = st.wSecond;Cards[cardID].table[num]._Modify.Min = st.wMinute;Cards[cardID].table[num]._Modify.Hour = st.wHour;Cards[cardID].table[num]._Modify.Day = st.wDay;Cards[cardID].table[num]._Modify.Month = st.wMonth;Cards[cardID].table[num]._Modify.Year = st.wYear;
-		Cards[cardID].table[num].FileSizeByte = fd.nFileSizeLow;
-		strncpy((char *)Cards[cardID].table[num].EntryName, fd.cFileName, sizeof(Cards[cardID].table[num].EntryName) - 1);
+		mc->Cards[cardID].table[num]._Modify.Sec = st.wSecond;mc->Cards[cardID].table[num]._Modify.Min = st.wMinute;mc->Cards[cardID].table[num]._Modify.Hour = st.wHour;mc->Cards[cardID].table[num]._Modify.Day = st.wDay;mc->Cards[cardID].table[num]._Modify.Month = st.wMonth;mc->Cards[cardID].table[num]._Modify.Year = st.wYear;
+		mc->Cards[cardID].table[num].FileSizeByte = fd.nFileSizeLow;
+		strncpy((char *)mc->Cards[cardID].table[num].EntryName, fd.cFileName, sizeof(mc->Cards[cardID].table[num].EntryName) - 1);
 		num++;
-	} while( FindNextFile(hFind, &fd) && num < ARRAY_SIZE(Cards[cardID].table) );
+	} while( FindNextFile(hFind, &fd) && num < ARRAY_SIZE(mc->Cards[cardID].table) );
 	FindClose(hFind);
 	
 	if ( num == 0 )
 	{
-		nError = NO_ERR_SUCCESS;
+		mc->nError = NO_ERR_SUCCESS;
 		return ERR_NOROOTDIR;
 	}
 	
@@ -2018,44 +2063,44 @@ CMemoryCard::LookForRootDirectory(int32 cardID)
 	
 	printf("Memory card %i present PopulateFileTables function NO_ERR_SUCCESSfull \n", cardID);
 	
-	nError = NO_ERR_SUCCESS;
-	return nError;
+	mc->nError = NO_ERR_SUCCESS;
+	return mc->nError;
 #endif
 }
 
 int32
-CMemoryCard::FillFirstFileWithGuff(int32 cardID)
+MemoryCard_FillFirstFileWithGuff(CMemoryCard *mc, int32 cardID)
 {
 	Timer_Stop();
 	
 	char buff[80];
-	strncpy(buff, Cards[cardID].dir+1, sizeof(buff) - 1);
+	strncpy(buff, mc->Cards[cardID].dir+1, sizeof(buff) - 1);
 	
-	int32 file = CreateMemCardFileReadWrite(Cards[cardID].port, buff);
+	int32 file = MemoryCard_CreateMemCardFileReadWrite(mc, mc->Cards[cardID].port, buff);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
 	const int32 kBlockSize = GUFF_FILE_SIZE / 3;
 	
 	work_buff[kBlockSize-1] = 5;
-	WritetoMemCard(file, work_buff, kBlockSize);
-	WritetoMemCard(file, work_buff, kBlockSize);
-	WritetoMemCard(file, work_buff, kBlockSize);
+	MemoryCard_WritetoMemCard(mc, file, work_buff, kBlockSize);
+	MemoryCard_WritetoMemCard(mc, file, work_buff, kBlockSize);
+	MemoryCard_WritetoMemCard(mc, file, work_buff, kBlockSize);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
-	CloseMemCardFile(file);
+	MemoryCard_CloseMemCardFile(mc, file);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
 	return RES_SUCCESS;
 }
 
 bool
-CMemoryCard::FindMostRecentFileName(int32 cardID, char *filename)
+MemoryCard_FindMostRecentFileName(CMemoryCard *mc, int32 cardID, char *filename)
 {
 	CDate date1, date2;
 	// Initialize both former date objects in their original construction order
@@ -2067,9 +2112,9 @@ CMemoryCard::FindMostRecentFileName(int32 cardID, char *filename)
 #if defined(PS2)
 	int cmd = sceMcFuncNoGetDir;
 	
-	ClearFileTableBuffer(cardID);
+	MemoryCard_ClearFileTableBuffer(mc, cardID);
 	
-	while ( sceMcGetDir(Cards[cardID].port, 0, "*", 0, ARRAY_SIZE(Cards[cardID].table), Cards[cardID].table) != sceMcResSucceed )
+	while ( sceMcGetDir(mc->Cards[cardID].port, 0, "*", 0, ARRAY_SIZE(mc->Cards[cardID].table), mc->Cards[cardID].table) != sceMcResSucceed )
 		;
 	
 	int result;
@@ -2078,51 +2123,51 @@ CMemoryCard::FindMostRecentFileName(int32 cardID, char *filename)
 	if ( result >= sceMcResSucceed )
 	{
 		printf("Memory card %i present PopulateFileTables function NO_ERR_SUCCESSfull \n", cardID);
-		nError = NO_ERR_SUCCESS;
+		mc->nError = NO_ERR_SUCCESS;
 		
-		for ( int32 entry = 7; entry < ARRAY_SIZE(Cards[CARD_ONE].table); entry++ )
+		for ( int32 entry = 7; entry < ARRAY_SIZE(mc->Cards[CARD_ONE].table); entry++ )
 		{
 			bool found = false;
 							
-			if (   Cards[CARD_ONE].table[entry]._Modify.Sec   != 0
-				|| Cards[CARD_ONE].table[entry]._Modify.Min   != 0
-				|| Cards[CARD_ONE].table[entry]._Modify.Hour  != 0
-				|| Cards[CARD_ONE].table[entry]._Modify.Day   != 0
-				|| Cards[CARD_ONE].table[entry]._Modify.Month != 0
-				|| Cards[CARD_ONE].table[entry]._Modify.Year  != 0 )
+			if (   mc->Cards[CARD_ONE].table[entry]._Modify.Sec   != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Modify.Min   != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Modify.Hour  != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Modify.Day   != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Modify.Month != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Modify.Year  != 0 )
 			{
-				date1.m_nSecond = Cards[CARD_ONE].table[entry]._Modify.Sec;
-				date1.m_nMinute = Cards[CARD_ONE].table[entry]._Modify.Min;
-				date1.m_nHour   = Cards[CARD_ONE].table[entry]._Modify.Hour; 
-				date1.m_nDay    = Cards[CARD_ONE].table[entry]._Modify.Day;
-				date1.m_nMonth  = Cards[CARD_ONE].table[entry]._Modify.Month;
-				date1.m_nYear   = Cards[CARD_ONE].table[entry]._Modify.Year;
+				date1.m_nSecond = mc->Cards[CARD_ONE].table[entry]._Modify.Sec;
+				date1.m_nMinute = mc->Cards[CARD_ONE].table[entry]._Modify.Min;
+				date1.m_nHour   = mc->Cards[CARD_ONE].table[entry]._Modify.Hour; 
+				date1.m_nDay    = mc->Cards[CARD_ONE].table[entry]._Modify.Day;
+				date1.m_nMonth  = mc->Cards[CARD_ONE].table[entry]._Modify.Month;
+				date1.m_nYear   = mc->Cards[CARD_ONE].table[entry]._Modify.Year;
 				
-				if ( Cards[CARD_ONE].table[entry].FileSizeByte != 0
-					&& Cards[CARD_ONE].table[entry].AttrFile & sceMcFileAttrClosed
-					&& Cards[CARD_ONE].table[entry].FileSizeByte >= SAVE_FILE_SIZE )
+				if ( mc->Cards[CARD_ONE].table[entry].FileSizeByte != 0
+					&& mc->Cards[CARD_ONE].table[entry].AttrFile & sceMcFileAttrClosed
+					&& mc->Cards[CARD_ONE].table[entry].FileSizeByte >= SAVE_FILE_SIZE )
 				{
 					found = true;
 				}
 			}
 			else
-			if (   Cards[CARD_ONE].table[entry]._Create.Sec   != 0
-				|| Cards[CARD_ONE].table[entry]._Create.Min   != 0
-				|| Cards[CARD_ONE].table[entry]._Create.Hour  != 0
-				|| Cards[CARD_ONE].table[entry]._Create.Day   != 0
-				|| Cards[CARD_ONE].table[entry]._Create.Month != 0
-				|| Cards[CARD_ONE].table[entry]._Create.Year  != 0 )
+			if (   mc->Cards[CARD_ONE].table[entry]._Create.Sec   != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Create.Min   != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Create.Hour  != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Create.Day   != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Create.Month != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Create.Year  != 0 )
 			{
-				date1.m_nSecond = Cards[CARD_ONE].table[entry]._Create.Sec;
-				date1.m_nMinute = Cards[CARD_ONE].table[entry]._Create.Min;
-				date1.m_nHour   = Cards[CARD_ONE].table[entry]._Create.Hour; 
-				date1.m_nDay    = Cards[CARD_ONE].table[entry]._Create.Day;
-				date1.m_nMonth  = Cards[CARD_ONE].table[entry]._Create.Month;
-				date1.m_nYear   = Cards[CARD_ONE].table[entry]._Create.Year;
+				date1.m_nSecond = mc->Cards[CARD_ONE].table[entry]._Create.Sec;
+				date1.m_nMinute = mc->Cards[CARD_ONE].table[entry]._Create.Min;
+				date1.m_nHour   = mc->Cards[CARD_ONE].table[entry]._Create.Hour; 
+				date1.m_nDay    = mc->Cards[CARD_ONE].table[entry]._Create.Day;
+				date1.m_nMonth  = mc->Cards[CARD_ONE].table[entry]._Create.Month;
+				date1.m_nYear   = mc->Cards[CARD_ONE].table[entry]._Create.Year;
 				
-				if ( Cards[CARD_ONE].table[entry].FileSizeByte != 0
-					&& Cards[CARD_ONE].table[entry].AttrFile & sceMcFileAttrClosed
-					&& Cards[CARD_ONE].table[entry].FileSizeByte >= SAVE_FILE_SIZE )
+				if ( mc->Cards[CARD_ONE].table[entry].FileSizeByte != 0
+					&& mc->Cards[CARD_ONE].table[entry].AttrFile & sceMcFileAttrClosed
+					&& mc->Cards[CARD_ONE].table[entry].FileSizeByte >= SAVE_FILE_SIZE )
 				{
 					found = true;
 				}
@@ -2137,7 +2182,7 @@ CMemoryCard::FindMostRecentFileName(int32 cardID, char *filename)
 				
 				if ( d == 1 )
 				{
-					char *entryname = (char *)Cards[CARD_ONE].table[entry].EntryName;
+					char *entryname = (char *)mc->Cards[CARD_ONE].table[entry].EntryName;
 					
 					date2 = date1;
 					strncpy(filename, entryname, 28);
@@ -2151,7 +2196,7 @@ CMemoryCard::FindMostRecentFileName(int32 cardID, char *filename)
 					
 					if ( d == 0 )
 					{
-						char *entryname = (char *)Cards[CARD_ONE].table[entry].EntryName;
+						char *entryname = (char *)mc->Cards[CARD_ONE].table[entry].EntryName;
 						date2 = date1;
 						strncpy(filename, entryname, 28);
 					}
@@ -2175,93 +2220,93 @@ CMemoryCard::FindMostRecentFileName(int32 cardID, char *filename)
 	if ( result == sceMcResNoFormat )
 	{
 		printf("Memory card %i PopulateFileTables function unNO_ERR_SUCCESSfull. MemoryCard not Formatted  \n", cardID);
-		nError = ERR_NOFORMAT;
+		mc->nError = ERR_NOFORMAT;
 		return false;
 	}
 	
 	if ( result == sceMcResNoEntry )
 	{
 		printf("Memory card %i  PopulateFileTables function unNO_ERR_SUCCESSfull. Path does not exist  \n", cardID);
-		nError = ERR_FILETABLENOENTRY;
+		mc->nError = ERR_FILETABLENOENTRY;
 		return false;
 	}
 	
 	printf("Memory card %i not Present\n", cardID);
-	nError = ERR_NONE;
+	mc->nError = ERR_NONE;
 	return false;
 #else
-	ClearFileTableBuffer(cardID);
+	MemoryCard_ClearFileTableBuffer(mc, cardID);
 	
 	char path[512];
 	sprintf(path, "%s\\%s\\%s\\*", PCCardsPath, PCCardDir[cardID], CardCurDir[cardID]);
 	
-	memset(Cards[cardID].table, 0, sizeof(Cards[cardID].table));
+	memset(mc->Cards[cardID].table, 0, sizeof(mc->Cards[cardID].table));
 	WIN32_FIND_DATA fd; HANDLE hFind; int32 num = 0;
 	if ( (hFind = FindFirstFile(path, &fd)) == INVALID_HANDLE_VALUE )
 	{
 		printf("Memory card %i not Present\n", cardID);
-		nError = ERR_NONE;
-		return nError;
+		mc->nError = ERR_NONE;
+		return mc->nError;
 	}
 	do
 	{
 		SYSTEMTIME st;
 		FileTimeToSystemTime(&fd.ftCreationTime, &st);
-		Cards[cardID].table[num]._Create.Sec = st.wSecond;Cards[cardID].table[num]._Create.Min = st.wMinute;Cards[cardID].table[num]._Create.Hour = st.wHour;Cards[cardID].table[num]._Create.Day = st.wDay;Cards[cardID].table[num]._Create.Month = st.wMonth;Cards[cardID].table[num]._Create.Year = st.wYear;
+		mc->Cards[cardID].table[num]._Create.Sec = st.wSecond;mc->Cards[cardID].table[num]._Create.Min = st.wMinute;mc->Cards[cardID].table[num]._Create.Hour = st.wHour;mc->Cards[cardID].table[num]._Create.Day = st.wDay;mc->Cards[cardID].table[num]._Create.Month = st.wMonth;mc->Cards[cardID].table[num]._Create.Year = st.wYear;
 		FileTimeToSystemTime(&fd.ftLastWriteTime, &st);
-		Cards[cardID].table[num]._Modify.Sec = st.wSecond;Cards[cardID].table[num]._Modify.Min = st.wMinute;Cards[cardID].table[num]._Modify.Hour = st.wHour;Cards[cardID].table[num]._Modify.Day = st.wDay;Cards[cardID].table[num]._Modify.Month = st.wMonth;Cards[cardID].table[num]._Modify.Year = st.wYear;
-		Cards[cardID].table[num].FileSizeByte = fd.nFileSizeLow;
-		strncpy((char *)Cards[cardID].table[num].EntryName, fd.cFileName, sizeof(Cards[cardID].table[num].EntryName) - 1);
+		mc->Cards[cardID].table[num]._Modify.Sec = st.wSecond;mc->Cards[cardID].table[num]._Modify.Min = st.wMinute;mc->Cards[cardID].table[num]._Modify.Hour = st.wHour;mc->Cards[cardID].table[num]._Modify.Day = st.wDay;mc->Cards[cardID].table[num]._Modify.Month = st.wMonth;mc->Cards[cardID].table[num]._Modify.Year = st.wYear;
+		mc->Cards[cardID].table[num].FileSizeByte = fd.nFileSizeLow;
+		strncpy((char *)mc->Cards[cardID].table[num].EntryName, fd.cFileName, sizeof(mc->Cards[cardID].table[num].EntryName) - 1);
 		num++;
-	} while( FindNextFile(hFind, &fd) && num < ARRAY_SIZE(Cards[cardID].table) );
+	} while( FindNextFile(hFind, &fd) && num < ARRAY_SIZE(mc->Cards[cardID].table) );
 	FindClose(hFind);
 	
 	if ( num > 0 )
 	{
 		printf("Memory card %i present PopulateFileTables function NO_ERR_SUCCESSfull \n", cardID);
-		nError = NO_ERR_SUCCESS;
+		mc->nError = NO_ERR_SUCCESS;
 		
-		for ( int32 entry = 0; entry < ARRAY_SIZE(Cards[CARD_ONE].table); entry++ )
+		for ( int32 entry = 0; entry < ARRAY_SIZE(mc->Cards[CARD_ONE].table); entry++ )
 		{
 			bool found = false;
 							
-			if (   Cards[CARD_ONE].table[entry]._Modify.Sec   != 0
-				|| Cards[CARD_ONE].table[entry]._Modify.Min   != 0
-				|| Cards[CARD_ONE].table[entry]._Modify.Hour  != 0
-				|| Cards[CARD_ONE].table[entry]._Modify.Day   != 0
-				|| Cards[CARD_ONE].table[entry]._Modify.Month != 0
-				|| Cards[CARD_ONE].table[entry]._Modify.Year  != 0 )
+			if (   mc->Cards[CARD_ONE].table[entry]._Modify.Sec   != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Modify.Min   != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Modify.Hour  != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Modify.Day   != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Modify.Month != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Modify.Year  != 0 )
 			{
-				date1.m_nSecond = Cards[CARD_ONE].table[entry]._Modify.Sec;
-				date1.m_nMinute = Cards[CARD_ONE].table[entry]._Modify.Min;
-				date1.m_nHour   = Cards[CARD_ONE].table[entry]._Modify.Hour; 
-				date1.m_nDay    = Cards[CARD_ONE].table[entry]._Modify.Day;
-				date1.m_nMonth  = Cards[CARD_ONE].table[entry]._Modify.Month;
-				date1.m_nYear   = Cards[CARD_ONE].table[entry]._Modify.Year;
+				date1.m_nSecond = mc->Cards[CARD_ONE].table[entry]._Modify.Sec;
+				date1.m_nMinute = mc->Cards[CARD_ONE].table[entry]._Modify.Min;
+				date1.m_nHour   = mc->Cards[CARD_ONE].table[entry]._Modify.Hour; 
+				date1.m_nDay    = mc->Cards[CARD_ONE].table[entry]._Modify.Day;
+				date1.m_nMonth  = mc->Cards[CARD_ONE].table[entry]._Modify.Month;
+				date1.m_nYear   = mc->Cards[CARD_ONE].table[entry]._Modify.Year;
 				
-				if ( Cards[CARD_ONE].table[entry].FileSizeByte != 0
-					&& Cards[CARD_ONE].table[entry].FileSizeByte >= SAVE_FILE_SIZE )
+				if ( mc->Cards[CARD_ONE].table[entry].FileSizeByte != 0
+					&& mc->Cards[CARD_ONE].table[entry].FileSizeByte >= SAVE_FILE_SIZE )
 				{
 					found = true;
 				}
 			}
 			else
-			if (   Cards[CARD_ONE].table[entry]._Create.Sec   != 0
-				|| Cards[CARD_ONE].table[entry]._Create.Min   != 0
-				|| Cards[CARD_ONE].table[entry]._Create.Hour  != 0
-				|| Cards[CARD_ONE].table[entry]._Create.Day   != 0
-				|| Cards[CARD_ONE].table[entry]._Create.Month != 0
-				|| Cards[CARD_ONE].table[entry]._Create.Year  != 0 )
+			if (   mc->Cards[CARD_ONE].table[entry]._Create.Sec   != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Create.Min   != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Create.Hour  != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Create.Day   != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Create.Month != 0
+				|| mc->Cards[CARD_ONE].table[entry]._Create.Year  != 0 )
 			{
-				date1.m_nSecond = Cards[CARD_ONE].table[entry]._Create.Sec;
-				date1.m_nMinute = Cards[CARD_ONE].table[entry]._Create.Min;
-				date1.m_nHour   = Cards[CARD_ONE].table[entry]._Create.Hour; 
-				date1.m_nDay    = Cards[CARD_ONE].table[entry]._Create.Day;
-				date1.m_nMonth  = Cards[CARD_ONE].table[entry]._Create.Month;
-				date1.m_nYear   = Cards[CARD_ONE].table[entry]._Create.Year;
+				date1.m_nSecond = mc->Cards[CARD_ONE].table[entry]._Create.Sec;
+				date1.m_nMinute = mc->Cards[CARD_ONE].table[entry]._Create.Min;
+				date1.m_nHour   = mc->Cards[CARD_ONE].table[entry]._Create.Hour; 
+				date1.m_nDay    = mc->Cards[CARD_ONE].table[entry]._Create.Day;
+				date1.m_nMonth  = mc->Cards[CARD_ONE].table[entry]._Create.Month;
+				date1.m_nYear   = mc->Cards[CARD_ONE].table[entry]._Create.Year;
 				
-				if ( Cards[CARD_ONE].table[entry].FileSizeByte != 0
-					&& Cards[CARD_ONE].table[entry].FileSizeByte >= SAVE_FILE_SIZE )
+				if ( mc->Cards[CARD_ONE].table[entry].FileSizeByte != 0
+					&& mc->Cards[CARD_ONE].table[entry].FileSizeByte >= SAVE_FILE_SIZE )
 				{
 					found = true;
 				}
@@ -2276,7 +2321,7 @@ CMemoryCard::FindMostRecentFileName(int32 cardID, char *filename)
 				
 				if ( d == 1 )
 				{
-					char *entryname = (char *)Cards[CARD_ONE].table[entry].EntryName;
+					char *entryname = (char *)mc->Cards[CARD_ONE].table[entry].EntryName;
 					
 					date2 = date1;
 					strncpy(filename, entryname, 28);
@@ -2290,7 +2335,7 @@ CMemoryCard::FindMostRecentFileName(int32 cardID, char *filename)
 					
 					if ( d == 0 )
 					{
-						char *entryname = (char *)Cards[CARD_ONE].table[entry].EntryName;
+						char *entryname = (char *)mc->Cards[CARD_ONE].table[entry].EntryName;
 						date2 = date1;
 						strncpy(filename, entryname, 28);
 					}
@@ -2313,23 +2358,23 @@ CMemoryCard::FindMostRecentFileName(int32 cardID, char *filename)
 	
 	//todo errors
 	
-	nError = ERR_NONE;
+	mc->nError = ERR_NONE;
 	return false;
 #endif
 }
 
 void
-CMemoryCard::ClearFileTableBuffer(int32 cardID)
+MemoryCard_ClearFileTableBuffer(CMemoryCard *mc, int32 cardID)
 {
-	for ( int32 i = 0; i < ARRAY_SIZE(Cards[cardID].table); i++ )
+	for ( int32 i = 0; i < ARRAY_SIZE(mc->Cards[cardID].table); i++ )
 	{
-		Cards[cardID].table[i].FileSizeByte = 0;
-		strncpy((char *)Cards[cardID].table[i].EntryName, " ", sizeof(Cards[cardID].table[i].EntryName) - 1);
+		mc->Cards[cardID].table[i].FileSizeByte = 0;
+		strncpy((char *)mc->Cards[cardID].table[i].EntryName, " ", sizeof(mc->Cards[cardID].table[i].EntryName) - 1);
 	}
 }
 
 int32
-CMemoryCard::GetClusterAmountForFileCreation(int32 port)
+MemoryCard_GetClusterAmountForFileCreation(CMemoryCard *mc, int32 port)
 {
 #if defined(PS2)
 	int cmd = sceMcFuncNoEntSpace;
@@ -2344,77 +2389,77 @@ CMemoryCard::GetClusterAmountForFileCreation(int32 port)
 	
 	if ( result >= sceMcResSucceed )
 	{
-		nError = NO_ERR_SUCCESS;
+		mc->nError = NO_ERR_SUCCESS;
 		return result;
 	}
 	
 	if ( result == sceMcResNoFormat )
 	{
-		nError = ERR_NOFORMAT;
-		return nError;
+		mc->nError = ERR_NOFORMAT;
+		return mc->nError;
 	}
 	
-	nError = ERR_NONE;
-	return nError;
+	mc->nError = ERR_NONE;
+	return mc->nError;
 #else
 	Timer_Stop();
-	nError = NO_ERR_SUCCESS;
+	mc->nError = NO_ERR_SUCCESS;
 	return 0;
 #endif
 }
 
 bool
-CMemoryCard::DeleteEverythingInGameRoot(int32 cardID)
+MemoryCard_DeleteEverythingInGameRoot(CMemoryCard *mc, int32 cardID)
 {
 	Timer_Stop();
 	
-	ChangeDirectory(CurrentCard, Cards[CurrentCard].dir);
+	MemoryCard_ChangeDirectory(mc, mc->CurrentCard, mc->Cards[mc->CurrentCard].dir);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
-	PopulateFileTable(cardID);
+	MemoryCard_PopulateFileTable(mc, cardID);
 	
-	for ( int32 i = ARRAY_SIZE(Cards[cardID].table) - 1; i >= 0; i--)
-		DeleteMemoryCardFile(cardID, (char *)Cards[cardID].table[i].EntryName);
+	for ( int32 i = ARRAY_SIZE(mc->Cards[cardID].table) - 1; i >= 0; i--)
+		MemoryCard_DeleteMemoryCardFile(mc, cardID, (char *)mc->Cards[cardID].table[i].EntryName);
 	
-	ChangeDirectory(CurrentCard, "/");
+	MemoryCard_ChangeDirectory(mc, mc->CurrentCard, "/");
 	
-	DeleteMemoryCardFile(cardID, Cards[CurrentCard].dir);
+	MemoryCard_DeleteMemoryCardFile(mc, cardID, mc->Cards[mc->CurrentCard].dir);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
 	return true;
 }
 
 int32
-CMemoryCard::CheckDataNotCorrupt(char *filename)
+MemoryCard_CheckDataNotCorrupt(CMemoryCard *mc, char *filename)
 {
 	CheckSum = 0;
 	
 	int32 lang = 0;
 	int32 level = 0;
 	
-	LastBlockSize = 0;
+	mc->LastBlockSize = 0;
 	
 	char buf[100*4];
 	
 	for ( int32 i = 0; i < sizeof(buf); i++ )
 		buf[i] = '\0';
 	
-	strncpy(buf, Cards[CurrentCard].dir, sizeof(buf) - 1);
+	strncpy(buf, mc->Cards[mc->CurrentCard].dir, sizeof(buf) - 1);
 	strncat(buf, "/", sizeof(buf) - 1);
 	strcat (buf, filename);
 	
-	ChangeDirectory(CurrentCard, Cards[CurrentCard].dir);
+	MemoryCard_ChangeDirectory(mc, mc->CurrentCard, mc->Cards[mc->CurrentCard].dir);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
-	int32 file = OpenMemCardFileForReading(CurrentCard, buf);
+	int32 file = MemoryCard_OpenMemCardFileForReading(mc, mc->CurrentCard, buf);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
 	int32 bytes_processed = 0;
@@ -2425,14 +2470,14 @@ CMemoryCard::CheckDataNotCorrupt(char *filename)
 	{
 		int32 size;
 		
-		ReadFromMemCard(file, &size, sizeof(size));
+		MemoryCard_ReadFromMemCard(mc, file, &size, sizeof(size));
 		
-		if ( nError != NO_ERR_SUCCESS )
+		if ( mc->nError != NO_ERR_SUCCESS )
 			return RES_FAILED;
 		
-		lastblocksize = ReadFromMemCard(file, work_buff, align4bytes(size));
+		lastblocksize = MemoryCard_ReadFromMemCard(mc, file, work_buff, align4bytes(size));
 		
-		if ( nError != NO_ERR_SUCCESS )
+		if ( mc->nError != NO_ERR_SUCCESS )
 			return RES_FAILED;
 		
 		uint8 sizebuff[4];
@@ -2460,48 +2505,48 @@ CMemoryCard::CheckDataNotCorrupt(char *filename)
 	}
 	
 	int32 checkSum;
-	ReadFromMemCard(file, &checkSum, sizeof(checkSum));
-	CloseMemCardFile(file);
+	MemoryCard_ReadFromMemCard(mc, file, &checkSum, sizeof(checkSum));
+	MemoryCard_CloseMemCardFile(mc, file);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return RES_FAILED;
 	
 	if ( CheckSum == checkSum )
 	{
-		m_LevelToLoad    = level;
-		m_LanguageToLoad = lang;
-		LastBlockSize    = lastblocksize;
+		mc->m_LevelToLoad    = level;
+		mc->m_LanguageToLoad = lang;
+		mc->LastBlockSize    = lastblocksize;
 		
 		return RES_SUCCESS;
 	}
 	
-	nError = ERR_DATACORRUPTED;
+	mc->nError = ERR_DATACORRUPTED;
 	return RES_FAILED;
 }
 
 int32
-CMemoryCard::GetLanguageToLoad(void)
+MemoryCard_GetLanguageToLoad(CMemoryCard *mc)
 {
-	return m_LanguageToLoad;
+	return mc->m_LanguageToLoad;
 }
 
 int32
-CMemoryCard::GetLevelToLoad(void)
+MemoryCard_GetLevelToLoad(CMemoryCard *mc)
 {
-	return m_LevelToLoad;
+	return mc->m_LevelToLoad;
 }
 
 bool
-CMemoryCard::CreateGameDirectoryFromScratch(int32 cardID)
+MemoryCard_CreateGameDirectoryFromScratch(CMemoryCard *mc, int32 cardID)
 {
-	TheMemoryCard.PopulateCardFlags(cardID, false, false, true, true);
+	MemoryCard_PopulateCardFlags(&TheMemoryCard, cardID, false, false, true, true);
 	
 	int32 err = RES_SUCCESS;
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
-	if ( Cards[CurrentCard].free < 500 )
+	if ( mc->Cards[mc->CurrentCard].free < 500 )
 	{
 		Timer_Update();
 		uint32 startTime = Timer_GetTimeInMillisecondsPauseMode();
@@ -2514,43 +2559,43 @@ CMemoryCard::CreateGameDirectoryFromScratch(int32 cardID)
 			Timer_Update();
 		}
 			
-		nError = ERR_DIRFULLDEVICE;
+		mc->nError = ERR_DIRFULLDEVICE;
 		return false;
 	}
 	
-	TheMemoryCard.ChangeDirectory(CARD_ONE, "/");
+	MemoryCard_ChangeDirectory(&TheMemoryCard, CARD_ONE, "/");
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 
-	int32 r = LookForRootDirectory(CARD_ONE);
+	int32 r = MemoryCard_LookForRootDirectory(mc, CARD_ONE);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
 	if ( r == ERR_NOROOTDIR )
 	{
-		CreateRootDirectory(CARD_ONE);
+		MemoryCard_CreateRootDirectory(mc, CARD_ONE);
 		
-		if ( nError != NO_ERR_SUCCESS )
-			DeleteEverythingInGameRoot(CARD_ONE);
+		if ( mc->nError != NO_ERR_SUCCESS )
+			MemoryCard_DeleteEverythingInGameRoot(mc, CARD_ONE);
 	}
 	
-	ChangeDirectory(CARD_ONE, Cards[CARD_ONE].dir);
+	MemoryCard_ChangeDirectory(mc, CARD_ONE, mc->Cards[CARD_ONE].dir);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
-	PopulateFileTable(CARD_ONE);
+	MemoryCard_PopulateFileTable(mc, CARD_ONE);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
 #if defined(PS2)
 	bool entryExist;
 	
 	entryExist = false;
-	if ( TheMemoryCard.PopulateFileTable(CARD_ONE) == NO_ERR_SUCCESS )
+	if ( MemoryCard_PopulateFileTable(&TheMemoryCard, CARD_ONE) == NO_ERR_SUCCESS )
 	{
 		for ( int32 i = 0; i < ARRAY_SIZE(TheMemoryCard.Cards[CARD_ONE].table); i++ )
 		{
@@ -2565,11 +2610,11 @@ CMemoryCard::CreateGameDirectoryFromScratch(int32 cardID)
 	if ( !entryExist )
 		err = RES_FAILED;
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
 	entryExist = false;
-	if ( TheMemoryCard.PopulateFileTable(CARD_ONE) == NO_ERR_SUCCESS )
+	if ( MemoryCard_PopulateFileTable(&TheMemoryCard, CARD_ONE) == NO_ERR_SUCCESS )
 	{
 		for ( int32 i = 0; i < ARRAY_SIZE(TheMemoryCard.Cards[CARD_ONE].table); i++ )
 		{
@@ -2584,11 +2629,11 @@ CMemoryCard::CreateGameDirectoryFromScratch(int32 cardID)
 	if ( !entryExist )
 		err = RES_FAILED;
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
 	entryExist = false;
-	if ( TheMemoryCard.PopulateFileTable(CARD_ONE) == NO_ERR_SUCCESS )
+	if ( MemoryCard_PopulateFileTable(&TheMemoryCard, CARD_ONE) == NO_ERR_SUCCESS )
 	{
 		for ( int32 i = 0; i < ARRAY_SIZE(TheMemoryCard.Cards[CARD_ONE].table); i++ )
 		{
@@ -2603,11 +2648,11 @@ CMemoryCard::CreateGameDirectoryFromScratch(int32 cardID)
 	if ( !entryExist )
 		err = RES_FAILED;
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
 	entryExist = false;
-	if ( TheMemoryCard.PopulateFileTable(CARD_ONE) == NO_ERR_SUCCESS )
+	if ( MemoryCard_PopulateFileTable(&TheMemoryCard, CARD_ONE) == NO_ERR_SUCCESS )
 	{
 		for ( int32 i = 0; i < ARRAY_SIZE(TheMemoryCard.Cards[CARD_ONE].table); i++ )
 		{
@@ -2622,24 +2667,24 @@ CMemoryCard::CreateGameDirectoryFromScratch(int32 cardID)
 	if ( !entryExist )
 		err = RES_FAILED;
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
 	if ( err != RES_SUCCESS )
 	{
-		int32 icon = CreateIconFiles(CARD_ONE, icon_one, icon_two, icon_three);
+		int32 icon = MemoryCard_CreateIconFiles(mc, CARD_ONE, icon_one, icon_two, icon_three);
 		
-		if ( nError != NO_ERR_SUCCESS )
+		if ( mc->nError != NO_ERR_SUCCESS )
 			return false;
 		
 		if ( icon != RES_SUCCESS )
-			DeleteEverythingInGameRoot(CARD_ONE);
+			MemoryCard_DeleteEverythingInGameRoot(mc, CARD_ONE);
 	}
 #endif
 	
-	int32 guff = FillFirstFileWithGuff(CARD_ONE);
+	int32 guff = MemoryCard_FillFirstFileWithGuff(mc, CARD_ONE);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return false;
 	
 	if ( guff == RES_SUCCESS )
@@ -2648,25 +2693,25 @@ CMemoryCard::CreateGameDirectoryFromScratch(int32 cardID)
 		return true;
 	}
 	
-	DeleteEverythingInGameRoot(CARD_ONE);
+	MemoryCard_DeleteEverythingInGameRoot(mc, CARD_ONE);
 	
 	return false;
 }
 
 bool
-CMemoryCard::CheckGameDirectoryThere(int32 cardID)
+MemoryCard_CheckGameDirectoryThere(CMemoryCard *mc, int32 cardID)
 {
-	TheMemoryCard.PopulateCardFlags(cardID, false, false, true, true);
+	MemoryCard_PopulateCardFlags(&TheMemoryCard, cardID, false, false, true, true);
 	
 	if ( TheMemoryCard.nError != NO_ERR_SUCCESS )
 		return false;
 	
-	TheMemoryCard.ChangeDirectory(cardID, Cards[CARD_ONE].dir);
+	MemoryCard_ChangeDirectory(&TheMemoryCard, cardID, mc->Cards[CARD_ONE].dir);
 	
 	if ( TheMemoryCard.nError != NO_ERR_SUCCESS )
 		return false;
 	
-	PopulateFileTable(cardID);
+	MemoryCard_PopulateFileTable(mc, cardID);
 	
 	if ( TheMemoryCard.nError != NO_ERR_SUCCESS )
 		return false;
@@ -2676,7 +2721,7 @@ CMemoryCard::CheckGameDirectoryThere(int32 cardID)
 	
 #if defined(PS2)
 	entryExist = false;
-	if ( TheMemoryCard.PopulateFileTable(cardID) == NO_ERR_SUCCESS )
+	if ( MemoryCard_PopulateFileTable(&TheMemoryCard, cardID) == NO_ERR_SUCCESS )
 	{
 		for ( int32 i = 0; i < ARRAY_SIZE(TheMemoryCard.Cards[cardID].table); i++ )
 		{
@@ -2692,7 +2737,7 @@ CMemoryCard::CheckGameDirectoryThere(int32 cardID)
 		return false;
 	
 	entryExist = false;
-	if ( TheMemoryCard.PopulateFileTable(cardID) == NO_ERR_SUCCESS )
+	if ( MemoryCard_PopulateFileTable(&TheMemoryCard, cardID) == NO_ERR_SUCCESS )
 	{
 		for ( int32 i = 0; i < ARRAY_SIZE(TheMemoryCard.Cards[cardID].table); i++ )
 		{
@@ -2708,7 +2753,7 @@ CMemoryCard::CheckGameDirectoryThere(int32 cardID)
 		return false;
 	
 	entryExist = false;
-	if ( TheMemoryCard.PopulateFileTable(cardID) == NO_ERR_SUCCESS )
+	if ( MemoryCard_PopulateFileTable(&TheMemoryCard, cardID) == NO_ERR_SUCCESS )
 	{
 		for ( int32 i = 0; i < ARRAY_SIZE(TheMemoryCard.Cards[cardID].table); i++ )
 		{
@@ -2724,7 +2769,7 @@ CMemoryCard::CheckGameDirectoryThere(int32 cardID)
 		return false;
 	
 	entryExist = false;
-	if ( TheMemoryCard.PopulateFileTable(cardID) == NO_ERR_SUCCESS )
+	if ( MemoryCard_PopulateFileTable(&TheMemoryCard, cardID) == NO_ERR_SUCCESS )
 	{
 		for ( int32 i = 0; i < ARRAY_SIZE(TheMemoryCard.Cards[cardID].table); i++ )
 		{
@@ -2742,11 +2787,11 @@ CMemoryCard::CheckGameDirectoryThere(int32 cardID)
 	
 	char buff[80];
 	
-	strncpy(buff, Cards[cardID].dir+1, sizeof(buff) - 1);
+	strncpy(buff, mc->Cards[cardID].dir+1, sizeof(buff) - 1);
 
 
 	entryExist = false;
-	if ( TheMemoryCard.PopulateFileTable(cardID) == NO_ERR_SUCCESS )
+	if ( MemoryCard_PopulateFileTable(&TheMemoryCard, cardID) == NO_ERR_SUCCESS )
 	{
 		for ( int32 i = 0; i < ARRAY_SIZE(TheMemoryCard.Cards[cardID].table); i++ )
 		{
@@ -2767,44 +2812,44 @@ CMemoryCard::CheckGameDirectoryThere(int32 cardID)
 }
 
 void
-CMemoryCard::PopulateSlotInfo(int32 cardID)
+MemoryCard_PopulateSlotInfo(CMemoryCard *mc, int32 cardID)
 {
 	Timer_Stop();
 	
 	for ( int32 i = 0; i < MAX_SLOTS; i++ )
 	{
-		Slots[i] = SLOT_NOTPRESENT;
+		mc->Slots[i] = MCSLOT_NOTPRESENT;
 		
-		for ( int32 j = 0; j < ARRAY_SIZE(SlotFileName[i]); j++ )
-			SlotFileName[i][j] = L'\0';
+		for ( int32 j = 0; j < ARRAY_SIZE(mc->SlotFileName[i]); j++ )
+			mc->SlotFileName[i][j] = L'\0';
 		
-		for ( int32 j = 0; j < ARRAY_SIZE(SlotSaveDate[i]); j++ )
-			SlotSaveDate[i][j] = L'\0';
+		for ( int32 j = 0; j < ARRAY_SIZE(mc->SlotSaveDate[i]); j++ )
+			mc->SlotSaveDate[i][j] = L'\0';
 		
-		UnicodeStrcpy(SlotSaveDate[i], Text_Get(&TheText,"DEFDT"));
+		UnicodeStrcpy(mc->SlotSaveDate[i], Text_Get(&TheText,"DEFDT"));
 	}
 	
-	TheMemoryCard.PopulateCardFlags(cardID, false, false, true, true);
+	MemoryCard_PopulateCardFlags(&TheMemoryCard, cardID, false, false, true, true);
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 		return;
 	
-	TheMemoryCard.ChangeDirectory(cardID, TheMemoryCard.Cards[CARD_ONE].dir);
+	MemoryCard_ChangeDirectory(&TheMemoryCard, cardID, TheMemoryCard.Cards[CARD_ONE].dir);
 	
-	if ( nError != NO_ERR_SUCCESS && nError != ERR_DIRNOENTRY )
+	if ( mc->nError != NO_ERR_SUCCESS && mc->nError != ERR_DIRNOENTRY )
 		return;
 	
-	PopulateFileTable(cardID);
+	MemoryCard_PopulateFileTable(mc, cardID);
 	
-	if ( nError != NO_ERR_SUCCESS && nError != ERR_FILETABLENOENTRY )
+	if ( mc->nError != NO_ERR_SUCCESS && mc->nError != ERR_FILETABLENOENTRY )
 		return;
 	
 	for ( int32 slot = 0; slot < MAX_SLOTS; slot++ )
 	{
 #if defined(PS2)
-		for ( int32 entry = 7; entry < ARRAY_SIZE(Cards[cardID].table); entry++ )
+		for ( int32 entry = 7; entry < ARRAY_SIZE(mc->Cards[cardID].table); entry++ )
 #else
-		for ( int32 entry = 0; entry < ARRAY_SIZE(Cards[cardID].table); entry++ )
+		for ( int32 entry = 0; entry < ARRAY_SIZE(mc->Cards[cardID].table); entry++ )
 #endif
 		{
 			if ( TheMemoryCard.Cards[CARD_ONE].table[entry].FileSizeByte != 0 )
@@ -2819,13 +2864,13 @@ CMemoryCard::PopulateSlotInfo(int32 cardID)
 #endif
 					TheMemoryCard.Cards[CARD_ONE].table[entry].FileSizeByte >= SAVE_FILE_SIZE )
 				{
-					char *entryname = (char *)Cards[cardID].table[entry].EntryName;
+					char *entryname = (char *)mc->Cards[cardID].table[entry].EntryName;
 					
 					bool bFound = false;
 #if defined(PS2)
-					for ( int32 i = 7; i < ARRAY_SIZE(Cards[cardID].table) && !bFound; i++ )
+					for ( int32 i = 7; i < ARRAY_SIZE(mc->Cards[cardID].table) && !bFound; i++ )
 #else
-					for ( int32 i = 0; i < ARRAY_SIZE(Cards[cardID].table) && !bFound; i++ )
+					for ( int32 i = 0; i < ARRAY_SIZE(mc->Cards[cardID].table) && !bFound; i++ )
 #endif
 					{
 						sprintf(slotnum, "%i ", slot+1);
@@ -2839,18 +2884,18 @@ CMemoryCard::PopulateSlotInfo(int32 cardID)
 						{
 							bFound = true;
 
-							Slots[slot] = SLOT_PRESENT;							
-							AsciiToUnicode(entryname, SlotFileName[slot]);
+							mc->Slots[slot] = MCSLOT_PRESENT;							
+							AsciiToUnicode(entryname, mc->SlotFileName[slot]);
 							
-							int32 sec   = Cards[CARD_ONE].table[entry]._Create.Sec;
-							int32 month = Cards[CARD_ONE].table[entry]._Create.Month;
-							int32 year  = Cards[CARD_ONE].table[entry]._Create.Year;
-							int32 min   = Cards[CARD_ONE].table[entry]._Create.Min;
-							int32 hour  = Cards[CARD_ONE].table[entry]._Create.Hour;
-							int32 day   = Cards[CARD_ONE].table[entry]._Create.Day;
+							int32 sec   = mc->Cards[CARD_ONE].table[entry]._Create.Sec;
+							int32 month = mc->Cards[CARD_ONE].table[entry]._Create.Month;
+							int32 year  = mc->Cards[CARD_ONE].table[entry]._Create.Year;
+							int32 min   = mc->Cards[CARD_ONE].table[entry]._Create.Min;
+							int32 hour  = mc->Cards[CARD_ONE].table[entry]._Create.Hour;
+							int32 day   = mc->Cards[CARD_ONE].table[entry]._Create.Day;
 							
-							for ( int32 j = 0; j < ARRAY_SIZE(SlotSaveDate[slot]); j++ )
-								SlotSaveDate[slot][j] = L'\0';
+							for ( int32 j = 0; j < ARRAY_SIZE(mc->SlotSaveDate[slot]); j++ )
+								mc->SlotSaveDate[slot][j] = L'\0';
 							
 							for ( int32 j = 0; j < ARRAY_SIZE(slotdate); j++ )
 								slotdate[j] = '\0';
@@ -2873,19 +2918,19 @@ CMemoryCard::PopulateSlotInfo(int32 cardID)
 							}
 							
 							sprintf(slotdate, "%02d %s %04d %02d:%02d:%02d", day, monthstr, year, hour, min, sec);
-							AsciiToUnicode(slotdate, SlotSaveDate[slot]);
+							AsciiToUnicode(slotdate, mc->SlotSaveDate[slot]);
 						}
 					}
 				}
 				else
 				{
-					char *entryname = (char *)Cards[cardID].table[entry].EntryName;
+					char *entryname = (char *)mc->Cards[cardID].table[entry].EntryName;
 					
 					bool bFound = false;
 #if defined(PS2)
-					for ( int32 i = 7; i < ARRAY_SIZE(Cards[cardID].table) && !bFound; i++ ) // again ...
+					for ( int32 i = 7; i < ARRAY_SIZE(mc->Cards[cardID].table) && !bFound; i++ ) // again ...
 #else
-					for ( int32 i = 0; i < ARRAY_SIZE(Cards[cardID].table) && !bFound; i++ ) // again ...
+					for ( int32 i = 0; i < ARRAY_SIZE(mc->Cards[cardID].table) && !bFound; i++ ) // again ...
 #endif
 					{
 						sprintf(slotnum, "%i ", slot+1);
@@ -2899,8 +2944,8 @@ CMemoryCard::PopulateSlotInfo(int32 cardID)
 						{							
 							bFound = true;
 
-							Slots[slot] = SLOT_CORRUPTED;							
-							AsciiToUnicode(entryname, SlotFileName[slot]);
+							mc->Slots[slot] = MCSLOT_CORRUPTED;							
+							AsciiToUnicode(entryname, mc->SlotFileName[slot]);
 						}
 					}
 				}
@@ -2908,92 +2953,92 @@ CMemoryCard::PopulateSlotInfo(int32 cardID)
 		}
 	}
 	
-	nError = NO_ERR_SUCCESS;
+	mc->nError = NO_ERR_SUCCESS;
 	return;
 }
 
 int32
-CMemoryCard::GetInfoOnSpecificSlot(int32 slotID)
+MemoryCard_GetInfoOnSpecificSlot(CMemoryCard *mc, int32 slotID)
 {
-	return Slots[slotID];
+	return mc->Slots[slotID];
 }
 
 wchar *
-CMemoryCard::GetDateAndTimeOfSavedGame(int32 slotID)
+MemoryCard_GetDateAndTimeOfSavedGame(CMemoryCard *mc, int32 slotID)
 {
-	return SlotSaveDate[slotID];
+	return mc->SlotSaveDate[slotID];
 }
 
 int32
-CMemoryCard::CheckCardStateAtGameStartUp(int32 cardID)
+MemoryCard_CheckCardStateAtGameStartUp(CMemoryCard *mc, int32 cardID)
 {
-	CheckCardInserted(cardID);
-	if ( nError == ERR_NOFORMAT )
+	MemoryCard_CheckCardInserted(mc, cardID);
+	if ( mc->nError == ERR_NOFORMAT )
 		return MCSTATE_OK;
-	if ( nError == ERR_NONE )
+	if ( mc->nError == ERR_NONE )
 		return MCSTATE_NOCARD;
 	
-	if ( !CheckGameDirectoryThere(cardID) )
+	if ( !MemoryCard_CheckGameDirectoryThere(mc, cardID) )
 	{
-		if ( nError == ERR_NONE )
+		if ( mc->nError == ERR_NONE )
 			return MCSTATE_NOCARD;
 		
-		DeleteEverythingInGameRoot(cardID);
-		if ( nError == ERR_NONE )
+		MemoryCard_DeleteEverythingInGameRoot(mc, cardID);
+		if ( mc->nError == ERR_NONE )
 			return MCSTATE_NOCARD;
 		
-		TheMemoryCard.PopulateCardFlags(cardID, false, false, true, true);
-		if ( nError == ERR_NONE )
+		MemoryCard_PopulateCardFlags(&TheMemoryCard, cardID, false, false, true, true);
+		if ( mc->nError == ERR_NONE )
 			return MCSTATE_NOCARD;
 		
-		if ( Cards[CurrentCard].free < 500 )
+		if ( mc->Cards[mc->CurrentCard].free < 500 )
 			return MCSTATE_NEED_500KB;
 		
 		return MCSTATE_OK;
 	}
 	
-	TheMemoryCard.CheckCardInserted(CARD_ONE);
+	MemoryCard_CheckCardInserted(&TheMemoryCard, CARD_ONE);
 	
-	if ( nError == NO_ERR_SUCCESS )
+	if ( mc->nError == NO_ERR_SUCCESS )
 	{
-		if ( TheMemoryCard.ChangeDirectory(CARD_ONE, Cards[CARD_ONE].dir) != ERR_NONE )
+		if ( MemoryCard_ChangeDirectory(&TheMemoryCard, CARD_ONE, mc->Cards[CARD_ONE].dir) != ERR_NONE )
 		{
-			if ( TheMemoryCard.FindMostRecentFileName(CARD_ONE, MostRecentFile) == true )
+			if ( MemoryCard_FindMostRecentFileName(&TheMemoryCard, CARD_ONE, mc->MostRecentFile) == true )
 			{
-				if ( TheMemoryCard.CheckDataNotCorrupt(MostRecentFile) == RES_FAILED )
+				if ( MemoryCard_CheckDataNotCorrupt(&TheMemoryCard, mc->MostRecentFile) == RES_FAILED )
 				{
-					TheMemoryCard.PopulateCardFlags(cardID, false, false, true, true);
-					if ( Cards[CurrentCard].free < 200 )
+					MemoryCard_PopulateCardFlags(&TheMemoryCard, cardID, false, false, true, true);
+					if ( mc->Cards[mc->CurrentCard].free < 200 )
 						return MCSTATE_NEED_200KB;
 				}
 			}
 			else
 			{
-				TheMemoryCard.PopulateCardFlags(cardID, false, false, true, true);
-				if ( Cards[CurrentCard].free < 200 )
+				MemoryCard_PopulateCardFlags(&TheMemoryCard, cardID, false, false, true, true);
+				if ( mc->Cards[mc->CurrentCard].free < 200 )
 					return MCSTATE_NEED_200KB;
 			}
 		}
 	}
 	
-	if ( TheMemoryCard.CheckCardInserted(CARD_ONE) != NO_ERR_SUCCESS )
+	if ( MemoryCard_CheckCardInserted(&TheMemoryCard, CARD_ONE) != NO_ERR_SUCCESS )
 		return MCSTATE_NOCARD;
 	
 	return MCSTATE_OK;
 }
 
 void
-CMemoryCard::SaveSlot(int32 slotID)
+MemoryCard_SaveSlot(CMemoryCard *mc, int32 slotID)
 {
 	bool bSave = true;
 	
-	for ( int32 j = 0; j < sizeof(ValidSaveName); j++ )
-		ValidSaveName[j] = '\0';
+	for ( int32 j = 0; j < sizeof(mc->ValidSaveName); j++ )
+		mc->ValidSaveName[j] = '\0';
 						
 	char buff[100];
 	
 	sprintf(buff, "%i ", slotID+1);
-	strncat(ValidSaveName, buff, sizeof(ValidSaveName) - 1);
+	strncat(mc->ValidSaveName, buff, sizeof(mc->ValidSaveName) - 1);
 	
 	if ( Stats_LastMissionPassedName[0] != '\0' )
 	{
@@ -3002,79 +3047,79 @@ CMemoryCard::SaveSlot(int32 slotID)
 		strcpy(mission, UnicodeToAsciiForMemoryCard(Text_Get(&TheText,Stats_LastMissionPassedName)));
 		
 #ifdef FIX_BUGS
-		strncat(ValidSaveName, mission, sizeof(ValidSaveName)-1);
+		strncat(mc->ValidSaveName, mission, sizeof(mc->ValidSaveName)-1);
 #else
-		strncat(ValidSaveName, mission, 21);
-		strncat(ValidSaveName, "...", strlen("..."));
+		strncat(mc->ValidSaveName, mission, 21);
+		strncat(mc->ValidSaveName, "...", strlen("..."));
 #endif
 	}
 	
-	if ( !CheckGameDirectoryThere(CARD_ONE) )
+	if ( !MemoryCard_CheckGameDirectoryThere(mc, CARD_ONE) )
 	{
-		DeleteEverythingInGameRoot(CARD_ONE);
-		bSave = CreateGameDirectoryFromScratch(CARD_ONE);
+		MemoryCard_DeleteEverythingInGameRoot(mc, CARD_ONE);
+		bSave = MemoryCard_CreateGameDirectoryFromScratch(mc, CARD_ONE);
 	}
 	
 	if ( bSave )
 	{
-		if ( Slots[slotID] == SLOT_PRESENT )
+		if ( mc->Slots[slotID] == MCSLOT_PRESENT )
 		{
-			TheMemoryCard.ChangeDirectory(CARD_ONE, Cards[CurrentCard].dir);
-			if ( nError == NO_ERR_SUCCESS )
-				TheMemoryCard.DeleteMemoryCardFile(CARD_ONE, UnicodeToAsciiForMemoryCard(SlotFileName[slotID]));
+			MemoryCard_ChangeDirectory(&TheMemoryCard, CARD_ONE, mc->Cards[mc->CurrentCard].dir);
+			if ( mc->nError == NO_ERR_SUCCESS )
+				MemoryCard_DeleteMemoryCardFile(&TheMemoryCard, CARD_ONE, UnicodeToAsciiForMemoryCard(mc->SlotFileName[slotID]));
 		}
 		
-		SaveGame();
+		MemoryCard_SaveGame(mc);
 	}
 	
 	Timer_Stop();
 	Streaming_FlushRequestList(); // rouz edit (ChatGPT)
-	Streaming_DeleteRwObjectsAfterDeath(FindPlayerPed()->GetPosition());
+	Streaming_DeleteRwObjectsAfterDeath((const CVector*)&MAT(FindPlayerPed())->px); // rouz edit (Claude)
 	Streaming_RemoveUnusedModelsInLoadedList();
 	Game_DrasticTidyUpMemory(false);
 	Timer_Update();
 }
 
 void
-CMemoryCard::DeleteSlot(int32 slotID)
+MemoryCard_DeleteSlot(CMemoryCard *mc, int32 slotID)
 {
-	TheMemoryCard.ChangeDirectory(CARD_ONE, Cards[CurrentCard].dir);
+	MemoryCard_ChangeDirectory(&TheMemoryCard, CARD_ONE, mc->Cards[mc->CurrentCard].dir);
 	
-	if ( nError == NO_ERR_SUCCESS )
-		TheMemoryCard.DeleteMemoryCardFile(CARD_ONE, UnicodeToAsciiForMemoryCard(SlotFileName[slotID]));
+	if ( mc->nError == NO_ERR_SUCCESS )
+		MemoryCard_DeleteMemoryCardFile(&TheMemoryCard, CARD_ONE, UnicodeToAsciiForMemoryCard(mc->SlotFileName[slotID]));
 }
 
 void
-CMemoryCard::LoadSlotToBuffer(int32 slotID)
+MemoryCard_LoadSlotToBuffer(CMemoryCard *mc, int32 slotID)
 {
 	Streaming_DeleteAllRwObjects();
 	
-	strcpy(LoadFileName, UnicodeToAsciiForMemoryCard(SlotFileName[slotID]));
+	strcpy(mc->LoadFileName, UnicodeToAsciiForMemoryCard(mc->SlotFileName[slotID]));
 	
-	TheMemoryCard.ChangeDirectory(CARD_ONE, Cards[CurrentCard].dir);
+	MemoryCard_ChangeDirectory(&TheMemoryCard, CARD_ONE, mc->Cards[mc->CurrentCard].dir);
 	
-	if ( nError == NO_ERR_SUCCESS )
-		TheMemoryCard.CheckDataNotCorrupt(LoadFileName);
+	if ( mc->nError == NO_ERR_SUCCESS )
+		MemoryCard_CheckDataNotCorrupt(&TheMemoryCard, mc->LoadFileName);
 }
 
 wchar *
-CMemoryCard::GetNameOfSavedGame(int32 slotID)
+MemoryCard_GetNameOfSavedGame(CMemoryCard *mc, int32 slotID)
 {
-	return SlotFileName[slotID];
+	return mc->SlotFileName[slotID];
 }
 
 int32
-CMemoryCard::DoClassSaveRoutine(int32 file, uint8 *data, uint32 size)
+MemoryCard_DoClassSaveRoutine(CMemoryCard *mc, int32 file, uint8 *data, uint32 size)
 {
-	WritetoMemCard(file, &size, sizeof(size));
+	MemoryCard_WritetoMemCard(mc, file, &size, sizeof(size));
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
-		strncpy(SaveFileNameJustSaved, ValidSaveName, sizeof(ValidSaveName) - 1);
+		strncpy(mc->SaveFileNameJustSaved, mc->ValidSaveName, sizeof(mc->ValidSaveName) - 1);
 		return ERR_NONE;
 	}
 	
-	WritetoMemCard(file, data, align4bytes(size));
+	MemoryCard_WritetoMemCard(mc, file, data, align4bytes(size));
 	
 	uint8 sizebuff[4];
 	memcpy(sizebuff, &size, sizeof(size));
@@ -3085,13 +3130,13 @@ CMemoryCard::DoClassSaveRoutine(int32 file, uint8 *data, uint32 size)
 	for ( int32 i = 0; i < align4bytes(size); i++ )
 		CheckSum += *data++;
 	
-	if ( nError != NO_ERR_SUCCESS )
+	if ( mc->nError != NO_ERR_SUCCESS )
 	{
-		strncpy(SaveFileNameJustSaved, ValidSaveName, sizeof(ValidSaveName) - 1);
+		strncpy(mc->SaveFileNameJustSaved, mc->ValidSaveName, sizeof(mc->ValidSaveName) - 1);
 		return ERR_NONE;
 	}
 	
-	return nError;
+	return mc->nError;
 }
 
 #endif

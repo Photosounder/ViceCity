@@ -35,6 +35,67 @@
 #include "Pools.h" // rouz edit (ChatGPT)
 #include "SurfaceTable.h"
 #include "WaterCreatures.h"
+//+ rouz edit (Claude)
+#include "Entity.h"
+#include "EntityLayout.h"
+#include "ObjectLayout.h"
+#include "Object.h"
+#include "BoatLayout.h"
+#include "ModelRegistry.h"
+#include "BaseModelInfo.h"
+#include "ModelIndices.h"
+#include "ColModel.h"
+
+#define ENT(e) Entity_GetData((CEntity*)(e))
+#define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
+#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
+#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
+#define OBJ(e) (&((CObjectStruct*)(e))->object)
+#define BOAT(e) (&((CBoatStruct*)(e))->boat)
+
+// Small vector helpers standing in for the CVector and CVector2D constructors and operators
+static CVector V3(float x, float y, float z) { CVector v = { x, y, z }; return v; }
+static CVector2D V2(float x, float y) { CVector2D v = { x, y }; return v; }
+static CVector2D V2Add(CVector2D a, CVector2D b) { return V2(a.x+b.x, a.y+b.y); }
+static CVector2D V2Sub(CVector2D a, CVector2D b) { return V2(a.x-b.x, a.y-b.y); }
+static CVector2D V2Scale(CVector2D a, float s) { return V2(a.x*s, a.y*s); }
+static float V2MagSqr(CVector2D a) { return a.x*a.x + a.y*a.y; }
+static float V2Mag(CVector2D a) { return Sqrt(V2MagSqr(a)); }
+static float VMagSqr(CVector a) { return a.x*a.x + a.y*a.y + a.z*a.z; }
+
+// The camera's forward vector, as TheCamera.GetForward()
+static CVector CamForward(void) { CVector v; Camera_GetForward(&v); return v; }
+
+// A zero vector to pass by address, as the CVector(0.0f, 0.0f, 0.0f) temporaries
+static const CVector WaterZeroVec = { 0.0f, 0.0f, 0.0f };
+
+// The layout of rw::Triangle, which C only sees as an incomplete RpTriangle
+typedef struct WaterTriangle { uint16 v[3]; uint16 matId; } WaterTriangle;
+
+// Functions with C++ linkage before, now private to this file
+static bool WaterLevel_WaterLevelAccordingToRectangles(float fX, float fY, float *pfOutLevel);
+static bool WaterLevel_TestVisibilityForFineWaterBlocks(CVector worldPos);
+static void WaterLevel_RenderOneFlatSmallWaterPoly(float fX, float fY, float fZ, RwRGBA color);
+static void WaterLevel_RenderOneFlatLargeWaterPoly(float fX, float fY, float fZ, RwRGBA color);
+static void WaterLevel_RenderOneFlatHugeWaterPoly(float fX, float fY, float fZ, RwRGBA color);
+static void WaterLevel_RenderOneFlatExtraHugeWaterPoly(float fX, float fY, float fZ, RwRGBA color);
+static void WaterLevel_RenderOneWavySector(float fX, float fY, float fZ, RwRGBA color, bool bDontRender);
+#ifdef PC_WATER
+static void WaterLevel_RenderWavyMask(float fX, float fY, float fZ, float fSectorX, float fSectorY, float fCamPosX, float fCamPosY, float fCamDirX, float fCamDirY, RwRGBA color);
+static bool WaterLevel_PreCalcWavySector(RwRGBA color);
+static bool WaterLevel_PreCalcWavyMask(float fX, float fY, float fZ, float fSectorX, float fSectorY, float fCamPosX, float fCamPosY, float fCamDirX, float fCamDirY, RwRGBA color);
+#else
+static void WaterLevel_RenderWavyMask(float fX, float fY, float fZ, float fSectorX, float fSectorY, int32 nCamDirX, int32 nCamDirY, RwRGBA color);
+#endif
+static void WaterLevel_RenderWakeSegment(CVector2D vecA, CVector2D vecB, CVector2D vecC, CVector2D vecD, float fSizeA, float fSizeB, float fAlphaA, float fAlphaB, float fWakeZ);
+static void WaterLevel_RenderOneSlopedUnderWaterPoly(float fX, float fY, float fZ, RwRGBA color);
+static void WaterLevel_RenderOneFlatSmallWaterPolyBlended(float fX, float fY, float fZ, float fCamX, float fCamY, RwRGBA color, RwRGBA colorTrans, float fDrawDist);
+static bool WaterLevel_GetGroundLevel(CVector vecPosn, float *pfOutLevel, ColData *pData, float fDistance);
+static bool WaterLevel_IsLocationOutOfWorldBounds_WS(CVector vecPosn, int nOffset);
+static bool WaterLevel_GetGroundLevel_WS(CVector vecPosn, float *pfOutLevel, ColData *pData, float fDistance);
+static bool WaterLevel_GetWaterDepth(CVector vecPosn, float *pfDepth, float *pfLevelNoWaves, float *pfGroundLevel);
+static CEntity *WaterLevel_CreateBeachToy(CVector vec, eBeachToy beachtoy);
+//- rouz edit (Claude)
 //+ rouz edit (ChatGPT)
 #if defined(LIBRW) && defined(EXTENDED_PIPELINES)
 #include "custompipes.h"
@@ -54,14 +115,12 @@ float _TEXTURE_WAKE_ADDV;
 
 int32 WaterLevel_ms_nNoOfWaterLevels;
 float WaterLevel_ms_aWaterZs[48];
-CRect WaterLevel_ms_aWaterRects[48];
-static int InitialiseWaterRectStorage(void)
-{
-    // Initialize water rectangles at their former array-constructor boundary
-    for(unsigned i=0;i<48;++i) Rect_Init(&WaterLevel_ms_aWaterRects[i]);
-    return 0;
-}
-static const int waterRectStorageInitialised = InitialiseWaterRectStorage();
+//+ rouz edit (Claude)
+// Empty bounds as Rect_Init sets them, in left, bottom, right, top field order
+#define WATER_RECT_EMPTY { 1000000.0f, -1000000.0f, -1000000.0f, 1000000.0f }
+#define WATER_RECT_EMPTY8 WATER_RECT_EMPTY, WATER_RECT_EMPTY, WATER_RECT_EMPTY, WATER_RECT_EMPTY, WATER_RECT_EMPTY, WATER_RECT_EMPTY, WATER_RECT_EMPTY, WATER_RECT_EMPTY
+CRect WaterLevel_ms_aWaterRects[48] = { WATER_RECT_EMPTY8, WATER_RECT_EMPTY8, WATER_RECT_EMPTY8, WATER_RECT_EMPTY8, WATER_RECT_EMPTY8, WATER_RECT_EMPTY8 };
+//- rouz edit (Claude)
 int8 WaterLevel_aWaterBlockList[MAX_LARGE_SECTORS][MAX_LARGE_SECTORS];
 int8 WaterLevel_aWaterFineBlockList[MAX_SMALL_SECTORS][MAX_SMALL_SECTORS];
 bool WaterLevel_WavesCalculatedThisFrame;
@@ -97,7 +156,7 @@ static bool IsRenderingEnvironmentMapWater(void)
 {
 	// Detect the auxiliary reflection camera without coupling other renderer builds
 #if defined(LIBRW) && defined(EXTENDED_PIPELINES)
-	return CustomPipes::bRenderingEnvMap;
+	return CustomPipes_IsRenderingEnvMap(); // rouz edit (Claude)
 #else
 	return false;
 #endif
@@ -107,38 +166,39 @@ static bool IsRenderingEnvironmentMapWater(void)
 //+ rouz edit (ChatGPT)
 static CVector GetWaterRenderCameraPosition(void)
 {
+	CVector pos; // rouz edit (Claude)
 	// Use the reflection camera position only while drawing its auxiliary water image
 #if defined(LIBRW) && defined(EXTENDED_PIPELINES)
-	if(CustomPipes::bRenderingEnvMap && CustomPipes::EnvMapCam && CustomPipes::EnvMapCam->getFrame())
-		return CVector(CustomPipes::EnvMapCam->getFrame()->getLTM()->pos);
+	if(CustomPipes_GetEnvMapCamPos(&pos)) // rouz edit (Claude)
+		return pos; // rouz edit (Claude)
 #endif
-	return TheCamera.GetPosition();
+	Camera_GetPosition(&pos); // rouz edit (Claude)
+	return pos; // rouz edit (Claude)
 }
 
 static CVector GetWaterRenderCameraForward(void)
 {
+	CVector at; // rouz edit (Claude)
 	// Use the reflection camera direction only while drawing its auxiliary water image
 #if defined(LIBRW) && defined(EXTENDED_PIPELINES)
-	if(CustomPipes::bRenderingEnvMap && CustomPipes::EnvMapCam && CustomPipes::EnvMapCam->getFrame())
-		return CVector(CustomPipes::EnvMapCam->getFrame()->getLTM()->at);
+	if(CustomPipes_GetEnvMapCamAt(&at)) // rouz edit (Claude)
+		return at; // rouz edit (Claude)
 #endif
-	return TheCamera.GetForward();
+	Camera_GetForward(&at); // rouz edit (Claude)
+	return at; // rouz edit (Claude)
 }
 
-static bool IsWaterRenderSphereVisible(CVector const &centre, float radius)
+static bool IsWaterRenderSphereVisible(CVector centre, float radius) // rouz edit (Claude)
 {
 	// Test water sectors against the active RenderWare camera frustum
 #if defined(LIBRW) && defined(EXTENDED_PIPELINES)
-	if(CustomPipes::bRenderingEnvMap && CustomPipes::EnvMapCam){
-		rw::Sphere sphere;
-		sphere.center.x = centre.x;
-		sphere.center.y = centre.y;
-		sphere.center.z = centre.z;
-		sphere.radius = radius;
-		return CustomPipes::EnvMapCam->frustumTestSphere(&sphere) != rw::Camera::SPHEREOUTSIDE;
-	}
+	//+ rouz edit (Claude)
+	int envVisible = CustomPipes_EnvMapSphereVisible(&centre, radius);
+	if(envVisible >= 0)
+		return envVisible != 0;
+	//- rouz edit (Claude)
 #endif
-	return TheCamera.IsSphereVisible(centre, radius);
+	return Camera_IsSphereVisible(&centre, radius); // rouz edit (Claude)
 }
 //- rouz edit (ChatGPT)
 
@@ -180,12 +240,12 @@ float fMinWaterAlphaMult      = -30.0f;
 
 
 static CVector
-NormalisedHorizontal(const CVector &v)
+NormalisedHorizontal(CVector v) // rouz edit (Claude)
 {
 	CVector out;
 
 	General_NormalisedHorizontal(&v, &out);
-	return CVector(out.x, out.y, out.z);
+	return out; // rouz edit (Claude)
 }
 
 void
@@ -285,10 +345,10 @@ WaterLevel_Initialise(Const char *pWaterDat)
 					{
 						for (int32 j = 0; j <= 8; j++)
 						{
-							CVector worldPos = CVector(worldX + i * (SMALL_SECTOR_SIZE / 8), worldY + j * (SMALL_SECTOR_SIZE / 8), WaterLevel_ms_aWaterZs[WaterLevel_aWaterFineBlockList[x][y]]);
+							CVector worldPos = V3(worldX + i * (SMALL_SECTOR_SIZE / 8), worldY + j * (SMALL_SECTOR_SIZE / 8), WaterLevel_ms_aWaterZs[WaterLevel_aWaterFineBlockList[x][y]]);
 
 							if ((worldPos.x > WORLD_MIN_X && worldPos.x < WORLD_MAX_X) && (worldPos.y > WORLD_MIN_Y && worldPos.y < WORLD_MAX_Y) &&
-								(!WaterLevel_WaterLevelAccordingToRectangles(worldPos.x, worldPos.y) || WaterLevel_TestVisibilityForFineWaterBlocks(worldPos)))
+								(!WaterLevel_WaterLevelAccordingToRectangles(worldPos.x, worldPos.y, nil) || WaterLevel_TestVisibilityForFineWaterBlocks(worldPos)))
 								continue;
 
 							// at least one point in the tile wasn't blocked, so don't remove water
@@ -482,13 +542,13 @@ WaterLevel_CreateWavyAtomic()
 						wavytlist,     (RwInt16)base, (RwInt16)(base+1),    (RwInt16)(base+16+2));
 
 				RpGeometryTriangleSetVertexIndices(wavyGeometry, 
-						(wavytlist+1), (RwInt16)base, (RwInt16)(base+16+2), (RwInt16)(base+16+1));
+						(RpTriangle*)((WaterTriangle*)wavytlist+1), (RwInt16)base, (RwInt16)(base+16+2), (RwInt16)(base+16+1));
 	
 				RpGeometryTriangleSetMaterial(wavyGeometry, wavytlist,     wavyMaterial);
 
-				RpGeometryTriangleSetMaterial(wavyGeometry, (wavytlist+1), wavyMaterial);
+				RpGeometryTriangleSetMaterial(wavyGeometry, (RpTriangle*)((WaterTriangle*)wavytlist+1), wavyMaterial);
 				
-				wavytlist+=2;
+				wavytlist = (RpTriangle*)((WaterTriangle*)wavytlist + 2); // rouz edit (Claude)
 			}
 		}
 	}
@@ -506,13 +566,13 @@ WaterLevel_CreateWavyAtomic()
 						masktlist,     (RwInt16)base, (RwInt16)(base+1),    (RwInt16)(base+32+2));
 
 				RpGeometryTriangleSetVertexIndices(maskGeometry,
-						(masktlist+1), (RwInt16)base, (RwInt16)(base+32+2), (RwInt16)(base+32+1));
+						(RpTriangle*)((WaterTriangle*)masktlist+1), (RwInt16)base, (RwInt16)(base+32+2), (RwInt16)(base+32+1));
 	
 				RpGeometryTriangleSetMaterial(maskGeometry, masktlist,     maskMaterial);
 
-				RpGeometryTriangleSetMaterial(maskGeometry, (masktlist+1), maskMaterial);
+				RpGeometryTriangleSetMaterial(maskGeometry, (RpTriangle*)((WaterTriangle*)masktlist+1), maskMaterial);
 				
-				masktlist+=2;
+				masktlist = (RpTriangle*)((WaterTriangle*)masktlist + 2); // rouz edit (Claude)
 			}
 		}
 	}
@@ -629,7 +689,7 @@ WaterLevel_AddWaterLevel(float fXLeft, float fYBottom, float fXRight, float fYTo
 	WaterLevel_ms_nNoOfWaterLevels++;
 }
 
-bool
+static bool
 WaterLevel_WaterLevelAccordingToRectangles(float fX, float fY, float *pfOutLevel)
 {
 	if (WaterLevel_ms_nNoOfWaterLevels <= 0) return false;
@@ -648,8 +708,8 @@ WaterLevel_WaterLevelAccordingToRectangles(float fX, float fY, float *pfOutLevel
 	return false;
 }
 
-bool
-WaterLevel_TestVisibilityForFineWaterBlocks(const CVector &worldPos)
+static bool
+WaterLevel_TestVisibilityForFineWaterBlocks(CVector worldPos)
 {
 	static CVector2D tab[] =
 	{
@@ -669,12 +729,12 @@ WaterLevel_TestVisibilityForFineWaterBlocks(const CVector &worldPos)
 
 	lineStart = worldPos;
 
-	if (!World_ProcessVerticalLine(lineStart, lineStart.z + 100.0f, col, entity, true, false, false, false, true, false, nil))
+	if (!World_ProcessVerticalLineP(&lineStart, lineStart.z + 100.0f, &col, &entity, true, false, false, false, true, false, nil))
 	{
 		lineStart.x += 0.4f;
 		lineStart.y += 0.4f;
 
-		if (!World_ProcessVerticalLine(lineStart, lineStart.z + 100.0f, col, entity, true, false, false, false, true, false, nil))
+		if (!World_ProcessVerticalLineP(&lineStart, lineStart.z + 100.0f, &col, &entity, true, false, false, false, true, false, nil))
 		{
 			return false;
 		}
@@ -691,14 +751,14 @@ WaterLevel_TestVisibilityForFineWaterBlocks(const CVector &worldPos)
 
 		if ((lineEnd.x > WORLD_MIN_X && lineEnd.x < WORLD_MAX_X) && (lineEnd.y > WORLD_MIN_Y && lineEnd.y < WORLD_MAX_Y))
 		{
-			if (!World_ProcessLineOfSight(lineStart, lineEnd, col, entity, true, false, false, false, true, false))
+			if (!World_ProcessLineOfSightP(&lineStart, &lineEnd, &col, &entity, true, false, false, false, true, false, false, false))
 			{
 				lineStart.x += 0.4f;
 				lineStart.y += 0.4f;
 				lineEnd.x += 0.4f;
 				lineEnd.y += 0.4f;
 
-				if (!World_ProcessLineOfSight(lineStart, lineEnd, col, entity, true, false, false, false, true, false))
+				if (!World_ProcessLineOfSightP(&lineStart, &lineEnd, &col, &entity, true, false, false, false, true, false, false, false))
 				{
 					return false;
 				}
@@ -784,8 +844,8 @@ WaterLevel_RemoveIsolatedWater()
 }
 #endif
 
-bool
-WaterLevel_GetWaterLevel(float fX, float fY, float fZ, float *pfOutLevel, bool bDontCheckZ)
+static bool // rouz edit (Claude)
+WaterLevel_GetWaterLevelImpl(float fX, float fY, float fZ, float *pfOutLevel, bool bDontCheckZ) // rouz edit (Claude)
 {
 	int32 x = WATER_TO_SMALL_SECTOR_X(fX + WATER_X_OFFSET);
 	int32 y = WATER_TO_SMALL_SECTOR_Y(fY);
@@ -842,24 +902,24 @@ WaterLevel_GetWaterNormal(float fX, float fY)
 	
 	// Delegate the normal to the C implementation
 	VectorMath3 norm = WaterMath_Normal((*Timer_GetTimeInMilliseconds()), Weather_WindClipped, fX, fY, x, y);
-	return CVector(norm.x, norm.y, norm.z);
+	return V3(norm.x, norm.y, norm.z);
 }
 
 
-inline float
+static inline float
 _GetWaterDrawDist()
 {
 	// Scale the water draw distance from the camera currently rendering the water
 	return WaterMath_WaterDrawDist(GetWaterRenderCameraPosition().z);
 }
 
-inline float
+static inline float
 _GetWavyDrawDist()
 {
-	return WaterMath_WavyDrawDist(FindPlayerVehicle() && FindPlayerVehicle()->IsBoat());
+	return WaterMath_WavyDrawDist(FindPlayerVehicle() && VEH(FindPlayerVehicle())->m_vehType == VEHICLE_TYPE_BOAT);
 }
 
-inline void
+static inline void
 _GetCamBounds(bool *bUseCamStartY, bool *bUseCamEndY, bool *bUseCamStartX, bool *bUseCamEndX)
 {
 	// Avoid directional water-sector clipping for cameras looking mostly vertically
@@ -868,21 +928,21 @@ _GetCamBounds(bool *bUseCamStartY, bool *bUseCamEndY, bool *bUseCamStartX, bool 
 }
 
 
-inline bool 
-_IsColideWithBlock(int32 x, int32 y, int32 &block)
+static inline bool 
+_IsColideWithBlock(int32 x, int32 y, int32 *block)
 {
 	// Delegate to the C implementation
-	return WaterMath_CollidesWithBlock((const int8_t (*)[128])WaterLevel_aWaterFineBlockList, x, y, &block);
+	return WaterMath_CollidesWithBlock((const int8_t (*)[128])WaterLevel_aWaterFineBlockList, x, y, block);
 }
 
-inline float
+static inline float
 SectorRadius(float fSize)
 {
 	return WaterMath_SectorRadius(fSize);
 }
 
 //+ rouz edit (ChatGPT)
-inline float
+static inline float
 WrapTextureCoordinate(float fCoord)
 {
 	return fCoord - Floor(fCoord);
@@ -979,7 +1039,7 @@ WaterLevel_RenderWater()
 	// Center sector selection on the camera rendering this water pass
 	//+ rouz edit (ChatGPT)
 	CVector renderCameraPosition = GetWaterRenderCameraPosition();
-	CVector2D camPos(renderCameraPosition.x, renderCameraPosition.y);
+	CVector2D camPos = V2(renderCameraPosition.x, renderCameraPosition.y);
 	//- rouz edit (ChatGPT)
 
 	int32 nStartX = WATER_TO_HUGE_SECTOR_X(camPos.x - fHugeSectorMaxRenderDist + WATER_X_OFFSET);
@@ -1013,13 +1073,13 @@ WaterLevel_RenderWater()
 				float fX = WATER_FROM_HUGE_SECTOR_X(x) - WATER_X_OFFSET;
 				float fY = WATER_FROM_HUGE_SECTOR_Y(y);
 
-				CVector2D vecHugeSectorCentre(fX + HUGE_SECTOR_SIZE/2,fY + HUGE_SECTOR_SIZE/2);
+				CVector2D vecHugeSectorCentre = V2(fX + HUGE_SECTOR_SIZE/2,fY + HUGE_SECTOR_SIZE/2);
 
-				float fHugeSectorDistToCamSqr = (camPos - vecHugeSectorCentre).MagnitudeSqr();
+				float fHugeSectorDistToCamSqr = V2MagSqr(V2Sub(camPos, vecHugeSectorCentre));
 				
 				if ( fHugeSectorMaxRenderDistSqr > fHugeSectorDistToCamSqr )
 				{
-					if ( IsWaterRenderSphereVisible(CVector(vecHugeSectorCentre.x, vecHugeSectorCentre.y, 0.0f), SectorRadius(HUGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
+					if ( IsWaterRenderSphereVisible(V3(vecHugeSectorCentre.x, vecHugeSectorCentre.y, 0.0f), SectorRadius(HUGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
 					{
 #ifndef PC_WATER
 						WaterLevel_WavesCalculatedThisFrame = true;
@@ -1082,18 +1142,18 @@ WaterLevel_RenderWater()
 	{
 		for ( int32 y = 0; y < 5; y++ )
 		{
-			float fX = WATER_SIGN_X(float(x) * EXTRAHUGE_SECTOR_SIZE) - 1280.0f - WATER_X_OFFSET;
-			float fY = WATER_SIGN_Y(float(y) * EXTRAHUGE_SECTOR_SIZE) - 1280.0f;
+			float fX = WATER_SIGN_X((float)(x) * EXTRAHUGE_SECTOR_SIZE) - 1280.0f - WATER_X_OFFSET;
+			float fY = WATER_SIGN_Y((float)(y) * EXTRAHUGE_SECTOR_SIZE) - 1280.0f;
 			
 			if ( !bUseCamStartY )
 			{
-				CVector2D vecExtraHugeSectorCentre(fX + EXTRAHUGE_SECTOR_SIZE/2, fY + EXTRAHUGE_SECTOR_SIZE/2);
+				CVector2D vecExtraHugeSectorCentre = V2(fX + EXTRAHUGE_SECTOR_SIZE/2, fY + EXTRAHUGE_SECTOR_SIZE/2);
 				
-				float fCamDistToSector = (vecExtraHugeSectorCentre - camPos).Magnitude();
+				float fCamDistToSector = V2Mag(V2Sub(vecExtraHugeSectorCentre, camPos));
 				
 				if ( fCamDistToSector < fHugeSectorMaxRenderDistSqr )
 				{
-					if ( IsWaterRenderSphereVisible(CVector(vecExtraHugeSectorCentre.x, vecExtraHugeSectorCentre.y, 0.0f), SectorRadius(EXTRAHUGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
+					if ( IsWaterRenderSphereVisible(V3(vecExtraHugeSectorCentre.x, vecExtraHugeSectorCentre.y, 0.0f), SectorRadius(EXTRAHUGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
 					{
 						WaterLevel_RenderOneFlatExtraHugeWaterPoly(
 							vecExtraHugeSectorCentre.x - EXTRAHUGE_SECTOR_SIZE/2,
@@ -1106,13 +1166,13 @@ WaterLevel_RenderWater()
 			
 			if ( !bUseCamEndY )
 			{
-				CVector2D vecExtraHugeSectorCentre(fX + EXTRAHUGE_SECTOR_SIZE/2, -(fY + EXTRAHUGE_SECTOR_SIZE/2));
+				CVector2D vecExtraHugeSectorCentre = V2(fX + EXTRAHUGE_SECTOR_SIZE/2, -(fY + EXTRAHUGE_SECTOR_SIZE/2));
 				
-				float fCamDistToSector = (vecExtraHugeSectorCentre - camPos).Magnitude();
+				float fCamDistToSector = V2Mag(V2Sub(vecExtraHugeSectorCentre, camPos));
 				
 				if ( fCamDistToSector < fHugeSectorMaxRenderDistSqr )
 				{
-					if ( IsWaterRenderSphereVisible(CVector(vecExtraHugeSectorCentre.x, vecExtraHugeSectorCentre.y, 0.0f), SectorRadius(EXTRAHUGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
+					if ( IsWaterRenderSphereVisible(V3(vecExtraHugeSectorCentre.x, vecExtraHugeSectorCentre.y, 0.0f), SectorRadius(EXTRAHUGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
 					{
 						WaterLevel_RenderOneFlatExtraHugeWaterPoly(
 							vecExtraHugeSectorCentre.x - EXTRAHUGE_SECTOR_SIZE/2,
@@ -1129,19 +1189,19 @@ WaterLevel_RenderWater()
 	{
 		for ( int32 x = 0; x < 5; x++ )
 		{
-			float fX = WATER_SIGN_X(float(x) * EXTRAHUGE_SECTOR_SIZE)  - 1280.0f - WATER_X_OFFSET;
-			float fX2 = WATER_SIGN_X(float(x) * EXTRAHUGE_SECTOR_SIZE) - 1280.0f + WATER_X_OFFSET;
-			float fY = WATER_SIGN_Y(float(y) * EXTRAHUGE_SECTOR_SIZE)  - 1280.0f;
+			float fX = WATER_SIGN_X((float)(x) * EXTRAHUGE_SECTOR_SIZE)  - 1280.0f - WATER_X_OFFSET;
+			float fX2 = WATER_SIGN_X((float)(x) * EXTRAHUGE_SECTOR_SIZE) - 1280.0f + WATER_X_OFFSET;
+			float fY = WATER_SIGN_Y((float)(y) * EXTRAHUGE_SECTOR_SIZE)  - 1280.0f;
 			
 			if ( !bUseCamStartX )
 			{
-				CVector2D vecExtraHugeSectorCentre(fX + EXTRAHUGE_SECTOR_SIZE/2, fY + EXTRAHUGE_SECTOR_SIZE/2);
+				CVector2D vecExtraHugeSectorCentre = V2(fX + EXTRAHUGE_SECTOR_SIZE/2, fY + EXTRAHUGE_SECTOR_SIZE/2);
 				
-				float fCamDistToSector = (vecExtraHugeSectorCentre - camPos).Magnitude();
+				float fCamDistToSector = V2Mag(V2Sub(vecExtraHugeSectorCentre, camPos));
 				
 				if ( fCamDistToSector < fHugeSectorMaxRenderDistSqr )
 				{
-					if ( IsWaterRenderSphereVisible(CVector(vecExtraHugeSectorCentre.x, vecExtraHugeSectorCentre.y, 0.0f), SectorRadius(EXTRAHUGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
+					if ( IsWaterRenderSphereVisible(V3(vecExtraHugeSectorCentre.x, vecExtraHugeSectorCentre.y, 0.0f), SectorRadius(EXTRAHUGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
 					{
 						WaterLevel_RenderOneFlatExtraHugeWaterPoly(
 							vecExtraHugeSectorCentre.x - EXTRAHUGE_SECTOR_SIZE/2,
@@ -1154,13 +1214,13 @@ WaterLevel_RenderWater()
 			
 			if ( !bUseCamEndX )
 			{
-				CVector2D vecExtraHugeSectorCentre(-(fX2 + EXTRAHUGE_SECTOR_SIZE/2), fY + EXTRAHUGE_SECTOR_SIZE/2);
+				CVector2D vecExtraHugeSectorCentre = V2(-(fX2 + EXTRAHUGE_SECTOR_SIZE/2), fY + EXTRAHUGE_SECTOR_SIZE/2);
 				
-				float fCamDistToSector = (vecExtraHugeSectorCentre - camPos).Magnitude();
+				float fCamDistToSector = V2Mag(V2Sub(vecExtraHugeSectorCentre, camPos));
 				
 				if ( fCamDistToSector < fHugeSectorMaxRenderDistSqr )
 				{
-					if ( IsWaterRenderSphereVisible(CVector(vecExtraHugeSectorCentre.x, vecExtraHugeSectorCentre.y, 0.0f), SectorRadius(EXTRAHUGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
+					if ( IsWaterRenderSphereVisible(V3(vecExtraHugeSectorCentre.x, vecExtraHugeSectorCentre.y, 0.0f), SectorRadius(EXTRAHUGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
 					{
 						WaterLevel_RenderOneFlatExtraHugeWaterPoly(
 							vecExtraHugeSectorCentre.x - EXTRAHUGE_SECTOR_SIZE/2,
@@ -1183,7 +1243,7 @@ WaterLevel_RenderWater()
 	{
 		WaterLevel_RenderSeaBirds();
 		WaterLevel_RenderShipsOnHorizon();
-		CParticle::HandleShipsAtHorizonStuff();
+		Particle_HandleShipsAtHorizonStuff();
 		WaterLevel_HandleBeachToysStuff();
 	}
 	
@@ -1262,7 +1322,7 @@ WaterLevel_RenderTransparentWater(void)
 	// Center sector selection on the camera rendering this water pass
 	//+ rouz edit (ChatGPT)
 	CVector renderCameraPosition = GetWaterRenderCameraPosition();
-	CVector2D camPos(renderCameraPosition.x, renderCameraPosition.y);
+	CVector2D camPos = V2(renderCameraPosition.x, renderCameraPosition.y);
 	//- rouz edit (ChatGPT)
 
 	int32 nStartX = WATER_TO_HUGE_SECTOR_X(camPos.x - fHugeSectorMaxRenderDist + WATER_X_OFFSET);
@@ -1297,17 +1357,13 @@ WaterLevel_RenderTransparentWater(void)
 				float fX = WATER_FROM_HUGE_SECTOR_X(x) - WATER_X_OFFSET;
 				float fY = WATER_FROM_HUGE_SECTOR_Y(y);
 
-				CVector2D vecHugeSectorCentre
-				(
-					fX + HUGE_SECTOR_SIZE/2,
-					fY + HUGE_SECTOR_SIZE/2
-				);
+				CVector2D vecHugeSectorCentre = V2(fX + HUGE_SECTOR_SIZE/2, 					fY + HUGE_SECTOR_SIZE/2);
 
-				float fHugeSectorDistToCamSqr = (camPos - vecHugeSectorCentre).MagnitudeSqr();
+				float fHugeSectorDistToCamSqr = V2MagSqr(V2Sub(camPos, vecHugeSectorCentre));
 				
 				if ( fHugeSectorMaxRenderDistSqr > fHugeSectorDistToCamSqr )
 				{
-					if ( IsWaterRenderSphereVisible(CVector(vecHugeSectorCentre.x, vecHugeSectorCentre.y, 0.0f), SectorRadius(HUGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
+					if ( IsWaterRenderSphereVisible(V3(vecHugeSectorCentre.x, vecHugeSectorCentre.y, 0.0f), SectorRadius(HUGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
 					{
 						if ( fHugeSectorDistToCamSqr >= SQR(500.0f) )
 						{
@@ -1325,13 +1381,13 @@ WaterLevel_RenderTransparentWater(void)
 										float fLargeX = WATER_FROM_LARGE_SECTOR_X(x2) - WATER_X_OFFSET;
 										float fLargeY = WATER_FROM_LARGE_SECTOR_Y(y2);
 						
-										CVector2D vecLargeSectorCentre(fLargeX + LARGE_SECTOR_SIZE/2, fLargeY + LARGE_SECTOR_SIZE/2);
+										CVector2D vecLargeSectorCentre = V2(fLargeX + LARGE_SECTOR_SIZE/2, fLargeY + LARGE_SECTOR_SIZE/2);
 										
-										float fLargeSectorDistToCamSqr = (camPos - vecLargeSectorCentre).MagnitudeSqr();
+										float fLargeSectorDistToCamSqr = V2MagSqr(V2Sub(camPos, vecLargeSectorCentre));
 										
 						if ( fLargeSectorDistToCamSqr < fHugeSectorMaxRenderDistSqr )
 						{
-							if ( IsWaterRenderSphereVisible(CVector(vecLargeSectorCentre.x, vecLargeSectorCentre.y, 0.0f), SectorRadius(LARGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
+							if ( IsWaterRenderSphereVisible(V3(vecLargeSectorCentre.x, vecLargeSectorCentre.y, 0.0f), SectorRadius(LARGE_SECTOR_SIZE)) ) // rouz edit (ChatGPT)
 							{
 												// Render four small(32x32) sectors, or one large(64x64).
 
@@ -1359,13 +1415,13 @@ WaterLevel_RenderTransparentWater(void)
 														float fSmallX = fLargeX;
 														float fSmallY = fLargeY;
 														
-														CVector2D vecSmallSectorCentre(fSmallX + SMALL_SECTOR_SIZE/2, fSmallY + SMALL_SECTOR_SIZE/2);
+														CVector2D vecSmallSectorCentre = V2(fSmallX + SMALL_SECTOR_SIZE/2, fSmallY + SMALL_SECTOR_SIZE/2);
 														
-														float fSmallSectorDistToCamSqr = (camPos - vecSmallSectorCentre).MagnitudeSqr();
+														float fSmallSectorDistToCamSqr = V2MagSqr(V2Sub(camPos, vecSmallSectorCentre));
 														fZ = WaterLevel_ms_aWaterZs[ WaterLevel_aWaterFineBlockList[2*x2+0][2*y2+0] ];
 														
 														if ( fSmallSectorDistToCamSqr < fWavySectorMaxRenderDistSqr )
-															WaterLevel_RenderOneWavySector(fSmallX, fSmallY, fZ, colorTrans);
+															WaterLevel_RenderOneWavySector(fSmallX, fSmallY, fZ, colorTrans, false);
 														else
 															WaterLevel_RenderOneFlatSmallWaterPolyBlended(fSmallX, fSmallY, fZ, camPos.x, camPos.y, color, colorTrans, fWaterDrawDist);
 													}
@@ -1376,13 +1432,13 @@ WaterLevel_RenderTransparentWater(void)
 														float fSmallX = fLargeX + (LARGE_SECTOR_SIZE/2);
 														float fSmallY = fLargeY;
 														
-														CVector2D vecSmallSectorCentre(fSmallX + SMALL_SECTOR_SIZE/2, fSmallY + SMALL_SECTOR_SIZE/2);
+														CVector2D vecSmallSectorCentre = V2(fSmallX + SMALL_SECTOR_SIZE/2, fSmallY + SMALL_SECTOR_SIZE/2);
 														
-														float fSmallSectorDistToCamSqr = (camPos - vecSmallSectorCentre).MagnitudeSqr();
+														float fSmallSectorDistToCamSqr = V2MagSqr(V2Sub(camPos, vecSmallSectorCentre));
 														fZ = WaterLevel_ms_aWaterZs[ WaterLevel_aWaterFineBlockList[2*x2+1][2*y2+0] ];
 														
 														if ( fSmallSectorDistToCamSqr < fWavySectorMaxRenderDistSqr )
-															WaterLevel_RenderOneWavySector(fSmallX, fSmallY, fZ, colorTrans);
+															WaterLevel_RenderOneWavySector(fSmallX, fSmallY, fZ, colorTrans, false);
 														else
 															WaterLevel_RenderOneFlatSmallWaterPolyBlended(fSmallX, fSmallY, fZ, camPos.x, camPos.y, color, colorTrans, fWaterDrawDist);
 													}
@@ -1393,13 +1449,13 @@ WaterLevel_RenderTransparentWater(void)
 														float fSmallX = fLargeX;
 														float fSmallY = fLargeY + (LARGE_SECTOR_SIZE/2);
 														
-														CVector2D vecSmallSectorCentre(fSmallX + SMALL_SECTOR_SIZE/2,fSmallY + SMALL_SECTOR_SIZE/2);
+														CVector2D vecSmallSectorCentre = V2(fSmallX + SMALL_SECTOR_SIZE/2,fSmallY + SMALL_SECTOR_SIZE/2);
 														
-														float fSmallSectorDistToCamSqr = (camPos - vecSmallSectorCentre).MagnitudeSqr();
+														float fSmallSectorDistToCamSqr = V2MagSqr(V2Sub(camPos, vecSmallSectorCentre));
 														fZ = WaterLevel_ms_aWaterZs[ WaterLevel_aWaterFineBlockList[2*x2+0][2*y2+1] ];
 														
 														if ( fSmallSectorDistToCamSqr < fWavySectorMaxRenderDistSqr )
-															WaterLevel_RenderOneWavySector(fSmallX, fSmallY, fZ, colorTrans);
+															WaterLevel_RenderOneWavySector(fSmallX, fSmallY, fZ, colorTrans, false);
 														else
 															WaterLevel_RenderOneFlatSmallWaterPolyBlended(fSmallX, fSmallY, fZ, camPos.x, camPos.y, color, colorTrans, fWaterDrawDist);
 													}
@@ -1410,13 +1466,13 @@ WaterLevel_RenderTransparentWater(void)
 														float fSmallX = fLargeX + (LARGE_SECTOR_SIZE/2);
 														float fSmallY = fLargeY + (LARGE_SECTOR_SIZE/2);
 														
-														CVector2D vecSmallSectorCentre(fSmallX + SMALL_SECTOR_SIZE/2, fSmallY + SMALL_SECTOR_SIZE/2);
+														CVector2D vecSmallSectorCentre = V2(fSmallX + SMALL_SECTOR_SIZE/2, fSmallY + SMALL_SECTOR_SIZE/2);
 														
-														float fSmallSectorDistToCamSqr = (camPos - vecSmallSectorCentre).MagnitudeSqr();
+														float fSmallSectorDistToCamSqr = V2MagSqr(V2Sub(camPos, vecSmallSectorCentre));
 														fZ = WaterLevel_ms_aWaterZs[ WaterLevel_aWaterFineBlockList[2*x2+1][2*y2+1] ];
 														
 														if ( fSmallSectorDistToCamSqr < fWavySectorMaxRenderDistSqr )
-															WaterLevel_RenderOneWavySector(fSmallX, fSmallY, fZ, colorTrans);
+															WaterLevel_RenderOneWavySector(fSmallX, fSmallY, fZ, colorTrans, false);
 														else
 															WaterLevel_RenderOneFlatSmallWaterPolyBlended(fSmallX, fSmallY, fZ, camPos.x, camPos.y, color, colorTrans, fWaterDrawDist);
 													}
@@ -1477,21 +1533,21 @@ WaterLevel_RenderTransparentWater(void)
 		else if (cameraForward.x < -0.3f)
 			signX = -1;
 
-		fCamX += 0.3f * (float)signX * float(SMALL_SECTOR_SIZE * 2.0f); // 19.2f
+		fCamX += 0.3f * (float)signX * (float)(SMALL_SECTOR_SIZE * 2.0f); // 19.2f
 
 		if (cameraForward.y > 0.3f)
 			signY = 1;
 		else if (cameraForward.y < -0.3f)
 			signY = -1;
 
-		fCamY += 0.3f * (float)signY * float(SMALL_SECTOR_SIZE * 2.0f); // 19.2f
+		fCamY += 0.3f * (float)signY * (float)(SMALL_SECTOR_SIZE * 2.0f); // 19.2f
 
 		int32 nBlock;
 
 		int32 BlockX = WATER_TO_SMALL_SECTOR_X(fCamX + WATER_X_OFFSET) + 1;
 		int32 BlockY = WATER_TO_SMALL_SECTOR_Y(fCamY) + 1;
 
-		if (_IsColideWithBlock(BlockX, BlockY, nBlock))
+		if (_IsColideWithBlock(BlockX, BlockY, &nBlock))
 		{
 			if (WaterLevel_m_nRenderWaterLayers != 1 && WaterLevel_m_nRenderWaterLayers != 6)
 			{
@@ -1522,7 +1578,7 @@ WaterLevel_RenderTransparentWater(void)
 	POP_RENDERGROUP();
 }
 
-void WaterLevel_RenderOneFlatSmallWaterPoly(float fX, float fY, float fZ, RwRGBA const &color)
+static void WaterLevel_RenderOneFlatSmallWaterPoly(float fX, float fY, float fZ, RwRGBA color)
 {
 	if ( TempBufferIndicesStored >= TEMPBUFFERINDEXSIZE-6 || TempBufferVerticesStored >= TEMPBUFFERVERTSIZE-4 )
 		WaterLevel_RenderAndEmptyRenderBuffer();
@@ -1563,8 +1619,8 @@ void WaterLevel_RenderOneFlatSmallWaterPoly(float fX, float fY, float fZ, RwRGBA
 	TempBufferIndicesStored += 6;
 }
 
-void
-WaterLevel_RenderOneFlatLargeWaterPoly(float fX, float fY, float fZ, RwRGBA const &color)
+static void
+WaterLevel_RenderOneFlatLargeWaterPoly(float fX, float fY, float fZ, RwRGBA color)
 {
 	if ( TempBufferIndicesStored >= TEMPBUFFERINDEXSIZE-6 || TempBufferVerticesStored >= TEMPBUFFERVERTSIZE-4 )
 		WaterLevel_RenderAndEmptyRenderBuffer();
@@ -1605,8 +1661,8 @@ WaterLevel_RenderOneFlatLargeWaterPoly(float fX, float fY, float fZ, RwRGBA cons
 	TempBufferIndicesStored += 6;
 }
 
-void
-WaterLevel_RenderOneFlatHugeWaterPoly(float fX, float fY, float fZ, RwRGBA const &color)
+static void
+WaterLevel_RenderOneFlatHugeWaterPoly(float fX, float fY, float fZ, RwRGBA color)
 {
 	if ( TempBufferIndicesStored >= TEMPBUFFERINDEXSIZE-6 || TempBufferVerticesStored >= TEMPBUFFERVERTSIZE-4 )
 		WaterLevel_RenderAndEmptyRenderBuffer();
@@ -1654,8 +1710,8 @@ WaterLevel_RenderOneFlatHugeWaterPoly(float fX, float fY, float fZ, RwRGBA const
 	TempBufferIndicesStored += 6;
 }
 
-void
-WaterLevel_RenderOneFlatExtraHugeWaterPoly(float fX, float fY, float fZ, RwRGBA const &color)
+static void
+WaterLevel_RenderOneFlatExtraHugeWaterPoly(float fX, float fY, float fZ, RwRGBA color)
 {
 	if ( TempBufferIndicesStored >= TEMPBUFFERINDEXSIZE-6 || TempBufferVerticesStored >= TEMPBUFFERVERTSIZE-4 )
 		WaterLevel_RenderAndEmptyRenderBuffer();
@@ -1703,10 +1759,10 @@ WaterLevel_RenderOneFlatExtraHugeWaterPoly(float fX, float fY, float fZ, RwRGBA 
 	TempBufferIndicesStored += 6;
 }
 
-void
-WaterLevel_RenderOneWavySector(float fX, float fY, float fZ, RwRGBA const &color, bool bDontRender)
+static void
+WaterLevel_RenderOneWavySector(float fX, float fY, float fZ, RwRGBA color, bool bDontRender)
 {
-	CVector vecSectorPos(fX + (SMALL_SECTOR_SIZE/2), fY + (SMALL_SECTOR_SIZE/2), fZ + 2.0f);
+	CVector vecSectorPos = V3(fX + (SMALL_SECTOR_SIZE/2), fY + (SMALL_SECTOR_SIZE/2), fZ + 2.0f);
 
 	if ( Occlusion_IsAABoxOccluded(vecSectorPos, SMALL_SECTOR_SIZE, SMALL_SECTOR_SIZE, 4.0f) )
 		return;
@@ -1745,27 +1801,27 @@ WaterLevel_RenderOneWavySector(float fX, float fY, float fZ, RwRGBA const &color
 		float waveA, waveB;
 		WaterMath_WaveSlopes(camMat->at.x, camMat->at.y, Weather_WindClipped, fNormalDirectionScalar1, fNormMult, fNormalDirectionScalar2, fNormMultB, fWave2NormScale, &waveA, &waveB);
 
-		CVector vA(1.0f, 0.0f, 0.0f);
-		CVector vB(0.0f, 1.0f, 0.0f);
+		CVector vA = { 1.0f, 0.0f, 0.0f };
+		CVector vB = { 0.0f, 1.0f, 0.0f };
 
 		for ( int32 i = 0; i < 17; i++ )
 		{
 			for ( int32 j = 0; j < 17; j++ )
 			{
-				wavyTexCoords->u = float(i) * move + TEXTURE_ADDV;
-				wavyTexCoords->v = float(j) * move + TEXTURE_ADDU;
+				wavyTexCoords->u = (float)(i) * move + TEXTURE_ADDV;
+				wavyTexCoords->v = (float)(j) * move + TEXTURE_ADDU;
 
-				RwRGBAAssign(wavyPreLight, &color);
+				*wavyPreLight = color; // rouz edit (Claude)
 
 				if (i > 0 && i < 16 && j > 0 && j < 16)
 				{
 					wavyMorphVerts->x += General_GetRandomNumberInRangeFloat(-1.0f, 1.0f) * randomMove;
 					wavyMorphVerts->x *= fRandomDamp;
-					wavyMorphVerts->x += float(i) * randomDampInv2;
+					wavyMorphVerts->x += (float)(i) * randomDampInv2;
 
 					wavyMorphVerts->y += General_GetRandomNumberInRangeFloat(-1.0f, 1.0f) * randomMove;
 					wavyMorphVerts->y *= fRandomDamp;
-					wavyMorphVerts->y += float(j) * randomDampInv2;
+					wavyMorphVerts->y += (float)(j) * randomDampInv2;
 				}
 
 				float morphVertXHalf = (i == 16) ? 0.0f : vertMul * wavyMorphVerts->x;
@@ -1778,8 +1834,20 @@ WaterLevel_RenderOneWavySector(float fX, float fY, float fZ, RwRGBA const &color
 				// Delegate the heights of the vertex and its tangents to the C implementation
 				WaterMath_WaveHeights(waveMulA, waveMulB, wind, waveWind, waveA, waveB, &wavyMorphVerts->z, &vA.z, &vB.z);
 
-				CVector norm = CrossProduct(vA, vB);
-				norm.Normalise();
+				CVector norm = V3(vA.y*vB.z - vA.z*vB.y, vA.z*vB.x - vA.x*vB.z, vA.x*vB.y - vA.y*vB.x); // rouz edit (Claude)
+				//+ rouz edit (Claude)
+				// Normalise as CVector::Normalise does
+				{
+					float normSq = VMagSqr(norm);
+					if ( normSq > 0.0f )
+					{
+						float recip = RecipSqrt(normSq);
+						norm.x *= recip; norm.y *= recip; norm.z *= recip;
+					}
+					else
+						norm.x = 1.0f;
+				}
+				//- rouz edit (Claude)
 
 				wavyMorphNormals->x = norm.x;
 				wavyMorphNormals->y = norm.y;
@@ -1833,14 +1901,14 @@ _RoundValue(int32 v)
 	return result;
 }
 
-void
+static void
 WaterLevel_RenderWavyMask(float fX, float fY, float fZ,
 		float fSectorX, float fSectorY,
 #ifdef PC_WATER
 		float fCamPosX, float fCamPosY,
-		float fCamDirX, float fCamDirY, RwRGBA const&color)
+		float fCamDirX, float fCamDirY, RwRGBA color)
 #else
-		int32 nCamDirX, int32 nCamDirY, RwRGBA const&color)
+		int32 nCamDirX, int32 nCamDirY, RwRGBA color)
 #endif
 {
 #ifndef PC_WATER
@@ -1848,7 +1916,7 @@ WaterLevel_RenderWavyMask(float fX, float fY, float fZ,
 	if (WaterLevel_m_nRenderWaterLayers != 0 && WaterLevel_m_nRenderWaterLayers != 2 && WaterLevel_m_nRenderWaterLayers != 3)
 		bRender = false;
 #endif
-	CVector vecSectorPos(fX + (LARGE_SECTOR_SIZE/2), fY + (LARGE_SECTOR_SIZE/2), fZ + 2.0f);
+	CVector vecSectorPos = V3(fX + (LARGE_SECTOR_SIZE/2), fY + (LARGE_SECTOR_SIZE/2), fZ + 2.0f);
 
 	if ( Occlusion_IsAABoxOccluded(vecSectorPos, LARGE_SECTOR_SIZE, LARGE_SECTOR_SIZE, 4.0f) )
 		return;
@@ -1953,23 +2021,23 @@ WaterLevel_RenderWavyMask(float fX, float fY, float fZ,
 			maskTexCoords[base + d].u = maskTexCoords[base + a].u + (16.0f * fUVStep);
 			maskTexCoords[base + d].v = maskTexCoords[base + a].v + (16.0f * fUVStep);
 #else
-			maskTexCoords[base+a].v = float(j) / SMALL_SECTOR_SIZE + ((fCamPosY - fY) / 64);
+			maskTexCoords[base+a].v = (float)(j) / SMALL_SECTOR_SIZE + ((fCamPosY - fY) / 64);
 			maskTexCoords[base+c].v = maskTexCoords[base+a].v;
 			maskTexCoords[base+d].v = maskTexCoords[base+a].v + 0.5f;
 			maskTexCoords[base+b].v = maskTexCoords[base+d].v;
 			
-			maskTexCoords[base+a].u = float(i) / SMALL_SECTOR_SIZE + ((fCamPosX - fX) / 64);
+			maskTexCoords[base+a].u = (float)(i) / SMALL_SECTOR_SIZE + ((fCamPosX - fX) / 64);
 			maskTexCoords[base+b].u = maskTexCoords[base+a].u;
 			maskTexCoords[base+d].u = maskTexCoords[base+a].u + 0.5f;
 			maskTexCoords[base+c].u = maskTexCoords[base+d].u;
 #endif
 			
-			maskMorphVerts[base+a].x = (wavyMorphVerts[idxY + (17 * idxX)].x - (float)idxX * 2.0f) + (float(i) * 2.0f);
+			maskMorphVerts[base+a].x = (wavyMorphVerts[idxY + (17 * idxX)].x - (float)idxX * 2.0f) + ((float)(i) * 2.0f);
 			maskMorphVerts[base+b].x = maskMorphVerts[base+a].x;
 			maskMorphVerts[base+c].x = maskMorphVerts[base+a].x + SMALL_SECTOR_SIZE;
 			maskMorphVerts[base+d].x = maskMorphVerts[base+c].x;
 			
-			maskMorphVerts[base+a].y = (wavyMorphVerts[idxY + (17 * idxX)].y - (float)idxY * 2.0f) + (float(j) * 2.0f);
+			maskMorphVerts[base+a].y = (wavyMorphVerts[idxY + (17 * idxX)].y - (float)idxY * 2.0f) + ((float)(j) * 2.0f);
 			maskMorphVerts[base+c].y = maskMorphVerts[base+a].y;
 			maskMorphVerts[base+b].y = maskMorphVerts[base+a].y + SMALL_SECTOR_SIZE;
 			maskMorphVerts[base+d].y = maskMorphVerts[base+b].y;
@@ -1992,18 +2060,13 @@ WaterLevel_RenderWavyMask(float fX, float fY, float fZ,
 				{
 					case 0:
 						{
-							CVector vecPos
-							(
-								fX + maskMorphVerts[base+a].x,
-								fY + maskMorphVerts[base+a].y,
-								fZ + maskMorphVerts[base+a].z + 0.12f
-							);
+							CVector vecPos = V3(fX + maskMorphVerts[base+a].x, fY + maskMorphVerts[base+a].y, fZ + maskMorphVerts[base+a].z + 0.12f);
 
-							vecPos -= 0.05f * TheCamera.GetForward();
+							{ CVector camFwd = CamForward(); vecPos.x -= 0.05f * camFwd.x; vecPos.y -= 0.05f * camFwd.y; vecPos.z -= 0.05f * camFwd.z; } // rouz edit (Claude)
 							
-							CParticle::AddParticle(PARTICLE_WATER_SPARK,
-								vecPos,
-								CVector(0.0f, 0.0f, 0.0f),
+							Particle_AddParticle(PARTICLE_WATER_SPARK,
+								&vecPos,
+								&WaterZeroVec,
 								nil,
 								0.0f,
 								15,
@@ -2015,18 +2078,13 @@ WaterLevel_RenderWavyMask(float fX, float fY, float fZ,
 
 					case 1:
 						{
-							CVector vecPos
-							(
-								fX + maskMorphVerts[base+c].x,
-								fY + maskMorphVerts[base+c].y,
-								fZ + maskMorphVerts[base+c].z + 0.12f
-							);
+							CVector vecPos = V3(fX + maskMorphVerts[base+c].x, fY + maskMorphVerts[base+c].y, fZ + maskMorphVerts[base+c].z + 0.12f);
 
-							vecPos -= 0.05f * TheCamera.GetForward();
+							{ CVector camFwd = CamForward(); vecPos.x -= 0.05f * camFwd.x; vecPos.y -= 0.05f * camFwd.y; vecPos.z -= 0.05f * camFwd.z; } // rouz edit (Claude)
 							
-							CParticle::AddParticle(PARTICLE_WATER_SPARK,
-								vecPos,
-								CVector(0.0f, 0.0f, 0.0f),
+							Particle_AddParticle(PARTICLE_WATER_SPARK,
+								&vecPos,
+								&WaterZeroVec,
 								nil,
 								0.0f,
 								15,
@@ -2038,18 +2096,13 @@ WaterLevel_RenderWavyMask(float fX, float fY, float fZ,
 
 					case 2:
 						{
-							CVector vecPos
-							(
-								fX + maskMorphVerts[base+b].x,
-								fY + maskMorphVerts[base+b].y,
-								fZ + maskMorphVerts[base+b].z + 0.12f
-							);
+							CVector vecPos = V3(fX + maskMorphVerts[base+b].x, fY + maskMorphVerts[base+b].y, fZ + maskMorphVerts[base+b].z + 0.12f);
 
-							vecPos -= 0.05f * TheCamera.GetForward();
+							{ CVector camFwd = CamForward(); vecPos.x -= 0.05f * camFwd.x; vecPos.y -= 0.05f * camFwd.y; vecPos.z -= 0.05f * camFwd.z; } // rouz edit (Claude)
 							
-							CParticle::AddParticle(PARTICLE_WATER_SPARK,
-								vecPos,
-								CVector(0.0f, 0.0f, 0.0f),
+							Particle_AddParticle(PARTICLE_WATER_SPARK,
+								&vecPos,
+								&WaterZeroVec,
 								nil,
 								0.0f,
 								15,
@@ -2061,18 +2114,13 @@ WaterLevel_RenderWavyMask(float fX, float fY, float fZ,
 
 					case 3:
 						{
-							CVector vecPos
-							(
-								fX + maskMorphVerts[base+d].x,
-								fY + maskMorphVerts[base+d].y,
-								fZ + maskMorphVerts[base+d].z + 0.12f
-							);
+							CVector vecPos = V3(fX + maskMorphVerts[base+d].x, fY + maskMorphVerts[base+d].y, fZ + maskMorphVerts[base+d].z + 0.12f);
 
-							vecPos -= 0.05f * TheCamera.GetForward();
+							{ CVector camFwd = CamForward(); vecPos.x -= 0.05f * camFwd.x; vecPos.y -= 0.05f * camFwd.y; vecPos.z -= 0.05f * camFwd.z; } // rouz edit (Claude)
 							
-							CParticle::AddParticle(PARTICLE_WATER_SPARK,
-								vecPos,
-								CVector(0.0f, 0.0f, 0.0f),
+							Particle_AddParticle(PARTICLE_WATER_SPARK,
+								&vecPos,
+								&WaterZeroVec,
 								nil,
 								0.0f,
 								15,
@@ -2197,11 +2245,11 @@ WaterLevel_PreCalcWaterGeometry(void)
 	
 	// Delegate the limit to the C implementation
 	signX = General_ClampFloat(signX, -1.0f, 1.0f);
-	fCamX += 0.4f * signX * float(SMALL_SECTOR_SIZE * 2.0f);
+	fCamX += 0.4f * signX * (float)(SMALL_SECTOR_SIZE * 2.0f);
 
 	// Delegate the limit to the C implementation
 	signY = General_ClampFloat(signY, -1.0f, 1.0f);
-	fCamY += 0.4f * signY * float(SMALL_SECTOR_SIZE * 2.0f);
+	fCamY += 0.4f * signY * (float)(SMALL_SECTOR_SIZE * 2.0f);
 	
 	int32 nBlock;
 	
@@ -2211,7 +2259,7 @@ WaterLevel_PreCalcWaterGeometry(void)
 	ASSERT( BlockX >= 0 && BlockX < MAX_SMALL_SECTORS );
 	ASSERT( BlockY >= 0 && BlockY < MAX_SMALL_SECTORS );
 	
-	if ( _IsColideWithBlock(BlockX, BlockY, nBlock) )
+	if ( _IsColideWithBlock(BlockX, BlockY, &nBlock) )
 	{
 		float fMaskX = Floor(fCamX / 2.0f) * 2.0f;
 		float fMaskY = Floor(fCamY / 2.0f) * 2.0f;
@@ -2235,8 +2283,8 @@ WaterLevel_PreCalcWaterGeometry(void)
 		WaterLevel_MaskCalculatedThisFrame = false;
 }
 
-bool
-WaterLevel_PreCalcWavySector(RwRGBA const &color)
+static bool
+WaterLevel_PreCalcWavySector(RwRGBA color)
 {	
 	float fAngle = ((*Timer_GetTimeInMilliseconds()) & 4095) * (TWOPI / 4096.0f);
 	
@@ -2272,27 +2320,27 @@ WaterLevel_PreCalcWavySector(RwRGBA const &color)
 	WaterMath_WaveSlopes(camPosUp.x, camPosUp.y, Weather_WindClipped, fNormalDirectionScalar1, fNormMult, fNormalDirectionScalar2, fNormMultB, fWave2NormScale, &waveA, &waveB);
 
 	
-	CVector vA(1.0f, 0.0f, 0.0f);
-	CVector vB(0.0f, 1.0f, 0.0f);
+	CVector vA = { 1.0f, 0.0f, 0.0f };
+	CVector vB = { 0.0f, 1.0f, 0.0f };
 			
 	for ( int32 i = 0; i < 17; i++ )
 	{
 		for ( int32 j = 0; j < 17; j++ )
 		{
-			wavyTexCoords->u = (float(i) / 16.0f) + TEXTURE_ADDV;
-			wavyTexCoords->v = (float(j) / 16.0f) + TEXTURE_ADDU;
+			wavyTexCoords->u = ((float)(i) / 16.0f) + TEXTURE_ADDV;
+			wavyTexCoords->v = ((float)(j) / 16.0f) + TEXTURE_ADDU;
 
-			RwRGBAAssign(wavyPreLight, &color);
+			*wavyPreLight = color; // rouz edit (Claude)
 			
 			if ( i > 0 && i < 16 && j > 0 && j < 16 )
 			{
 				wavyMorphVerts->x += General_GetRandomNumberInRangeFloat(-1.0f, 1.0f) * randomMove;
 				wavyMorphVerts->x *= fRandomDamp;
-				wavyMorphVerts->x += float(i) * randomDampInv2;
+				wavyMorphVerts->x += (float)(i) * randomDampInv2;
 				
 				wavyMorphVerts->y += General_GetRandomNumberInRangeFloat(-1.0f, 1.0f) * randomMove;
 				wavyMorphVerts->y *= fRandomDamp;
-				wavyMorphVerts->y += float(j) * randomDampInv2;
+				wavyMorphVerts->y += (float)(j) * randomDampInv2;
 			}
 			
 			float morphVertXHalf = ( i == 16 ) ? 0.0f : 0.5f * wavyMorphVerts->x;
@@ -2325,14 +2373,14 @@ WaterLevel_PreCalcWavySector(RwRGBA const &color)
 	return true;
 }
 
-bool
+static bool
 WaterLevel_PreCalcWavyMask(float fX, float fY, float fZ,
 		float fSectorX, float fSectorY,
 		float fCamPosX, float fCamPosY,
 		float fCamDirX, float fCamDirY,
-		RwRGBA const&color)
+		RwRGBA color)
 {
-	CVector vecSectorPos(fX + (MAX_LARGE_SECTORS/2), fY + (MAX_LARGE_SECTORS/2), fZ + 2.0f);
+	CVector vecSectorPos = V3(fX + (MAX_LARGE_SECTORS/2), fY + (MAX_LARGE_SECTORS/2), fZ + 2.0f);
 	
 	if ( Occlusion_IsAABoxOccluded(vecSectorPos, MAX_LARGE_SECTORS, MAX_LARGE_SECTORS, 4.0f) )
 		return false;
@@ -2385,22 +2433,22 @@ WaterLevel_PreCalcWavyMask(float fX, float fY, float fZ,
 			
 			int32 base = (i*33+j);
 			
-			maskTexCoords[base+a].v = float(j) / 32 + ((fCamPosY - fY) / 64);
+			maskTexCoords[base+a].v = (float)(j) / 32 + ((fCamPosY - fY) / 64);
 			maskTexCoords[base+c].v = maskTexCoords[base+a].v;
 			maskTexCoords[base+d].v = maskTexCoords[base+a].v + 0.5f;
 			maskTexCoords[base+b].v = maskTexCoords[base+d].v;
 			
-			maskTexCoords[base+a].u = float(i) / 32 + ((fCamPosX - fX) / 64);
+			maskTexCoords[base+a].u = (float)(i) / 32 + ((fCamPosX - fX) / 64);
 			maskTexCoords[base+b].u = maskTexCoords[base+a].u;
 			maskTexCoords[base+d].u = maskTexCoords[base+a].u + 0.5f;
 			maskTexCoords[base+c].u = maskTexCoords[base+d].u;
 			
-			maskMorphVerts[base+a].x = (wavyMorphVerts[idxY + (17 * idxX)].x - (float)idxX * 2.0f) + (float(i) * 2.0f);
+			maskMorphVerts[base+a].x = (wavyMorphVerts[idxY + (17 * idxX)].x - (float)idxX * 2.0f) + ((float)(i) * 2.0f);
 			maskMorphVerts[base+b].x = maskMorphVerts[base+a].x;
 			maskMorphVerts[base+c].x = maskMorphVerts[base+a].x + SMALL_SECTOR_SIZE;
 			maskMorphVerts[base+d].x = maskMorphVerts[base+c].x;
 			
-			maskMorphVerts[base+a].y = (wavyMorphVerts[idxY + (17 * idxX)].y - (float)idxY * 2.0f) + (float(j) * 2.0f);
+			maskMorphVerts[base+a].y = (wavyMorphVerts[idxY + (17 * idxX)].y - (float)idxY * 2.0f) + ((float)(j) * 2.0f);
 			maskMorphVerts[base+c].y = maskMorphVerts[base+a].y;
 			maskMorphVerts[base+b].y = maskMorphVerts[base+a].y + SMALL_SECTOR_SIZE;
 			maskMorphVerts[base+d].y = maskMorphVerts[base+b].y;
@@ -2419,18 +2467,13 @@ WaterLevel_PreCalcWavyMask(float fX, float fY, float fZ,
 				{
 					case 0:
 						{
-							CVector vecPos
-							(
-								fX + maskMorphVerts[base+a].x,
-								fY + maskMorphVerts[base+a].y,
-								fZ + maskMorphVerts[base+a].z + 0.12f
-							);
+							CVector vecPos = V3(fX + maskMorphVerts[base+a].x, fY + maskMorphVerts[base+a].y, fZ + maskMorphVerts[base+a].z + 0.12f);
 
-							vecPos -= 0.05f * TheCamera.GetForward();
+							{ CVector camFwd = CamForward(); vecPos.x -= 0.05f * camFwd.x; vecPos.y -= 0.05f * camFwd.y; vecPos.z -= 0.05f * camFwd.z; } // rouz edit (Claude)
 							
-							CParticle::AddParticle(PARTICLE_WATER_SPARK,
-								vecPos,
-								CVector(0.0f, 0.0f, 0.0f),
+							Particle_AddParticle(PARTICLE_WATER_SPARK,
+								&vecPos,
+								&WaterZeroVec,
 								nil,
 								0.0f,
 								15,
@@ -2442,18 +2485,13 @@ WaterLevel_PreCalcWavyMask(float fX, float fY, float fZ,
 
 					case 1:
 						{
-							CVector vecPos
-							(
-								fX + maskMorphVerts[base+c].x,
-								fY + maskMorphVerts[base+c].y,
-								fZ + maskMorphVerts[base+c].z + 0.12f
-							);
+							CVector vecPos = V3(fX + maskMorphVerts[base+c].x, fY + maskMorphVerts[base+c].y, fZ + maskMorphVerts[base+c].z + 0.12f);
 
-							vecPos -= 0.05f * TheCamera.GetForward();
+							{ CVector camFwd = CamForward(); vecPos.x -= 0.05f * camFwd.x; vecPos.y -= 0.05f * camFwd.y; vecPos.z -= 0.05f * camFwd.z; } // rouz edit (Claude)
 							
-							CParticle::AddParticle(PARTICLE_WATER_SPARK,
-								vecPos,
-								CVector(0.0f, 0.0f, 0.0f),
+							Particle_AddParticle(PARTICLE_WATER_SPARK,
+								&vecPos,
+								&WaterZeroVec,
 								nil,
 								0.0f,
 								15,
@@ -2465,18 +2503,13 @@ WaterLevel_PreCalcWavyMask(float fX, float fY, float fZ,
 
 					case 2:
 						{
-							CVector vecPos
-							(
-								fX + maskMorphVerts[base+b].x,
-								fY + maskMorphVerts[base+b].y,
-								fZ + maskMorphVerts[base+b].z + 0.12f
-							);
+							CVector vecPos = V3(fX + maskMorphVerts[base+b].x, fY + maskMorphVerts[base+b].y, fZ + maskMorphVerts[base+b].z + 0.12f);
 
-							vecPos -= 0.05f * TheCamera.GetForward();
+							{ CVector camFwd = CamForward(); vecPos.x -= 0.05f * camFwd.x; vecPos.y -= 0.05f * camFwd.y; vecPos.z -= 0.05f * camFwd.z; } // rouz edit (Claude)
 							
-							CParticle::AddParticle(PARTICLE_WATER_SPARK,
-								vecPos,
-								CVector(0.0f, 0.0f, 0.0f),
+							Particle_AddParticle(PARTICLE_WATER_SPARK,
+								&vecPos,
+								&WaterZeroVec,
 								nil,
 								0.0f,
 								15,
@@ -2488,18 +2521,13 @@ WaterLevel_PreCalcWavyMask(float fX, float fY, float fZ,
 
 					case 3:
 						{
-							CVector vecPos
-							(
-								fX + maskMorphVerts[base+d].x,
-								fY + maskMorphVerts[base+d].y,
-								fZ + maskMorphVerts[base+d].z + 0.12f
-							);
+							CVector vecPos = V3(fX + maskMorphVerts[base+d].x, fY + maskMorphVerts[base+d].y, fZ + maskMorphVerts[base+d].z + 0.12f);
 
-							vecPos -= 0.05f * TheCamera.GetForward();
+							{ CVector camFwd = CamForward(); vecPos.x -= 0.05f * camFwd.x; vecPos.y -= 0.05f * camFwd.y; vecPos.z -= 0.05f * camFwd.z; } // rouz edit (Claude)
 							
-							CParticle::AddParticle(PARTICLE_WATER_SPARK,
-								vecPos,
-								CVector(0.0f, 0.0f, 0.0f),
+							Particle_AddParticle(PARTICLE_WATER_SPARK,
+								&vecPos,
+								&WaterZeroVec,
 								nil,
 								0.0f,
 								15,
@@ -2573,7 +2601,7 @@ WaterLevel_RenderBoatWakes(void)
 	CBoat *savedWakeBoats[ARRAY_SIZE(Boat_apFrameWakeGeneratingBoats)];
 	bool restoreWakeBoatList = false;
 #if defined(LIBRW) && defined(EXTENDED_PIPELINES)
-	if(CustomPipes::bRenderingEnvMap && CustomPipes::EnvMapCam){
+	if(CustomPipes_IsRenderingEnvMap() && CustomPipes_GetEnvMapCam()){ // rouz edit (Claude)
 		// Copy the main camera list before FillBoatList replaces it for the reflection camera
 		for(int32 i = 0; i < ARRAY_SIZE(Boat_apFrameWakeGeneratingBoats); i++)
 			savedWakeBoats[i] = Boat_apFrameWakeGeneratingBoats[i]; // rouz edit (Claude)
@@ -2581,7 +2609,7 @@ WaterLevel_RenderBoatWakes(void)
 	}
 #endif
 	//- rouz edit (ChatGPT)
-	CBoat::FillBoatList();
+	Boat_FillBoatList();
 	
 	float fWakeZ = 5.97f;
 	float fWakeLifeTimeMult = 0.01f / Boat_WAKE_LIFETIME;
@@ -2593,13 +2621,13 @@ WaterLevel_RenderBoatWakes(void)
 		if ( pBoat == nil )
 			break;
 
-		CVector2D vecDistA(pBoat->GetForward().x, pBoat->GetForward().y);
+		CVector2D vecDistA = V2(MAT(pBoat)->fx, MAT(pBoat)->fy); // rouz edit (Claude)
 
 
-		float fSize = pBoat->GetColModel()->boundingBox.max.z
+		float fSize = ((CColModel*)((CBaseModelInfoData*)ModelRegistry_Get(ENT(pBoat)->m_modelIndex))->m_colModel)->boundingBox.max.z
 				* 0.65f;
 		
-		if ( pBoat->GetModelIndex() == MI_SKIMMER)
+		if ( ENT(pBoat)->m_modelIndex == MI_SKIMMER)
 			fSize *= 0.4f;
 		
 		float fAplhaA = 255.0f;
@@ -2607,16 +2635,16 @@ WaterLevel_RenderBoatWakes(void)
 		float fAplhaB;
 		float fSizeB;
 		
-		for ( int32 wake = 1; wake < pBoat->m_nNumWakePoints; wake++ )
+		for ( int32 wake = 1; wake < BOAT(pBoat)->m_nNumWakePoints; wake++ )
 		{
 			bool bRender = true;
 			
-			float fTimeleft = Boat_WAKE_LIFETIME - pBoat->m_afWakePointLifeTime[wake];
+			float fTimeleft = Boat_WAKE_LIFETIME - BOAT(pBoat)->m_afWakePointLifeTime[wake];
 
 			// Delegate the size of the wake point to the C implementation
 			fSizeB = WaterMath_WakeSizeInIntervals(wake, fSize, fWakeLifeTimeMult, fTimeleft, Boat_MIN_WAKE_INTERVAL);
 			
-			if ( wake == pBoat->m_nNumWakePoints - 1 )
+			if ( wake == BOAT(pBoat)->m_nNumWakePoints - 1 )
 			{
 				// set alpha to 0 if it's last point
 				fAplhaB = 0.0f;
@@ -2625,12 +2653,12 @@ WaterLevel_RenderBoatWakes(void)
 			{
 				// clip (-100, 500), less lifetime - less val
 				// Delegate the alpha of the wake point to the C implementation
-				fAplhaB = WaterMath_WakeAlpha(Boat_WAKE_LIFETIME, pBoat->m_afWakePointLifeTime[wake]);
+				fAplhaB = WaterMath_WakeAlpha(Boat_WAKE_LIFETIME, BOAT(pBoat)->m_afWakePointLifeTime[wake]);
 			}
 
-			CVector2D vecDistB = pBoat->m_avec2dWakePoints[wake - 1] - pBoat->m_avec2dWakePoints[wake];
+			CVector2D vecDistB = V2(BOAT(pBoat)->m_avec2dWakePoints[wake - 1].x - BOAT(pBoat)->m_avec2dWakePoints[wake].x, BOAT(pBoat)->m_avec2dWakePoints[wake - 1].y - BOAT(pBoat)->m_avec2dWakePoints[wake].y); // rouz edit (Claude)
 
-			float fScal = vecDistB.MagnitudeSqr();
+			float fScal = V2MagSqr(vecDistB);
 			
 			// normalize if distance between points is greater than 3
 
@@ -2643,16 +2671,16 @@ WaterLevel_RenderBoatWakes(void)
 			}
 			
 			// Delegate the corners of the wake segment to the C implementation
-			const float wakeA[2] = { pBoat->m_avec2dWakePoints[wake - 1].x, pBoat->m_avec2dWakePoints[wake - 1].y };
-			const float wakeB[2] = { pBoat->m_avec2dWakePoints[wake].x, pBoat->m_avec2dWakePoints[wake].y };
+			const float wakeA[2] = { BOAT(pBoat)->m_avec2dWakePoints[wake - 1].x, BOAT(pBoat)->m_avec2dWakePoints[wake - 1].y };
+			const float wakeB[2] = { BOAT(pBoat)->m_avec2dWakePoints[wake].x, BOAT(pBoat)->m_avec2dWakePoints[wake].y };
 			const float distAC[2] = { vecDistA.x, vecDistA.y };
 			const float distBC[2] = { vecDistB.x, vecDistB.y };
 			float cornersC[8];
 			WaterMath_WakeSegmentCorners(wakeA, wakeB, fSizeA, fSizeB, distAC, distBC, cornersC);
-			CVector2D vecAA(cornersC[0], cornersC[1]);
-			CVector2D vecAB(cornersC[2], cornersC[3]);
-			CVector2D vecBA(cornersC[4], cornersC[5]);
-			CVector2D vecBB(cornersC[6], cornersC[7]);
+			CVector2D vecAA = V2(cornersC[0], cornersC[1]);
+			CVector2D vecAB = V2(cornersC[2], cornersC[3]);
+			CVector2D vecBA = V2(cornersC[4], cornersC[5]);
+			CVector2D vecBB = V2(cornersC[6], cornersC[7]);
 			
 			if ( bRender )
 				WaterLevel_RenderWakeSegment(vecAA, vecAB, vecBA, vecBB, fSizeA, fSizeB, fAplhaA, fAplhaB, fWakeZ);
@@ -2674,24 +2702,24 @@ WaterLevel_RenderBoatWakes(void)
 	//- rouz edit (ChatGPT)
 }
 
-inline float
+static inline float
 _GetWindedWave(float fX, float fY)
 {
 	float fAngle = ((*Timer_GetTimeInMilliseconds()) & 4095) * (TWOPI / 4096.0f);	
 	float x = WATER_HUGE_X(fX + WATER_X_OFFSET);
 	float y = WATER_HUGE_Y(fY);
 	
-	float fWindFactor (Weather_WindClipped * 0.4f + 0.2f);
+	float fWindFactor = (Weather_WindClipped * 0.4f + 0.2f);
 	float fWave = Sin(( (x - Floor(x)) + (y - Floor(y)) ) * TWOPI + fAngle);
 
 	return fWindFactor * fWave;
 }
 
-void
-WaterLevel_RenderWakeSegment(CVector2D &vecA, CVector2D &vecB, CVector2D &vecC, CVector2D &vecD,
-		float &fSizeA, float &fSizeB, 
-		float &fAlphaA, float &fAlphaB, 
-		float &fWakeZ)
+static void
+WaterLevel_RenderWakeSegment(CVector2D vecA, CVector2D vecB, CVector2D vecC, CVector2D vecD,
+		float fSizeA, float fSizeB,
+		float fAlphaA, float fAlphaB,
+		float fWakeZ)
 {
 	for ( int32 i = 0; i < 4; i++ )
 	{
@@ -2709,10 +2737,10 @@ WaterLevel_RenderWakeSegment(CVector2D &vecA, CVector2D &vecB, CVector2D &vecC, 
 		uint8 AlphaC = (uint32)(fAlphaB * aAlphaFade[i + 1]);
 		uint8 AlphaD = (uint32)(fAlphaB * aAlphaFade[i]    );
 
-		CVector2D PosA = vecB*fCurStep + vecA*fLeftCurStep;
-		CVector2D PosB = vecB*fNxtStep + vecA*fLeftNxtStep;
-		CVector2D PosC = vecC*fNxtStep + vecD*fLeftNxtStep;
-		CVector2D PosD = vecC*fCurStep + vecD*fLeftCurStep;
+		CVector2D PosA = V2Add(V2Scale(vecB, fCurStep), V2Scale(vecA, fLeftCurStep));
+		CVector2D PosB = V2Add(V2Scale(vecB, fNxtStep), V2Scale(vecA, fLeftNxtStep));
+		CVector2D PosC = V2Add(V2Scale(vecC, fNxtStep), V2Scale(vecD, fLeftNxtStep));
+		CVector2D PosD = V2Add(V2Scale(vecC, fCurStep), V2Scale(vecD, fLeftCurStep));
 
 		float fUA = (PosA.x / 4) + _TEXTURE_WAKE_ADDU;
 		float fVA = (PosA.y / 4) + _TEXTURE_WAKE_ADDV;
@@ -2773,19 +2801,19 @@ WaterLevel_RenderWakeSegment(CVector2D &vecA, CVector2D &vecB, CVector2D &vecC, 
 	}
 }
 
-void
-WaterLevel_RenderOneSlopedUnderWaterPoly(float fX, float fY, float fZ, RwRGBA const&color)
+static void
+WaterLevel_RenderOneSlopedUnderWaterPoly(float fX, float fY, float fZ, RwRGBA color)
 {
 	// Fade the underwater slope relative to the camera rendering it
 	//+ rouz edit (ChatGPT)
 	CVector renderCameraPosition = GetWaterRenderCameraPosition();
-	CVector2D camPos(renderCameraPosition.x, renderCameraPosition.y);
+	CVector2D camPos = V2(renderCameraPosition.x, renderCameraPosition.y);
 	//- rouz edit (ChatGPT)
 	
-	float fDistA = (CVector2D(fX, fY) - camPos).Magnitude()                                       + -140.0f;
-	float fDistB = (CVector2D(fX, fY + HUGE_SECTOR_SIZE) - camPos).Magnitude()                    + -140.0f;
-	float fDistC = (CVector2D(fX + HUGE_SECTOR_SIZE, fY + HUGE_SECTOR_SIZE) - camPos).Magnitude() + -140.0f;
-	float fDistD = (CVector2D(fX + HUGE_SECTOR_SIZE, fY) - camPos).Magnitude()                    + -140.0f;
+	float fDistA = V2Mag(V2Sub(V2(fX, fY), camPos))                                       + -140.0f;
+	float fDistB = V2Mag(V2Sub(V2(fX, fY + HUGE_SECTOR_SIZE), camPos))                    + -140.0f;
+	float fDistC = V2Mag(V2Sub(V2(fX + HUGE_SECTOR_SIZE, fY + HUGE_SECTOR_SIZE), camPos)) + -140.0f;
+	float fDistD = V2Mag(V2Sub(V2(fX + HUGE_SECTOR_SIZE, fY), camPos))                    + -140.0f;
 	
 #ifndef PC_WATER
 #define CALCSEABED(v, d) \
@@ -2855,9 +2883,9 @@ WaterLevel_RenderOneSlopedUnderWaterPoly(float fX, float fY, float fZ, RwRGBA co
 	TempBufferIndicesStored += 6;
 }
 
-void
+static void
 WaterLevel_RenderOneFlatSmallWaterPolyBlended(float fX, float fY, float fZ, float fCamX, float fCamY,
-		RwRGBA const &color, RwRGBA const &colorTrans,
+		RwRGBA color, RwRGBA colorTrans,
 		float fDrawDist)
 {
 	if ( TempBufferIndicesStored >= TEMPBUFFERINDEXSIZE-6 || TempBufferVerticesStored >= TEMPBUFFERVERTSIZE-4 )
@@ -2948,13 +2976,9 @@ WaterLevel_CalcDistanceToWater(float fX, float fY)
 				float fSectorX = WATER_FROM_SMALL_SECTOR_X(x) - WATER_X_OFFSET;
 				float fSectorY = WATER_FROM_SMALL_SECTOR_Y(y);
 				
-				CVector2D vecDist
-				(
-					fSectorX + SMALL_SECTOR_SIZE - fX,
-					fSectorY + SMALL_SECTOR_SIZE - fY
-				);
+				CVector2D vecDist = V2(fSectorX + SMALL_SECTOR_SIZE - fX, fSectorY + SMALL_SECTOR_SIZE - fY);
 				
-				fDistSqr = Min(vecDist.MagnitudeSqr(), fDistSqr);
+				fDistSqr = Min(V2MagSqr(vecDist), fDistSqr);
 			}
 		}
 	}
@@ -2980,14 +3004,15 @@ WaterLevel_RenderAndEmptyRenderBuffer()
 	TempBufferVerticesStored = 0;
 }
 
-bool
-WaterLevel_GetGroundLevel(CVector const &vecPosn, float *pfOutLevel, ColData *pData, float fDistance)
+static bool
+WaterLevel_GetGroundLevel(CVector vecPosn, float *pfOutLevel, ColData *pData, float fDistance)
 {
 	CColPoint point;
 	CEntity *entity;
 	
-	if ( !World_ProcessVerticalLine(vecPosn + CVector(0.0f, 0.0f, fDistance),
-			-fDistance, point, entity, true, false, false, false, true, false, nil) )
+	CVector lineTop = V3(vecPosn.x, vecPosn.y, vecPosn.z + fDistance); // rouz edit (Claude)
+	if ( !World_ProcessVerticalLineP(&lineTop, // rouz edit (Claude)
+			-fDistance, &point, &entity, true, false, false, false, true, false, nil) )
 		return false;
 		
 	*pfOutLevel = point.point.z;
@@ -3001,17 +3026,17 @@ WaterLevel_GetGroundLevel(CVector const &vecPosn, float *pfOutLevel, ColData *pD
 	return true;
 }
 
-bool
-WaterLevel_IsLocationOutOfWorldBounds_WS(CVector const &vecPosn, int nOffset)
+static bool
+WaterLevel_IsLocationOutOfWorldBounds_WS(CVector vecPosn, int nOffset)
 {
-	int32 x = int32((vecPosn.x / 50.0f) + 48.0f);
-	int32 y = int32((vecPosn.y / 50.0f) + 40.0f);
+	int32 x = (int32)((vecPosn.x / 50.0f) + 48.0f);
+	int32 y = (int32)((vecPosn.y / 50.0f) + 40.0f);
 	
 	return x < nOffset || x >= 80 - nOffset || y < nOffset || y >= 80 - nOffset;
 }
 
-bool
-WaterLevel_GetGroundLevel_WS(CVector const &vecPosn, float *pfOutLevel, ColData *pData, float fDistance)
+static bool
+WaterLevel_GetGroundLevel_WS(CVector vecPosn, float *pfOutLevel, ColData *pData, float fDistance)
 {
 	if ( WaterLevel_IsLocationOutOfWorldBounds_WS(vecPosn, 0) )
 		return false;
@@ -3019,8 +3044,8 @@ WaterLevel_GetGroundLevel_WS(CVector const &vecPosn, float *pfOutLevel, ColData 
 		return WaterLevel_GetGroundLevel(vecPosn, pfOutLevel, pData, fDistance);
 }
 
-bool
-WaterLevel_GetWaterDepth(CVector const &vecPosn, float *pfDepth, float *pfLevelNoWaves, float *pfGroundLevel)
+static bool
+WaterLevel_GetWaterDepth(CVector vecPosn, float *pfDepth, float *pfLevelNoWaves, float *pfGroundLevel)
 {
 	float fLevelNoWaves;
 	float fGroundLevel;
@@ -3046,15 +3071,15 @@ WaterLevel_GetWaterDepth(CVector const &vecPosn, float *pfDepth, float *pfLevelN
 void
 WaterLevel_RenderSeaBirds()
 {
-	CVector cur_pos = TheCamera.GetPosition();
+	CVector cur_pos; Camera_GetPosition(&cur_pos); // rouz edit (Claude)
 	
 	if ( !CullZones_CamNoRain()
 		&& !CullZones_PlayerNoRain()
 		&& (Weather_NewWeatherType == WEATHER_SUNNY || Weather_NewWeatherType == WEATHER_EXTRA_SUNNY)
 		&& Clock_hours > 6 && Clock_hours < 20 )
 	{
-		static CVector prev_pos(0.0f, 0.0f, 0.0f);
-		static CVector prev_front(0.0f, 0.0f, 0.0f);
+		static CVector prev_pos = { 0.0f, 0.0f, 0.0f };
+		static CVector prev_front = { 0.0f, 0.0f, 0.0f };
 		static int32 timecounter;
 
 		if ( WaterLevel_MovedFarther(prev_pos.x - cur_pos.x, prev_pos.y - cur_pos.y, prev_pos.z - cur_pos.z, 1.5f) )
@@ -3074,20 +3099,18 @@ WaterLevel_RenderSeaBirds()
 				
 				float fAngle = General_GetRandomNumberInRangeFloat(90.0f, 150.0f);
 				
-				uint16 nSinCosIdx = General_GetRandomNumber() % (CParticle::SIN_COS_TABLE_SIZE-1);
+				uint16 nSinCosIdx = General_GetRandomNumber() % (PARTICLE_SIN_COS_TABLE_SIZE-1);
 				
-				float fCos = CParticle::Cos(nSinCosIdx);
-				float fSin = CParticle::Sin(nSinCosIdx);
+				float fCos = Particle_m_CosTable[nSinCosIdx];
+				float fSin = Particle_m_SinTable[nSinCosIdx];
 
 				vecPos.x += (fCos - fSin) * fAngle;
 				vecPos.y += (fSin + fCos) * fAngle;
 				vecPos.z += General_GetRandomNumberInRangeFloat(10.0f, 30.0f);
 				
-				CVector vecDir(General_GetRandomNumberInRangeFloat(-1.0f, 1.0f),
-								General_GetRandomNumberInRangeFloat(-1.0f, 1.0f),
-								0.0f);
+				CVector vecDir = V3(General_GetRandomNumberInRangeFloat(-1.0f, 1.0f), General_GetRandomNumberInRangeFloat(-1.0f, 1.0f), 0.0f);
 				
-				CParticle::AddParticle(PARTICLE_BIRD_FRONT, vecPos, vecDir, nil, 0.0f, 0, 0, 0, 0);
+				Particle_AddParticle(PARTICLE_BIRD_FRONT, &vecPos, &vecDir, nil, 0.0f, 0, 0, 0, 0);
 			}
 		}
 	}
@@ -3097,13 +3120,13 @@ void
 WaterLevel_RenderShipsOnHorizon()
 {
 #ifdef FIX_BUGS
-	CVector cur_pos = FindPlayerCoors();
+	CVector cur_pos; PlayerInfo_GetPlayerCoors(&cur_pos); // rouz edit (Claude)
 #else
-	CVector cur_pos = FindPlayerPed()->GetPosition();
+	CVector cur_pos = *(CVector*)&MAT(FindPlayerPed())->px; // rouz edit (Claude)
 #endif
 
-	static CVector prev_pos(0.0f, 0.0f, 0.0f);
-	static CVector prev_front(0.0f, 0.0f, 0.0f);
+	static CVector prev_pos = { 0.0f, 0.0f, 0.0f };
+	static CVector prev_front = { 0.0f, 0.0f, 0.0f };
 	static int32 timecounter;
 
 	if ( WaterLevel_MovedFarther(prev_pos.x - cur_pos.x, prev_pos.y - cur_pos.y, prev_pos.z - cur_pos.z, 1.5f) )
@@ -3123,10 +3146,10 @@ WaterLevel_RenderShipsOnHorizon()
 			
 			float fAngle = General_GetRandomNumberInRangeFloat(450.0f, 750.0f);
 			
-			uint16 nSinCosIdx = General_GetRandomNumber() % (CParticle::SIN_COS_TABLE_SIZE-1);
+			uint16 nSinCosIdx = General_GetRandomNumber() % (PARTICLE_SIN_COS_TABLE_SIZE-1);
 			
-			float fCos = CParticle::Cos(nSinCosIdx);
-			float fSin = CParticle::Sin(nSinCosIdx);
+			float fCos = Particle_m_CosTable[nSinCosIdx];
+			float fSin = Particle_m_SinTable[nSinCosIdx];
 
 			vecPos.x += (fCos - fSin) * fAngle;
 			vecPos.y += (fSin + fCos) * fAngle;
@@ -3139,14 +3162,9 @@ WaterLevel_RenderShipsOnHorizon()
 				{
 					vecPos.z  = fLevelNoWaves + 9.5f;
 					
-					CVector vecDir
-					(
-						General_GetRandomNumberInRangeFloat(-0.1f, 0.1f),
-						0.0f,
-						0.0f
-					);
+					CVector vecDir = V3(General_GetRandomNumberInRangeFloat(-0.1f, 0.1f), 0.0f, 0.0f);
 					
-					CParticle::AddParticle(PARTICLE_SHIP_SIDE, vecPos, vecDir,
+					Particle_AddParticle(PARTICLE_SHIP_SIDE, &vecPos, &vecDir,
 						nil, 0.0f, 0, 0, General_GetRandomNumber() & 7, 0);
 				}
 			}
@@ -3160,9 +3178,9 @@ WaterLevel_HandleSeaLifeForms()
 	if ( Replay_IsPlayingBack() ) // rouz edit (ChatGPT)
 		return;
 	
-	CVector cur_pos = FindPlayerPed()->GetPosition();
+	CVector cur_pos = *(CVector*)&MAT(FindPlayerPed())->px; // rouz edit (Claude)
 
-	static CVector prev_pos(0.0f, 0.0f, 0.0f);
+	static CVector prev_pos = { 0.0f, 0.0f, 0.0f };
 	static int32 timecounter;
 	
 	if ( WaterLevel_MovedFarther(prev_pos.x - cur_pos.x, prev_pos.y - cur_pos.y, prev_pos.z - cur_pos.z, 1.5f) )
@@ -3180,10 +3198,10 @@ WaterLevel_HandleSeaLifeForms()
 				
 				float fAngle = General_GetRandomNumberInRangeFloat(15.0f, 30.0f);
 				
-				uint16 nSinCosIdx = General_GetRandomNumber() % (CParticle::SIN_COS_TABLE_SIZE-1);
+				uint16 nSinCosIdx = General_GetRandomNumber() % (PARTICLE_SIN_COS_TABLE_SIZE-1);
 				
-				float fCos = CParticle::Cos(nSinCosIdx);
-				float fSin = CParticle::Sin(nSinCosIdx);
+				float fCos = Particle_m_CosTable[nSinCosIdx];
+				float fSin = Particle_m_SinTable[nSinCosIdx];
 				
 				vecPos.x += (fCos - fSin) * fAngle;
 				vecPos.y += (fSin + fCos) * fAngle;
@@ -3200,16 +3218,26 @@ void
 WaterLevel_HandleBeachToysStuff(void)
 {
 #ifdef FIX_BUGS
-	CVector cur_pos = FindPlayerCoors();
+	CVector cur_pos; PlayerInfo_GetPlayerCoors(&cur_pos); // rouz edit (Claude)
 #else
-	CVector cur_pos = FindPlayerPed()->GetPosition();
+	CVector cur_pos = *(CVector*)&MAT(FindPlayerPed())->px; // rouz edit (Claude)
 #endif
 	
 	static bool bBeachBallInit = true;
-	static CVector FirstBeachBallPos = cur_pos;
+	static CVector FirstBeachBallPos;
 	static bool bLoungeInit = true;
-	static CVector FirstLoungePos = cur_pos;
-	static CVector prev_pos(0.0f, 0.0f, 0.0f);
+	static CVector FirstLoungePos;
+	//+ rouz edit (Claude)
+	// Set the first positions on the first call, as the C++ local statics were
+	static bool bFirstPosInit = false;
+	if ( !bFirstPosInit )
+	{
+		FirstBeachBallPos = cur_pos;
+		FirstLoungePos = cur_pos;
+		bFirstPosInit = true;
+	}
+	//- rouz edit (Claude)
+	static CVector prev_pos = { 0.0f, 0.0f, 0.0f };
 	static int32 timecounter;
 
 	if ( WaterLevel_MovedFarther(prev_pos.x - cur_pos.x, prev_pos.y - cur_pos.y, prev_pos.z - cur_pos.z, 1.5f) )
@@ -3219,13 +3247,22 @@ WaterLevel_HandleBeachToysStuff(void)
 	}
 	else if ( ((*Timer_GetTimeInMilliseconds()) - timecounter) > 5000 )
 	{
-		static int32 toygenTime = (*Timer_GetTimeInMilliseconds());
+		//+ rouz edit (Claude)
+		// Set the toy generation time on first use, as the C++ local static was
+		static int32 toygenTime;
+		static bool toygenTimeInit = false;
+		if ( !toygenTimeInit )
+		{
+			toygenTime = (*Timer_GetTimeInMilliseconds());
+			toygenTimeInit = true;
+		}
+		//- rouz edit (Claude)
 		
 		if ( ((*Timer_GetTimeInMilliseconds()) - toygenTime) > 20000 )
 		{
 			toygenTime = (*Timer_GetTimeInMilliseconds());
 			
-			if ( bBeachBallInit ||  (cur_pos - FirstBeachBallPos).MagnitudeSqr() > 6400.0f )
+			if ( bBeachBallInit ||  VMagSqr(V3(cur_pos.x - FirstBeachBallPos.x, cur_pos.y - FirstBeachBallPos.y, cur_pos.z - FirstBeachBallPos.z)) > 6400.0f )
 			{
 				for ( int32 i = 0; i < 3; i++ )
 				{
@@ -3233,19 +3270,19 @@ WaterLevel_HandleBeachToysStuff(void)
 					
 					float fAngle = General_GetRandomNumberInRangeFloat(20.0f, 35.0f);
 					
-					uint16 nSinCosIdx = General_GetRandomNumber() % (CParticle::SIN_COS_TABLE_SIZE-1);
+					uint16 nSinCosIdx = General_GetRandomNumber() % (PARTICLE_SIN_COS_TABLE_SIZE-1);
 					
-					float fCos = CParticle::Cos(nSinCosIdx);
-					float fSin = CParticle::Sin(nSinCosIdx);
+					float fCos = Particle_m_CosTable[nSinCosIdx];
+					float fSin = Particle_m_SinTable[nSinCosIdx];
 					
 					vecPos.x += (fCos - fSin) * fAngle;
 					vecPos.y += (fSin + fCos) * fAngle;
 					
-					if ( TheCamera.IsSphereVisible(vecPos, 1.0f) )
+					if ( Camera_IsSphereVisible(&vecPos, 1.0f) )
 					{
 						float fWaterLevel;
 						
-						if ( !WaterLevel_GetWaterLevel(vecPos.x, vecPos.y, vecPos.z, &fWaterLevel, false) )
+						if ( !WaterLevel_GetWaterLevelImpl(vecPos.x, vecPos.y, vecPos.z, &fWaterLevel, false) )
 						{
 							float fGroundLevel;
 							ColData coldata;
@@ -3269,7 +3306,7 @@ WaterLevel_HandleBeachToysStuff(void)
 				}
 			}
 			
-			if ( bLoungeInit ||  (cur_pos - FirstLoungePos).MagnitudeSqr() > 6400.0f )
+			if ( bLoungeInit ||  VMagSqr(V3(cur_pos.x - FirstLoungePos.x, cur_pos.y - FirstLoungePos.y, cur_pos.z - FirstLoungePos.z)) > 6400.0f )
 			{
 				for ( int32 i = 0; i < 5; i++ )
 				{
@@ -3277,19 +3314,19 @@ WaterLevel_HandleBeachToysStuff(void)
 					
 					float fAngle = General_GetRandomNumberInRangeFloat(20.0f, 35.0f);
 					
-					uint16 nSinCosIdx = General_GetRandomNumber() % (CParticle::SIN_COS_TABLE_SIZE-1);
+					uint16 nSinCosIdx = General_GetRandomNumber() % (PARTICLE_SIN_COS_TABLE_SIZE-1);
 					
-					float fCos = CParticle::Cos(nSinCosIdx);
-					float fSin = CParticle::Sin(nSinCosIdx);
+					float fCos = Particle_m_CosTable[nSinCosIdx];
+					float fSin = Particle_m_SinTable[nSinCosIdx];
 					
 					vecPos.x += (fCos - fSin) * fAngle;
 					vecPos.y += (fSin + fCos) * fAngle;
 					
-					if ( TheCamera.IsSphereVisible(vecPos, 2.0f) )
+					if ( Camera_IsSphereVisible(&vecPos, 2.0f) )
 					{
 						float fWaterLevel;
 						
-						if ( !WaterLevel_GetWaterLevel(vecPos.x, vecPos.y, vecPos.z, &fWaterLevel, false) )
+						if ( !WaterLevel_GetWaterLevelImpl(vecPos.x, vecPos.y, vecPos.z, &fWaterLevel, false) )
 						{
 							float fGroundLevel;
 							ColData coldata;
@@ -3301,7 +3338,7 @@ WaterLevel_HandleBeachToysStuff(void)
 									CEntity *toy = WaterLevel_CreateBeachToy(vecPos, BEACHTOY_ANY_LOUNGE);
 									if ( toy )
 									{
-										toy->SetHeading(DEGTORAD(General_GetRandomNumberInRangeFloat(0.0f, 359.0f)));
+										Placeable_SetHeading(Entity_GetPlaceable(toy), DEGTORAD(General_GetRandomNumberInRangeFloat(0.0f, 359.0f))); // rouz edit (Claude)
 										FirstLoungePos = cur_pos;
 										bLoungeInit = false;
 									}
@@ -3315,8 +3352,8 @@ WaterLevel_HandleBeachToysStuff(void)
 	}
 }
 
-CEntity *
-WaterLevel_CreateBeachToy(CVector const &vec, eBeachToy beachtoy)
+static CEntity *
+WaterLevel_CreateBeachToy(CVector vec, eBeachToy beachtoy)
 {
 	if (Object_nNoTempObjects >= NUMTEMPOBJECTS)
 		return nil;
@@ -3419,13 +3456,13 @@ WaterLevel_CreateBeachToy(CVector const &vec, eBeachToy beachtoy)
 			// Access raw storage through the C store or pool API
 			CObject *existing = ((CObject*)CPool_GetSlot(objectPool, i));
 		//- rouz edit (ChatGPT)
-			if (existing && existing->ObjectCreatedBy == TEMP_OBJECT) {
+			if (existing && OBJ(existing)->ObjectCreatedBy == TEMP_OBJECT) { // rouz edit (Claude)
 				//+ rouz edit (ChatGPT)
 				// Access raw storage through the C store or pool API
 				int32 handle = CPool_GetIndex(objectPool, existing);
 				//- rouz edit (ChatGPT)
-				World_Remove(existing);
-				existing->DestructEntity();
+				World_Remove((CEntity*)existing); // rouz edit (Claude)
+				Entity_DestructEntity((CEntity*)existing); // rouz edit (Claude)
 				//+ rouz edit (ChatGPT)
 				// Access raw storage through the C store or pool API
 				CPool_Delete(objectPool, existing);
@@ -3437,19 +3474,23 @@ WaterLevel_CreateBeachToy(CVector const &vec, eBeachToy beachtoy)
 	}
 	if (toy)
 #endif
-		std::allocator<CObject>().construct(toy, model, true);
+		Object_ConstructModelInSlot(toy, model, true); // rouz edit (Claude)
 //- rouz edit (ChatGPT)
 	if (toy) {
-		toy->SetPosition(vec);
-		toy->GetMatrix().UpdateRW();
-		toy->m_vecMoveSpeed = CVector(0.f, 0.f, 0.f);
-		toy->m_vecTurnSpeed = CVector(0.f, 0.f, 0.f);
-		toy->ObjectCreatedBy = TEMP_OBJECT;
-		toy->bIsStatic = isStatic;
+		//+ rouz edit (Claude)
+		MAT(toy)->px = vec.x;
+		MAT(toy)->py = vec.y;
+		MAT(toy)->pz = vec.z;
+		Matrix_UpdateRW(MAT(toy));
+		*(CVector*)&PHYS(toy)->m_vecMoveSpeed = V3(0.f, 0.f, 0.f);
+		*(CVector*)&PHYS(toy)->m_vecTurnSpeed = V3(0.f, 0.f, 0.f);
+		OBJ(toy)->ObjectCreatedBy = TEMP_OBJECT;
+		ENT(toy)->bIsStatic = isStatic;
 		Object_nNoTempObjects++;
-		toy->m_nEndOfLifeTime = (*Timer_GetTimeInMilliseconds()) + 43200000;
-		World_Add(toy);
-		return toy;
+		OBJ(toy)->m_nEndOfLifeTime = (*Timer_GetTimeInMilliseconds()) + 43200000;
+		World_Add((CEntity*)toy);
+		return (CEntity*)toy;
+		//- rouz edit (Claude)
 	} else
 		return nil;
 }
@@ -3471,7 +3512,7 @@ WaterLevel_GetWaterDepthP(const CVector *vecPosn, float *pfDepth, float *pfLevel
 bool
 WaterLevel_GetWaterLevelXYZ(float fX, float fY, float fZ, float *pfOutLevel, bool bDontCheckZ)
 {
-	return WaterLevel_GetWaterLevel(fX, fY, fZ, pfOutLevel, bDontCheckZ);
+	return WaterLevel_GetWaterLevelImpl(fX, fY, fZ, pfOutLevel, bDontCheckZ); // rouz edit (Claude)
 }
 //- rouz edit (Claude)
 

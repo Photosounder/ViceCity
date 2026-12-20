@@ -5592,6 +5592,7 @@ CAutomobile::CloseAllDoors(void)
 //+ rouz edit (Claude)
 // C entry points for the boot and door members
 void Automobile_PopBoot(CVehicle *vehicle) { ((CAutomobile*)vehicle)->PopBoot(); }
+void Automobile_Fix(CVehicle *vehicle) { ((CAutomobile*)vehicle)->Fix(); } // rouz edit (Claude)
 void Automobile_CloseAllDoors(CVehicle *vehicle) { ((CAutomobile*)vehicle)->CloseAllDoors(); }
 void Automobile_SetTaxiLight(CVehicle *car, bool light) { ((CAutomobile*)car)->SetTaxiLight(light); }
 //- rouz edit (Claude)
@@ -5717,4 +5718,12 @@ Automobile_PlaceOnRoadProperly(CAutomobile *car)
 {
 	car->PlaceOnRoadProperly();
 }
+
+//+ rouz edit (Claude)
+CObject *
+Automobile_RemoveBonnetInPedCollision(CVehicle *car)
+{
+	return ((CAutomobile*)car)->RemoveBonnetInPedCollision();
+}
+//- rouz edit (Claude)
 //- rouz edit (Claude)

@@ -80,32 +80,28 @@ void Streaming_LoadSceneCollisionP(const CVector *pos);
 void Streaming_StreamZoneModelsP(const CVector *pos);
 void Streaming_RequestBigBuildingsLevel(int32 level);
 void Streaming_DeleteRwObjectsAfterDeathP(const CVector *pos);
+void Streaming_LoadCdDirectory(void);
+void Streaming_LoadCdDirectoryFile(const char *dirname, int32 n);
+void Streaming_RequestBigBuildings(eLevelName level);
+void Streaming_RequestBigBuildingsPos(eLevelName level, const CVector *pos);
+void Streaming_InstanceBigBuildings(eLevelName level, const CVector *pos);
+void Streaming_InstanceLoadedModelsInSectorList(struct CPtrList *list);
+void Streaming_InstanceLoadedModels(const CVector *pos);
+void Streaming_StreamZoneModels(const CVector *pos);
+void Streaming_AddModelsToRequestList(const CVector *pos, int32 flags);
+void Streaming_ProcessEntitiesInSectorListArea(struct CPtrList *list, float x, float y, float xmin, float ymin, float xmax, float ymax, int32 flags);
+void Streaming_ProcessEntitiesInSectorList(struct CPtrList *list, int32 flags);
+void Streaming_DeleteFarAwayRwObjects(const CVector *pos);
+void Streaming_DeleteRwObjectsAfterDeath(const CVector *pos);
+void Streaming_DeleteRwObjectsInSectorList(struct CPtrList *list);
+void Streaming_DeleteRwObjectsInOverlapSectorList(struct CPtrList *list, int32 x, int32 y);
+bool Streaming_DeleteRwObjectsBehindCameraInSectorList(struct CPtrList *list, size_t mem); // originally signed
+bool Streaming_DeleteRwObjectsNotInFrustumInSectorList(struct CPtrList *list, size_t mem); // originally signed
+void Streaming_LoadScene(const CVector *pos);
+void Streaming_LoadSceneCollision(const CVector *pos);
 //- rouz edit (Claude)
 #ifdef __cplusplus
 }
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-#ifndef ONE_THREAD_PER_CHANNEL
-#else
-#endif
-void Streaming_LoadCdDirectory(void);
-void Streaming_LoadCdDirectory(const char *dirname, int32 n);
-void Streaming_RequestBigBuildings(eLevelName level);
-void Streaming_RequestBigBuildings(eLevelName level, const CVector &pos);
-void Streaming_InstanceBigBuildings(eLevelName level, const CVector &pos);
-void Streaming_InstanceLoadedModelsInSectorList(CPtrList &list);
-void Streaming_InstanceLoadedModels(const CVector &pos);
-void Streaming_StreamZoneModels(const CVector &pos);
-void Streaming_AddModelsToRequestList(const CVector &pos, int32 flags);
-void Streaming_ProcessEntitiesInSectorList(CPtrList &list, float x, float y, float xmin, float ymin, float xmax, float ymax, int32 flags);
-void Streaming_ProcessEntitiesInSectorList(CPtrList &list, int32 flags);
-void Streaming_DeleteFarAwayRwObjects(const CVector &pos);
-void Streaming_DeleteRwObjectsAfterDeath(const CVector &pos);
-void Streaming_DeleteRwObjectsInSectorList(CPtrList &list);
-void Streaming_DeleteRwObjectsInOverlapSectorList(CPtrList &list, int32 x, int32 y);
-bool Streaming_DeleteRwObjectsBehindCameraInSectorList(CPtrList &list, size_t mem); // originally signed
-bool Streaming_DeleteRwObjectsNotInFrustumInSectorList(CPtrList &list, size_t mem); // originally signed
-void Streaming_LoadScene(const CVector &pos);
-void Streaming_LoadSceneCollision(const CVector &pos);
 #endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

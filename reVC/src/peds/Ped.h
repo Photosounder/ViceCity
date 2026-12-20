@@ -11,6 +11,7 @@ typedef struct CPed CPed;
 #endif // rouz edit (Claude)
 #ifndef __cplusplus // rouz edit (Claude)
 typedef struct CAnimBlendAssociation CAnimBlendAssociation;
+typedef struct CObject CObject; // rouz edit (Claude)
 #endif // rouz edit (Claude)
 
 #include "RwHelper.h"
@@ -145,7 +146,15 @@ enum PedOnGroundState {
 
 
 
+//+ rouz edit (Claude): C linkage, Pad.c sets it
+#ifdef __cplusplus
+extern "C" {
+#endif
 extern float gfTommyFatness;
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 
 #ifdef __cplusplus // rouz edit (Claude)
 class CVehicle;
@@ -163,6 +172,7 @@ bool Ped_ServiceTalkingWhenDead(CEntity *ped);
 void Ped_ServiceTalking(CEntity *ped);
 void Ped_Say(CEntity *ped, uint16 audio);
 bool Ped_RunToReportCrime(CPed *ped, int32 crimeToReport); // rouz edit (Claude): in CivilianPed.c
+extern bool Ped_bNastyLimbsCheat, Ped_bFannyMagnetCheat, Ped_bPedCheat3; // rouz edit (Claude): the CPed cheat statics
 //+ rouz edit (Claude)
 // The pickups a dead ped leaves, in Pickups.c
 void Ped_CreateDeadPedMoney(CPed *ped);
@@ -691,9 +701,9 @@ public:
 	// set by 0481:set_enter_car_range_multiplier opcode
 	static uint16 nEnterCarRangeMultiplier;
 
-	static bool bNastyLimbsCheat;
-	static bool bFannyMagnetCheat;
-	static bool bPedCheat3;
+	static bool &bNastyLimbsCheat; // rouz edit (Claude): refers to Ped_bNastyLimbsCheat
+	static bool &bFannyMagnetCheat; // rouz edit (Claude): refers to Ped_bFannyMagnetCheat
+	static bool &bPedCheat3; // rouz edit (Claude): refers to Ped_bPedCheat3
 	static CVector2D ms_vec2DFleePosition;
 
 #ifndef MASTER
@@ -761,6 +771,8 @@ void Ped_SetIdle(CEntity *ped);
 void Ped_SetWaitState(CEntity *ped, int32 state, void *time);
 void Ped_SetFleeEntity(CEntity *ped, CEntity *fleeFrom, int32 time);
 void Ped_SetFleePosition(CEntity *ped, float x, float y, int32 time);
+void Ped_ReactToAttack(CEntity *ped, CEntity *attacker); // rouz edit (Claude)
+void Ped_ReactToPointGun(CEntity *ped, CEntity *entWithGun); // rouz edit (Claude)
 void Ped_SetMoveAnim(CEntity *ped);
 void Ped_SetPedState(CEntity *ped, int32 state);
 int32 Ped_GetWeaponSlot(CPed *ped, int32 weaponType);
@@ -778,6 +790,7 @@ void Ped_SetAttack(CPed *ped, CEntity *target);
 void Ped_ClearPointGunAt(CPed *ped);
 void Ped_SetPointGunAt(CPed *ped, CEntity *target);
 void Ped_SetEvasiveDive(CPed *ped, CEntity *reason, uint8 onlyRandomJump);
+void Ped_SetEvasiveStep(CPed *ped, CEntity *reason, uint8 animType); // rouz edit (Claude)
 void Ped_SetJump(CPed *ped);
 void Ped_ClearAttack(CPed *ped);
 void Ped_StartFightAttack(CPed *ped, uint8 buttonPressure);
@@ -833,11 +846,20 @@ void Ped_SetObjective(CPed *ped, int32 objective);
 void Ped_SetObjectiveRoute(CPed *ped, int32 objective, int16 route, int16 mode); // rouz edit (Claude)
 void Ped_ClearObjective(CPed *ped);
 //+ rouz edit (Claude)
+void Ped_ClearAll(CPed *ped);
+bool Ped_SetFollowPath(CPed *ped, CVector dest, float radius, int32 state, CEntity *walkAroundEnt, CEntity *targetEnt, int time);
+bool Ped_PositionAnyPedOutOfCollision(CPed *ped);
+//- rouz edit (Claude)
+//+ rouz edit (Claude)
 void Ped_SetLeader(CPed *ped, CEntity *leader);
 void Ped_SetChat(CPed *ped, CEntity *chatWith, uint32 time);
 void Ped_SetFormation(CPed *ped, int32 formation);
 void Ped_GetFormationPosition(CPed *ped, CVector *out);
 void Ped_SetDieDefault(CPed *ped); // SetDie with its default arguments
+void Ped_SetDie(CPed *ped, int32 anim, float delta, float speed);
+void Ped_PedSetOutCarCB(CPed *ped);
+bool Ped_PositionPedOutOfCollision(CPed *ped);
+void Ped_GetPositionToOpenCarDoor(CVehicle *veh, uint32 component, CVector *out);
 void Ped_AddInCarAnims(CPed *ped, CVehicle *car, bool isDriver);
 //- rouz edit (Claude)
 //+ rouz edit (Claude)
@@ -846,6 +868,9 @@ void Ped_SetSeekBoatPosition(CPed *ped, CVehicle *veh);
 void Ped_SetEnterCar(CPed *ped, CVehicle *veh, uint32 door);
 void Ped_QuitEnteringCar(CPed *ped);
 bool Ped_IsPedDoingDriveByShooting(CPed *ped); // rouz edit (Claude)
+#ifdef __cplusplus
+inline bool CPed::IsPedDoingDriveByShooting(void) { return Ped_IsPedDoingDriveByShooting(this); } // rouz edit (Claude)
+#endif
 //+ rouz edit (Claude): in EntityDispatch.cpp
 void Ped_EnterCar(CPed *ped);
 void Ped_ExitCar(CPed *ped);
@@ -887,6 +912,74 @@ void Ped_SetAttackTimer(CPed *ped, uint32 time);
 void Ped_TransformToNode(CPed *ped, CVector *pos, int32 node);
 void Ped_Initialise(void);
 //- rouz edit (Claude)
+//- rouz edit (Claude)
+//+ rouz edit (Claude): in PedFight.c
+void Ped_PointGunAt(CPed *ped);
+void Ped_FinishedAttackCB(CAnimBlendAssociation *attackAssoc, void *arg);
+void Ped_FinishedReloadCB(CAnimBlendAssociation *reloadAssoc, void *arg);
+void Ped_FinishFightMoveCB(CAnimBlendAssociation *animAssoc, void *arg);
+uint8 Ped_CheckForPointBlankPeds(CPed *ped, CPed *pedToVerify);
+void Ped_Attack(CPed *ped);
+void Ped_Fight(CPed *ped);
+int32 Ped_ChooseAttackAI(CPed *ped, uint8 buttonPressure, bool fightWithWeapon);
+int32 Ped_ChooseAttackPlayer(CPed *ped, uint8 buttonPressure, bool fightWithWeapon);
+void Ped_EndFight(CPed *ped, uint8 endType);
+void Ped_PlayHitSound(CPed *ped, CPed *hitTo);
+bool Ped_FightStrike(CPed *ped, CVector *touchedNodePos, bool fightWithWeapon);
+void Ped_FightHitPed(CPed *ped, CPed *victim, CVector *touchPoint, CVector *dir, int16 piece);
+void Ped_LoadFightData(void);
+void Ped_InvestigateEvent(CPed *ped);
+void Ped_ClearInvestigateEvent(CPed *ped);
+void Ped_RemoveBodyPart(CPed *ped, int32 nodeId, int8 direction);
+CObject *Ped_SpawnFlyingComponent(CPed *ped, int pedNode, int8 direction);
+void Ped_ApplyHeadShot(CPed *ped, int32 weaponType, CVector pos, bool evenOnPlayer);
+bool Ped_IsPedHeadAbovePos(CPed *ped, float zOffset);
+bool Ped_PlacePedOnDryLand(CPed *ped);
+void Ped_CollideWithPed(CPed *ped, CPed *collideWith);
+void Ped_DriveVehicle(CPed *ped);
+// C++ members PedFight.c calls, in Ped.cpp
+void Ped_SetAimFlagEntity(CPed *ped, CEntity *to);
+bool Ped_SelectGunIfArmed(CPed *ped);
+void Ped_SetDirectionToWalkAroundObject(CPed *ped, CEntity *obj);
+void Ped_SetRadioStation(CPed *ped);
+bool Ped_UseGroundColModel(CPed *ped);
+#ifdef __cplusplus
+// The CPed members now defined in PedFight.c
+inline void CPed::SetPointGunAt(CEntity *to) { Ped_SetPointGunAt(this, to); }
+inline void CPed::PointGunAt(void) { Ped_PointGunAt(this); }
+inline void CPed::ClearPointGunAt(void) { Ped_ClearPointGunAt(this); }
+inline void CPed::SetAttack(CEntity *victim) { Ped_SetAttack(this, victim); }
+inline void CPed::ClearAttack(void) { Ped_ClearAttack(this); }
+inline void CPed::ClearAttackByRemovingAnim(void) { Ped_ClearAttackByRemovingAnim(this); }
+inline void CPed::FinishedAttackCB(CAnimBlendAssociation *assoc, void *arg) { Ped_FinishedAttackCB(assoc, arg); }
+inline void CPed::FinishedReloadCB(CAnimBlendAssociation *assoc, void *arg) { Ped_FinishedReloadCB(assoc, arg); }
+inline void CPed::FinishFightMoveCB(CAnimBlendAssociation *assoc, void *arg) { Ped_FinishFightMoveCB(assoc, arg); }
+inline uint8 CPed::CheckForPointBlankPeds(CPed *pedToVerify) { return Ped_CheckForPointBlankPeds(this, pedToVerify); }
+inline void CPed::Attack(void) { Ped_Attack(this); }
+inline void CPed::StartFightAttack(uint8 buttonPressure) { Ped_StartFightAttack(this, buttonPressure); }
+inline void CPed::StartFightDefend(uint8 direction, uint8 hitLevel, uint8 unk) { Ped_StartFightDefend(this, direction, hitLevel, unk); }
+inline void CPed::Fight(void) { Ped_Fight(this); }
+inline int32 CPed::ChooseAttackAI(uint8 buttonPressure, bool fightWithWeapon) { return Ped_ChooseAttackAI(this, buttonPressure, fightWithWeapon); }
+inline int32 CPed::ChooseAttackPlayer(uint8 buttonPressure, bool fightWithWeapon) { return Ped_ChooseAttackPlayer(this, buttonPressure, fightWithWeapon); }
+inline void CPed::EndFight(uint8 endType) { Ped_EndFight(this, endType); }
+inline void CPed::PlayHitSound(CPed *hitTo) { Ped_PlayHitSound(this, hitTo); }
+inline bool CPed::FightStrike(CVector &touchedNodePos, bool fightWithWeapon) { return Ped_FightStrike(this, &touchedNodePos, fightWithWeapon); }
+inline void CPed::FightHitPed(CPed *victim, CVector &touchPoint, CVector &dir, int16 piece) { Ped_FightHitPed(this, victim, &touchPoint, &dir, piece); }
+inline void CPed::LoadFightData(void) { Ped_LoadFightData(); }
+inline void CPed::SetInvestigateEvent(eEventType event, CVector2D pos, float distanceToCountDone, uint16 time, float angle) { Ped_SetInvestigateEvent(this, event, pos.x, pos.y, distanceToCountDone, time, angle); }
+inline void CPed::InvestigateEvent(void) { Ped_InvestigateEvent(this); }
+inline void CPed::ClearInvestigateEvent(void) { Ped_ClearInvestigateEvent(this); }
+inline bool CPed::InflictDamage(CEntity *damagedBy, eWeaponType method, float damage, ePedPieceTypes pedPiece, uint8 direction) { return Ped_InflictDamage(this, damagedBy, method, damage, pedPiece, direction); }
+inline void CPed::RemoveBodyPart(PedNode nodeId, int8 direction) { Ped_RemoveBodyPart(this, nodeId, direction); }
+inline CObject *CPed::SpawnFlyingComponent(int pedNode, int8 direction) { return Ped_SpawnFlyingComponent(this, pedNode, direction); }
+inline void CPed::ApplyHeadShot(eWeaponType weaponType, CVector pos, bool evenOnPlayer) { Ped_ApplyHeadShot(this, weaponType, pos, evenOnPlayer); }
+inline bool CPed::IsPedHeadAbovePos(float zOffset) { return Ped_IsPedHeadAbovePos(this, zOffset); }
+inline bool CPed::PlacePedOnDryLand(void) { return Ped_PlacePedOnDryLand(this); }
+inline void CPed::CollideWithPed(CPed *collideWith) { Ped_CollideWithPed(this, collideWith); }
+inline void CPed::KillPedWithCar(CVehicle *veh, float impulse) { Ped_KillPedWithCar(this, (CEntity*)veh, impulse); }
+inline void CPed::DriveVehicle(void) { Ped_DriveVehicle(this); }
+inline void CPed::RemoveWeaponAnims(int unused, float animDelta) { Ped_RemoveWeaponAnims(this, unused, animDelta); }
+#endif
 //- rouz edit (Claude)
 #ifdef __cplusplus
 }

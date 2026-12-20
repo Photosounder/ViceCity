@@ -68,6 +68,9 @@ void Stinger_ConstructInSlot(void *slot);
 void Automobile_SetPanelDamage(CEntity *car, int32 component, int32 panel, bool noFlyingComponents);
 void Automobile_SetDoorDamage(CEntity *car, int32 component, int32 door, bool noFlyingComponents);
 void Bike_UpdateLeanMatrix(CEntity *bike);
+void Automobile_VehicleDamage(CEntity *car, float impulse, uint16 damagedPiece);
+void Ped_StartFightDefend(CEntity *ped, uint8 direction, uint8 hitLevel, uint8 unk);
+bool Ped_CanSeeEntity(CEntity *ped, CEntity *ent, float threshold);
 void PlayerPed_ReApplyMoveAnims(CEntity *player);
 uint8 Ped_FindReplayAnimCallbackID(void (*cb)(CAnimBlendAssociation*, void*));
 void (*Ped_GetReplayAnimCallback(uint8 id))(CAnimBlendAssociation*, void*);
@@ -147,8 +150,8 @@ public:
 	void Teleport_Impl(CVector v) {}
 	void PreRender_Impl(void) { Entity_PreRenderImpl(this); } // rouz edit (Claude)
 	void Render_Impl(void) { Entity_RenderImpl(this); } // rouz edit (Claude)
-	bool SetupLighting_Impl(void);
-	void RemoveLighting_Impl(bool);
+	bool SetupLighting_Impl(void) { return false; } // rouz edit (Claude): formerly in Renderer.cpp
+	void RemoveLighting_Impl(bool) {} // rouz edit (Claude)
 	void FlagToDestroyWhenNextProcessed_Impl(void) {}
 
 	bool IsBuilding(void) { return Entity_IsBuilding(this); }
@@ -233,6 +236,9 @@ void Entity_ProcessControl(CEntity *entity);
 void Entity_ProcessCollision(CEntity *entity);
 void Entity_ProcessShift(CEntity *entity);
 bool Building_GetIsATreadable(CEntity *building);
+void Entity_PreRender(CEntity *entity);
+bool Entity_SetupLighting(CEntity *entity);
+void Entity_RemoveLighting(CEntity *entity, bool reset);
 //- rouz edit (Claude)
 #ifdef __cplusplus
 }

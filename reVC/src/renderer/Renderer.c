@@ -54,6 +54,48 @@
 #include "SoftwarePolygons.h"
 #endif
 //- rouz edit (ChatGPT)
+//+ rouz edit (Claude)
+#include "BikeLayout.h"
+#include "HandlingMgr.h"
+#include "Game.h"
+#include "Timer.h"
+#include "SimpleModelInfo.h"
+#include "TimeModelInfo.h"
+#include "BaseModelInfo.h"
+#include "ModelRegistry.h"
+#include "ModelIndexData.h"
+#include "Entity.h"
+#include "EntityLayout.h"
+#include "Placeable.h"
+#include "Rect.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define ENT(e) Entity_GetData((CEntity*)(e))
+#define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
+#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
+#define PED(e) (&((CPedStruct*)(e))->ped)
+#define BIKE(e) (&((CBikeStruct*)(e))->bike)
+
+// Small vector helpers standing in for the CVector operators
+static CVector V3(float x, float y, float z) { CVector v = { x, y, z }; return v; }
+static CVector VSub(CVector a, CVector b) { return V3(a.x-b.x, a.y-b.y, a.z-b.z); }
+static CVector VScale(CVector a, float s) { return V3(a.x*s, a.y*s, a.z*s); }
+static CVector VDiv(CVector a, float s) { return V3(a.x/s, a.y/s, a.z/s); }
+static float VMagSqr(CVector a) { return a.x*a.x + a.y*a.y + a.z*a.z; }
+static float VMag(CVector a) { return Sqrt(VMagSqr(a)); }
+
+// The position of an entity, as CPlaceable::GetPosition
+static CVector EntityPos(void *e) { CMatrix *m = MAT(e); return V3(m->px, m->py, m->pz); }
+
+// The collision model of an entity, as CEntity::GetColModel
+static CColModel *
+EntityColModel(void *e)
+{
+	return (CColModel*)((CBaseModelInfoData*)ModelRegistry_Get(ENT(e)->m_modelIndex))->m_colModel;
+}
+//- rouz edit (Claude)
 
 bool gbShowPedRoadGroups;
 bool gbShowCarRoadGroups;
@@ -132,30 +174,30 @@ Renderer_PreRender(void)
 	//- rouz edit (ChatGPT)
 
 	for(i = 0; i < Renderer_ms_nNoOfVisibleEntities; i++)
-		Renderer_ms_aVisibleEntityPtrs[i]->PreRender();
+		Entity_PreRender((CEntity*)Renderer_ms_aVisibleEntityPtrs[i]);
 
 #ifdef NEW_RENDERER
 	if(gbNewRenderer){
 		for(i = 0; i < Renderer_ms_nNoOfVisibleVehicles; i++)
-			Renderer_ms_aVisibleVehiclePtrs[i]->PreRender();
+			Entity_PreRender((CEntity*)Renderer_ms_aVisibleVehiclePtrs[i]);
 		// How is this done with cWorldStream?
 		for(i = 0; i < Renderer_ms_nNoOfVisibleBuildings; i++)
-			Renderer_ms_aVisibleBuildingPtrs[i]->PreRender();
+			Entity_PreRender((CEntity*)Renderer_ms_aVisibleBuildingPtrs[i]);
 		for(node = VisibilityPlugins_m_alphaBuildingList.head.next;
 		    node != &VisibilityPlugins_m_alphaBuildingList.tail;
 		    node = node->next)
 			// Access the object payload through the C list node
 			//+ rouz edit (ChatGPT)
-			((CEntity*)node->item.object)->PreRender();
+			Entity_PreRender((CEntity*)node->item.object); // rouz edit (Claude)
 			//- rouz edit (ChatGPT)
 	}
 #endif
 
 	for (i = 0; i < Renderer_ms_nNoOfInVisibleEntities; i++) {
 #ifdef SQUEEZE_PERFORMANCE
-		if (Renderer_ms_aInVisibleEntityPtrs[i]->IsVehicle() && ((CVehicle*)Renderer_ms_aInVisibleEntityPtrs[i])->IsHeli())
+		if (Entity_IsVehicle(ENT(Renderer_ms_aInVisibleEntityPtrs[i])) && VEH(Renderer_ms_aInVisibleEntityPtrs[i])->m_vehType == VEHICLE_TYPE_HELI)
 #endif
-		Renderer_ms_aInVisibleEntityPtrs[i]->PreRender();
+		Entity_PreRender((CEntity*)Renderer_ms_aInVisibleEntityPtrs[i]);
 	}
 
 	for(node = VisibilityPlugins_m_alphaEntityList.head.next;
@@ -163,11 +205,11 @@ Renderer_PreRender(void)
 	    node = node->next)
 		// Access the object payload through the C list node
 		//+ rouz edit (ChatGPT)
-		((CEntity*)node->item.object)->PreRender();
+		Entity_PreRender((CEntity*)node->item.object); // rouz edit (Claude)
 		//- rouz edit (ChatGPT)
 
-	CHeli::SpecialHeliPreRender();
-	CShadows::RenderExtraPlayerShadows();
+	Heli_SpecialHeliPreRender(); // rouz edit (Claude)
+	Shadows_RenderExtraPlayerShadows(); // rouz edit (Claude)
 }
 
 void
@@ -179,13 +221,13 @@ Renderer_RenderOneRoad(CEntity *e)
 #endif
 #ifndef MASTER
 	if(gbShowCollisionPolys || gbShowCollisionPolysReflections || gbShowCollisionPolysNoShadows)
-		Collision_DrawColModel_Coloured(e->GetMatrix(), *((CColModel*)ModelRegistry_Collision(ModelRegistry_Get(e->GetModelIndex()))), e->GetModelIndex()); // rouz edit (ChatGPT)
+		Collision_DrawColModel_ColouredP(MAT(e), (CColModel*)ModelRegistry_Collision(ModelRegistry_Get(ENT(e)->m_modelIndex)), ENT(e)->m_modelIndex); // rouz edit (Claude)
 	else
 #endif
 	{
-		PUSH_RENDERGROUP(((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex()))->GetModelName()); // rouz edit (ChatGPT)
+		PUSH_RENDERGROUP(((CBaseModelInfoData*)ModelRegistry_Get(ENT(e)->m_modelIndex))->m_name); // rouz edit (Claude)
 
-		e->Render();
+		Entity_Render((CEntity*)e);
 
 		POP_RENDERGROUP();
 	}
@@ -212,15 +254,15 @@ Renderer_RenderOneNonRoad(CEntity *e)
 
 #ifndef MASTER
 	if(gbShowCollisionPolys || gbShowCollisionPolysReflections || gbShowCollisionPolysNoShadows){
-		if(!e->IsVehicle()){
-			Collision_DrawColModel_Coloured(e->GetMatrix(), *((CColModel*)ModelRegistry_Collision(ModelRegistry_Get(e->GetModelIndex()))), e->GetModelIndex()); // rouz edit (ChatGPT)
+		if(!Entity_IsVehicle(ENT(e))){
+			Collision_DrawColModel_ColouredP(MAT(e), (CColModel*)ModelRegistry_Collision(ModelRegistry_Get(ENT(e)->m_modelIndex)), ENT(e)->m_modelIndex); // rouz edit (Claude)
 			return;
 		}
 	}else
 #endif
 #ifndef FINAL
-	if(e->IsBuilding()){
-		if(e->bIsBIGBuilding){
+	if(Entity_IsBuilding(ENT(e))){
+		if(ENT(e)->bIsBIGBuilding){
 			if(gbDontRenderBigBuildings)
 				return;
 		}else{
@@ -229,7 +271,7 @@ Renderer_RenderOneNonRoad(CEntity *e)
 		}
 	}else
 #endif
-	if(e->IsPed()){
+	if(Entity_IsPed(ENT(e))){
 		// Keep pedestrians separate from transparent world geometry
 		//+ rouz edit (ChatGPT)
 #ifdef REVC_SOFTWARE_POLYGONS
@@ -247,16 +289,16 @@ Renderer_RenderOneNonRoad(CEntity *e)
 		// Keep seated passengers in the vehicle pass instead of drawing them twice
 		if(ped->m_nPedState == PED_DRIVING || IsSoftwareVehicleOccupant(ped)) // rouz edit (ChatGPT)
 #else
-		if(ped->m_nPedState == PED_DRIVING)
+		if(PED(ped)->m_nPedState == PED_DRIVING) // rouz edit (Claude)
 #endif
 //- rouz edit (ChatGPT)
 			return;
 	}
 #ifndef FINAL
-	else if(e->IsObject() || e->IsDummy()){
+	else if(Entity_IsObject(ENT(e)) || Entity_IsDummy(ENT(e))){
 		if(gbDontRenderObjects)
 			return;
-	}else if(e->IsVehicle()){
+	}else if(Entity_IsVehicle(ENT(e))){
 		// re3 addition
 		if(gbDontRenderVehicles)
 			return;
@@ -278,18 +320,18 @@ Renderer_RenderOneNonRoad(CEntity *e)
 	//- rouz edit (ChatGPT)
 #endif
 
-	PUSH_RENDERGROUP(((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex()))->GetModelName()); // rouz edit (ChatGPT)
+	PUSH_RENDERGROUP(((CBaseModelInfoData*)ModelRegistry_Get(ENT(e)->m_modelIndex))->m_name); // rouz edit (Claude)
 
-	resetLights = e->SetupLighting();
+	resetLights = Entity_SetupLighting((CEntity*)e);
 
-	if(e->IsVehicle()){
+	if(Entity_IsVehicle(ENT(e))){
 		// unfortunately can't use GetClump here
-		CVisibilityPlugins::SetupVehicleVariables((RpClump*)e->m_rwObject);
-		CVisibilityPlugins::InitAlphaAtomicList();
+		VisibilityPlugins_SetupVehicleVariables((RpClump*)ENT(e)->m_rwObject);
+		VisibilityPlugins_InitAlphaAtomicList();
 	}
 
 	// Render Peds in vehicle before vehicle itself
-	if(e->IsVehicle()){
+	if(Entity_IsVehicle(ENT(e))){
 		veh = (CVehicle*)e;
 //+ rouz edit (ChatGPT)
 #ifdef REVC_SOFTWARE_POLYGONS
@@ -298,11 +340,13 @@ Renderer_RenderOneNonRoad(CEntity *e)
 		for(i = 0; i < 8; i++)
 			RenderSoftwareVehicleOccupant(veh->pPassengers[i]);
 #else
-		if(veh->pDriver && veh->pDriver->m_nPedState == PED_DRIVING)
-			veh->pDriver->Render();
+		//+ rouz edit (Claude)
+		if(VEH(veh)->pDriver && PED(VEH(veh)->pDriver)->m_nPedState == PED_DRIVING)
+			Entity_Render((CEntity*)VEH(veh)->pDriver);
 		for(i = 0; i < 8; i++)
-			if(veh->pPassengers[i] && veh->pPassengers[i]->m_nPedState == PED_DRIVING)
-				veh->pPassengers[i]->Render();
+			if(VEH(veh)->pPassengers[i] && PED(VEH(veh)->pPassengers[i])->m_nPedState == PED_DRIVING)
+				Entity_Render((CEntity*)VEH(veh)->pPassengers[i]);
+		//- rouz edit (Claude)
 #endif
 //- rouz edit (ChatGPT)
 		SetCullMode(rwCULLMODECULLNONE);
@@ -314,17 +358,17 @@ Renderer_RenderOneNonRoad(CEntity *e)
 		RenderSoftwarePed((CPed*)e);
 	else
 #endif
-		e->Render();
+		Entity_Render((CEntity*)e);
 	//- rouz edit (ChatGPT)
 
-	if(e->IsVehicle()){
-		e->bImBeingRendered = true;
-		CVisibilityPlugins::RenderAlphaAtomics();
-		e->bImBeingRendered = false;
+	if(Entity_IsVehicle(ENT(e))){
+		ENT(e)->bImBeingRendered = true;
+		VisibilityPlugins_RenderAlphaAtomics();
+		ENT(e)->bImBeingRendered = false;
 		SetCullMode(rwCULLMODECULLBACK);
 	}
 
-	e->RemoveLighting(resetLights);
+	Entity_RemoveLighting((CEntity*)e, resetLights);
 
 	POP_RENDERGROUP();
 }
@@ -340,20 +384,20 @@ Renderer_RenderFirstPersonVehicle(void)
 	RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)TRUE);
 	RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)rwBLENDSRCALPHA);
 	RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDINVSRCALPHA);
-	Renderer_RenderOneNonRoad(Renderer_m_pFirstPersonVehicle);
+	Renderer_RenderOneNonRoad((CEntity*)Renderer_m_pFirstPersonVehicle); // rouz edit (Claude)
 	RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void*)FALSE);
 }
 
-inline bool IsRoad(CEntity *e) { return e->IsBuilding() && ((CSimpleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex())))->m_wetRoadReflection; } // rouz edit (ChatGPT)
+static bool IsRoad(CEntity *e) { return Entity_IsBuilding(ENT(e)) && ((SimpleModelInfoC*)ModelRegistry_Get(ENT(e)->m_modelIndex))->simple.m_wetRoadReflection; } // rouz edit (Claude)
 
 //+ rouz edit (ChatGPT)
 #define HIGH_ALTITUDE_STATIC_MAP_RENDER_Z 40.0f
 
-struct HighAltitudeStaticMapInstance
+typedef struct HighAltitudeStaticMapInstance
 {
-	CSimpleModelInfo *modelInfo;
+	SimpleModelInfoC *modelInfo; // rouz edit (Claude)
 	CVector position;
-};
+} HighAltitudeStaticMapInstance; // rouz edit (Claude)
 
 static bool gbUseHighAltitudeStaticMapDistance;
 static int32 gNumHighAltitudeStaticMapInstances;
@@ -362,30 +406,30 @@ static HighAltitudeStaticMapInstance gaHighAltitudeStaticMapInstances[NUMVISIBLE
 static bool
 ShouldScanFarStaticMapEntities(void)
 {
-	return TheCamera.GetPosition().z > HIGH_ALTITUDE_STATIC_MAP_RENDER_Z;
+	return (*Camera_GetPositionPtr()).z > HIGH_ALTITUDE_STATIC_MAP_RENDER_Z;
 }
 
 static bool
 IsLowStaticMapEntity(CEntity *e)
 {
-	if(!(e->IsBuilding() || e->IsObject() || e->IsDummy()) || e->bIsBIGBuilding)
+	if(!(Entity_IsBuilding(ENT(e)) || Entity_IsObject(ENT(e)) || Entity_IsDummy(ENT(e))) || ENT(e)->bIsBIGBuilding)
 		return false;
 
-	CColModel *col = ((CColModel*)ModelRegistry_Collision(ModelRegistry_Get(e->GetModelIndex()))); // rouz edit (ChatGPT)
-	return col && e->GetPosition().z + col->boundingBox.max.z <= HIGH_ALTITUDE_STATIC_MAP_RENDER_Z;
+	CColModel *col = ((CColModel*)ModelRegistry_Collision(ModelRegistry_Get(ENT(e)->m_modelIndex))); // rouz edit (ChatGPT)
+	return col && EntityPos(e).z + col->boundingBox.max.z <= HIGH_ALTITUDE_STATIC_MAP_RENDER_Z;
 }
 
 static bool
 IsHighAltitudeStaticMapEntity(CEntity *e)
 {
-	if(!(e->IsBuilding() || e->IsObject() || e->IsDummy()) || e->bIsBIGBuilding)
+	if(!(Entity_IsBuilding(ENT(e)) || Entity_IsObject(ENT(e)) || Entity_IsDummy(ENT(e))) || ENT(e)->bIsBIGBuilding)
 		return false;
 
-	CSimpleModelInfo *mi = (CSimpleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex())); // rouz edit (ChatGPT)
-	if(mi->m_drawLast || mi->m_additive || mi->m_noZwrite || e->bDrawLast)
+	SimpleModelInfoC *mi = (SimpleModelInfoC*)ModelRegistry_Get(ENT(e)->m_modelIndex); // rouz edit (ChatGPT)
+	if(mi->simple.m_drawLast || mi->simple.m_additive || mi->simple.m_noZwrite || ENT(e)->bDrawLast)
 		return false;
 
-	return e->IsObject() ? IsLowStaticMapEntity(e) : true;
+	return Entity_IsObject(ENT(e)) ? IsLowStaticMapEntity(e) : true;
 }
 
 static bool
@@ -405,10 +449,10 @@ UseHighAltitudeStaticMapDistance(void)
 //- rouz edit (Claude)
 
 static float
-GetHighAltitudeLodDistance(CEntity *e, CSimpleModelInfo *mi, float dist)
+GetHighAltitudeLodDistance(CEntity *e, SimpleModelInfoC *mi, float dist) // rouz edit (Claude)
 {
 	if(UseHighAltitudeStaticMapDistance() && ShouldForceHighAltitudeStaticMapEntity(e)){ // rouz edit (Claude)
-		float largestLodDist = SimpleModel_LargestDistance(mi->m_lodDistances, mi->m_numAtomics, mi->m_firstDamaged, mi->m_isDamaged, TheCamera.LODDistMultiplier); // rouz edit (ChatGPT)
+		float largestLodDist = SimpleModel_LargestDistance(mi->simple.m_lodDistances, mi->simple.m_numAtomics, mi->simple.m_firstDamaged, mi->simple.m_isDamaged, Camera_GetLODDistMultiplier()); // rouz edit (ChatGPT)
 		if(dist > largestLodDist)
 			// Delegate the distance to the C implementation
 			return Visibility_HighAltitudeLodDistance(largestLodDist);
@@ -423,23 +467,23 @@ MarkHighAltitudeStaticMapInstance(CEntity *e)
 	   gNumHighAltitudeStaticMapInstances >= NUMVISIBLEENTITIES)
 		return;
 
-	CSimpleModelInfo *mi = (CSimpleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(e->GetModelIndex())); // rouz edit (ChatGPT)
+	SimpleModelInfoC *mi = (SimpleModelInfoC*)ModelRegistry_Get(ENT(e)->m_modelIndex); // rouz edit (ChatGPT)
 	for(int32 i = 0; i < gNumHighAltitudeStaticMapInstances; i++)
 		if(gaHighAltitudeStaticMapInstances[i].modelInfo == mi &&
-		   (gaHighAltitudeStaticMapInstances[i].position - e->GetPosition()).MagnitudeSqr() < 1.0f)
+		   VMagSqr(VSub(gaHighAltitudeStaticMapInstances[i].position, EntityPos(e))) < 1.0f)
 			return;
 
 	gaHighAltitudeStaticMapInstances[gNumHighAltitudeStaticMapInstances].modelInfo = mi;
-	gaHighAltitudeStaticMapInstances[gNumHighAltitudeStaticMapInstances].position = e->GetPosition();
+	gaHighAltitudeStaticMapInstances[gNumHighAltitudeStaticMapInstances].position = EntityPos(e);
 	gNumHighAltitudeStaticMapInstances++;
 }
 
 static bool
-IsHighAltitudeStaticMapInstanceQueued(CSimpleModelInfo *mi, const CVector &position)
+IsHighAltitudeStaticMapInstanceQueued(SimpleModelInfoC *mi, CVector position) // rouz edit (Claude)
 {
 	for(int32 i = 0; i < gNumHighAltitudeStaticMapInstances; i++)
 		if(gaHighAltitudeStaticMapInstances[i].modelInfo == mi &&
-		   (gaHighAltitudeStaticMapInstances[i].position - position).MagnitudeSqr() < 1.0f)
+		   VMagSqr(VSub(gaHighAltitudeStaticMapInstances[i].position, position)) < 1.0f)
 			return true;
 	return false;
 }
@@ -468,18 +512,20 @@ Renderer_RenderRoads(void)
 	POP_RENDERGROUP();
 }
 
-inline bool PutIntoSortedVehicleList(CVehicle *veh)
+//+ rouz edit (Claude)
+static bool PutIntoSortedVehicleList(CVehicle *veh)
 {
-	if(veh->IsBoat()){
-		int mode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
-		if(mode == CCam::MODE_WHEELCAM ||
-		   mode == CCam::MODE_1STPERSON && TheCamera.GetLookDirection() != LOOKING_FORWARD && TheCamera.GetLookDirection() != LOOKING_BEHIND ||
-		   CVisibilityPlugins::GetClumpAlpha(veh->GetClump()) != 255)
+	if(VEH(veh)->m_vehType == VEHICLE_TYPE_BOAT){
+		int mode = Camera_GetActiveCamMode();
+		if(mode == CAMERA_MODE_WHEELCAM ||
+		   mode == CAMERA_MODE_1STPERSON && Camera_GetLookDirection() != LOOKING_FORWARD && Camera_GetLookDirection() != LOOKING_BEHIND ||
+		   VisibilityPlugins_GetClumpAlpha((RpClump*)ENT(veh)->m_rwObject) != 255)
 			return false;
 		return true;
 	}else
-		return veh->bTouchingWater;		
+		return ENT(veh)->bTouchingWater;
 }
+//- rouz edit (Claude)
 
 //+ rouz edit (ChatGPT)
 #if defined(REVC_SOFTWARE_POLYGONS) && defined(EXTENDED_PIPELINES) && defined(LIBRW)
@@ -664,7 +710,7 @@ Renderer_RenderEverythingBarRoads(void)
 			continue;
 
 #ifdef EXTENDED_PIPELINES
-		if(CustomPipes::bRenderingEnvMap && (e->IsPed() || e->IsVehicle()))
+		if(CustomPipes_IsRenderingEnvMap() && (Entity_IsPed(ENT(e)) || Entity_IsVehicle(ENT(e))))
 			continue;
 #endif
 		//+ rouz edit (ChatGPT)
@@ -675,20 +721,20 @@ Renderer_RenderEverythingBarRoads(void)
 #endif
 		//- rouz edit (ChatGPT)
 
-		if(e->IsVehicle() ||
-		   e->IsPed() && CVisibilityPlugins::GetClumpAlpha((RpClump*)e->m_rwObject) != 255){
-			if(e->IsVehicle() && PutIntoSortedVehicleList((CVehicle*)e)){
+		if(Entity_IsVehicle(ENT(e)) ||
+		   Entity_IsPed(ENT(e)) && VisibilityPlugins_GetClumpAlpha((RpClump*)ENT(e)->m_rwObject) != 255){
+			if(Entity_IsVehicle(ENT(e)) && PutIntoSortedVehicleList((CVehicle*)e)){
 				// Access the object payload through the C list node
 				//+ rouz edit (ChatGPT)
 				ei.object = e;
 				//- rouz edit (ChatGPT)
-				ei.sort = (Renderer_ms_vecCameraPosition - e->GetPosition()).MagnitudeSqr();
+				ei.sort = VMagSqr(VSub(Renderer_ms_vecCameraPosition, EntityPos(e)));
 				// Use the C linked-list functions and node types
 				//+ rouz edit (ChatGPT)
 				CSortedLinkList_InsertSorted(&gSortedVehiclesAndPeds, &ei);
 				//- rouz edit (ChatGPT)
 			}else{
-				if(!CVisibilityPlugins::InsertEntityIntoSortedList(e, (Renderer_ms_vecCameraPosition - e->GetPosition()).Magnitude())){
+				if(!VisibilityPlugins_InsertEntityIntoSortedList(e, VMag(VSub(Renderer_ms_vecCameraPosition, EntityPos(e))))){
 					printf("Ran out of space in alpha entity list");
 					Renderer_RenderOneNonRoad(e);
 				}
@@ -750,12 +796,12 @@ Renderer_RenderBoats(void)
 		// not the real thing
 		for(i = 0; i < Renderer_ms_nNoOfVisibleVehicles; i++){
 			e = Renderer_ms_aVisibleVehiclePtrs[i];
-			if(e->IsVehicle() && PutIntoSortedVehicleList((CVehicle*)e)){
+			if(Entity_IsVehicle(ENT(e)) && PutIntoSortedVehicleList((CVehicle*)e)){
 				// Access the object payload through the C list node
 				//+ rouz edit (ChatGPT)
 				ei.object = e;
 				//- rouz edit (ChatGPT)
-				ei.sort = (Renderer_ms_vecCameraPosition - e->GetPosition()).MagnitudeSqr();
+				ei.sort = VMagSqr(VSub(Renderer_ms_vecCameraPosition, EntityPos(e)));
 				// Use the C linked-list functions and node types
 				//+ rouz edit (ChatGPT)
 				CSortedLinkList_InsertSorted(&gSortedVehiclesAndPeds, &ei);
@@ -777,7 +823,7 @@ Renderer_RenderBoats(void)
 		// Submit boat clumps through the CPU renderer
 		RenderSoftwareVehicle(v);
 #else
-		Renderer_RenderOneNonRoad(v);
+		Renderer_RenderOneNonRoad((CEntity*)v); // rouz edit (Claude)
 #endif
 		//- rouz edit (ChatGPT)
 	}
@@ -808,51 +854,25 @@ enum {
 	PASS_BLEND	// normal blend
 };
 
-static void
-SetStencilState(int state)
-{
-	switch(state){
-	// disable stencil
-	case 0:
-		rw::SetRenderState(rw::STENCILENABLE, FALSE);
-		break;
-	// test against stencil
-	case 1:
-		rw::SetRenderState(rw::STENCILENABLE, TRUE);
-		rw::SetRenderState(rw::STENCILFUNCTION, rw::STENCILNOTEQUAL);
-		rw::SetRenderState(rw::STENCILPASS, rw::STENCILKEEP);
-		rw::SetRenderState(rw::STENCILFAIL, rw::STENCILKEEP);
-		rw::SetRenderState(rw::STENCILZFAIL, rw::STENCILKEEP);
-		rw::SetRenderState(rw::STENCILFUNCTIONMASK, 0xFF);
-		rw::SetRenderState(rw::STENCILFUNCTIONREF, 0xFF);
-		break;
-	// write to stencil
-	case 2:
-		rw::SetRenderState(rw::STENCILENABLE, TRUE);
-		rw::SetRenderState(rw::STENCILFUNCTION, rw::STENCILALWAYS);
-		rw::SetRenderState(rw::STENCILPASS, rw::STENCILREPLACE);
-		rw::SetRenderState(rw::STENCILFUNCTIONREF, 0xFF);
-		break;
-	}
-}
+// rouz edit (Claude): SetStencilState moved to custompipes.cpp as WorldRender_SetStencilState
 
 void
 Renderer_RenderOneBuilding(CEntity *ent, float camdist)
 {
-	if(ent->m_rwObject == nil)
+	if(ENT(ent)->m_rwObject == nil)
 		return;
 
-	ent->bImBeingRendered = true;	// TODO: this seems wrong, but do we even need it?
+	ENT(ent)->bImBeingRendered = true;	// TODO: this seems wrong, but do we even need it?
 
-	assert(RwObjectGetType(ent->m_rwObject) == rpATOMIC);
-	RpAtomic *atomic = (RpAtomic*)ent->m_rwObject;
-	CSimpleModelInfo *mi = (CSimpleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(ent->GetModelIndex())); // rouz edit (ChatGPT)
+	assert(RwObjectGetType(ENT(ent)->m_rwObject) == rpATOMIC);
+	RpAtomic *atomic = (RpAtomic*)ENT(ent)->m_rwObject;
+	SimpleModelInfoC *mi = (SimpleModelInfoC*)ModelRegistry_Get(ENT(ent)->m_modelIndex); // rouz edit (ChatGPT)
 	// Select the world blend pass from the building model flags
 	//+ rouz edit (ChatGPT)
 	int pass = PASS_BLEND;
-	if(mi->m_additive)	// very questionable
+	if(mi->simple.m_additive)	// very questionable
 		pass = PASS_ADD;
-	if(mi->m_noZwrite)
+	if(mi->simple.m_noZwrite)
 		pass = PASS_NOZ;
 	//- rouz edit (ChatGPT)
 	//+ rouz edit (ChatGPT)
@@ -904,27 +924,27 @@ Renderer_RenderOneBuilding(CEntity *ent, float camdist)
 #endif
 	//- rouz edit (ChatGPT)
 
-	if(ent->bDistanceFade){
+	if(ENT(ent)->bDistanceFade){
 		RpAtomic *lodatm;
 		uint32 alpha;
 
-		lodatm = mi->GetAtomicFromDistance(camdist - FADE_DISTANCE);
+		lodatm = SimpleModelInfo_GetAtomicFromDistance(mi, camdist - FADE_DISTANCE);
 		// Delegate the alpha of the distance fade to the C implementation
-		alpha = RendererLogic_DistanceFadeAlpha(mi->m_alpha, SimpleModel_LargestDistance(mi->m_lodDistances, mi->m_numAtomics, mi->m_firstDamaged, mi->m_isDamaged, TheCamera.LODDistMultiplier), camdist, FADE_DISTANCE);
+		alpha = RendererLogic_DistanceFadeAlpha(mi->simple.m_alpha, SimpleModel_LargestDistance(mi->simple.m_lodDistances, mi->simple.m_numAtomics, mi->simple.m_firstDamaged, mi->simple.m_isDamaged, Camera_GetLODDistMultiplier()), camdist, FADE_DISTANCE);
 
 		if(alpha == 255 || lodatm == nil) // rouz edit (ChatGPT)
-			WorldRender::AtomicFirstPass(atomic, pass);
+			WorldRender_AtomicFirstPass(atomic, pass);
 		else{
 			// not quite sure what this is about, do we have to do that?
 			RpGeometry *geo = RpAtomicGetGeometry(lodatm);
 			if(geo != RpAtomicGetGeometry(atomic))
 				RpAtomicSetGeometry(atomic, geo, rpATOMICSAMEBOUNDINGSPHERE);
-			WorldRender::AtomicFullyTransparent(atomic, pass, alpha);
+			WorldRender_AtomicFullyTransparent(atomic, pass, alpha);
 		}
 	}else
-		WorldRender::AtomicFirstPass(atomic, pass);
+		WorldRender_AtomicFirstPass(atomic, pass);
 
-	ent->bImBeingRendered = false;	// TODO: this seems wrong, but do we even need it?
+	ENT(ent)->bImBeingRendered = false;	// TODO: this seems wrong, but do we even need it?
 }
 
 //+ rouz edit (ChatGPT)
@@ -1039,8 +1059,8 @@ Renderer_RenderWorld(int pass)
 		RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)FALSE);
 		for(i = 0; i < Renderer_ms_nNoOfVisibleBuildings; i++){
 			e = Renderer_ms_aVisibleBuildingPtrs[i];
-			if(e->bIsBIGBuilding || IsRoad(e))
-				Renderer_RenderOneBuilding(e);
+			if(ENT(e)->bIsBIGBuilding || IsRoad(e))
+				Renderer_RenderOneBuilding(e, 0.0f); // rouz edit (Claude)
 		}
 		for(node = VisibilityPlugins_m_alphaBuildingList.tail.prev;
 		    node != &VisibilityPlugins_m_alphaBuildingList.head;
@@ -1049,7 +1069,7 @@ Renderer_RenderWorld(int pass)
 			//+ rouz edit (ChatGPT)
 			e = (CEntity*)node->item.object;
 			//- rouz edit (ChatGPT)
-			if(e->bIsBIGBuilding || IsRoad(e))
+			if(ENT(e)->bIsBIGBuilding || IsRoad(e))
 				Renderer_RenderOneBuilding(e, node->item.sort);
 		}
 		// Include reflection-only roads and distant building LODs
@@ -1066,8 +1086,8 @@ Renderer_RenderWorld(int pass)
 		RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)FALSE);
 		for(i = 0; i < Renderer_ms_nNoOfVisibleBuildings; i++){
 			e = Renderer_ms_aVisibleBuildingPtrs[i];
-			if(!(e->bIsBIGBuilding || IsRoad(e)))
-				Renderer_RenderOneBuilding(e);
+			if(!(ENT(e)->bIsBIGBuilding || IsRoad(e)))
+				Renderer_RenderOneBuilding(e, 0.0f); // rouz edit (Claude)
 		}
 		for(node = VisibilityPlugins_m_alphaBuildingList.tail.prev;
 		    node != &VisibilityPlugins_m_alphaBuildingList.head;
@@ -1076,7 +1096,7 @@ Renderer_RenderWorld(int pass)
 			//+ rouz edit (ChatGPT)
 			e = (CEntity*)node->item.object;
 			//- rouz edit (ChatGPT)
-			if(!(e->bIsBIGBuilding || IsRoad(e)))
+			if(!(ENT(e)->bIsBIGBuilding || IsRoad(e)))
 				Renderer_RenderOneBuilding(e, node->item.sort);
 		}
 		// Include reflection-only opaque building atomics
@@ -1090,7 +1110,7 @@ Renderer_RenderWorld(int pass)
 
 		RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)TRUE);
 		RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, FALSE);
-		WorldRender::RenderBlendPass(PASS_NOZ);
+		WorldRender_RenderBlendPass(PASS_NOZ);
 		RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void*)TRUE);
 		POP_RENDERGROUP();
 		break;
@@ -1099,9 +1119,9 @@ Renderer_RenderWorld(int pass)
 		PUSH_RENDERGROUP("CRenderer::RenderWorld - Transparent");
 		RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)TRUE);
 		RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDONE);
-		WorldRender::RenderBlendPass(PASS_ADD);
+		WorldRender_RenderBlendPass(PASS_ADD);
 		RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDINVSRCALPHA);
-		WorldRender::RenderBlendPass(PASS_BLEND);
+		WorldRender_RenderBlendPass(PASS_BLEND);
 		POP_RENDERGROUP();
 		break;
 	}
@@ -1136,7 +1156,7 @@ Renderer_RenderPeds(void)
 	//- rouz edit (ChatGPT)
 	for(i = 0; i < Renderer_ms_nNoOfVisibleVehicles; i++){
 		e = Renderer_ms_aVisibleVehiclePtrs[i];
-		if(e->IsPed())
+		if(Entity_IsPed(ENT(e)))
 			Renderer_RenderOneNonRoad(e);
 	}
 	POP_RENDERGROUP();
@@ -1157,7 +1177,7 @@ Renderer_RenderVehicles(void)
 	// not the real thing
 	for(i = 0; i < Renderer_ms_nNoOfVisibleVehicles; i++){
 		e = Renderer_ms_aVisibleVehiclePtrs[i];
-		if(!e->IsVehicle())
+		if(!Entity_IsVehicle(ENT(e)))
 			continue;
 		if(PutIntoSortedVehicleList((CVehicle*)e))
 			continue;	// boats handled elsewhere
@@ -1165,7 +1185,7 @@ Renderer_RenderVehicles(void)
 		//+ rouz edit (ChatGPT)
 		ei.object = e;
 		//- rouz edit (ChatGPT)
-		ei.sort = (Renderer_ms_vecCameraPosition - e->GetPosition()).MagnitudeSqr();
+		ei.sort = VMagSqr(VSub(Renderer_ms_vecCameraPosition, EntityPos(e)));
 		// Use the C linked-list functions and node types
 		//+ rouz edit (ChatGPT)
 		CSortedLinkList_InsertSorted(&gSortedVehiclesAndPeds, &ei);
@@ -1843,7 +1863,7 @@ Renderer_RenderTransparentWater(void)
 	RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)rwBLENDZERO);
 	RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDONE);
 	RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void*)FALSE);
-	SetStencilState(2);
+	WorldRender_SetStencilState(2);
 
 	//+ rouz edit (ChatGPT)
 	// Cut reflection water around boats visible only to the environment camera
@@ -1865,19 +1885,19 @@ Renderer_RenderTransparentWater(void)
 	//- rouz edit (ChatGPT)
 	for(i = 0; i < Renderer_ms_nNoOfVisibleVehicles; i++){
 		e = Renderer_ms_aVisibleVehiclePtrs[i];
-		if(e->IsVehicle() && ((CVehicle*)e)->IsBoat())
-			((CBoat*)e)->RenderWaterOutPolys();
+		if(Entity_IsVehicle(ENT(e)) && (VEH(((CVehicle*)e))->m_vehType == VEHICLE_TYPE_BOAT))
+			Boat_RenderWaterOutPolys((CVehicle*)e); // rouz edit (Claude)
 	}
 
 	RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void*)TRUE);
 	RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)rwBLENDSRCALPHA);
 	RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDINVSRCALPHA);
 	RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void*)TRUE);
-	SetStencilState(1);
+	WorldRender_SetStencilState(1);
 
 	WaterLevel_RenderTransparentWater();
 
-	SetStencilState(0);
+	WorldRender_SetStencilState(0);
 	POP_RENDERGROUP();
 }
 
@@ -1893,9 +1913,9 @@ Renderer_ClearForFrame(void)
 	CSortedLinkList_Clear(&gSortedVehiclesAndPeds);
 	//- rouz edit (ChatGPT)
 
-	WorldRender::numBlendInsts[PASS_NOZ] = 0;
-	WorldRender::numBlendInsts[PASS_ADD] = 0;
-	WorldRender::numBlendInsts[PASS_BLEND] = 0;
+	WorldRender_ClearBlendInsts(PASS_NOZ); // rouz edit (Claude)
+	WorldRender_ClearBlendInsts(PASS_ADD); // rouz edit (Claude)
+	WorldRender_ClearBlendInsts(PASS_BLEND); // rouz edit (Claude)
 }
 #endif
 
@@ -1910,7 +1930,7 @@ Renderer_RenderFadingInEntities(void)
 	Lights_DeActivateDirectional();
 	// Use the complete C lighting owner and its borrowed SDK handles
 	Lights_SetAmbientColours();
-	CVisibilityPlugins::RenderFadingEntities();
+	VisibilityPlugins_RenderFadingEntities();
 	POP_RENDERGROUP();
 }
 
@@ -1922,7 +1942,7 @@ Renderer_RenderFadingInUnderwaterEntities(void)
 	Lights_DeActivateDirectional();
 	// Use the complete C lighting owner and its borrowed SDK handles
 	Lights_SetAmbientColours();
-	CVisibilityPlugins::RenderFadingUnderwaterEntities();
+	VisibilityPlugins_RenderFadingUnderwaterEntities();
 	POP_RENDERGROUP();
 }
 
@@ -1935,9 +1955,9 @@ Renderer_RenderCollisionLines(void)
 	// this should probably be fixed
 	for(i = 0; i < Renderer_ms_nNoOfVisibleEntities; i++){
 		CEntity *e = Renderer_ms_aVisibleEntityPtrs[i];
-		if(General_AbsDiffBelow(e->GetPosition().x, Renderer_ms_vecCameraPosition.x, 100.0f) &&
-		   General_AbsDiffBelow(e->GetPosition().y, Renderer_ms_vecCameraPosition.y, 100.0f))
-			Collision_DrawColModel(e->GetMatrix(), *e->GetColModel());
+		if(General_AbsDiffBelow(EntityPos(e).x, Renderer_ms_vecCameraPosition.x, 100.0f) &&
+		   General_AbsDiffBelow(EntityPos(e).y, Renderer_ms_vecCameraPosition.y, 100.0f))
+			Collision_DrawColModelP(MAT(e), EntityColModel(e)); // rouz edit (Claude)
 	}
 }
 
@@ -1954,29 +1974,29 @@ enum Visbility
 // i.e. we have to draw even at the wrong time if
 //   other != -1 && ((CBaseModelInfo*)ModelRegistry_Get(other))->GetRwObject() == nil // rouz edit (ChatGPT)
 
-#define OTHERUNAVAILABLE (other != -1 && ((CBaseModelInfo*)ModelRegistry_Get(other))->GetRwObject() == nil) // rouz edit (ChatGPT)
+#define OTHERUNAVAILABLE (other != -1 && ModelInfo_GetRwObject(ModelRegistry_Get(other)) == nil) // rouz edit (Claude)
 #define CANTIMECULL (!OTHERUNAVAILABLE)
 
 int32
 Renderer_SetupEntityVisibility(CEntity *ent)
 {
-	CSimpleModelInfo *mi = (CSimpleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(ent->m_modelIndex)); // rouz edit (ChatGPT)
-	CTimeModelInfo *ti;
+	SimpleModelInfoC *mi = (SimpleModelInfoC*)ModelRegistry_Get(ENT(ent)->m_modelIndex); // rouz edit (ChatGPT)
+	TimeModelInfoC *ti;
 	int32 other;
 	float dist;
 
 	bool request = true;
-	if(mi->GetModelType() == MITYPE_TIME){
- 		ti = (CTimeModelInfo*)mi;
+	if(mi->base.m_type == MITYPE_TIME){
+ 		ti = (TimeModelInfoC*)mi;
 		other = ti->m_timeData.otherTimeModelID; // rouz edit (ChatGPT)
 		if(Clock_GetIsTimeInRange(ti->m_timeData.timeOn, ti->m_timeData.timeOff)){ // rouz edit (ChatGPT)
 			// don't fade in, or between time objects
 			if(CANTIMECULL)
-				ti->m_alpha = 255;
+				ti->simple.simple.m_alpha = 255;
 		}else{
 			// Hide if possible
 			if(CANTIMECULL){
-				ent->DeleteRwObject();
+				Entity_DeleteRwObject((CEntity*)ent);
 				return VIS_INVISIBLE;
 			}
 			// can't cull, so we'll try to draw this one, but don't request
@@ -1984,56 +2004,56 @@ Renderer_SetupEntityVisibility(CEntity *ent)
 			request = false;
 		}
 	}else{
-		if(mi->GetModelType() != MITYPE_SIMPLE && mi->GetModelType() != MITYPE_WEAPON){
-			if(FindPlayerVehicle() == ent &&
-			   TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_1STPERSON &&
-			   !(FindPlayerVehicle()->IsBike() && ((CBike*)FindPlayerVehicle())->bWheelieCam)){
+		if(mi->base.m_type != MITYPE_SIMPLE && mi->base.m_type != MITYPE_WEAPON){
+			if((CEntity*)FindPlayerVehicle() == ent && // rouz edit (Claude)
+			   Camera_GetActiveCamMode() == CAMERA_MODE_1STPERSON &&
+			   !(VEH(FindPlayerVehicle())->m_vehType == VEHICLE_TYPE_BIKE && BIKE(FindPlayerVehicle())->bWheelieCam)){ // rouz edit (Claude)
 				// Player's vehicle in first person mode
 				CVehicle *veh = (CVehicle*)ent;
-				int model = veh->GetModelIndex();
-				int direction = TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking;
+				int model = ENT(veh)->m_modelIndex;
+				int direction = Camera_GetActiveCamDirectionWasLooking();
 				if(direction == LOOKING_FORWARD ||
-				   ent->GetModelIndex() == MI_RHINO ||
-				   ent->GetModelIndex() == MI_COACH ||
-				   TheCamera.m_bInATunnelAndABigVehicle ||
-				   direction == LOOKING_BEHIND && veh->pHandling->Flags & HANDLING_UNKNOWN){
+				   ENT(ent)->m_modelIndex == MI_RHINO ||
+				   ENT(ent)->m_modelIndex == MI_COACH ||
+				   Camera_GetInATunnelAndABigVehicle() ||
+				   direction == LOOKING_BEHIND && VEH(veh)->pHandling->Flags & HANDLING_UNKNOWN){ // rouz edit (Claude)
 					// rouz edit
 					if (rouz.car_first_person)
 						return VIS_VISIBLE;
-					ent->bNoBrightHeadLights = true;
+					ENT(ent)->bNoBrightHeadLights = true;
 					return VIS_OFFSCREEN;
 				}
 
 				if(direction != LOOKING_BEHIND ||
-				   !veh->IsBoat() || model == MI_REEFER || model == MI_TROPIC || model == MI_PREDATOR || model == MI_SKIMMER){
+				   !(VEH(veh)->m_vehType == VEHICLE_TYPE_BOAT) || model == MI_REEFER || model == MI_TROPIC || model == MI_PREDATOR || model == MI_SKIMMER){
 					Renderer_m_pFirstPersonVehicle = (CVehicle*)ent;
-					ent->bNoBrightHeadLights = false;
+					ENT(ent)->bNoBrightHeadLights = false;
 					return VIS_OFFSCREEN;
 				}
 			}
 
 			// All sorts of Clumps
-			if(ent->m_rwObject == nil || !ent->bIsVisible)
+			if(ENT(ent)->m_rwObject == nil || !ENT(ent)->bIsVisible)
 				return VIS_INVISIBLE;
-			if(!ent->GetIsOnScreen() || ent->IsEntityOccluded())
+			if(!Entity_IsOnScreen((CEntity*)ent) || Entity_IsEntityOccluded((CEntity*)ent))
 				return VIS_OFFSCREEN;
-			if(ent->bDrawLast){
-				dist = (ent->GetPosition() - Renderer_ms_vecCameraPosition).Magnitude();
-				CVisibilityPlugins::InsertEntityIntoSortedList(ent, dist);
-				ent->bDistanceFade = false;
+			if(ENT(ent)->bDrawLast){
+				dist = VMag(VSub(EntityPos(ent), Renderer_ms_vecCameraPosition));
+				VisibilityPlugins_InsertEntityIntoSortedList(ent, dist);
+				ENT(ent)->bDistanceFade = false;
 				return VIS_INVISIBLE;
 			}
 			return VIS_VISIBLE;
 		}
-		if(ent->bDontStream){
-			if(ent->m_rwObject == nil || !ent->bIsVisible)
+		if(ENT(ent)->bDontStream){
+			if(ENT(ent)->m_rwObject == nil || !ENT(ent)->bIsVisible)
 				return VIS_INVISIBLE;
-			if(!ent->GetIsOnScreen() || ent->IsEntityOccluded())
+			if(!Entity_IsOnScreen((CEntity*)ent) || Entity_IsEntityOccluded((CEntity*)ent))
 				return VIS_OFFSCREEN;
-			if(ent->bDrawLast){
-				dist = (ent->GetPosition() - Renderer_ms_vecCameraPosition).Magnitude();
-				CVisibilityPlugins::InsertEntityIntoSortedList(ent, dist);
-				ent->bDistanceFade = false;
+			if(ENT(ent)->bDrawLast){
+				dist = VMag(VSub(EntityPos(ent), Renderer_ms_vecCameraPosition));
+				VisibilityPlugins_InsertEntityIntoSortedList(ent, dist);
+				ENT(ent)->bDistanceFade = false;
 				return VIS_INVISIBLE;
 			}
 			return VIS_VISIBLE;
@@ -2042,10 +2062,10 @@ Renderer_SetupEntityVisibility(CEntity *ent)
 
 	// Simple ModelInfo
 
-	if(!IsAreaVisible(ent->m_area))
+	if(!IsAreaVisible(ENT(ent)->m_area))
 		return VIS_INVISIBLE;
 
-	dist = (ent->GetPosition() - Renderer_ms_vecCameraPosition).Magnitude();
+	dist = VMag(VSub(EntityPos(ent), Renderer_ms_vecCameraPosition));
 
 #ifndef FIX_BUGS
 	// Whatever this is supposed to do, it breaks fading for objects
@@ -2054,47 +2074,47 @@ Renderer_SetupEntityVisibility(CEntity *ent)
 	// before fading normally once below LOD_DISTANCE.
 	// aha! this must be a workaround for the fact that we're not taking
 	// the LOD multiplier into account here anywhere
-	if(LOD_DISTANCE < dist && dist < SimpleModel_LargestDistance(mi->m_lodDistances, mi->m_numAtomics, mi->m_firstDamaged, mi->m_isDamaged, TheCamera.LODDistMultiplier) + FADE_DISTANCE) // rouz edit (ChatGPT)
-		dist += SimpleModel_LargestDistance(mi->m_lodDistances, mi->m_numAtomics, mi->m_firstDamaged, mi->m_isDamaged, TheCamera.LODDistMultiplier) - LOD_DISTANCE; // rouz edit (ChatGPT)
+	if(LOD_DISTANCE < dist && dist < SimpleModel_LargestDistance(mi->simple.m_lodDistances, mi->simple.m_numAtomics, mi->simple.m_firstDamaged, mi->simple.m_isDamaged, Camera_GetLODDistMultiplier()) + FADE_DISTANCE) // rouz edit (ChatGPT)
+		dist += SimpleModel_LargestDistance(mi->simple.m_lodDistances, mi->simple.m_numAtomics, mi->simple.m_firstDamaged, mi->simple.m_isDamaged, Camera_GetLODDistMultiplier()) - LOD_DISTANCE; // rouz edit (ChatGPT)
 #endif
 
-	if(ent->IsObject() && ent->bRenderDamaged)
-		mi->m_isDamaged = true;
+	if(Entity_IsObject(ENT(ent)) && ENT(ent)->bRenderDamaged)
+		mi->simple.m_isDamaged = true;
 
 	//+ rouz edit (ChatGPT)
 	float lodDist = GetHighAltitudeLodDistance(ent, mi, dist);
-	RpAtomic *a = mi->GetAtomicFromDistance(lodDist);
+	RpAtomic *a = SimpleModelInfo_GetAtomicFromDistance(mi, lodDist);
 	//- rouz edit (ChatGPT)
 
 	if(a){
-		mi->m_isDamaged = false;
-		if(ent->m_rwObject == nil)
-			ent->CreateRwObject();
-		assert(ent->m_rwObject);
-		RpAtomic *rwobj = (RpAtomic*)ent->m_rwObject;
+		mi->simple.m_isDamaged = false;
+		if(ENT(ent)->m_rwObject == nil)
+			Entity_CreateRwObject((CEntity*)ent);
+		assert(ENT(ent)->m_rwObject);
+		RpAtomic *rwobj = (RpAtomic*)ENT(ent)->m_rwObject;
 		// Make sure our atomic uses the right geometry and not
 		// that of an atomic for another draw distance.
 		if(RpAtomicGetGeometry(a) != RpAtomicGetGeometry(rwobj))
 			RpAtomicSetGeometry(rwobj, RpAtomicGetGeometry(a), rpATOMICSAMEBOUNDINGSPHERE); // originally 5 (mistake?)
-		SimpleModel_IncreaseAlpha(&mi->m_alpha); // rouz edit (ChatGPT)
-		if(ent->m_rwObject == nil || !ent->bIsVisible)
+		SimpleModel_IncreaseAlpha(&mi->simple.m_alpha); // rouz edit (ChatGPT)
+		if(ENT(ent)->m_rwObject == nil || !ENT(ent)->bIsVisible)
 			return VIS_INVISIBLE;
 
-		if(!ent->GetIsOnScreen() || ent->IsEntityOccluded()){
-			mi->m_alpha = 255;
+		if(!Entity_IsOnScreen((CEntity*)ent) || Entity_IsEntityOccluded((CEntity*)ent)){
+			mi->simple.m_alpha = 255;
 			return VIS_OFFSCREEN;
 		}
 
-		if(mi->m_alpha != 255){
-			CVisibilityPlugins::InsertEntityIntoSortedList(ent, dist);
-			ent->bDistanceFade = true;
+		if(mi->simple.m_alpha != 255){
+			VisibilityPlugins_InsertEntityIntoSortedList(ent, dist);
+			ENT(ent)->bDistanceFade = true;
 			MarkHighAltitudeStaticMapInstance(ent); // rouz edit (ChatGPT)
 			return VIS_INVISIBLE;
 		}
 
-		if(mi->m_drawLast || ent->bDrawLast){
-			if(CVisibilityPlugins::InsertEntityIntoSortedList(ent, dist)){
-				ent->bDistanceFade = false;
+		if(mi->simple.m_drawLast || ENT(ent)->bDrawLast){
+			if(VisibilityPlugins_InsertEntityIntoSortedList(ent, dist)){
+				ENT(ent)->bDistanceFade = false;
 				MarkHighAltitudeStaticMapInstance(ent); // rouz edit (ChatGPT)
 				return VIS_INVISIBLE;
 			}
@@ -2104,41 +2124,41 @@ Renderer_SetupEntityVisibility(CEntity *ent)
 
 	// Object is not loaded, figure out what to do
 
-	if(mi->m_noFade){
-		mi->m_isDamaged = false;
+	if(mi->simple.m_noFade){
+		mi->simple.m_isDamaged = false;
 		// request model
-		if(RendererLogic_WithinStreamDistance(lodDist, SimpleModel_LargestDistance(mi->m_lodDistances, mi->m_numAtomics, mi->m_firstDamaged, mi->m_isDamaged, TheCamera.LODDistMultiplier), STREAM_DISTANCE) && request) // rouz edit (ChatGPT)
+		if(RendererLogic_WithinStreamDistance(lodDist, SimpleModel_LargestDistance(mi->simple.m_lodDistances, mi->simple.m_numAtomics, mi->simple.m_firstDamaged, mi->simple.m_isDamaged, Camera_GetLODDistMultiplier()), STREAM_DISTANCE) && request) // rouz edit (ChatGPT)
 			return VIS_STREAMME;
 		return VIS_INVISIBLE;
 	}
 
 	// We might be fading
 
-	a = mi->GetAtomicFromDistance(lodDist - FADE_DISTANCE); // rouz edit (ChatGPT)
-	mi->m_isDamaged = false;
+	a = SimpleModelInfo_GetAtomicFromDistance(mi, lodDist - FADE_DISTANCE); // rouz edit (ChatGPT)
+	mi->simple.m_isDamaged = false;
 	if(a == nil){
 		// request model
-		if(RendererLogic_WithinStreamDistance(lodDist - FADE_DISTANCE, SimpleModel_LargestDistance(mi->m_lodDistances, mi->m_numAtomics, mi->m_firstDamaged, mi->m_isDamaged, TheCamera.LODDistMultiplier), STREAM_DISTANCE) && request) // rouz edit (ChatGPT)
+		if(RendererLogic_WithinStreamDistance(lodDist - FADE_DISTANCE, SimpleModel_LargestDistance(mi->simple.m_lodDistances, mi->simple.m_numAtomics, mi->simple.m_firstDamaged, mi->simple.m_isDamaged, Camera_GetLODDistMultiplier()), STREAM_DISTANCE) && request) // rouz edit (ChatGPT)
 			return VIS_STREAMME;
 		return VIS_INVISIBLE;
 	}
 
-	if(ent->m_rwObject == nil)
-		ent->CreateRwObject();
-	assert(ent->m_rwObject);
-	RpAtomic *rwobj = (RpAtomic*)ent->m_rwObject;
+	if(ENT(ent)->m_rwObject == nil)
+		Entity_CreateRwObject((CEntity*)ent);
+	assert(ENT(ent)->m_rwObject);
+	RpAtomic *rwobj = (RpAtomic*)ENT(ent)->m_rwObject;
 	if(RpAtomicGetGeometry(a) != RpAtomicGetGeometry(rwobj))
 		RpAtomicSetGeometry(rwobj, RpAtomicGetGeometry(a), rpATOMICSAMEBOUNDINGSPHERE); // originally 5 (mistake?)
-	SimpleModel_IncreaseAlpha(&mi->m_alpha); // rouz edit (ChatGPT)
-	if(ent->m_rwObject == nil || !ent->bIsVisible)
+	SimpleModel_IncreaseAlpha(&mi->simple.m_alpha); // rouz edit (ChatGPT)
+	if(ENT(ent)->m_rwObject == nil || !ENT(ent)->bIsVisible)
 		return VIS_INVISIBLE;
 
-	if(!ent->GetIsOnScreen() || ent->IsEntityOccluded()){
-		mi->m_alpha = 255;
+	if(!Entity_IsOnScreen((CEntity*)ent) || Entity_IsEntityOccluded((CEntity*)ent)){
+		mi->simple.m_alpha = 255;
 		return VIS_OFFSCREEN;
 	}else{
-		CVisibilityPlugins::InsertEntityIntoSortedList(ent, dist);
-		ent->bDistanceFade = true;
+		VisibilityPlugins_InsertEntityIntoSortedList(ent, dist);
+		ENT(ent)->bDistanceFade = true;
 		// rouz edit (ChatGPT)
 		MarkHighAltitudeStaticMapInstance(ent);
 		return VIS_OFFSCREEN;	// Why this?
@@ -2148,125 +2168,125 @@ Renderer_SetupEntityVisibility(CEntity *ent)
 int32
 Renderer_SetupBigBuildingVisibility(CEntity *ent)
 {
-	CSimpleModelInfo *mi = (CSimpleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(ent->m_modelIndex)); // rouz edit (ChatGPT)
-	CTimeModelInfo *ti;
+	SimpleModelInfoC *mi = (SimpleModelInfoC*)ModelRegistry_Get(ENT(ent)->m_modelIndex); // rouz edit (ChatGPT)
+	TimeModelInfoC *ti;
 	int32 other;
 
-	if(!IsAreaVisible(ent->m_area))
+	if(!IsAreaVisible(ENT(ent)->m_area))
 		return VIS_INVISIBLE;
 
 	bool request = true;
-	if(mi->GetModelType() == MITYPE_TIME){
-		ti = (CTimeModelInfo*)mi;
+	if(mi->base.m_type == MITYPE_TIME){
+		ti = (TimeModelInfoC*)mi;
 		other = ti->m_timeData.otherTimeModelID; // rouz edit (ChatGPT)
 		if(Clock_GetIsTimeInRange(ti->m_timeData.timeOn, ti->m_timeData.timeOff)){ // rouz edit (ChatGPT)
 			// don't fade in, or between time objects
 			if(CANTIMECULL)
-				ti->m_alpha = 255;
+				ti->simple.simple.m_alpha = 255;
 		}else{
 			// Hide if possible
 			if(CANTIMECULL){
-				ent->DeleteRwObject();
+				Entity_DeleteRwObject((CEntity*)ent);
 				return VIS_INVISIBLE;
 			}
 			// can't cull, so we'll try to draw this one, but don't request
 			// it since what we really want is the other one.
 			request = false;
 		}
-	}else if(mi->GetModelType() == MITYPE_VEHICLE)
-		return ent->IsVisible() ? VIS_VISIBLE : VIS_INVISIBLE;
+	}else if(mi->base.m_type == MITYPE_VEHICLE)
+		return Entity_IsVisibleImpl((CEntity*)ent) ? VIS_VISIBLE : VIS_INVISIBLE;
 
-	float dist = (Renderer_ms_vecCameraPosition-ent->GetPosition()).Magnitude();
-	CSimpleModelInfo *nonLOD = (CSimpleModelInfo*)mi->m_atomics[2]; // rouz edit (ChatGPT)
+	float dist = VMag(VSub(Renderer_ms_vecCameraPosition, EntityPos(ent)));
+	SimpleModelInfoC *nonLOD = (SimpleModelInfoC*)mi->simple.m_atomics[2]; // rouz edit (Claude)
 
 	// rouz edit (ChatGPT)
 	//+ rouz edit (Claude)
 	// Keep the LOD visible until the queued non-LOD has completely faded in, so the transition stays smooth at high altitude
-	if(nonLOD && nonLOD->GetRwObject() && nonLOD->m_alpha == 255 && IsHighAltitudeStaticMapInstanceQueued(nonLOD, ent->GetPosition()))
+	if(nonLOD && ModelInfo_GetRwObject(nonLOD) && nonLOD->simple.m_alpha == 255 && IsHighAltitudeStaticMapInstanceQueued(nonLOD, EntityPos(ent)))
 		return VIS_INVISIBLE;
 	//- rouz edit (Claude)
 
 	// Find out whether to draw below near distance.
 	// This is only the case if there is a non-LOD which is either not
 	// loaded or not completely faded in yet.
-	if(dist < (mi->m_lodDistances[2] * TheCamera.LODDistMultiplier) && dist < LOD_DISTANCE){ // rouz edit (ChatGPT)
+	if(dist < (mi->simple.m_lodDistances[2] * Camera_GetLODDistMultiplier()) && dist < LOD_DISTANCE){ // rouz edit (ChatGPT)
 		// No non-LOD or non-LOD is completely visible.
 		if(nonLOD == nil ||
-		   nonLOD->GetRwObject() && nonLOD->m_alpha == 255)
+		   ModelInfo_GetRwObject(nonLOD) && nonLOD->simple.m_alpha == 255)
 			return VIS_INVISIBLE;
 
 		// But if it is a time object, we'd rather draw the wrong
 		// non-LOD than the right LOD.
-		if(nonLOD->GetModelType() == MITYPE_TIME){
-			ti = (CTimeModelInfo*)nonLOD;
+		if(nonLOD->base.m_type == MITYPE_TIME){
+			ti = (TimeModelInfoC*)nonLOD;
 			other = ti->m_timeData.otherTimeModelID; // rouz edit (ChatGPT)
-			if(other != -1 && ((CBaseModelInfo*)ModelRegistry_Get(other))->GetRwObject()) // rouz edit (ChatGPT)
+			if(other != -1 && ModelInfo_GetRwObject(ModelRegistry_Get(other))) // rouz edit (Claude)
 				return VIS_INVISIBLE;
 		}
 	}
 
-	RpAtomic *a = (SimpleModel_FirstAtomicIndex(mi->m_lodDistances, dist, TheCamera.LODDistMultiplier) < 0 ? nil : mi->m_atomics[0]); // rouz edit (ChatGPT)
+	RpAtomic *a = (SimpleModel_FirstAtomicIndex(mi->simple.m_lodDistances, dist, Camera_GetLODDistMultiplier()) < 0 ? nil : mi->simple.m_atomics[0]); // rouz edit (ChatGPT)
 	if(a){
-		if(ent->m_rwObject == nil)
-			ent->CreateRwObject();
-		assert(ent->m_rwObject);
-		RpAtomic *rwobj = (RpAtomic*)ent->m_rwObject;
+		if(ENT(ent)->m_rwObject == nil)
+			Entity_CreateRwObject((CEntity*)ent);
+		assert(ENT(ent)->m_rwObject);
+		RpAtomic *rwobj = (RpAtomic*)ENT(ent)->m_rwObject;
 
 		// Make sure our atomic uses the right geometry and not
 		// that of an atomic for another draw distance.
 		if(RpAtomicGetGeometry(a) != RpAtomicGetGeometry(rwobj))
 			RpAtomicSetGeometry(rwobj, RpAtomicGetGeometry(a), rpATOMICSAMEBOUNDINGSPHERE); // originally 5 (mistake?)
-		SimpleModel_IncreaseAlpha(&mi->m_alpha); // rouz edit (ChatGPT)
-		if(!ent->IsVisible() || !ent->GetIsOnScreenComplex() || ent->IsEntityOccluded()){
-			mi->m_alpha = 255;
+		SimpleModel_IncreaseAlpha(&mi->simple.m_alpha); // rouz edit (ChatGPT)
+		if(!Entity_IsVisibleImpl((CEntity*)ent) || !Entity_GetIsOnScreenComplexImpl((CEntity*)ent) || Entity_IsEntityOccluded((CEntity*)ent)){
+			mi->simple.m_alpha = 255;
 			return VIS_INVISIBLE;
 		}
 
-		if(mi->m_alpha != 255){
-			CVisibilityPlugins::InsertEntityIntoSortedList(ent, dist);
-			ent->bDistanceFade = true;
+		if(mi->simple.m_alpha != 255){
+			VisibilityPlugins_InsertEntityIntoSortedList(ent, dist);
+			ENT(ent)->bDistanceFade = true;
 			return VIS_INVISIBLE;
 		}
 
-		if(mi->m_drawLast){
-			CVisibilityPlugins::InsertEntityIntoSortedList(ent, dist);
-			ent->bDistanceFade = false;
+		if(mi->simple.m_drawLast){
+			VisibilityPlugins_InsertEntityIntoSortedList(ent, dist);
+			ENT(ent)->bDistanceFade = false;
 			return VIS_INVISIBLE;
 		}
 		return VIS_VISIBLE;
 	}
 
-	if(mi->m_noFade){
-		ent->DeleteRwObject();
+	if(mi->simple.m_noFade){
+		Entity_DeleteRwObject((CEntity*)ent);
 		return VIS_INVISIBLE;
 	}
 
 
 	// get faded atomic
-	a = (SimpleModel_FirstAtomicIndex(mi->m_lodDistances, dist - FADE_DISTANCE, TheCamera.LODDistMultiplier) < 0 ? nil : mi->m_atomics[0]); // rouz edit (ChatGPT)
+	a = (SimpleModel_FirstAtomicIndex(mi->simple.m_lodDistances, dist - FADE_DISTANCE, Camera_GetLODDistMultiplier()) < 0 ? nil : mi->simple.m_atomics[0]); // rouz edit (ChatGPT)
 	if(a == nil){
-		if(ent->bStreamBIGBuilding && dist-STREAM_DISTANCE < (mi->m_lodDistances[0] * TheCamera.LODDistMultiplier) && request){ // rouz edit (ChatGPT)
-			return ent->GetIsOnScreen() ? VIS_STREAMME : VIS_INVISIBLE;
+		if(ENT(ent)->bStreamBIGBuilding && dist-STREAM_DISTANCE < (mi->simple.m_lodDistances[0] * Camera_GetLODDistMultiplier()) && request){ // rouz edit (ChatGPT)
+			return Entity_IsOnScreen((CEntity*)ent) ? VIS_STREAMME : VIS_INVISIBLE;
 		}else{
-			ent->DeleteRwObject();
+			Entity_DeleteRwObject((CEntity*)ent);
 			return VIS_INVISIBLE;
 		}
 	}
 
 	// Fade...
-	if(ent->m_rwObject == nil)
-		ent->CreateRwObject();
-	assert(ent->m_rwObject);
-	RpAtomic *rwobj = (RpAtomic*)ent->m_rwObject;
+	if(ENT(ent)->m_rwObject == nil)
+		Entity_CreateRwObject((CEntity*)ent);
+	assert(ENT(ent)->m_rwObject);
+	RpAtomic *rwobj = (RpAtomic*)ENT(ent)->m_rwObject;
 	if(RpAtomicGetGeometry(a) != RpAtomicGetGeometry(rwobj))
 		RpAtomicSetGeometry(rwobj, RpAtomicGetGeometry(a), rpATOMICSAMEBOUNDINGSPHERE); // originally 5 (mistake?)
-	SimpleModel_IncreaseAlpha(&mi->m_alpha); // rouz edit (ChatGPT)
-	if(!ent->IsVisible() || !ent->GetIsOnScreenComplex() || ent->IsEntityOccluded()){
-		mi->m_alpha = 255;
+	SimpleModel_IncreaseAlpha(&mi->simple.m_alpha); // rouz edit (ChatGPT)
+	if(!Entity_IsVisibleImpl((CEntity*)ent) || !Entity_GetIsOnScreenComplexImpl((CEntity*)ent) || Entity_IsEntityOccluded((CEntity*)ent)){
+		mi->simple.m_alpha = 255;
 		return VIS_INVISIBLE;
 	}
-	CVisibilityPlugins::InsertEntityIntoSortedList(ent, dist);
-	ent->bDistanceFade = true;
+	VisibilityPlugins_InsertEntityIntoSortedList(ent, dist);
+	ENT(ent)->bDistanceFade = true;
 	return VIS_INVISIBLE;
 }
 
@@ -2281,7 +2301,7 @@ Renderer_ConstructRenderList(void)
 	Renderer_ms_nNoOfVisibleEntities = 0;
 	Renderer_ms_nNoOfInVisibleEntities = 0;
 }
-	Renderer_ms_vecCameraPosition = TheCamera.GetPosition();
+	Renderer_ms_vecCameraPosition = (*Camera_GetPositionPtr());
 	//+ rouz edit (ChatGPT)
 	gNumHighAltitudeStaticMapInstances = 0;
 	gbUseHighAltitudeStaticMapDistance = false;
@@ -2304,15 +2324,17 @@ Renderer_ConstructRenderList(void)
 	Renderer_ScanWorld();
 }
 
+//+ rouz edit (Claude)
 void
-LimitFrustumVector(CVector &vec1, const CVector &vec2, float l)
+LimitFrustumVector(CVector *vec1, const CVector *vec2, float l)
 {
 	float f;
-	f = (l - vec2.z) / (vec1.z - vec2.z);
-	vec1.x = f*(vec1.x - vec2.x) + vec2.x;
-	vec1.y = f*(vec1.y - vec2.y) + vec2.y;
-	vec1.z = f*(vec1.z - vec2.z) + vec2.z;
+	f = (l - vec2->z) / (vec1->z - vec2->z);
+	vec1->x = f*(vec1->x - vec2->x) + vec2->x;
+	vec1->y = f*(vec1->y - vec2->y) + vec2->y;
+	vec1->z = f*(vec1->z - vec2->z) + vec2->z;
 }
+//- rouz edit (Claude)
 
 enum Corners
 {
@@ -2334,10 +2356,10 @@ enum Corners
 };
 
 static void
-SetSectorPolyPoint(RwV2d &point, const CVector &coors)
+SetSectorPolyPoint(RwV2d *point, const CVector *coors) // rouz edit (Claude)
 {
-	point.x = World_GetSectorX(coors.x);
-	point.y = World_GetSectorY(coors.y);
+	point->x = World_GetSectorX(coors->x); // rouz edit (Claude)
+	point->y = World_GetSectorY(coors->y); // rouz edit (Claude)
 }
 
 static void
@@ -2346,10 +2368,10 @@ ScanSectorFrustum(CVector *vectors, int32 firstCorner, void (*scanfunc)(CPtrList
 	RwV2d poly[3];
 	int32 i;
 
-	SetSectorPolyPoint(poly[0], vectors[CORNER_CAM]);
+	SetSectorPolyPoint(&poly[0], &vectors[CORNER_CAM]); // rouz edit (Claude)
 	for(i = 0; i < 4; i++){
-		SetSectorPolyPoint(poly[1], vectors[firstCorner + i]);
-		SetSectorPolyPoint(poly[2], vectors[firstCorner + ((i + 1) & 3)]);
+		SetSectorPolyPoint(&poly[1], &vectors[firstCorner + i]); // rouz edit (Claude)
+		SetSectorPolyPoint(&poly[2], &vectors[firstCorner + ((i + 1) & 3)]); // rouz edit (Claude)
 		Renderer_ScanSectorPoly(poly, 3, scanfunc);
 	}
 }
@@ -2358,8 +2380,8 @@ ScanSectorFrustum(CVector *vectors, int32 firstCorner, void (*scanfunc)(CPtrList
 void
 Renderer_ScanWorld(void)
 {
-	float f = RwCameraGetFarClipPlane(TheCamera.m_pRwCamera);
-	RwV2d vw = *RwCameraGetViewWindow(TheCamera.m_pRwCamera);
+	float f = RwCameraGetFarClipPlane(Camera_GetRwCamera());
+	RwV2d vw = *RwCameraGetViewWindow(Camera_GetRwCamera());
 	CVector vectors[CORNER_COUNT]; // rouz edit (ChatGPT)
 	RwMatrix *cammatrix;
 
@@ -2377,61 +2399,69 @@ Renderer_ScanWorld(void)
 	vectors[CORNER_FAR_BOTLEFT].y = -vw.y * f;
 	vectors[CORNER_FAR_BOTLEFT].z = f;
 
-	cammatrix = RwFrameGetMatrix(RwCameraGetFrame(TheCamera.m_pRwCamera));
+	cammatrix = RwFrameGetMatrix(RwCameraGetFrame(Camera_GetRwCamera()));
 
 	Renderer_m_pFirstPersonVehicle = nil;
-	CVisibilityPlugins::InitAlphaEntityList();
+	VisibilityPlugins_InitAlphaEntityList();
 	World_AdvanceCurrentScanCode();
 
 	// unused
 	static CVector prevPos;
 	static CVector prevFwd;
 	static bool smallMovement;
-	smallMovement = (TheCamera.GetPosition() - prevPos).MagnitudeSqr() < SQR(4.0f) &&
-		DotProduct(TheCamera.GetForward(), prevFwd) > 0.98f;
-	prevPos = TheCamera.GetPosition();
-	prevFwd = TheCamera.GetForward();
+	(void)smallMovement; // rouz edit (Claude): unused, as in the original
+	//+ rouz edit (Claude)
+	{
+		// Compare the camera with its previous position and direction
+		CVector camFwd;
+		Camera_GetForward(&camFwd);
+		smallMovement = VMagSqr(VSub(*Camera_GetPositionPtr(), prevPos)) < SQR(4.0f) &&
+			camFwd.x*prevFwd.x + camFwd.y*prevFwd.y + camFwd.z*prevFwd.z > 0.98f;
+		prevPos = *Camera_GetPositionPtr();
+		prevFwd = camFwd;
+	}
+	//- rouz edit (Claude)
 
 	//+ rouz edit (ChatGPT)
-	vectors[CORNER_LOD_TOPLEFT] = vectors[CORNER_FAR_TOPLEFT] * LOD_DISTANCE/f;
-	vectors[CORNER_LOD_TOPRIGHT] = vectors[CORNER_FAR_TOPRIGHT] * LOD_DISTANCE/f;
-	vectors[CORNER_LOD_BOTRIGHT] = vectors[CORNER_FAR_BOTRIGHT] * LOD_DISTANCE/f;
-	vectors[CORNER_LOD_BOTLEFT] = vectors[CORNER_FAR_BOTLEFT] * LOD_DISTANCE/f;
+	vectors[CORNER_LOD_TOPLEFT] = VDiv(VScale(vectors[CORNER_FAR_TOPLEFT], LOD_DISTANCE), f); // rouz edit (Claude)
+	vectors[CORNER_LOD_TOPRIGHT] = VDiv(VScale(vectors[CORNER_FAR_TOPRIGHT], LOD_DISTANCE), f); // rouz edit (Claude)
+	vectors[CORNER_LOD_BOTRIGHT] = VDiv(VScale(vectors[CORNER_FAR_BOTRIGHT], LOD_DISTANCE), f); // rouz edit (Claude)
+	vectors[CORNER_LOD_BOTLEFT] = VDiv(VScale(vectors[CORNER_FAR_BOTLEFT], LOD_DISTANCE), f); // rouz edit (Claude)
 
 	for(int32 i = 0; i < 4; i++){
 		vectors[CORNER_PRIO_TOPLEFT + i].x = vectors[CORNER_LOD_TOPLEFT + i].x * 0.2f;
 		vectors[CORNER_PRIO_TOPLEFT + i].y = vectors[CORNER_LOD_TOPLEFT + i].y * 0.2f;
 		vectors[CORNER_PRIO_TOPLEFT + i].z = vectors[CORNER_LOD_TOPLEFT + i].z;
 	}
-	RwV3dTransformPoints(vectors, vectors, ARRAY_SIZE(vectors), cammatrix);
+	RwV3dTransformPoints((RwV3d*)vectors, (RwV3d*)vectors, ARRAY_SIZE(vectors), cammatrix); // rouz edit (Claude)
 	//- rouz edit (ChatGPT)
 
 	Renderer_m_loadingPriority = false;
-	if(TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_TOPDOWN ||
+	if(Camera_GetActiveCamMode() == CAMERA_MODE_TOPDOWN ||
 #ifdef FIX_BUGS
-	   TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_GTACLASSIC ||
+	   Camera_GetActiveCamMode() == CAMERA_MODE_GTACLASSIC ||
 #endif
-	   TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_TOP_DOWN_PED){
+	   Camera_GetActiveCamMode() == CAMERA_MODE_TOP_DOWN_PED){
 		CRect rect;
 		// Initialize rectangle bounds at the former local constructor boundary
 		Rect_Init(&rect);
 		int x1, x2, y1, y2;
-		LimitFrustumVector(vectors[CORNER_FAR_TOPLEFT], vectors[CORNER_CAM], -100.0f);
+		LimitFrustumVector(&vectors[CORNER_FAR_TOPLEFT], &vectors[CORNER_CAM], -100.0f); // rouz edit (Claude)
 		// Pass the native point once while retaining live coordinate reads
-		const CVector &rectanglePoint0 = vectors[CORNER_FAR_TOPLEFT];
-		Rect_ContainPoint(&rect, &rectanglePoint0.x, &rectanglePoint0.y);
-		LimitFrustumVector(vectors[CORNER_FAR_TOPRIGHT], vectors[CORNER_CAM], -100.0f);
+		const CVector *rectanglePoint0 = &vectors[CORNER_FAR_TOPLEFT]; // rouz edit (Claude)
+		Rect_ContainPoint(&rect, &rectanglePoint0->x, &rectanglePoint0->y); // rouz edit (Claude)
+		LimitFrustumVector(&vectors[CORNER_FAR_TOPRIGHT], &vectors[CORNER_CAM], -100.0f); // rouz edit (Claude)
 		// Pass the native point once while retaining live coordinate reads
-		const CVector &rectanglePoint1 = vectors[CORNER_FAR_TOPRIGHT];
-		Rect_ContainPoint(&rect, &rectanglePoint1.x, &rectanglePoint1.y);
-		LimitFrustumVector(vectors[CORNER_FAR_BOTRIGHT], vectors[CORNER_CAM], -100.0f);
+		const CVector *rectanglePoint1 = &vectors[CORNER_FAR_TOPRIGHT]; // rouz edit (Claude)
+		Rect_ContainPoint(&rect, &rectanglePoint1->x, &rectanglePoint1->y); // rouz edit (Claude)
+		LimitFrustumVector(&vectors[CORNER_FAR_BOTRIGHT], &vectors[CORNER_CAM], -100.0f); // rouz edit (Claude)
 		// Pass the native point once while retaining live coordinate reads
-		const CVector &rectanglePoint2 = vectors[CORNER_FAR_BOTRIGHT];
-		Rect_ContainPoint(&rect, &rectanglePoint2.x, &rectanglePoint2.y);
-		LimitFrustumVector(vectors[CORNER_FAR_BOTLEFT], vectors[CORNER_CAM], -100.0f);
+		const CVector *rectanglePoint2 = &vectors[CORNER_FAR_BOTRIGHT]; // rouz edit (Claude)
+		Rect_ContainPoint(&rect, &rectanglePoint2->x, &rectanglePoint2->y); // rouz edit (Claude)
+		LimitFrustumVector(&vectors[CORNER_FAR_BOTLEFT], &vectors[CORNER_CAM], -100.0f); // rouz edit (Claude)
 		// Pass the native point once while retaining live coordinate reads
-		const CVector &rectanglePoint3 = vectors[CORNER_FAR_BOTLEFT];
-		Rect_ContainPoint(&rect, &rectanglePoint3.x, &rectanglePoint3.y);
+		const CVector *rectanglePoint3 = &vectors[CORNER_FAR_BOTLEFT]; // rouz edit (Claude)
+		Rect_ContainPoint(&rect, &rectanglePoint3->x, &rectanglePoint3->y); // rouz edit (Claude)
 		// Delegate the range of sectors to the C implementation
 		World_SectorRange(rect.left, rect.top, rect.right, rect.bottom, &x1, &y1, &x2, &y2);
 		for(; x1 <= x2; x1++)
@@ -2440,7 +2470,7 @@ Renderer_ScanWorld(void)
 	}else{
 #ifdef GTA_TRAIN
 		CVehicle *train = FindPlayerTrain();
-		if(train && train->GetPosition().z < 0.0f){
+		if(train && EntityPos(train).z < 0.0f){
 			// rouz edit (ChatGPT)
 			ScanSectorFrustum(vectors, CORNER_LOD_TOPLEFT, Renderer_ScanSectorList_Subway);
 		}else
@@ -2463,18 +2493,18 @@ Renderer_ScanWorld(void)
 			//- rouz edit (ChatGPT)
 			
 #ifdef NO_ISLAND_LOADING
-			if (FrontEndMenuManager.m_PrefsIslandLoading == CMenuManager::ISLAND_LOADING_HIGH) {
-				Renderer_ScanBigBuildingList(World_GetBigBuildingList(LEVEL_BEACH));
-				Renderer_ScanBigBuildingList(World_GetBigBuildingList(LEVEL_MAINLAND));
+			if (Frontend_GetPrefsIslandLoading() == ISLAND_LOADING_HIGH) { // rouz edit (Claude)
+				Renderer_ScanBigBuildingList(&World_ms_bigBuildingsList[LEVEL_BEACH]); // rouz edit (Claude)
+				Renderer_ScanBigBuildingList(&World_ms_bigBuildingsList[LEVEL_MAINLAND]); // rouz edit (Claude)
 			} else 
 #endif
 			{
 #ifdef FIX_BUGS
 			if(Collision_ms_collisionInMemory != LEVEL_GENERIC)
 #endif
-				Renderer_ScanBigBuildingList(World_GetBigBuildingList(Game_currLevel));
+				Renderer_ScanBigBuildingList(&World_ms_bigBuildingsList[Game_currLevel]); // rouz edit (Claude)
 			}
-			Renderer_ScanBigBuildingList(World_GetBigBuildingList(LEVEL_GENERIC));
+			Renderer_ScanBigBuildingList(&World_ms_bigBuildingsList[LEVEL_GENERIC]); // rouz edit (Claude)
 		}
 	}
 	Renderer_ScanFarAwayVehicles(); // rouz edit (ChatGPT)
@@ -2483,8 +2513,8 @@ Renderer_ScanWorld(void)
 void
 Renderer_RequestObjectsInFrustum(void)
 {
-	float f = RwCameraGetFarClipPlane(TheCamera.m_pRwCamera);
-	RwV2d vw = *RwCameraGetViewWindow(TheCamera.m_pRwCamera);
+	float f = RwCameraGetFarClipPlane(Camera_GetRwCamera());
+	RwV2d vw = *RwCameraGetViewWindow(Camera_GetRwCamera());
 	CVector vectors[CORNER_COUNT]; // rouz edit (ChatGPT)
 	RwMatrix *cammatrix;
 
@@ -2502,50 +2532,50 @@ Renderer_RequestObjectsInFrustum(void)
 	vectors[CORNER_FAR_BOTLEFT].y = -vw.y * f;
 	vectors[CORNER_FAR_BOTLEFT].z = f;
 
-	cammatrix = RwFrameGetMatrix(RwCameraGetFrame(TheCamera.m_pRwCamera));
+	cammatrix = RwFrameGetMatrix(RwCameraGetFrame(Camera_GetRwCamera()));
 
 	World_AdvanceCurrentScanCode();
-	Renderer_ms_vecCameraPosition = TheCamera.GetPosition();
+	Renderer_ms_vecCameraPosition = (*Camera_GetPositionPtr());
 
 	//+ rouz edit (ChatGPT)
-	vectors[CORNER_LOD_TOPLEFT] = vectors[CORNER_FAR_TOPLEFT] * LOD_DISTANCE/f;
-	vectors[CORNER_LOD_TOPRIGHT] = vectors[CORNER_FAR_TOPRIGHT] * LOD_DISTANCE/f;
-	vectors[CORNER_LOD_BOTRIGHT] = vectors[CORNER_FAR_BOTRIGHT] * LOD_DISTANCE/f;
-	vectors[CORNER_LOD_BOTLEFT] = vectors[CORNER_FAR_BOTLEFT] * LOD_DISTANCE/f;
+	vectors[CORNER_LOD_TOPLEFT] = VDiv(VScale(vectors[CORNER_FAR_TOPLEFT], LOD_DISTANCE), f); // rouz edit (Claude)
+	vectors[CORNER_LOD_TOPRIGHT] = VDiv(VScale(vectors[CORNER_FAR_TOPRIGHT], LOD_DISTANCE), f); // rouz edit (Claude)
+	vectors[CORNER_LOD_BOTRIGHT] = VDiv(VScale(vectors[CORNER_FAR_BOTRIGHT], LOD_DISTANCE), f); // rouz edit (Claude)
+	vectors[CORNER_LOD_BOTLEFT] = VDiv(VScale(vectors[CORNER_FAR_BOTLEFT], LOD_DISTANCE), f); // rouz edit (Claude)
 
 	for(int32 i = 0; i < 4; i++){
 		vectors[CORNER_PRIO_TOPLEFT + i].x = vectors[CORNER_LOD_TOPLEFT + i].x * 0.2f;
 		vectors[CORNER_PRIO_TOPLEFT + i].y = vectors[CORNER_LOD_TOPLEFT + i].y * 0.2f;
 		vectors[CORNER_PRIO_TOPLEFT + i].z = vectors[CORNER_LOD_TOPLEFT + i].z;
 	}
-	RwV3dTransformPoints(vectors, vectors, ARRAY_SIZE(vectors), cammatrix);
+	RwV3dTransformPoints((RwV3d*)vectors, (RwV3d*)vectors, ARRAY_SIZE(vectors), cammatrix); // rouz edit (Claude)
 	//- rouz edit (ChatGPT)
 
-	if(TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_TOPDOWN ||
+	if(Camera_GetActiveCamMode() == CAMERA_MODE_TOPDOWN ||
 #ifdef FIX_BUGS
-	   TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_GTACLASSIC ||
+	   Camera_GetActiveCamMode() == CAMERA_MODE_GTACLASSIC ||
 #endif
-	   TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_TOP_DOWN_PED){
+	   Camera_GetActiveCamMode() == CAMERA_MODE_TOP_DOWN_PED){
 		CRect rect;
 		// Initialize rectangle bounds at the former local constructor boundary
 		Rect_Init(&rect);
 		int x1, x2, y1, y2;
-		LimitFrustumVector(vectors[CORNER_FAR_TOPLEFT], vectors[CORNER_CAM], -100.0f);
+		LimitFrustumVector(&vectors[CORNER_FAR_TOPLEFT], &vectors[CORNER_CAM], -100.0f); // rouz edit (Claude)
 		// Pass the native point once while retaining live coordinate reads
-		const CVector &rectanglePoint4 = vectors[CORNER_FAR_TOPLEFT];
-		Rect_ContainPoint(&rect, &rectanglePoint4.x, &rectanglePoint4.y);
-		LimitFrustumVector(vectors[CORNER_FAR_TOPRIGHT], vectors[CORNER_CAM], -100.0f);
+		const CVector *rectanglePoint4 = &vectors[CORNER_FAR_TOPLEFT]; // rouz edit (Claude)
+		Rect_ContainPoint(&rect, &rectanglePoint4->x, &rectanglePoint4->y); // rouz edit (Claude)
+		LimitFrustumVector(&vectors[CORNER_FAR_TOPRIGHT], &vectors[CORNER_CAM], -100.0f); // rouz edit (Claude)
 		// Pass the native point once while retaining live coordinate reads
-		const CVector &rectanglePoint5 = vectors[CORNER_FAR_TOPRIGHT];
-		Rect_ContainPoint(&rect, &rectanglePoint5.x, &rectanglePoint5.y);
-		LimitFrustumVector(vectors[CORNER_FAR_BOTRIGHT], vectors[CORNER_CAM], -100.0f);
+		const CVector *rectanglePoint5 = &vectors[CORNER_FAR_TOPRIGHT]; // rouz edit (Claude)
+		Rect_ContainPoint(&rect, &rectanglePoint5->x, &rectanglePoint5->y); // rouz edit (Claude)
+		LimitFrustumVector(&vectors[CORNER_FAR_BOTRIGHT], &vectors[CORNER_CAM], -100.0f); // rouz edit (Claude)
 		// Pass the native point once while retaining live coordinate reads
-		const CVector &rectanglePoint6 = vectors[CORNER_FAR_BOTRIGHT];
-		Rect_ContainPoint(&rect, &rectanglePoint6.x, &rectanglePoint6.y);
-		LimitFrustumVector(vectors[CORNER_FAR_BOTLEFT], vectors[CORNER_CAM], -100.0f);
+		const CVector *rectanglePoint6 = &vectors[CORNER_FAR_BOTRIGHT]; // rouz edit (Claude)
+		Rect_ContainPoint(&rect, &rectanglePoint6->x, &rectanglePoint6->y); // rouz edit (Claude)
+		LimitFrustumVector(&vectors[CORNER_FAR_BOTLEFT], &vectors[CORNER_CAM], -100.0f); // rouz edit (Claude)
 		// Pass the native point once while retaining live coordinate reads
-		const CVector &rectanglePoint7 = vectors[CORNER_FAR_BOTLEFT];
-		Rect_ContainPoint(&rect, &rectanglePoint7.x, &rectanglePoint7.y);
+		const CVector *rectanglePoint7 = &vectors[CORNER_FAR_BOTLEFT]; // rouz edit (Claude)
+		Rect_ContainPoint(&rect, &rectanglePoint7->x, &rectanglePoint7->y); // rouz edit (Claude)
 		// Delegate the range of sectors to the C implementation
 		World_SectorRange(rect.left, rect.top, rect.right, rect.bottom, &x1, &y1, &x2, &y2);
 		for(; x1 <= x2; x1++)
@@ -2565,61 +2595,7 @@ Renderer_RequestObjectsInFrustum(void)
 	Renderer_ScanFarAwayVehicleModels(); // rouz edit (ChatGPT)
 }
 
-bool
-CEntity::SetupLighting_Impl(void)
-{
-	return false;
-}
-
-void
-CEntity::RemoveLighting_Impl(bool)
-{
-}
-
-bool
-CPed::SetupLighting_Impl(void)
-{
-	// Use the complete C lighting owner and its borrowed SDK handles
-	Lights_ActivateDirectional();
-	// Use the complete C lighting owner and its borrowed SDK handles
-	Lights_SetAmbientColoursForPedsCarsAndObjects();
-
-#ifndef MASTER
-	// Originally this was being called through iteration of Sectors, but putting it here is better.
-	if (GetDebugDisplay() != 0 && !IsPlayer())
-		DebugRenderOnePedText();
-#endif
-
-	if (bRenderScorched) {
-		// Use the complete C lighting owner and its borrowed SDK handles
-		Lights_WorldReplaceNormalLightsWithScorched(Scene.world, 0.1f);
-	} else {
-		// Note that this lightMult is only affected by LIGHT_DARKEN. If there's no LIGHT_DARKEN, it will be 1.0.
-		// Enter the C point-light algorithm with the original owner expressions
-		float lightMult = PointLights_GenerateLightsAffectingObjectLegacy(&GetPosition());
-		if (lightMult != 1.0f) {
-			// Use the complete C lighting owner and its borrowed SDK handles
-			Lights_SetAmbientAndDirectionalColours(lightMult);
-			return true;
-		}
-	}
-	return false;
-}
-
-void
-CPed::RemoveLighting_Impl(bool reset)
-{
-	if (!bRenderScorched) {
-		Renderer_RemoveVehiclePedLights(this, reset);
-		if (reset)
-			// Use the complete C lighting owner and its borrowed SDK handles
-			Lights_ReSetAmbientAndDirectionalColours();
-	}
-	// Use the complete C lighting owner and its borrowed SDK handles
-	Lights_SetAmbientColours();
-	// Use the complete C lighting owner and its borrowed SDK handles
-	Lights_DeActivateDirectional();
-}
+// rouz edit (Claude): CEntity and CPed SetupLighting_Impl/RemoveLighting_Impl moved to Entity.h and Ped.cpp
 
 float
 CalcNewDelta(RwV2d *a, RwV2d *b)
@@ -2634,7 +2610,7 @@ CalcNewDelta(RwV2d *a, RwV2d *b)
 #endif
 
 // Gives the lists of a sector to the function that scans them
-struct ScanSectorContext { void (*scanfunc)(CPtrList *); };
+typedef struct ScanSectorContext { void (*scanfunc)(CPtrList *); } ScanSectorContext; // rouz edit (Claude)
 
 static void
 ScanSectorCallback(int32 x, int32 y, void *context)
@@ -2654,17 +2630,17 @@ void
 Renderer_InsertEntityIntoList(CEntity *ent)
 {
 #ifdef FIX_BUGS
-	if (!ent->m_rwObject) return;
+	if (!ENT(ent)->m_rwObject) return;
 #endif
 
 #ifdef NEW_RENDERER
 	// TODO: there are more flags being checked here
 	//+ rouz edit (ChatGPT)
-	if(gbNewRenderer && (ent->IsVehicle() || ent->IsPed())){
+	if(gbNewRenderer && (Entity_IsVehicle(ENT(ent)) || Entity_IsPed(ENT(ent)))){
 		if(Renderer_ms_nNoOfVisibleVehicles >= NUMVISIBLEENTITIES)
 			return;
 		Renderer_ms_aVisibleVehiclePtrs[Renderer_ms_nNoOfVisibleVehicles++] = ent;
-	}else if(gbNewRenderer && ent->IsBuilding()){
+	}else if(gbNewRenderer && Entity_IsBuilding(ENT(ent))){
 		if(Renderer_ms_nNoOfVisibleBuildings >= NUMVISIBLEENTITIES)
 			return;
 		Renderer_ms_aVisibleBuildingPtrs[Renderer_ms_nNoOfVisibleBuildings++] = ent;
@@ -2679,28 +2655,28 @@ Renderer_InsertEntityIntoList(CEntity *ent)
 }
 
 void
-Renderer_ScanBigBuildingList(CPtrList &list)
+Renderer_ScanBigBuildingList(CPtrList *list) // rouz edit (Claude)
 {
 	CPtrNode *node;
 	CEntity *ent;
 	int vis;
 
 	int f = (*Timer_GetFrameCounter()) & 3;
-	for(node = list.first; node; node = node->next){
+	for(node = list->first; node; node = node->next){ // rouz edit (Claude)
 		ent = (CEntity*)node->item;
-		if(ent->bOffscreen || (ent->m_randomSeed&3) != f){
-			ent->bOffscreen = true;
+		if(ENT(ent)->bOffscreen || (ENT(ent)->m_randomSeed&3) != f){
+			ENT(ent)->bOffscreen = true;
 			vis = Renderer_SetupBigBuildingVisibility(ent);
 		}else
 			vis = VIS_VISIBLE;
 		switch(vis){
 		case VIS_VISIBLE:
 			Renderer_InsertEntityIntoList(ent);
-			ent->bOffscreen = false;
+			ENT(ent)->bOffscreen = false;
 			break;
 		case VIS_STREAMME:
 			if(!Streaming_ms_disableStreaming)
-				Streaming_RequestModel(ent->GetModelIndex(), 0); // rouz edit (ChatGPT)
+				Streaming_RequestModel(ENT(ent)->m_modelIndex, 0); // rouz edit (ChatGPT)
 			break;
 		}
 	}
@@ -2721,23 +2697,23 @@ Renderer_ScanFarAwayVehicles(void)
 	// Access raw storage through the C store or pool API
 	for(int i = 0; i < CPool_GetSize(vehiclePool); i++){
 		// Access raw storage through the C store or pool API
-		ent = ((CVehicle*)CPool_GetSlot(vehiclePool, i));
+		ent = (CEntity*)CPool_GetSlot(vehiclePool, i); // rouz edit (Claude)
 	//- rouz edit (ChatGPT)
 		if(ent == nil ||
-		   !ent->bDrawFarAway ||
-		   ent->m_scanCode == World_GetCurrentScanCode())
+		   !ENT(ent)->bDrawFarAway ||
+		   ENT(ent)->m_scanCode == World_GetCurrentScanCode())
 			continue;
 
-		ent->m_scanCode = World_GetCurrentScanCode();
+		ENT(ent)->m_scanCode = World_GetCurrentScanCode();
 		vis = Renderer_SetupBigBuildingVisibility(ent);
 		switch(vis){
 		case VIS_VISIBLE:
 			Renderer_InsertEntityIntoList(ent);
-			ent->bOffscreen = false;
+			ENT(ent)->bOffscreen = false;
 			break;
 		case VIS_STREAMME:
 			if(!Streaming_ms_disableStreaming)
-				Streaming_RequestModel(ent->GetModelIndex(), 0); // rouz edit (ChatGPT)
+				Streaming_RequestModel(ENT(ent)->m_modelIndex, 0); // rouz edit (ChatGPT)
 			break;
 		}
 	}
@@ -2757,23 +2733,23 @@ Renderer_ScanSectorList(CPtrList *lists)
 		list = &lists[i];
 		for(node = list->first; node; node = node->next){
 			ent = (CEntity*)node->item;
-			if(ent->m_scanCode == World_GetCurrentScanCode())
+			if(ENT(ent)->m_scanCode == World_GetCurrentScanCode())
 				continue;	// already seen
-			ent->m_scanCode = World_GetCurrentScanCode();
-			ent->bOffscreen = false;
+			ENT(ent)->m_scanCode = World_GetCurrentScanCode();
+			ENT(ent)->bOffscreen = false;
 
 			switch(Renderer_SetupEntityVisibility(ent)){
 			case VIS_VISIBLE:
 				Renderer_InsertEntityIntoList(ent);
 				break;
 			case VIS_INVISIBLE:
-				if(!IsGlass(ent->GetModelIndex()))
+				if(!IsGlass(ENT(ent)->m_modelIndex))
 					break;
 				// fall through
 			case VIS_OFFSCREEN:
-				ent->bOffscreen = true;
-				dx = Renderer_ms_vecCameraPosition.x - ent->GetPosition().x;
-				dy = Renderer_ms_vecCameraPosition.y - ent->GetPosition().y;
+				ENT(ent)->bOffscreen = true;
+				dx = Renderer_ms_vecCameraPosition.x - EntityPos(ent).x;
+				dy = Renderer_ms_vecCameraPosition.y - EntityPos(ent).y;
 				if(dx > -30.0f && dx < 30.0f &&
 				   dy > -30.0f && dy < 30.0f &&
 				   Renderer_ms_nNoOfInVisibleEntities < NUMINVISIBLEENTITIES - 1)
@@ -2782,7 +2758,7 @@ Renderer_ScanSectorList(CPtrList *lists)
 			case VIS_STREAMME:
 				if(!Streaming_ms_disableStreaming)
 					if(!Renderer_m_loadingPriority || Streaming_numModelsRequested < 10) // rouz edit (ChatGPT)
-						Streaming_RequestModel(ent->GetModelIndex(), 0); // rouz edit (ChatGPT)
+						Streaming_RequestModel(ENT(ent)->m_modelIndex, 0); // rouz edit (ChatGPT)
 				break;
 			}
 		}
@@ -2802,23 +2778,23 @@ Renderer_ScanSectorList_Priority(CPtrList *lists)
 		list = &lists[i];
 		for(node = list->first; node; node = node->next){
 			ent = (CEntity*)node->item;
-			if(ent->m_scanCode == World_GetCurrentScanCode())
+			if(ENT(ent)->m_scanCode == World_GetCurrentScanCode())
 				continue;	// already seen
-			ent->m_scanCode = World_GetCurrentScanCode();
-			ent->bOffscreen = false;
+			ENT(ent)->m_scanCode = World_GetCurrentScanCode();
+			ENT(ent)->bOffscreen = false;
 
 			switch(Renderer_SetupEntityVisibility(ent)){
 			case VIS_VISIBLE:
 				Renderer_InsertEntityIntoList(ent);
 				break;
 			case VIS_INVISIBLE:
-				if(!IsGlass(ent->GetModelIndex()))
+				if(!IsGlass(ENT(ent)->m_modelIndex))
 					break;
 				// fall through
 			case VIS_OFFSCREEN:
-				ent->bOffscreen = true;
-				dx = Renderer_ms_vecCameraPosition.x - ent->GetPosition().x;
-				dy = Renderer_ms_vecCameraPosition.y - ent->GetPosition().y;
+				ENT(ent)->bOffscreen = true;
+				dx = Renderer_ms_vecCameraPosition.x - EntityPos(ent).x;
+				dy = Renderer_ms_vecCameraPosition.y - EntityPos(ent).y;
 				if(dx > -30.0f && dx < 30.0f &&
 				   dy > -30.0f && dy < 30.0f &&
 				   Renderer_ms_nNoOfInVisibleEntities < NUMINVISIBLEENTITIES - 1)
@@ -2826,8 +2802,8 @@ Renderer_ScanSectorList_Priority(CPtrList *lists)
 				break;
 			case VIS_STREAMME:
 				if(!Streaming_ms_disableStreaming){
-					Streaming_RequestModel(ent->GetModelIndex(), 0); // rouz edit (ChatGPT)
-					if(Streaming_modelInfo[ent->GetModelIndex()].m_loadState != STREAMSTATE_LOADED) // rouz edit (ChatGPT)
+					Streaming_RequestModel(ENT(ent)->m_modelIndex, 0); // rouz edit (ChatGPT)
+					if(Streaming_modelInfo[ENT(ent)->m_modelIndex].m_loadState != STREAMSTATE_LOADED) // rouz edit (ChatGPT)
 						Renderer_m_loadingPriority = true;
 				}
 				break;
@@ -2858,12 +2834,12 @@ Renderer_ScanSectorList_FarStaticMapEntities(CPtrList *lists)
 		list = &lists[listIDs[i]];
 		for(node = list->first; node; node = node->next){
 			ent = (CEntity*)node->item;
-			if(ent->m_scanCode == World_GetCurrentScanCode())
+			if(ENT(ent)->m_scanCode == World_GetCurrentScanCode())
 				continue;	// already seen
 			if(!ShouldForceHighAltitudeStaticMapEntity(ent))
 				continue;
-			ent->m_scanCode = World_GetCurrentScanCode();
-			ent->bOffscreen = false;
+			ENT(ent)->m_scanCode = World_GetCurrentScanCode();
+			ENT(ent)->bOffscreen = false;
 
 			gbUseHighAltitudeStaticMapDistance = true;
 			switch(Renderer_SetupEntityVisibility(ent)){
@@ -2872,13 +2848,13 @@ Renderer_ScanSectorList_FarStaticMapEntities(CPtrList *lists)
 				Renderer_InsertEntityIntoList(ent);
 				break;
 			case VIS_INVISIBLE:
-				if(!IsGlass(ent->GetModelIndex()))
+				if(!IsGlass(ENT(ent)->m_modelIndex))
 					break;
 				// fall through
 			case VIS_OFFSCREEN:
-				ent->bOffscreen = true;
-				dx = Renderer_ms_vecCameraPosition.x - ent->GetPosition().x;
-				dy = Renderer_ms_vecCameraPosition.y - ent->GetPosition().y;
+				ENT(ent)->bOffscreen = true;
+				dx = Renderer_ms_vecCameraPosition.x - EntityPos(ent).x;
+				dy = Renderer_ms_vecCameraPosition.y - EntityPos(ent).y;
 				if(dx > -30.0f && dx < 30.0f &&
 				   dy > -30.0f && dy < 30.0f &&
 				   Renderer_ms_nNoOfInVisibleEntities < NUMINVISIBLEENTITIES - 1)
@@ -2887,7 +2863,7 @@ Renderer_ScanSectorList_FarStaticMapEntities(CPtrList *lists)
 			case VIS_STREAMME:
 				if(!Streaming_ms_disableStreaming)
 					if(!Renderer_m_loadingPriority || Streaming_numModelsRequested < 10) // rouz edit (ChatGPT)
-						Streaming_RequestModel(ent->GetModelIndex(), 0); // rouz edit (ChatGPT)
+						Streaming_RequestModel(ENT(ent)->m_modelIndex, 0); // rouz edit (ChatGPT)
 				break;
 			}
 			gbUseHighAltitudeStaticMapDistance = false;
@@ -2910,18 +2886,18 @@ Renderer_ScanSectorList_Subway(CPtrList *lists)
 		list = &lists[i];
 		for(node = list->first; node; node = node->next){
 			ent = (CEntity*)node->item;
-			if(ent->m_scanCode == World_GetCurrentScanCode())
+			if(ENT(ent)->m_scanCode == World_GetCurrentScanCode())
 				continue;	// already seen
-			ent->m_scanCode = World_GetCurrentScanCode();
-			ent->bOffscreen = false;
+			ENT(ent)->m_scanCode = World_GetCurrentScanCode();
+			ENT(ent)->bOffscreen = false;
 			switch(Renderer_SetupEntityVisibility(ent)){
 			case VIS_VISIBLE:
 				Renderer_InsertEntityIntoList(ent);
 				break;
 			case VIS_OFFSCREEN:
-				ent->bOffscreen = true;
-				dx = Renderer_ms_vecCameraPosition.x - ent->GetPosition().x;
-				dy = Renderer_ms_vecCameraPosition.y - ent->GetPosition().y;
+				ENT(ent)->bOffscreen = true;
+				dx = Renderer_ms_vecCameraPosition.x - EntityPos(ent).x;
+				dy = Renderer_ms_vecCameraPosition.y - EntityPos(ent).y;
 				if(dx > -30.0f && dx < 30.0f &&
 				   dy > -30.0f && dy < 30.0f &&
 				   Renderer_ms_nNoOfInVisibleEntities < NUMINVISIBLEENTITIES - 1)
@@ -2945,11 +2921,11 @@ Renderer_ScanSectorList_RequestModels(CPtrList *lists)
 		list = &lists[i];
 		for(node = list->first; node; node = node->next){
 			ent = (CEntity*)node->item;
-			if(ent->m_scanCode == World_GetCurrentScanCode())
+			if(ENT(ent)->m_scanCode == World_GetCurrentScanCode())
 				continue;	// already seen
-			ent->m_scanCode = World_GetCurrentScanCode();
-			if(Renderer_ShouldModelBeStreamed(ent, Renderer_ms_vecCameraPosition))
-				Streaming_RequestModel(ent->GetModelIndex(), 0); // rouz edit (ChatGPT)
+			ENT(ent)->m_scanCode = World_GetCurrentScanCode();
+			if(Renderer_ShouldModelBeStreamed(ent, &Renderer_ms_vecCameraPosition))
+				Streaming_RequestModel(ENT(ent)->m_modelIndex, 0); // rouz edit (ChatGPT)
 		}
 	}
 }
@@ -2968,16 +2944,16 @@ Renderer_ScanFarAwayVehicleModels(void)
 	// Access raw storage through the C store or pool API
 	for(int i = 0; i < CPool_GetSize(vehiclePool); i++){
 		// Access raw storage through the C store or pool API
-		ent = ((CVehicle*)CPool_GetSlot(vehiclePool, i));
+		ent = (CEntity*)CPool_GetSlot(vehiclePool, i); // rouz edit (Claude)
 	//- rouz edit (ChatGPT)
 		if(ent == nil ||
-		   !ent->bDrawFarAway ||
-		   ent->m_scanCode == World_GetCurrentScanCode())
+		   !ENT(ent)->bDrawFarAway ||
+		   ENT(ent)->m_scanCode == World_GetCurrentScanCode())
 			continue;
 
-		ent->m_scanCode = World_GetCurrentScanCode();
-		if(Renderer_ShouldModelBeStreamed(ent, Renderer_ms_vecCameraPosition))
-			Streaming_RequestModel(ent->GetModelIndex(), 0); // rouz edit (ChatGPT)
+		ENT(ent)->m_scanCode = World_GetCurrentScanCode();
+		if(Renderer_ShouldModelBeStreamed(ent, &Renderer_ms_vecCameraPosition))
+			Streaming_RequestModel(ENT(ent)->m_modelIndex, 0); // rouz edit (ChatGPT)
 	}
 }
 //- rouz edit (ChatGPT)
@@ -3003,15 +2979,15 @@ Renderer_ScanSectorList_RequestFarStaticMapEntityModels(CPtrList *lists)
 		list = &lists[listIDs[i]];
 		for(node = list->first; node; node = node->next){
 			ent = (CEntity*)node->item;
-			if(ent->m_scanCode == World_GetCurrentScanCode())
+			if(ENT(ent)->m_scanCode == World_GetCurrentScanCode())
 				continue;	// already seen
 			if(!ShouldForceHighAltitudeStaticMapEntity(ent))
 				continue;
-			ent->m_scanCode = World_GetCurrentScanCode();
+			ENT(ent)->m_scanCode = World_GetCurrentScanCode();
 
 			gbUseHighAltitudeStaticMapDistance = true;
-			if(Renderer_ShouldModelBeStreamed(ent, Renderer_ms_vecCameraPosition))
-				Streaming_RequestModel(ent->GetModelIndex(), 0); // rouz edit (ChatGPT)
+			if(Renderer_ShouldModelBeStreamed(ent, &Renderer_ms_vecCameraPosition))
+				Streaming_RequestModel(ENT(ent)->m_modelIndex, 0); // rouz edit (ChatGPT)
 			gbUseHighAltitudeStaticMapDistance = false;
 		}
 	}
@@ -3039,7 +3015,7 @@ Renderer_SortBIGBuildingsForSectorList(CPtrList *list)
 
 	for(node = list->first; node; node = node->next){
 		ent = (CEntity*)node->item;
-		if(ent->bIsBIGBuilding){
+		if(ENT(ent)->bIsBIGBuilding){
 			PtrList_RemoveNode(list, node);
 			PtrList_InsertNode(list, node);
 		}
@@ -3047,30 +3023,41 @@ Renderer_SortBIGBuildingsForSectorList(CPtrList *list)
 }
 
 bool
-Renderer_ShouldModelBeStreamed(CEntity *ent, const CVector &campos)
+Renderer_ShouldModelBeStreamed(CEntity *ent, const CVector *campos) // rouz edit (Claude)
 {
-	if(!IsAreaVisible(ent->m_area))
+	if(!IsAreaVisible(ENT(ent)->m_area))
 		return false;
-	CTimeModelInfo *mi = (CTimeModelInfo *)((CBaseModelInfo*)ModelRegistry_Get(ent->GetModelIndex())); // rouz edit (ChatGPT)
-	if(mi->GetModelType() == MITYPE_TIME)
-		if(!Clock_GetIsTimeInRange(mi->m_timeData.timeOn, mi->m_timeData.timeOff)) // rouz edit (ChatGPT)
+	//+ rouz edit (Claude)
+	TimeModelInfoC *ti = (TimeModelInfoC *)ModelRegistry_Get(ENT(ent)->m_modelIndex);
+	SimpleModelInfoC *mi = &ti->simple;
+	//- rouz edit (Claude)
+	if(mi->base.m_type == MITYPE_TIME)
+		if(!Clock_GetIsTimeInRange(ti->m_timeData.timeOn, ti->m_timeData.timeOff)) // rouz edit (Claude)
 			return false;
-	float dist = (ent->GetPosition() - campos).Magnitude();
+	float dist = VMag(VSub(EntityPos(ent), *campos)); // rouz edit (Claude)
 
 	// rouz edit (ChatGPT)
 	if(UseHighAltitudeStaticMapDistance() && ShouldForceHighAltitudeStaticMapEntity(ent)) // rouz edit (Claude)
 		return true;
 
-	if(mi->m_noFade)
-		return RendererLogic_WithinStreamDistance(dist, SimpleModel_LargestDistance(mi->m_lodDistances, mi->m_numAtomics, mi->m_firstDamaged, mi->m_isDamaged, TheCamera.LODDistMultiplier), STREAM_DISTANCE); // rouz edit (ChatGPT)
+	if(mi->simple.m_noFade)
+		return RendererLogic_WithinStreamDistance(dist, SimpleModel_LargestDistance(mi->simple.m_lodDistances, mi->simple.m_numAtomics, mi->simple.m_firstDamaged, mi->simple.m_isDamaged, Camera_GetLODDistMultiplier()), STREAM_DISTANCE); // rouz edit (ChatGPT)
 	else
-		return RendererLogic_WithinStreamDistance(dist - FADE_DISTANCE, SimpleModel_LargestDistance(mi->m_lodDistances, mi->m_numAtomics, mi->m_firstDamaged, mi->m_isDamaged, TheCamera.LODDistMultiplier), STREAM_DISTANCE); // rouz edit (ChatGPT)
+		return RendererLogic_WithinStreamDistance(dist - FADE_DISTANCE, SimpleModel_LargestDistance(mi->simple.m_lodDistances, mi->simple.m_numAtomics, mi->simple.m_firstDamaged, mi->simple.m_isDamaged, Camera_GetLODDistMultiplier()), STREAM_DISTANCE); // rouz edit (ChatGPT)
 }
+
+//+ rouz edit (Claude)
+bool
+Renderer_ShouldModelBeStreamedP(CEntity *ent, const CVector *campos)
+{
+	return Renderer_ShouldModelBeStreamed(ent, campos); // rouz edit (Claude)
+}
+//- rouz edit (Claude)
 
 void
 Renderer_RemoveVehiclePedLights(CEntity *ent, bool reset)
 {
-	if(!ent->bRenderScorched){
+	if(!ENT(ent)->bRenderScorched){
 		// Enter the C point-light algorithm with the original owner expressions
 		PointLights_RemoveLightsAffectingObject();
 		if(reset)

@@ -124,11 +124,7 @@ enum
 	BLIP_MODE_SQUARE,
 };
 
-#ifdef __cplusplus // rouz edit (Claude)
-struct sRadarTrace : public sRadarTraceData
-{
-};
-#endif // rouz edit (Claude)
+typedef sRadarTraceData sRadarTrace; // rouz edit (Claude)
 
 // Either that was a thing while saving/loading blips, or they added sizes of each field one by one. I want to do the former.
 #pragma pack(push,1)
@@ -183,11 +179,7 @@ struct sRadarTraceSave
 extern "C" {
 #endif
 extern float Radar_m_radarRange;
-#ifdef __cplusplus // rouz edit (Claude)
-extern sRadarTrace Radar_ms_RadarTrace[NUMRADARBLIPS];
-#else // rouz edit (Claude)
-extern sRadarTraceData Radar_ms_RadarTrace[NUMRADARBLIPS]; // rouz edit (Claude): same layout as sRadarTrace
-#endif // rouz edit (Claude)
+extern sRadarTrace Radar_ms_RadarTrace[NUMRADARBLIPS]; // rouz edit (Claude)
 extern Sprite2d Radar_CentreSprite;
 extern Sprite2d Radar_MapHereSprite;
 extern Sprite2d Radar_NorthSprite;
@@ -282,6 +274,15 @@ void Radar_CalculateCachedSinCos();
 void Radar_DrawEntityBlip(int32 blipId);
 void Radar_DrawCoordBlip(int32 blipId);
 void Radar_DrawLegend(int32, int32, int32);
+//+ rouz edit (Claude)
+float Radar_LimitRadarPoint(CVector2D *point);
+void Radar_StreamRadarSections(const CVector *posn);
+void Radar_StreamRadarSectionsXY(int32 x, int32 y);
+void Radar_TransformRealWorldToTexCoordSpace(CVector2D *out, const CVector2D *in, int32 x, int32 y);
+void Radar_TransformRadarPointToRealWorldSpace(CVector2D *out, const CVector2D *in);
+void Radar_TransformRadarPointToScreenSpace(CVector2D *out, const CVector2D *in);
+void Radar_TransformRealWorldPointToRadarSpace(CVector2D *out, const CVector2D *in);
+//- rouz edit (Claude)
 #ifdef __cplusplus
 }
 // Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
@@ -289,13 +290,6 @@ void Radar_DrawLegend(int32, int32, int32);
 #endif
 #ifdef MAP_ENHANCEMENTS
 #endif
-float Radar_LimitRadarPoint(CVector2D &point);
-void Radar_StreamRadarSections(const CVector &posn);
-void Radar_StreamRadarSections(int32 x, int32 y);
-void Radar_TransformRealWorldToTexCoordSpace(CVector2D &out, const CVector2D &in, int32 x, int32 y);
-void Radar_TransformRadarPointToRealWorldSpace(CVector2D &out, const CVector2D &in);
-void Radar_TransformRadarPointToScreenSpace(CVector2D &out, const CVector2D &in);
-void Radar_TransformRealWorldPointToRadarSpace(CVector2D &out, const CVector2D &in);
 #endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

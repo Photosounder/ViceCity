@@ -342,6 +342,13 @@ const char *iniKeyboardButtons[] = {"ESC","F1","F2","F3","F4","F5","F6","F7","F8
 	"PADENTER", "SCROLL","PAUSE","BACKSP","TAB","CAPSLK","ENTER","LSHIFT","RSHIFT","SHIFT","LCTRL","RCTRL","LALT",
 	"RALT", "LWIN", "RWIN", "APPS", "NULL"};
 
+//+ rouz edit (Claude)
+#ifdef XINPUT
+int &CPad::XInputJoy1 = Pad_XInputJoy1;
+int &CPad::XInputJoy2 = Pad_XInputJoy2;
+#endif
+//- rouz edit (Claude)
+
 void LoadINIControllerSettings()
 {
 #ifdef DETECT_JOYSTICK_MENU
@@ -697,6 +704,7 @@ void SaveINISettings()
 #endif
 
 #ifdef DEBUGMENU
+extern "C" { // rouz edit (Claude): the cheats are in Pad.c
 void WeaponCheat1();
 void WeaponCheat2();
 void WeaponCheat3();
@@ -723,6 +731,7 @@ void ChittyChittyBangBangCheat();
 void StrongGripCheat();
 void SpecialCarCheats();
 void PickUpChicksCheat();
+} // rouz edit (Claude)
 
 DebugMenuEntry *carCol1;
 DebugMenuEntry *carCol2;
@@ -813,8 +822,8 @@ TeleportToWaypoint(void)
 		return;
 	CEntity* pEntityToTeleport = FindPlayerEntity();
 	CVector vNewPos = Radar_TargetMarkerPos;
-	Streaming_LoadScene(vNewPos);
-	Streaming_LoadSceneCollision(vNewPos);
+	Streaming_LoadScene(&vNewPos); // rouz edit (Claude)
+	Streaming_LoadSceneCollision(&vNewPos); // rouz edit (Claude)
 	vNewPos.z = World_FindGroundZForCoord(vNewPos.x, vNewPos.y) + pEntityToTeleport->GetDistanceFromCentreOfMassToBaseOfModel();
 	pEntityToTeleport->Teleport(vNewPos);
 }
@@ -949,6 +958,17 @@ SETTWEAKPATH("Audio");
 TWEAKUINT32N(nDebugPlayPedComment, SAMPLEBANK_PED_START, SAMPLEBANK_PED_END, 1, "Ped Comment ID");
 TWEAKFUNCN(DebugMenuPlayPedComment, "Play Ped Comment");
 }
+
+// The debug display tweaks, moved here from main.cpp when it became C
+#if !defined(FINAL) && !defined(MASTER)
+extern "C" bool bDisplayPosn;
+extern "C" bool bDisplayCheatStr;
+namespace MainTweaks {
+SETTWEAKPATH("Debug");
+TWEAKBOOL(bDisplayPosn);
+TWEAKBOOL(bDisplayCheatStr);
+}
+#endif
 //- rouz edit (Claude)
 
 void
@@ -956,6 +976,24 @@ switchWeather(void)
 {
 	Weather_StreamAfterRainTimer = 0;
 }
+
+//+ rouz edit (Claude)
+// The render toggles defined in main.c
+extern "C" {
+extern bool gbRenderRoads;
+extern bool gbRenderEverythingBarRoads;
+extern bool gbRenderFadingInUnderwaterEntities;
+extern bool gbRenderFadingInEntities;
+extern bool gbRenderWater;
+extern bool gbRenderBoats;
+extern bool gbRenderVehicles;
+extern bool gbRenderWorld0;
+extern bool gbRenderWorld1;
+extern bool gbRenderWorld2;
+// Called from main.c, the externs in its body keep C++ linkage
+void DebugMenuPopulate(void);
+}
+//- rouz edit (Claude)
 
 void
 DebugMenuPopulate(void)

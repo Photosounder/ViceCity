@@ -20,17 +20,17 @@ class CEntity;
 #define FADE_DISTANCE 20.0f
 #define STREAM_DISTANCE 30.0f
 
-extern bool gbShowPedRoadGroups;
-extern bool gbShowCarRoadGroups;
+COMMON_EXTERN_C bool gbShowPedRoadGroups; // rouz edit (Claude): C linkage, defined in Renderer.c
+COMMON_EXTERN_C bool gbShowCarRoadGroups; // rouz edit (Claude): C linkage, defined in Renderer.c
 COMMON_EXTERN_C bool gbShowCollisionPolys; // rouz edit (Claude): C linkage, Clouds_native.c reads it
-extern bool gbShowCollisionLines;
-extern bool gbBigWhiteDebugLightSwitchedOn;
+COMMON_EXTERN_C bool gbShowCollisionLines; // rouz edit (Claude): C linkage, defined in Renderer.c
+COMMON_EXTERN_C bool gbBigWhiteDebugLightSwitchedOn; // rouz edit (Claude): C linkage, defined in Renderer.c
 
-extern bool gbDontRenderBuildings;
-extern bool gbDontRenderBigBuildings;
-extern bool gbDontRenderPeds;
-extern bool gbDontRenderObjects;
-extern bool gbDontRenderVehicles;
+COMMON_EXTERN_C bool gbDontRenderBuildings; // rouz edit (Claude): C linkage, defined in Renderer.c
+COMMON_EXTERN_C bool gbDontRenderBigBuildings; // rouz edit (Claude): C linkage, defined in Renderer.c
+COMMON_EXTERN_C bool gbDontRenderPeds; // rouz edit (Claude): C linkage, defined in Renderer.c
+COMMON_EXTERN_C bool gbDontRenderObjects; // rouz edit (Claude): C linkage, defined in Renderer.c
+COMMON_EXTERN_C bool gbDontRenderVehicles; // rouz edit (Claude): C linkage, defined in Renderer.c
 
 #ifdef __cplusplus // rouz edit (Claude)
 class CVehicle;
@@ -112,16 +112,14 @@ void Renderer_RenderWorld(int pass);	// like cWorldStream::Render(int)
 void Renderer_RenderTransparentWater(void);	// keep-out polys and transparent water
 #endif
 void Renderer_InsertEntityIntoList(CEntity *ent);
+bool Renderer_ShouldModelBeStreamedP(CEntity *ent, const CVector *campos); // rouz edit (Claude)
+void Renderer_ScanBigBuildingList(CPtrList *list); // rouz edit (Claude)
+bool Renderer_ShouldModelBeStreamed(CEntity *ent, const CVector *campos); // rouz edit (Claude)
+#ifdef NEW_RENDERER
+void Renderer_RenderOneBuilding(CEntity *ent, float camdist); // rouz edit (Claude)
+#endif
 #ifdef __cplusplus
 }
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-#ifdef NEW_RENDERER
-#endif
-void Renderer_ScanBigBuildingList(CPtrList &list);
-bool Renderer_ShouldModelBeStreamed(CEntity *ent, const CVector &campos);
-#ifdef NEW_RENDERER
-void Renderer_RenderOneBuilding(CEntity *ent, float camdist = 0.0f);
-#endif
 #endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

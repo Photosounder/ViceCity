@@ -5064,7 +5064,7 @@ CMenuManager::ProcessUserInput(uint8 goDown, uint8 goUp, uint8 optionSelected, u
 			case MENUACTION_UNK114:
 				doingMissionRetry = false;
 				RequestFrontEndShutDown();
-				RetryMission(MISSION_RETRY_TYPE_BEGIN_RESTARTING);
+				RetryMission(MISSION_RETRY_TYPE_BEGIN_RESTARTING, 0); // rouz edit (Claude)
 				return;
 #endif
 			case MENUACTION_SAVEGAME:
@@ -5730,7 +5730,7 @@ CMenuManager::ProcessFileActions()
 				break;
 			}
 			if (doingMissionRetry) {
-				RetryMission(MISSION_RETRY_TYPE_BEGIN_RESTARTING);
+				RetryMission(MISSION_RETRY_TYPE_BEGIN_RESTARTING, 0); // rouz edit (Claude)
 				m_nCurrSaveSlot = SLOT_COUNT;
 				doingMissionRetry = false;
 			}
@@ -7141,6 +7141,8 @@ Frontend_GetMenuActive(void)
 	return FrontEndMenuManager.m_bMenuActive;
 }
 
+bool Frontend_GetPrefsUseVibration(void) { return FrontEndMenuManager.m_PrefsUseVibration; } // rouz edit (Claude)
+
 //+ rouz edit (Claude)
 int8 Frontend_GetControlMethod(void) { return FrontEndMenuManager.m_ControlMethod; }
 #ifdef GAMEPAD_MENU
@@ -7183,6 +7185,15 @@ Frontend_GetPrefsCutsceneBorders(void)
 	return CMenuManager::m_PrefsCutsceneBorders;
 }
 #endif
+//+ rouz edit (Claude)
+#ifdef NO_ISLAND_LOADING
+int8
+Frontend_GetPrefsIslandLoading(void)
+{
+	return FrontEndMenuManager.m_PrefsIslandLoading;
+}
+#endif
+//- rouz edit (Claude)
 #endif
 //- rouz edit (Claude)
 
@@ -7208,10 +7219,27 @@ bool *Frontend_GetWantToLoadPtr(void) { return &FrontEndMenuManager.m_bWantToLoa
 bool Frontend_GetGameNotLoaded(void) { return FrontEndMenuManager.m_bGameNotLoaded; }
 int8 Frontend_GetLastWorking3DAudioProvider(void) { return FrontEndMenuManager.m_lastWorking3DAudioProvider; }
 void Frontend_SetStartUpFrontEndRequested(bool b) { FrontEndMenuManager.m_bStartUpFrontEndRequested = b; }
+//+ rouz edit (Claude)
+bool *Frontend_GetWantToRestartPtr(void) { return &FrontEndMenuManager.m_bWantToRestart; }
+void Frontend_DrawFrontEnd(void) { FrontEndMenuManager.DrawFrontEnd(); }
+#ifdef XBOX_MESSAGE_SCREEN
+void Frontend_DrawOverlays(void) { FrontEndMenuManager.DrawOverlays(); }
+#endif
+//- rouz edit (Claude)
 //- rouz edit (Claude)
 bool Frontend_GetPrefsShowHud(void) { return FrontEndMenuManager.m_PrefsShowHud; }
 int32 Frontend_GetPrefsRadarMode(void) { return FrontEndMenuManager.m_PrefsRadarMode; }
 bool Frontend_GetMenuMapActive(void) { return FrontEndMenuManager.m_bMenuMapActive; } // rouz edit (Claude)
+//+ rouz edit (Claude)
+#ifdef MISSION_REPLAY
+void Frontend_RequestMissionRetry(void)
+{
+	FrontEndMenuManager.m_nCurrScreen = MENUPAGE_MISSION_RETRY;
+	FrontEndMenuManager.m_bAttemptingMissionRetry = true;
+	FrontEndMenuManager.RequestFrontEndStartUp();
+}
+#endif
+//- rouz edit (Claude)
 void Frontend_GetMapGeometry(float *centerX, float *centerY, float *size) { *centerX = FrontEndMenuManager.m_fMapCenterX; *centerY = FrontEndMenuManager.m_fMapCenterY; *size = FrontEndMenuManager.m_fMapSize; } // rouz edit (Claude)
 int8 Frontend_GetPrefsShowSubtitles(void) { return FrontEndMenuManager.m_PrefsShowSubtitles; }
 //- rouz edit (Claude)

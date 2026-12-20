@@ -29,6 +29,8 @@
 #include "Ped.h" // rouz edit (Claude)
 #include "Markers3D.h" // rouz edit (Claude)
 #include "PlayerInfo.h" // rouz edit (Claude)
+#include "VectorMath.h" // rouz edit (Claude)
+#include "EntityLayout.h" // rouz edit (Claude)
 
 float Radar_m_radarRange;
 sRadarTrace Radar_ms_RadarTrace[NUMRADARBLIPS];
@@ -1913,7 +1915,7 @@ Radar_CalculateCachedSinCos()
 
 		if (Camera_GetActiveCamMode() == CAMERA_MODE_1STPERSON) {
 			forward = *(CVector*)&MAT(target)->fx;
-			Vector_Normalise(&forward);	// a bit useless...
+			VectorMath_Normalise(&forward);	// a bit useless...
 		}
 		else {
 			//+ rouz edit (Claude)

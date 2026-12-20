@@ -189,6 +189,7 @@ bool *Vehicle_GetDisableRemoteDetonationOnContactPtr(void);
 void Vehicle_RemoveDriver(CVehicle *vehicle);
 void Vehicle_ProcessOpenDoor(CVehicle *vehicle, uint32 door, uint32 anim, float time);
 void Automobile_PopBoot(CVehicle *vehicle);
+void Automobile_Fix(CVehicle *vehicle); // rouz edit (Claude)
 void Automobile_SetTaxiLight(CVehicle *car, bool light); // rouz edit (Claude)
 void Automobile_CloseAllDoors(CVehicle *vehicle);
 //- rouz edit (Claude)

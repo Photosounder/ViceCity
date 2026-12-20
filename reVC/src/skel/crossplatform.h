@@ -110,7 +110,15 @@ extern RwUInt32 gGameState;
 #endif
 //- rouz edit (Claude)
 
-RwBool IsForegroundApp();
+//+ rouz edit (Claude): C linkage, Pad.c calls it
+#ifdef __cplusplus
+extern "C" {
+#endif
+RwBool IsForegroundApp(void);
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 
 #ifndef MAX_PATH
     #if !defined _WIN32 || defined __MINGW32__

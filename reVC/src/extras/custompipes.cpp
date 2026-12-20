@@ -1014,6 +1014,13 @@ SetTxdFindCallback(void)
 void CustomPipes_CustomPipeInit(void) { CustomPipes::CustomPipeInit(); }
 void CustomPipes_CustomPipeShutdown(void) { CustomPipes::CustomPipeShutdown(); }
 void CustomPipes_SetTxdFindCallback(void) { CustomPipes::SetTxdFindCallback(); }
+//+ rouz edit (Claude)
+void CustomPipes_CustomPipeRegister(void) { CustomPipes::CustomPipeRegister(); }
+void CustomPipes_EnvMapRender(void) { CustomPipes::EnvMapRender(); }
+#ifdef REVC_SOFTWARE_POLYGONS
+void CustomPipes_CaptureStoredShadowsForEnvMap(void) { CustomPipes::CaptureStoredShadowsForEnvMap(); }
+#endif
+//- rouz edit (Claude)
 
 bool
 CustomPipes_IsRenderingEnvMap(void)
@@ -1025,6 +1032,43 @@ RwCamera *
 CustomPipes_GetEnvMapCam(void)
 {
 	return CustomPipes::EnvMapCam;
+}
+
+bool
+CustomPipes_GetEnvMapCamPos(CVector *pos)
+{
+	// Report the reflection camera position only while drawing the environment map
+	if(CustomPipes::bRenderingEnvMap && CustomPipes::EnvMapCam && CustomPipes::EnvMapCam->getFrame()){
+		*pos = CVector(CustomPipes::EnvMapCam->getFrame()->getLTM()->pos);
+		return true;
+	}
+	return false;
+}
+
+bool
+CustomPipes_GetEnvMapCamAt(CVector *at)
+{
+	// Report the reflection camera direction only while drawing the environment map
+	if(CustomPipes::bRenderingEnvMap && CustomPipes::EnvMapCam && CustomPipes::EnvMapCam->getFrame()){
+		*at = CVector(CustomPipes::EnvMapCam->getFrame()->getLTM()->at);
+		return true;
+	}
+	return false;
+}
+
+int
+CustomPipes_EnvMapSphereVisible(const CVector *centre, float radius)
+{
+	// Test against the reflection camera frustum, -1 when it isn't active
+	if(CustomPipes::bRenderingEnvMap && CustomPipes::EnvMapCam){
+		rw::Sphere sphere;
+		sphere.center.x = centre->x;
+		sphere.center.y = centre->y;
+		sphere.center.z = centre->z;
+		sphere.radius = radius;
+		return CustomPipes::EnvMapCam->frustumTestSphere(&sphere) != rw::Camera::SPHEREOUTSIDE;
+	}
+	return -1;
 }
 
 void
@@ -1049,6 +1093,42 @@ void
 CustomPipes_AttachVehiclePipeClump(RpClump *clump)
 {
 	CustomPipes::AttachVehiclePipe(clump);
+}
+#endif
+
+#if defined(LIBRW) && defined(NEW_RENDERER)
+void WorldRender_AtomicFirstPass(RpAtomic *atomic, int pass) { WorldRender::AtomicFirstPass(atomic, pass); }
+void WorldRender_AtomicFullyTransparent(RpAtomic *atomic, int pass, int fadeAlpha) { WorldRender::AtomicFullyTransparent(atomic, pass, fadeAlpha); }
+void WorldRender_RenderBlendPass(int pass) { WorldRender::RenderBlendPass(pass); }
+void WorldRender_ClearBlendInsts(int pass) { WorldRender::numBlendInsts[pass] = 0; }
+
+// The stencil states of the world renderer, formerly in CRenderer
+void
+WorldRender_SetStencilState(int state)
+{
+	switch(state){
+	// disable stencil
+	case 0:
+		rw::SetRenderState(rw::STENCILENABLE, FALSE);
+		break;
+	// test against stencil
+	case 1:
+		rw::SetRenderState(rw::STENCILENABLE, TRUE);
+		rw::SetRenderState(rw::STENCILFUNCTION, rw::STENCILNOTEQUAL);
+		rw::SetRenderState(rw::STENCILPASS, rw::STENCILKEEP);
+		rw::SetRenderState(rw::STENCILFAIL, rw::STENCILKEEP);
+		rw::SetRenderState(rw::STENCILZFAIL, rw::STENCILKEEP);
+		rw::SetRenderState(rw::STENCILFUNCTIONMASK, 0xFF);
+		rw::SetRenderState(rw::STENCILFUNCTIONREF, 0xFF);
+		break;
+	// write to stencil
+	case 2:
+		rw::SetRenderState(rw::STENCILENABLE, TRUE);
+		rw::SetRenderState(rw::STENCILFUNCTION, rw::STENCILALWAYS);
+		rw::SetRenderState(rw::STENCILPASS, rw::STENCILREPLACE);
+		rw::SetRenderState(rw::STENCILFUNCTIONREF, 0xFF);
+		break;
+	}
 }
 #endif
 //- rouz edit (Claude)

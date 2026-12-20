@@ -158,6 +158,7 @@ struct CPlayerInfo * PlayerPed_GetPlayerInfoForThisPlayerPed(CPlayerPed *player)
 void PlayerPed_SetInitialState(CPlayerPed *player);
 //- rouz edit (Claude)
 int8 *PlayerPed_GetSelectedWepSlotPtr(CPlayerPed *player);
+float PlayerPed_GetMoveSpeed(CPlayerPed *player); // rouz edit (Claude)
 #ifdef __cplusplus
 }
 #endif

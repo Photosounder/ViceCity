@@ -60,6 +60,9 @@
 #if defined(REVC_SOFTWARE_POLYGONS) && defined(EXTENDED_PIPELINES) && defined(LIBRW)
 #include "custompipes.h"
 #endif
+#include "Lights.h" // rouz edit (Claude)
+#include "PointLights.h" // rouz edit (Claude)
+#include "Renderer.h" // rouz edit (Claude)
 
 CPed *gapTempPedList[50];
 uint16 gnNumTempPedList;
@@ -69,9 +72,12 @@ static CColPoint aTempPedColPts[MAX_COLLISION_POINTS];
 uint16 CPed::nThreatReactionRangeMultiplier = 1;
 uint16 CPed::nEnterCarRangeMultiplier = 1;
 
-bool CPed::bNastyLimbsCheat;
-bool CPed::bFannyMagnetCheat;
-bool CPed::bPedCheat3;
+//+ rouz edit (Claude)
+bool Ped_bNastyLimbsCheat, Ped_bFannyMagnetCheat, Ped_bPedCheat3;
+bool &CPed::bNastyLimbsCheat = Ped_bNastyLimbsCheat;
+bool &CPed::bFannyMagnetCheat = Ped_bFannyMagnetCheat;
+bool &CPed::bPedCheat3 = Ped_bPedCheat3;
+//- rouz edit (Claude)
 CVector2D CPed::ms_vec2DFleePosition;
 
 static_assert(PEDIK_GUN_POINTED_SUCCESSFULLY == CPedIK::GUN_POINTED_SUCCESSFULLY && PEDIK_LOOKAROUND_HEAD_ONLY == CPedIK::LOOKAROUND_HEAD_ONLY && PEDIK_AIMS_WITH_ARM == CPedIK::AIMS_WITH_ARM, "The C ped IK flag values match the class");
@@ -8791,14 +8797,6 @@ Ped_IsPlayer(CEntity *ped)
 	return ((CPed*)ped)->IsPlayer();
 }
 
-//+ rouz edit (Claude)
-void
-Ped_KillPedWithCar(CEntity *ped, CEntity *veh, float impulse)
-{
-	((CPed*)ped)->KillPedWithCar((CVehicle*)veh, impulse);
-}
-//- rouz edit (Claude)
-
 void
 Ped_SetFindPathAndFlee(CEntity *ped, CEntity *fleeFrom, int32 time)
 {
@@ -8871,12 +8869,6 @@ Ped_SetObjectiveToPos(CPed *ped, int32 objective, const CVector *pos)
 
 //+ rouz edit (Claude)
 bool
-Ped_InflictDamage(CEntity *ped, CEntity *damagedBy, int32 weapon, float damage, int32 piece, uint8 direction)
-{
-	return ((CPed*)ped)->InflictDamage(damagedBy, (eWeaponType)weapon, damage, (ePedPieceTypes)piece, direction);
-}
-
-bool
 Ped_CanSetPedState(CEntity *ped)
 {
 	return ((CPed*)ped)->CanSetPedState();
@@ -8906,6 +8898,20 @@ Ped_SetFleePosition(CEntity *ped, float x, float y, int32 time)
 	((CPed*)ped)->SetFlee(CVector2D(x, y), time);
 }
 
+//+ rouz edit (Claude)
+void
+Ped_ReactToAttack(CEntity *ped, CEntity *attacker)
+{
+	((CPed*)ped)->ReactToAttack(attacker);
+}
+
+void
+Ped_ReactToPointGun(CEntity *ped, CEntity *entWithGun)
+{
+	((CPed*)ped)->ReactToPointGun(entWithGun);
+}
+//- rouz edit (Claude)
+
 void
 Ped_SetMoveAnim(CEntity *ped)
 {
@@ -8924,12 +8930,6 @@ int32
 Ped_GetWeaponSlot(CPed *ped, int32 weaponType)
 {
 	return ped->GetWeaponSlot((eWeaponType)weaponType);
-}
-
-void
-Ped_RemoveWeaponAnims(CPed *ped, int32 weaponType, float delta)
-{
-	ped->RemoveWeaponAnims(weaponType, delta);
 }
 
 int32
@@ -8978,12 +8978,6 @@ Ped_RemoveDrivebyAnims(CPed *ped)
 //- rouz edit (Claude)
 
 //+ rouz edit (Claude)
-void
-Ped_ClearAttackByRemovingAnim(CEntity *ped)
-{
-	((CPed*)ped)->ClearAttackByRemovingAnim();
-}
-
 int32
 Ped_GetLocalDirection(CEntity *ped, float x, float y)
 {
@@ -9089,12 +9083,6 @@ Ped_SetDuck(CPed *ped, uint32 time, bool sit)
 	ped->SetDuck(time, sit);
 }
 
-void
-Ped_SetInvestigateEvent(CPed *ped, int32 event, float x, float y, float distanceToCountDone, uint16 time, float angle)
-{
-	ped->SetInvestigateEvent((eEventType)event, CVector2D(x, y), distanceToCountDone, time, angle);
-}
-
 bool
 Ped_IsGangMember(CPed *ped)
 {
@@ -9191,6 +9179,11 @@ Ped_RestoreHeadingRate(CPed *ped)
 void Ped_GiveDelayedWeapon(CPed *ped, int32 weaponType, uint32 ammo) { ped->GiveDelayedWeapon((eWeaponType)weaponType, ammo); }
 void Ped_SetObjective(CPed *ped, int32 objective) { ped->SetObjective((eObjective)objective); }
 void Ped_SetObjectiveRoute(CPed *ped, int32 objective, int16 route, int16 mode) { ped->SetObjective((eObjective)objective, route, mode); } // rouz edit (Claude)
+//+ rouz edit (Claude)
+void Ped_ClearAll(CPed *ped) { ped->ClearAll(); }
+bool Ped_SetFollowPath(CPed *ped, CVector dest, float radius, int32 state, CEntity *walkAroundEnt, CEntity *targetEnt, int time) { return ped->SetFollowPath(dest, radius, (eMoveState)state, walkAroundEnt, targetEnt, time); }
+bool Ped_PositionAnyPedOutOfCollision(CPed *ped) { return ped->PositionAnyPedOutOfCollision(); }
+//- rouz edit (Claude)
 void Ped_ClearObjective(CPed *ped) { ped->ClearObjective(); }
 //+ rouz edit (Claude)
 void Ped_SetLeader(CPed *ped, CEntity *leader) { ped->SetLeader(leader); }
@@ -9198,6 +9191,10 @@ void Ped_SetChat(CPed *ped, CEntity *chatWith, uint32 time) { ped->SetChat(chatW
 void Ped_SetFormation(CPed *ped, int32 formation) { ped->SetFormation((eFormation)formation); }
 void Ped_GetFormationPosition(CPed *ped, CVector *out) { *out = ped->GetFormationPosition(); }
 void Ped_SetDieDefault(CPed *ped) { ped->SetDie(); }
+void Ped_SetDie(CPed *ped, int32 anim, float delta, float speed) { ped->SetDie((AnimationId)anim, delta, speed); }
+void Ped_PedSetOutCarCB(CPed *ped) { CPed::PedSetOutCarCB(nil, ped); }
+bool Ped_PositionPedOutOfCollision(CPed *ped) { return ped->PositionPedOutOfCollision(); }
+void Ped_GetPositionToOpenCarDoor(CVehicle *veh, uint32 component, CVector *out) { *out = CPed::GetPositionToOpenCarDoor(veh, component); }
 void Ped_AddInCarAnims(CPed *ped, CVehicle *car, bool isDriver) { ped->AddInCarAnims(car, isDriver); }
 //- rouz edit (Claude)
 //+ rouz edit (Claude)
@@ -9250,28 +9247,18 @@ Ped_SetWeaponLockOnTarget(CPed *ped, CEntity *target)
 }
 
 void
-Ped_SetAttack(CPed *ped, CEntity *target)
-{
-	ped->SetAttack(target);
-}
-
-void
-Ped_ClearPointGunAt(CPed *ped)
-{
-	ped->ClearPointGunAt();
-}
-
-void
-Ped_SetPointGunAt(CPed *ped, CEntity *target)
-{
-	ped->SetPointGunAt(target);
-}
-
-void
 Ped_SetEvasiveDive(CPed *ped, CEntity *reason, uint8 onlyRandomJump)
 {
 	ped->SetEvasiveDive((CPhysical*)reason, onlyRandomJump);
 }
+
+//+ rouz edit (Claude)
+void
+Ped_SetEvasiveStep(CPed *ped, CEntity *reason, uint8 animType)
+{
+	ped->SetEvasiveStep((CPhysical*)reason, animType);
+}
+//- rouz edit (Claude)
 
 void
 Ped_SetJump(CPed *ped)
@@ -9280,22 +9267,42 @@ Ped_SetJump(CPed *ped)
 }
 
 void
-Ped_ClearAttack(CPed *ped)
-{
-	ped->ClearAttack();
-}
-
-void
-Ped_StartFightAttack(CPed *ped, uint8 buttonPressure)
-{
-	ped->StartFightAttack(buttonPressure);
-}
-
-void
 Ped_SetAimFlagAngle(CPed *ped, float angle)
 {
 	ped->SetAimFlag(angle);
 }
+
+//+ rouz edit (Claude): used by PedFight.c
+void
+Ped_SetAimFlagEntity(CPed *ped, CEntity *to)
+{
+	ped->SetAimFlag(to);
+}
+
+bool
+Ped_SelectGunIfArmed(CPed *ped)
+{
+	return ped->SelectGunIfArmed();
+}
+
+void
+Ped_SetDirectionToWalkAroundObject(CPed *ped, CEntity *obj)
+{
+	ped->SetDirectionToWalkAroundObject(obj);
+}
+
+void
+Ped_SetRadioStation(CPed *ped)
+{
+	ped->SetRadioStation();
+}
+
+bool
+Ped_UseGroundColModel(CPed *ped)
+{
+	return ped->UseGroundColModel();
+}
+//- rouz edit (Claude)
 
 void
 Ped_BuildPedLists(CPed *ped)
@@ -9346,5 +9353,52 @@ bool
 Ped_CheckIfInTheAir(CPed *ped)
 {
 	return ped->CheckIfInTheAir();
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude): formerly in Renderer.cpp
+bool
+CPed::SetupLighting_Impl(void)
+{
+	// Use the complete C lighting owner and its borrowed SDK handles
+	Lights_ActivateDirectional();
+	// Use the complete C lighting owner and its borrowed SDK handles
+	Lights_SetAmbientColoursForPedsCarsAndObjects();
+
+#ifndef MASTER
+	// Originally this was being called through iteration of Sectors, but putting it here is better.
+	if (GetDebugDisplay() != 0 && !IsPlayer())
+		DebugRenderOnePedText();
+#endif
+
+	if (bRenderScorched) {
+		// Use the complete C lighting owner and its borrowed SDK handles
+		Lights_WorldReplaceNormalLightsWithScorched(Scene.world, 0.1f);
+	} else {
+		// Note that this lightMult is only affected by LIGHT_DARKEN. If there's no LIGHT_DARKEN, it will be 1.0.
+		// Enter the C point-light algorithm with the original owner expressions
+		float lightMult = PointLights_GenerateLightsAffectingObjectLegacy(&GetPosition());
+		if (lightMult != 1.0f) {
+			// Use the complete C lighting owner and its borrowed SDK handles
+			Lights_SetAmbientAndDirectionalColours(lightMult);
+			return true;
+		}
+	}
+	return false;
+}
+
+void
+CPed::RemoveLighting_Impl(bool reset)
+{
+	if (!bRenderScorched) {
+		Renderer_RemoveVehiclePedLights(this, reset);
+		if (reset)
+			// Use the complete C lighting owner and its borrowed SDK handles
+			Lights_ReSetAmbientAndDirectionalColours();
+	}
+	// Use the complete C lighting owner and its borrowed SDK handles
+	Lights_SetAmbientColours();
+	// Use the complete C lighting owner and its borrowed SDK handles
+	Lights_DeActivateDirectional();
 }
 //- rouz edit (Claude)

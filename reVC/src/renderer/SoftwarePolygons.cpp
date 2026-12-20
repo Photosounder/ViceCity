@@ -5066,6 +5066,39 @@ SoftwarePolygons_FramePending(void)
 	return SoftwarePolygons::FramePending();
 }
 
+//+ rouz edit (Claude)
+// The atomics in the order of the SOFTPOLY_ setting indices
+static std::atomic<int> *const SoftwarePolygons_settings[SOFTPOLY_SETTING_COUNT] = {
+	&SoftwarePolygons::materialTextureSamplingMode,
+	&SoftwarePolygons::worldEffectTextureSamplingMode,
+	&SoftwarePolygons::renderSkyStage,
+	&SoftwarePolygons::renderGeometryStage,
+	&SoftwarePolygons::deferTransparentStage,
+	&SoftwarePolygons::renderWorldEffectsStage,
+	&SoftwarePolygons::renderFogStage,
+	&SoftwarePolygons::renderColourFilterStage,
+	&SoftwarePolygons::renderHudStage,
+	&SoftwarePolygons::renderPedsStage,
+	&SoftwarePolygons::renderVehiclesStage,
+	&SoftwarePolygons::renderWaterStage,
+	&SoftwarePolygons::renderPostEffectsStage,
+	&SoftwarePolygons::renderDynamicLightsStage,
+	&SoftwarePolygons::renderAdvancedMaterialsStage,
+};
+
+int SoftwarePolygons_Get(int setting) { return SoftwarePolygons_settings[setting]->load(std::memory_order_relaxed); }
+void SoftwarePolygons_Set(int setting, int value) { SoftwarePolygons_settings[setting]->store(value, std::memory_order_relaxed); }
+void SoftwarePolygons_BeginFrame(void *camera, int width, int height, const RwRGBA *top, const RwRGBA *bottom) { SoftwarePolygons::BeginFrame((rw::Camera *)camera, width, height, *(const rw::RGBA *)top, *(const rw::RGBA *)bottom); }
+void SoftwarePolygons_FlushTransparentTriangles(void) { SoftwarePolygons::FlushTransparentTriangles(); }
+void SoftwarePolygons_Present(void) { SoftwarePolygons::Present(); }
+void SoftwarePolygons_BeginWorldEffects(void) { SoftwarePolygons::BeginWorldEffects(); }
+void SoftwarePolygons_EndWorldEffects(void) { SoftwarePolygons::EndWorldEffects(); }
+void SoftwarePolygons_ApplyColourFilter(int mode, int red, int green, int blue, float intensity) { SoftwarePolygons::ApplyColourFilter(mode, red, green, blue, intensity); }
+void SoftwarePolygons_ApplyPreviousFrameOverlay(int red, int green, int blue, int alpha) { SoftwarePolygons::ApplyPreviousFrameOverlay(red, green, blue, alpha); }
+void SoftwarePolygons_ApplyPreviousFrameBlur(int red, int green, int blue, bool offset) { SoftwarePolygons::ApplyPreviousFrameBlur(red, green, blue, offset); }
+void SoftwarePolygons_SavePreviousFrame(bool enabled) { SoftwarePolygons::SavePreviousFrame(enabled); }
+//- rouz edit (Claude)
+
 bool
 SoftwarePolygons_BeginScreenTextureSampling(void)
 {

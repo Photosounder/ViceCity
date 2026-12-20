@@ -1876,7 +1876,7 @@ CMenuManager::DrawFrontEndSaveZone(void)
 		{
 			FillMenuWithMemCardFileListing(&MenuSaveZoneSSL_1, TriggerSaveZone_BackToMainMenuTwoLines, TriggerSaveZone_SaveSlots, nil, 0, 34, 22);
 
-			if ( TheMemoryCard.GetError() == CMemoryCard::ERR_NOFORMAT )
+			if ( MemoryCard_GetError(&TheMemoryCard) == ERR_NOFORMAT ) // rouz edit (Claude)
 			{
 				pActiveMenuPage = &MenuPageSaveZone_FormatCard;
 				pActiveMenuPage->ActivatePage();
@@ -1956,24 +1956,24 @@ CMenuManager::DrawMemoryCardStartUpMenus()
 	CMenuMultiChoiceTriggered MCMenu;
 	MCMenu.SetPosition(X(320.0f), Y(150.0f)); //171.428574f
 
-	switch ( TheMemoryCard.CheckCardStateAtGameStartUp(CARD_ONE) )
+	switch ( MemoryCard_CheckCardStateAtGameStartUp(&TheMemoryCard, CARD_ONE) ) // rouz edit (Claude)
 	{
-		case CMemoryCard::MCSTATE_NEED_200KB: // 200KB
+		case MCSTATE_NEED_200KB: // 200KB // rouz edit (Claude)
 		{
 			// There is insufficient space on the Memory Card (PS2) in MEMORY CARD slot 1. At least 200KB is needed to save this application data. Do you wish to start? (YES or NO)
 			MCMenu.AddTitle(Text_Get(&TheText,"MCGNSP"), 0.0f, 0.0f, 0);
 			break;
 		}
 
-		case CMemoryCard::MCSTATE_NEED_500KB: // 500KB
+		case MCSTATE_NEED_500KB: // 500KB // rouz edit (Claude)
 		{
 			// There is insufficient space on the Memory Card (PS2) in MEMORY CARD slot 1. At least 500KB is needed to save this application data. Do you wish to start? (YES or NO)
 			MCMenu.AddTitle(Text_Get(&TheText,"MCDNSP"), 0.0f, 0.0f, 0);
 			break;
 		}
 
-		case CMemoryCard::MCSTATE_OK:
-		case CMemoryCard::MCSTATE_NOCARD:
+		case MCSTATE_OK: // rouz edit (Claude)
+		case MCSTATE_NOCARD: // rouz edit (Claude)
 		{
 			return;
 			break;
@@ -2038,30 +2038,30 @@ CMenuManager::DrawMemoryCardStartUpMenus()
 		{
 			MemCardStatusWaiter = 0;
 
-			switch ( TheMemoryCard.CheckCardStateAtGameStartUp(CARD_ONE) )
+			switch ( MemoryCard_CheckCardStateAtGameStartUp(&TheMemoryCard, CARD_ONE) ) // rouz edit (Claude)
 			{
-				case CMemoryCard::MCSTATE_NEED_200KB:
+				case MCSTATE_NEED_200KB: // rouz edit (Claude)
 				{
 					// There is insufficient space on the Memory Card (PS2) in MEMORY CARD slot 1. At least 200KB is needed to save this application data. Do you wish to start? (YES or NO)
 					MCMenu.AddTitle(Text_Get(&TheText,"MCGNSP"), 0.0f, 0.0f, 0);
 					break;
 				}
 
-				case CMemoryCard::MCSTATE_NEED_500KB:
+				case MCSTATE_NEED_500KB: // rouz edit (Claude)
 				{
 					// There is insufficient space on the Memory Card (PS2) in MEMORY CARD slot 1. At least 500KB is needed to save this application data. Do you wish to start? (YES or NO)
 					MCMenu.AddTitle(Text_Get(&TheText,"MCDNSP"), 0.0f, 0.0f, 0);
 					break;
 				}
 
-				case CMemoryCard::MCSTATE_NOCARD:
+				case MCSTATE_NOCARD: // rouz edit (Claude)
 				{
 					// There is no Memory Card (PS2) in MEMORY CARD slot 1. Do you wish to start? (YES or NO)
 					MCMenu.AddTitle(Text_Get(&TheText,"MCSTNS"), 0.0f, 0.0f, 0);
 					break;
 				}
 
-				case CMemoryCard::MCSTATE_OK:
+				case MCSTATE_OK: // rouz edit (Claude)
 				{
 					bMemoryCardStartUpMenus_ExitNow = true;
 					break;
@@ -3128,6 +3128,17 @@ Frontend_GetMenuActive(void)
 	return FrontEndMenuManager.m_bMenuActive;
 }
 
+bool Frontend_GetPrefsUseVibration(void) { return FrontEndMenuManager.m_PrefsUseVibration; } // rouz edit (Claude)
+//+ rouz edit (Claude)
+bool *Frontend_GetWantToRestartPtr(void) { return &FrontEndMenuManager.m_bWantToRestart; }
+void Frontend_DrawFrontEnd(void) { FrontEndMenuManager.DrawFrontEnd(); }
+void Frontend_SetPrefsLanguage(int32 language) { FrontEndMenuManager.m_PrefsLanguage = language; }
+void Frontend_SetPrefsAllowNastyGame(bool allow) { CMenuManager::m_PrefsAllowNastyGame = allow; }
+bool Frontend_GetRenderGameInMenu(void) { return FrontEndMenuManager.m_bRenderGameInMenu; }
+void Frontend_InitialiseMenuContentsAfterLoadingGame(void) { FrontEndMenuManager.InitialiseMenuContentsAfterLoadingGame(); }
+void Frontend_DrawMemoryCardStartUpMenus(void) { FrontEndMenuManager.DrawMemoryCardStartUpMenus(); }
+//- rouz edit (Claude)
+
 #ifdef CUTSCENE_BORDERS_SWITCH
 bool
 Frontend_GetPrefsCutsceneBorders(void)
@@ -3136,6 +3147,59 @@ Frontend_GetPrefsCutsceneBorders(void)
 }
 #endif
 //- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+// The menu preferences in a memory card save, read and written for MemoryCard.c
+#define FRONTENDPS2_ALIGN4(x) (((x) + 3) & 0xFFFFFFFC)
+#define FRONTENDPS2_READ(buf, to) { memcpy(&to, *buf, sizeof(to)); *buf += FRONTENDPS2_ALIGN4(sizeof(to)); }
+#define FRONTENDPS2_WRITE(buf, from) { memcpy(*buf, &from, sizeof(from)); *buf += FRONTENDPS2_ALIGN4(sizeof(from)); }
+
+void
+FrontendPS2_ReadSavedPrefs(uint8 **buf)
+{
+	FRONTENDPS2_READ(buf, CMenuManager::m_PrefsMusicVolume);
+	FRONTENDPS2_READ(buf, CMenuManager::m_PrefsSfxVolume);
+	FRONTENDPS2_READ(buf, CMenuManager::m_PrefsControllerConfig);
+	FRONTENDPS2_READ(buf, CMenuManager::m_PrefsUseVibration);
+	FRONTENDPS2_READ(buf, CMenuManager::m_PrefsStereoMono);
+	FRONTENDPS2_READ(buf, CMenuManager::m_PrefsRadioStation);
+	FRONTENDPS2_READ(buf, CMenuManager::m_PrefsBrightness);
+	FRONTENDPS2_READ(buf, CMenuManager::m_PrefsShowTrails);
+	FRONTENDPS2_READ(buf, CMenuManager::m_PrefsShowSubtitles);
+	FRONTENDPS2_READ(buf, CMenuManager::m_PrefsLanguage);
+	FRONTENDPS2_READ(buf, CMenuManager::m_PrefsUseWideScreen);
+}
+
+void
+FrontendPS2_WriteSavedPrefs(uint8 **buf)
+{
+	FRONTENDPS2_WRITE(buf, CMenuManager::m_PrefsMusicVolume);
+	FRONTENDPS2_WRITE(buf, CMenuManager::m_PrefsSfxVolume);
+	FRONTENDPS2_WRITE(buf, CMenuManager::m_PrefsControllerConfig);
+	FRONTENDPS2_WRITE(buf, CMenuManager::m_PrefsUseVibration);
+	FRONTENDPS2_WRITE(buf, CMenuManager::m_PrefsStereoMono);
+	FRONTENDPS2_WRITE(buf, CMenuManager::m_PrefsRadioStation);
+	FRONTENDPS2_WRITE(buf, CMenuManager::m_PrefsBrightness);
+	FRONTENDPS2_WRITE(buf, CMenuManager::m_PrefsShowTrails);
+	FRONTENDPS2_WRITE(buf, CMenuManager::m_PrefsShowSubtitles);
+	FRONTENDPS2_WRITE(buf, CMenuManager::m_PrefsLanguage);
+	FRONTENDPS2_WRITE(buf, CMenuManager::m_PrefsUseWideScreen);
+}
+
+int32
+FrontendPS2_GetPrefsLanguage(void)
+{
+	return CMenuManager::m_PrefsLanguage;
+}
+
+void
+FrontendPS2_AfterLoadingGame(void)
+{
+	FrontEndMenuManager.SetSoundLevelsForMusicMenu();
+	FrontEndMenuManager.InitialiseMenuContentsAfterLoadingGame();
+}
+//- rouz edit (Claude)
+
 #endif
 
 //- rouz edit (ChatGPT)

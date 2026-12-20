@@ -146,6 +146,12 @@ typedef struct RpSkin RpSkin;
 #define RpHAnimStdInterpFrame RpHAnimStdKeyFrame
 #endif
 
+//+ rouz edit (Claude): C files don't include librw's rwbase.h, which defines RWHALFPIXEL for D3D9 and PS2
+#if defined(LIBRW) && !defined(RWHALFPIXEL) && (defined(RW_D3D9) || defined(RW_PS2))
+#define RWHALFPIXEL
+#endif
+//- rouz edit (Claude)
+
 #ifdef RWHALFPIXEL
 #define HALFPX (0.5f)
 #else

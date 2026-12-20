@@ -136,6 +136,10 @@ void Automobile_Destruct(CAutomobile *car);
 CVehicle *Automobile_AsVehicle(CAutomobile *car);
 void Automobile_PlaceOnRoadProperly(CAutomobile *car);
 CAutomobile *Automobile_New(int32 mi, uint8 createdBy); // rouz edit (Claude): in EntityDispatch.cpp
+#ifndef __cplusplus // rouz edit (Claude)
+typedef struct CObject CObject; // rouz edit (Claude)
+#endif // rouz edit (Claude)
+CObject *Automobile_RemoveBonnetInPedCollision(CVehicle *car); // rouz edit (Claude)
 #ifdef __cplusplus
 }
 #endif

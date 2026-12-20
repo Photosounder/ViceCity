@@ -266,5 +266,27 @@ public:
 #endif // rouz edit (Claude)
 
 extern CMenuManager FrontEndMenuManager;
+
+//+ rouz edit (Claude)
+// C entry points into the PS2 menu for the memory card save code
+#ifdef __cplusplus
+extern "C" {
+#endif
+void FrontendPS2_ReadSavedPrefs(uint8 **buf);
+void FrontendPS2_WriteSavedPrefs(uint8 **buf);
+int32 FrontendPS2_GetPrefsLanguage(void);
+void FrontendPS2_AfterLoadingGame(void);
+// The menu entry points used by main.c
+bool *Frontend_GetWantToRestartPtr(void);
+void Frontend_DrawFrontEnd(void);
+void Frontend_SetPrefsLanguage(int32 language);
+void Frontend_SetPrefsAllowNastyGame(bool allow);
+bool Frontend_GetRenderGameInMenu(void);
+void Frontend_InitialiseMenuContentsAfterLoadingGame(void);
+void Frontend_DrawMemoryCardStartUpMenus(void);
+#ifdef __cplusplus
+}
+#endif
+//- rouz edit (Claude)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)
