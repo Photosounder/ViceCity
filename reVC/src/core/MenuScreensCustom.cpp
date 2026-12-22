@@ -75,7 +75,7 @@
 #endif
 
 #ifdef FREE_CAM
-	#define FREE_CAM_TOGGLE MENUACTION_CFO_SELECT, "FEC_FRC", { CFO_NEW(CCFOSelect, (int8*)&TheCamera.bFreeCam, "Display", "FreeCam", off_on, 2, false) }, 0, 0, MENUALIGN_LEFT,
+	#define FREE_CAM_TOGGLE MENUACTION_CFO_SELECT, "FEC_FRC", { CFO_NEW(CCFOSelect, (int8*)&Camera_bFreeCam, "Display", "FreeCam", off_on, 2, false) }, 0, 0, MENUALIGN_LEFT,
 #else
 	#define FREE_CAM_TOGGLE
 #endif
@@ -166,7 +166,7 @@ void RestoreDefDisplay(int8 action) {
 		FrontEndMenuManager.m_PrefsCutsceneBorders = true;
 	#endif
 	#ifdef FREE_CAM
-		TheCamera.bFreeCam = false;
+		Camera_bFreeCam = false;
 	#endif
 	#ifdef PED_CAR_DENSITY_SLIDERS
 		IniFile_LoadIniFile();

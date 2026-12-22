@@ -520,7 +520,7 @@ GameLogic_UpdateShortCut()
 		//+ rouz edit (Claude)
 		SetEntityPos(GameLogic_pShortCutTaxi, GameLogic_ShortCutStart);
 		Placeable_SetHeading(Entity_GetPlaceable((CEntity*)GameLogic_pShortCutTaxi), DEGTORAD(GameLogic_ShortCutStartOrientation));
-		Automobile_PlaceOnRoadProperly(GameLogic_pShortCutTaxi);
+		Automobile_PlaceOnRoadProperly((CVehicle*)GameLogic_pShortCutTaxi); // rouz edit (Claude)
 		ENT(GameLogic_pShortCutTaxi)->m_status = STATUS_PHYSICS;
 		VEH(GameLogic_pShortCutTaxi)->AutoPilot.m_nCarMission = MISSION_STOP_FOREVER;
 		VEH(GameLogic_pShortCutTaxi)->AutoPilot.m_nCruiseSpeed = 0;
@@ -573,7 +573,7 @@ GameLogic_UpdateShortCut()
 			//+ rouz edit (Claude)
 			Entity_Teleport((CEntity*)GameLogic_pShortCutTaxi, &GameLogic_ShortCutDestination);
 			Placeable_SetHeading(Entity_GetPlaceable((CEntity*)GameLogic_pShortCutTaxi), DEGTORAD(GameLogic_ShortCutDestinationOrientation));
-			Automobile_PlaceOnRoadProperly(GameLogic_pShortCutTaxi);
+			Automobile_PlaceOnRoadProperly((CVehicle*)GameLogic_pShortCutTaxi); // rouz edit (Claude)
 			PHYS(GameLogic_pShortCutTaxi)->m_vecMoveSpeed.x = MAT(GameLogic_pShortCutTaxi)->fx * 0.4f;
 			PHYS(GameLogic_pShortCutTaxi)->m_vecMoveSpeed.y = MAT(GameLogic_pShortCutTaxi)->fy * 0.4f;
 			PHYS(GameLogic_pShortCutTaxi)->m_vecMoveSpeed.z = MAT(GameLogic_pShortCutTaxi)->fz * 0.4f;

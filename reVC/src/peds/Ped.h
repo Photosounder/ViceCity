@@ -172,6 +172,7 @@ bool Ped_ServiceTalkingWhenDead(CEntity *ped);
 void Ped_ServiceTalking(CEntity *ped);
 void Ped_Say(CEntity *ped, uint16 audio);
 bool Ped_RunToReportCrime(CPed *ped, int32 crimeToReport); // rouz edit (Claude): in CivilianPed.c
+void Ped_DeadPedMakesTyresBloody(CPed *ped); // rouz edit (Claude): in Automobile.c
 extern bool Ped_bNastyLimbsCheat, Ped_bFannyMagnetCheat, Ped_bPedCheat3; // rouz edit (Claude): the CPed cheat statics
 //+ rouz edit (Claude)
 // The pickups a dead ped leaves, in Pickups.c
@@ -341,8 +342,7 @@ public:
 	void SetRadioStation(void);
 	void SetBuyIceCream(void);
 	void SetChat(CEntity*, uint32);
-	void DeadPedMakesTyresBloody(void);
-	void MakeTyresMuddySectorList(CPtrList&);
+	void DeadPedMakesTyresBloody(void) { Ped_DeadPedMakesTyresBloody(this); } // rouz edit (Claude): in Automobile.c
 	bool DuckAndCover(void);
 	void EndFight(uint8);
 	void EnterCar(void);

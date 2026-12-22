@@ -292,7 +292,7 @@ CMenuManager::CMenuManager(void)
 	}
 
 #ifdef GTA_PC
-	TheCamera.m_bUseMouse3rdPerson = m_ControlMethod == CONTROL_STANDARD;
+	Camera_m_bUseMouse3rdPerson = m_ControlMethod == CONTROL_STANDARD;
 	// Use the complete C motion-blur owner and its live shared state
 	MBlur_BlurOn = m_PrefsShowTrails;
 #endif

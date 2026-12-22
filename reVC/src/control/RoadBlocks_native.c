@@ -326,7 +326,7 @@ void RoadBlocks_BackendCarMatrix(CAutomobile *car, CMatrix *matrix)
 }
 void RoadBlocks_BackendCarOnRoad(CAutomobile *car)
 {
-	Automobile_PlaceOnRoadProperly(car);
+	Automobile_PlaceOnRoadProperly((CVehicle*)car); // rouz edit (Claude)
 }
 void RoadBlocks_BackendCarStatic(CAutomobile *car, bool value)
 {

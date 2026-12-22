@@ -3576,7 +3576,7 @@ CPed::CanStrafeOrMouseControl(void)
 {
 	// Delegate to the C implementation with the free camera state
 #ifdef FREE_CAM
-	return PedLogic_CanStrafeOrMouseControl(this, CCamera::bFreeCam);
+	return PedLogic_CanStrafeOrMouseControl(this, Camera_bFreeCam);
 #else
 	return PedLogic_CanStrafeOrMouseControl(this, false);
 #endif
@@ -8313,7 +8313,7 @@ CPed::FinishLaunchCB(CAnimBlendAssociation *animAssoc, void *arg)
 	if (sq(velocityFromAnim) > ped->m_vecMoveSpeed.MagnitudeSqr2D() || ped->m_pCurrentPhysSurface) {
 
 #ifdef FREE_CAM
-		if (TheCamera.Cams[0].Using3rdPersonMouseCam() && !CCamera::bFreeCam) {
+		if (TheCamera.Cams[0].Using3rdPersonMouseCam() && !Camera_bFreeCam) {
 #else
 		if (TheCamera.Cams[0].Using3rdPersonMouseCam()) {
 #endif

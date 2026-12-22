@@ -1180,15 +1180,21 @@ void Treadable_ConstructInSlot(void *slot) { std::allocator<CTreadable>().constr
 //+ rouz edit (Claude)
 // Constructions and member calls that Replay.c needs
 void Automobile_ConstructInSlot(void *slot, int32 mi, uint8 createdBy) { std::allocator<CAutomobile>().construct((CAutomobile*)slot, mi, createdBy); }
+//+ rouz edit (Claude): the C entries that were in Automobile.cpp
+CVehicle *Automobile_CreateInPool(uint16 model, uint8 createdBy) { CAutomobile *car = (CAutomobile*)((CVehicle*)CPool_New(Pools_GetVehiclePool())); assert(car); std::allocator<CAutomobile>().construct(car, model, createdBy); return car; }
+CDamageManager *Automobile_GetDamage(CVehicle *car) { return &((CAutomobile*)car)->Damage; }
+void Automobile_Construct(CAutomobile *car, int32 model, int32 createdBy) { std::allocator<CAutomobile>().construct(car, model, createdBy); }
+void Automobile_Destruct(CAutomobile *car) { car->DestructEntity(); }
+CVehicle *Automobile_AsVehicle(CAutomobile *car) { return car; }
+//- rouz edit (Claude)
 void Train_ConstructInSlot(void *slot, int32 mi, uint8 createdBy) { std::allocator<CTrain>().construct((CTrain*)slot, mi, createdBy); }
 void Heli_ConstructInSlot(void *slot, int32 mi, uint8 createdBy) { std::allocator<CHeli>().construct((CHeli*)slot, mi, createdBy); }
 void Plane_ConstructInSlot(void *slot, int32 mi, uint8 createdBy) { std::allocator<CPlane>().construct((CPlane*)slot, mi, createdBy); }
 void Stinger_ConstructInSlot(void *slot) { std::allocator<CStinger>().construct((CStinger*)slot); }
-void Automobile_SetPanelDamage(CEntity *car, int32 component, int32 panel, bool noFlyingComponents) { ((CAutomobile*)car)->SetPanelDamage(component, (ePanels)panel, noFlyingComponents); }
-void Automobile_SetDoorDamage(CEntity *car, int32 component, int32 door, bool noFlyingComponents) { ((CAutomobile*)car)->SetDoorDamage(component, (eDoors)door, noFlyingComponents); }
+// Automobile_SetPanelDamage and Automobile_SetDoorDamage are in Automobile.c // rouz edit (Claude)
 void Bike_UpdateLeanMatrix(CEntity *bike) { ((CBike*)bike)->CalculateLeanMatrix(); }
 // Member calls that Weapon.c needs
-void Automobile_VehicleDamage(CEntity *car, float impulse, uint16 damagedPiece) { ((CAutomobile*)car)->VehicleDamage(impulse, damagedPiece); }
+// Automobile_VehicleDamage is in Automobile.c // rouz edit (Claude)
 bool Ped_CanSeeEntity(CEntity *ped, CEntity *ent, float threshold) { return ((CPed*)ped)->CanSeeEntity(ent, threshold); }
 // PlayerPed_ReApplyMoveAnims is in PlayerPed.c // rouz edit (Claude)
 
@@ -1267,7 +1273,7 @@ Pools_GetEntrySizes(uint32 *ped, uint32 *vehicle, uint32 *building, uint32 *trea
 	*dummy = sizeof(CDummyPed);
 }
 uint32 Pools_PlayerPedSaveSize(void) { return PlayerPed_nSaveStructSize; } // rouz edit (Claude)
-uint32 Pools_AutomobileSaveSize(void) { return CAutomobile::nSaveStructSize; }
+uint32 Pools_AutomobileSaveSize(void) { return Automobile_nSaveStructSize; } // rouz edit (Claude)
 uint32 Pools_BoatSaveSize(void) { return Boat_nSaveStructSize; } // rouz edit (Claude)
 uint32 Pools_BikeSaveSize(void) { return Bike_nSaveStructSize; }
 void Vehicle_SaveToBuf(CVehicle *vehicle, uint8 **buf) { vehicle->Save(*buf); }

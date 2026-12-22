@@ -480,9 +480,9 @@ CMenuManager::CMenuManager()
 	OS_Language = LANG_ENGLISH;
 	m_ControlMethod = CONTROL_STANDARD;
 #ifdef PC_PLAYER_CONTROLS
-	CCamera::m_bUseMouse3rdPerson = true;
+	Camera_m_bUseMouse3rdPerson = true;
 #else
-	CCamera::m_bUseMouse3rdPerson = false;
+	Camera_m_bUseMouse3rdPerson = false;
 #endif
 	m_lastWorking3DAudioProvider = 0;
 	m_nFirstVisibleRowOnList = 0;
@@ -734,9 +734,9 @@ CMenuManager::CheckSliderMovement(int value)
 		break;
 	case MENUACTION_MOUSESENS:
 		// Delegate the slider step to the C implementation
-		TheCamera.m_fMouseAccelHorzntl = MenuLogic_SliderMouseSens(TheCamera.m_fMouseAccelHorzntl, value);
+		Camera_m_fMouseAccelHorzntl = MenuLogic_SliderMouseSens(Camera_m_fMouseAccelHorzntl, value);
 #ifdef FIX_BUGS
-		TheCamera.m_fMouseAccelVertical = TheCamera.m_fMouseAccelHorzntl + 0.0005f;
+		Camera_m_fMouseAccelVertical = Camera_m_fMouseAccelHorzntl + 0.0005f;
 #endif
 		break;
 #ifdef CUSTOM_FRONTEND_OPTIONS
@@ -1564,7 +1564,7 @@ CMenuManager::DrawStandardMenus(bool activeScreen)
 								ProcessSlider(m_PrefsSfxVolume / 64.0f, SLIDER_Y(99.0f), HOVEROPTION_INCREASE_SFXVOLUME, HOVEROPTION_DECREASE_SFXVOLUME, SCREEN_WIDTH, true);
 							break;
 						case MENUACTION_MOUSESENS:
-							ProcessSlider(TheCamera.m_fMouseAccelHorzntl * 200.0f, SLIDER_Y(170.0f), HOVEROPTION_INCREASE_MOUSESENS, HOVEROPTION_DECREASE_MOUSESENS, SCREEN_WIDTH, false);
+							ProcessSlider(Camera_m_fMouseAccelHorzntl * 200.0f, SLIDER_Y(170.0f), HOVEROPTION_INCREASE_MOUSESENS, HOVEROPTION_DECREASE_MOUSESENS, SCREEN_WIDTH, false);
 							break;
 						case MENUACTION_MP3VOLUMEBOOST:
 							if(m_nPrefsAudio3DProviderIndex != NO_AUDIO_PROVIDER && DMAudio_IsMP3RadioChannelAvailable())
@@ -3278,7 +3278,7 @@ CMenuManager::LoadSettings()
 			FileMgr_Read(fileHandle, gString, 1);
 #endif
 			FileMgr_Read(fileHandle, (char*)&TheCamera.m_bHeadBob, 1);
-			FileMgr_Read(fileHandle, (char*)&TheCamera.m_fMouseAccelHorzntl, 4);
+			FileMgr_Read(fileHandle, (char*)&Camera_m_fMouseAccelHorzntl, 4);
 			FileMgr_Read(fileHandle, (char*)&MousePointerStateHelper.bInvertVertically, 1);
 			FileMgr_Read(fileHandle, (char*)&CVehicle::m_bDisableMouseSteering, 1);
 			FileMgr_Read(fileHandle, (char*)&m_PrefsSfxVolume, 1);
@@ -3313,10 +3313,10 @@ CMenuManager::LoadSettings()
 #endif
 
 #ifdef FIX_BUGS
-	TheCamera.m_fMouseAccelVertical = TheCamera.m_fMouseAccelHorzntl + 0.0005f;
+	Camera_m_fMouseAccelVertical = Camera_m_fMouseAccelHorzntl + 0.0005f;
 #endif
 #ifdef PC_PLAYER_CONTROLS
-	CCamera::m_bUseMouse3rdPerson = m_ControlMethod == CONTROL_STANDARD;
+	Camera_m_bUseMouse3rdPerson = m_ControlMethod == CONTROL_STANDARD;
 #endif
 #ifdef LEGACY_MENU_OPTIONS
 	m_PrefsVsync = m_PrefsVsyncDisp;
@@ -3398,7 +3398,7 @@ CMenuManager::SaveSettings()
 		FileMgr_Write(fileHandle, RubbishString, 1);
 #endif
 		FileMgr_Write(fileHandle, (char*)&TheCamera.m_bHeadBob, 1);
-		FileMgr_Write(fileHandle, (char*)&TheCamera.m_fMouseAccelHorzntl, 4);
+		FileMgr_Write(fileHandle, (char*)&Camera_m_fMouseAccelHorzntl, 4);
 		FileMgr_Write(fileHandle, (char*)&MousePointerStateHelper.bInvertVertically, 1);
 		FileMgr_Write(fileHandle, (char*)&CVehicle::m_bDisableMouseSteering, 1);
 		FileMgr_Write(fileHandle, (char*)&m_PrefsSfxVolume, 1);
@@ -5220,15 +5220,15 @@ CMenuManager::ProcessUserInput(uint8 goDown, uint8 goUp, uint8 optionSelected, u
 					MousePointerStateHelper.bInvertVertically = true;
 					TheCamera.m_bHeadBob = false;
 #ifdef FIX_BUGS
-					TheCamera.m_fMouseAccelVertical = 0.003f;
+					Camera_m_fMouseAccelVertical = 0.003f;
 #endif
-					TheCamera.m_fMouseAccelHorzntl = 0.0025f;
+					Camera_m_fMouseAccelHorzntl = 0.0025f;
 					CVehicle::m_bDisableMouseSteering = true;
 					m_ControlMethod = CONTROL_STANDARD;
 #ifdef PC_PLAYER_CONTROLS
-					TheCamera.m_bUseMouse3rdPerson = true;
+					Camera_m_bUseMouse3rdPerson = true;
 #else
-					TheCamera.m_bUseMouse3rdPerson = false;
+					Camera_m_bUseMouse3rdPerson = false;
 #endif
 					SaveSettings();
 #ifdef LOAD_INI_SETTINGS
@@ -5239,10 +5239,10 @@ CMenuManager::ProcessUserInput(uint8 goDown, uint8 goUp, uint8 optionSelected, u
 				break;
 			case MENUACTION_CTRLMETHOD:
 				if (m_ControlMethod == CONTROL_CLASSIC) {
-					CCamera::m_bUseMouse3rdPerson = true;
+					Camera_m_bUseMouse3rdPerson = true;
 					m_ControlMethod = CONTROL_STANDARD;
 				} else {
-					CCamera::m_bUseMouse3rdPerson = false;
+					Camera_m_bUseMouse3rdPerson = false;
 					m_ControlMethod = CONTROL_CLASSIC;
 				}
 				SaveSettings();
@@ -5406,7 +5406,7 @@ CMenuManager::ProcessUserInput(uint8 goDown, uint8 goUp, uint8 optionSelected, u
 				break;
 			case MENUACTION_CTRLMETHOD:
 				m_ControlMethod = !m_ControlMethod;
-				CCamera::m_bUseMouse3rdPerson = !m_ControlMethod;
+				Camera_m_bUseMouse3rdPerson = !m_ControlMethod;
 				SaveSettings();
 				break;
 #ifdef CUSTOM_FRONTEND_OPTIONS

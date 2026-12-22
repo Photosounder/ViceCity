@@ -1140,7 +1140,7 @@ Weapon_FireInstantHit(CWeaponData *w, CEntity *shooter, CVector *fireSource)
 		} else
 #endif
 		{
-			Camera_Find3rdPersonCamTargetVector(info->m_fRange, fireSource, &source, &target);
+			Camera_Find3rdPersonCamTargetVector(info->m_fRange, *fireSource, &source, &target);
 		}
 
 #ifdef FIX_BUGS
@@ -1933,7 +1933,7 @@ Weapon_FireShotgun(CWeaponData *w, CEntity *shooter, CVector *fireSource)
 			else
 #endif
 			{
-				Camera_Find3rdPersonCamTargetVector(1.0f, fireSource, &source, &target);
+				Camera_Find3rdPersonCamTargetVector(1.0f, *fireSource, &source, &target);
 				Left = VCross((*Camera_GetActiveCamFrontPtr()), (*Camera_GetActiveCamUpPtr()));
 			}
 
@@ -2407,7 +2407,7 @@ Weapon_FireAreaEffect(CWeaponData *w, CEntity *shooter, CVector *fireSource)
 		else
 #endif
 		{
-			Camera_Find3rdPersonCamTargetVector(info->m_fRange, fireSource, &source, &target);
+			Camera_Find3rdPersonCamTargetVector(info->m_fRange, *fireSource, &source, &target);
 		}
 		float norm = (1.0f / info->m_fRange);
 		dir = VScale(VSub(target, source), norm); // rouz edit (Claude)
