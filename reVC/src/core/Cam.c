@@ -1082,7 +1082,7 @@ Cam_IsTargetInWater(CCam *cam, const CVector *CamCoors)
 				return true;
 		}else{
 			assert((ENT(cam->CamTargetEntity)->m_type == ENTITY_TYPE_VEHICLE));
-			if(CameraMath_IsTargetUnderWater(PED(cam->CamTargetEntity)->bIsDrowning, PHYS(cam->CamTargetEntity)->bIsInWater, EntityPos(cam->CamTargetEntity).z, WaterZ))
+			if(CameraMath_IsTargetUnderWater(VEH(cam->CamTargetEntity)->bIsDrowning, PHYS(cam->CamTargetEntity)->bIsInWater, EntityPos(cam->CamTargetEntity).z, WaterZ)) // rouz edit (Claude)
 				return true;
 		}
 	}
