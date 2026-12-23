@@ -1698,7 +1698,7 @@ static void StoreStuffInMem(void)
 	pRadarBlips = (uint8*)malloc(sizeof(sRadarTraceData) * NUMRADARBLIPS); // rouz edit (ChatGPT)
 	memcpy(pRadarBlips, Radar_ms_RadarTrace, NUMRADARBLIPS * sizeof(sRadarTraceData));
 	PlayerWanted = *PLAYER(FindPlayerPed())->m_pWanted;
-	PlayerInfo = World_Players[0];
+	PlayerInfo_Assign(&PlayerInfo, &World_Players[0]); // rouz edit (Claude): CPlayerInfo operator= deep copies m_ColModel
 	Time1 = (*Timer_GetTimeInMilliseconds());
 	Time2 = Timer_GetTimeInMillisecondsNonClipped();
 	Time3 = Timer_GetPreviousTimeInMilliseconds();
@@ -1794,7 +1794,7 @@ static void RestoreStuffFromMem(void)
 	PLAYER(FindPlayerPed())->m_pWanted = (CWanted*)malloc(sizeof(CWanted));
 	assert(PLAYER(FindPlayerPed())->m_pWanted);
 	Wanted_Copy(PLAYER(FindPlayerPed())->m_pWanted,&PlayerWanted);
-	World_Players[0] = PlayerInfo;
+	PlayerInfo_Assign(&World_Players[0], &PlayerInfo); // rouz edit (Claude): CPlayerInfo operator= deep copies m_ColModel
 		// Access raw storage through the C store or pool API
 	int i = CPool_GetSize(Pools_GetPedPool());
 		while (--i >= 0) {

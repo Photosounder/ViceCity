@@ -5122,7 +5122,7 @@ Ped_RenderImpl(CPed *ped)
 				if (PLAYER(player)->m_fGunSpinAngle > TWOPI)
 					PLAYER(player)->m_fGunSpinAngle -= TWOPI;
 
-				CMatrix mgTopMat, localAdjMat;
+				CMatrix mgTopMat = { 0 }, localAdjMat = { 0 }; // rouz edit (Claude): detached like the CMatrix constructor, Matrix_Attach reads m_hasRwMatrix and m_attachment
 				Matrix_Attach(&mgTopMat, RwFrameGetMatrix(frame), false);
 				MatSetRotateX(&localAdjMat, PLAYER(player)->m_fGunSpinAngle);
 				MatrixMath_Rotate(localAdjMat.f, DEGTORAD(-4.477f)* vecTestTemp.x, DEGTORAD(29.731f) * vecTestTemp.y, DEGTORAD(1.064f) * vecTestTemp.z);
@@ -9219,8 +9219,11 @@ Ped_PositionAttachedPed(CPed *ped)
 	if(!pd->m_attachedTo)
 		return;
 
-	CMatrix rotMatrix, targetMat;
-	targetMat = (*MAT(pd->m_attachedTo));
+	//+ rouz edit (Claude)
+	// Detached matrices copying only the values, as CMatrix operator= did, so that the attached entity's RwMatrix isn't written to
+	CMatrix rotMatrix = { 0 }, targetMat = { 0 };
+	Matrix_Assign(&targetMat, MAT(pd->m_attachedTo));
+	//- rouz edit (Claude)
 	MPOS(targetMat) = VAdd(MPOS(targetMat), MMul3x3(MAT(pd->m_attachedTo), PVEC(pd->m_vecAttachOffset))); // rouz edit (Claude)
 	float objAngle = VHeading(FWD(pd->m_attachedTo));
 

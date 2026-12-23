@@ -7,8 +7,8 @@
 #include "Draw_constants.h"
 #include "FontStyles.h"
 
-#define SCREEN_WIDTH (MoneyMessages_BackendScreenWidth())
-#define SCREEN_HEIGHT (MoneyMessages_BackendScreenHeight())
+// rouz edit (Claude): SCREEN_WIDTH and SCREEN_HEIGHT come from common.h, redefining them here to call
+// MoneyMessages_BackendScreenWidth/Height made those functions call themselves forever
 #define SCREEN_ASPECT_RATIO (Draw_GetAspectRatio())
 #define SCREEN_STRETCH_X(a)   ((a) * (float) SCREEN_WIDTH / DEFAULT_SCREEN_WIDTH)
 #define SCREEN_STRETCH_Y(a)   ((a) * (float) SCREEN_HEIGHT / DEFAULT_SCREEN_HEIGHT)
