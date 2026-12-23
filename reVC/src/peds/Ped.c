@@ -4723,13 +4723,16 @@ Ped_RemoveWeaponModel(CPed *ped, int32 modelId)
 	}
 
 	if (Ped_IsPlayer((CEntity*)ped) && (modelId == -1 || modelId == MI_MINIGUN)) {
-		RpAtomic **atm = &PLAYER(((CPlayerPed*)ped))->m_pMinigunTopAtomic; // rouz edit (Claude)
-		if (atm) {
-			RwFrame *frm = RpAtomicGetFrame((RpAtomic*)atm); // rouz edit (Claude)
-			RpAtomicDestroy((RpAtomic*)atm); // rouz edit (Claude)
+		//+ rouz edit (Claude)
+		// Destroy the minigun top atomic through a pointer to the field, as the C++ reference did
+		RpAtomic **atm = &PLAYER(((CPlayerPed*)ped))->m_pMinigunTopAtomic;
+		if (*atm) {
+			RwFrame *frm = RpAtomicGetFrame(*atm);
+			RpAtomicDestroy(*atm);
 			RwFrameDestroy(frm);
-			atm = nil;
+			*atm = nil;
 		}
+		//- rouz edit (Claude)
 	}
 	pd->m_wepModelID = -1;
 }
