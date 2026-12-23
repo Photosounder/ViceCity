@@ -53,10 +53,11 @@
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
-#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define AUTO(e) (&((CAutomobileStruct*)(e))->automobile)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PHYS(e) (&((CPhysicalStruct*)ENTCHK(e, ENTCHK_PHYS))->physical) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define AUTO(e) (&((CAutomobileStruct*)ENTCHK(e, ENTCHK_AUTO))->automobile) // rouz edit (Claude)
 #define MOVESPEED(e) (*(CVector*)&PHYS(e)->m_vecMoveSpeed)
 #define TURNSPEED(e) (*(CVector*)&PHYS(e)->m_vecTurnSpeed)
 
@@ -125,7 +126,7 @@ ProcessVerticalLine(CVector p1, float z2, CColPoint *point, CEntity **entity, bo
 }
 
 // The player's own data after that of CPed
-#define PLAYERDATA(e) ((CPlayerPedData*)((CPedStruct*)(e) + 1))
+#define PLAYERDATA(e) ((CPlayerPedData*)((CPedStruct*)ENTCHK(e, ENTCHK_PLAYER) + 1)) // rouz edit (Claude)
 
 // The player's position, as FindPlayerCoors
 static CVector PlayerCoors(void) { CVector v; PlayerInfo_GetPlayerCoors(&v); return v; }
@@ -156,7 +157,7 @@ static float VHeading(CVector v) { return Atan2(-v.x, v.y); }
 //+ rouz edit (Claude)
 #include <rphanim.h>
 #include "BikeLayout.h"
-#define BIKE(e) (&((CBikeStruct*)(e))->bike)
+#define BIKE(e) (&((CBikeStruct*)ENTCHK(e, ENTCHK_BIKE))->bike) // rouz edit (Claude)
 
 // The rows of an entity's matrix, under names that locals don't hide
 static CVector EntForward(void *e) { CMatrix *m = MAT(e); return V3(m->fx, m->fy, m->fz); }
@@ -5383,7 +5384,7 @@ Cam_Process_FollowCar_SA(CCam *cam, const CVector *CameraTarget, float TargetOri
 
 	if ((camSetArrPos <= 1 || camSetArrPos == 7) && targetAlpha < cam->Alpha && carPosChange >= newDistance) {
 		if (isCar && AUTO(car)->m_nWheelsOnGround > 1 ||
-			isBike && AUTO(car)->m_nWheelsOnGround > 1)
+			isBike && BIKE(car)->m_nWheelsOnGround > 1) // rouz edit (Claude)
 			alphaSpeedFromStickY += (targetAlpha - cam->Alpha) * 0.075f;
 	}
 

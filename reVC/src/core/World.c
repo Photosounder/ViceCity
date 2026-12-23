@@ -59,10 +59,11 @@
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
-#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define OBJ(e) (&((CObjectStruct*)(e))->object)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PHYS(e) (&((CPhysicalStruct*)ENTCHK(e, ENTCHK_PHYS))->physical) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define OBJ(e) (&((CObjectStruct*)ENTCHK(e, ENTCHK_OBJ))->object) // rouz edit (Claude)
 
 #define OBJECT_REPOSITION_OFFSET_Z 2.0f
 

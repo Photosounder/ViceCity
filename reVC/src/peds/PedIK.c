@@ -14,7 +14,8 @@
 #include "RwHelper.h"
 #include "WeaponType.h"
 
-#define PEDD(p) (&((CPedStruct*)(p))->ped)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PEDD(p) (&((CPedStruct*)ENTCHK(p, ENTCHK_PED))->ped) // rouz edit (Claude)
 #define PEDMAT(p) (&Entity_GetPlaceable((CEntity*)(p))->m_matrix)
 
 LimbMovementInfo PedIK_ms_torsoInfo = { DEGTORAD(50.0f), DEGTORAD(-50.0f), DEGTORAD(8.0f), DEGTORAD(45.0f), DEGTORAD(-45.0f), DEGTORAD(5.0f) };

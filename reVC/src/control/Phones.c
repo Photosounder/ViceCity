@@ -36,7 +36,8 @@
 
 #define ENT(e) Entity_GetData(e)
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable(e)->m_matrix)
-#define PED(e) (&((CPedStruct*)(e))->ped)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
 
 CPhoneInfoData gPhoneInfo;
 

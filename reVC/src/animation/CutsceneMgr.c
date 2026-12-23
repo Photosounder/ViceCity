@@ -59,9 +59,10 @@
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)(e) + 1))
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)ENTCHK(e, ENTCHK_PLAYER) + 1)) // rouz edit (Claude)
 #define CUTOBJ(e) ((CCutsceneObjectStruct*)(e))
 #define MODELNAME(id) (ModelInfo_GetData(ModelRegistry_Get(id))->m_name)
 

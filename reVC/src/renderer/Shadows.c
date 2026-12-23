@@ -93,10 +93,11 @@ CPermanentShadow Shadows_aPermanentShadows[MAX_PERMAMENTSHADOWS];
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
-#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define BIKE(e) (&((CBikeStruct*)(e))->bike)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PHYS(e) (&((CPhysicalStruct*)ENTCHK(e, ENTCHK_PHYS))->physical) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define BIKE(e) (&((CBikeStruct*)ENTCHK(e, ENTCHK_BIKE))->bike) // rouz edit (Claude)
 
 static void Shadows_GeneratePolysForStaticShadow(int16 nStaticShadowID);
 static void Shadows_CastShadowSectorList(CPtrList *PtrList, float fStartX, float fStartY, float fEndX, float fEndY, CVector *pPosn, float fFrontX, float fFrontY, float fSideX, float fSideY, int16 nIntensity, uint8 nRed, uint8 nGreen, uint8 nBlue, float fZDistance, float fScale, CPolyBunch **ppPolyBunch);

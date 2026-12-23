@@ -54,10 +54,11 @@
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
 #define POS(e) (*(CVector*)&MAT(e)->px)
-#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)(e) + 1))
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PHYS(e) (&((CPhysicalStruct*)ENTCHK(e, ENTCHK_PHYS))->physical) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)ENTCHK(e, ENTCHK_PLAYER) + 1)) // rouz edit (Claude)
 
 bool PlayerPed_bDontAllowWeaponChange;
 #ifndef MASTER

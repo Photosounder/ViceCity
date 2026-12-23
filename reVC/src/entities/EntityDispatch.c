@@ -39,12 +39,13 @@
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define PLACE(e) Entity_GetPlaceable((CEntity*)(e))
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define AUTO(e) (&((CAutomobileStruct*)(e))->automobile)
-#define BIKE(e) (&((CBikeStruct*)(e))->bike)
-#define OBJ(e) (&((CObjectStruct*)(e))->object)
-#define TRAIN(e) ((CTrainData*)((CVehicleStruct*)(e) + 1))
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define AUTO(e) (&((CAutomobileStruct*)ENTCHK(e, ENTCHK_AUTO))->automobile) // rouz edit (Claude)
+#define BIKE(e) (&((CBikeStruct*)ENTCHK(e, ENTCHK_BIKE))->bike) // rouz edit (Claude)
+#define OBJ(e) (&((CObjectStruct*)ENTCHK(e, ENTCHK_OBJ))->object) // rouz edit (Claude)
+#define TRAIN(e) ((CTrainData*)((CVehicleStruct*)ENTCHK(e, ENTCHK_TRAIN) + 1)) // rouz edit (Claude)
 
 // The class groups that share an implementation
 #define CASE_OBJECTS case ENTCLASS_OBJECT: case ENTCLASS_PROJECTILE: case ENTCLASS_STINGERSEGMENT

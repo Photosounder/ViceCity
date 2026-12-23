@@ -76,8 +76,9 @@
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define OBJ(e) (&((CObjectStruct*)(e))->object)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define OBJ(e) (&((CObjectStruct*)ENTCHK(e, ENTCHK_OBJ))->object) // rouz edit (Claude)
 #define MINFO(id) ModelInfo_GetData(ModelRegistry_Get(id))
 
 // The position of an entity

@@ -37,8 +37,9 @@
 #define ENT(e) Entity_GetData(e)
 #define PHYS(e) Physical_GetData(e)
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable(e)->m_matrix)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define PED(e) (&((CPedStruct*)(e))->ped)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
 
 #define PLACE(e) Entity_GetPlaceable(e)
 
@@ -1392,7 +1393,7 @@ Physical_ProcessCollisionSectorListImpl(CEntity *A, CPtrList *lists)
 	float impulseB = -1.0f;
 
 	Aobj = &((CObjectStruct*)A)->object;
-	Aped = PED(A);
+	Aped = Entity_IsPed(ea) ? PED(A) : NULL; // rouz edit (Claude)
 
 	radius = Entity_GetBoundRadius(ea);
 	Entity_GetBoundCentre(PLACE(A), ea, center);
@@ -1408,7 +1409,7 @@ Physical_ProcessCollisionSectorListImpl(CEntity *A, CPtrList *lists)
 			eb = ENT(B);
 			pb = PHYS(B);
 			Bobj = &((CObjectStruct*)B)->object;
-			Bped = PED(B);
+			Bped = Entity_IsPed(eb) ? PED(B) : NULL; // rouz edit (Claude)
 
 			if(!eb->bUsesCollision ||
 			   eb->m_scanCode == World_ms_nCurrentScanCode ||
@@ -1835,8 +1836,8 @@ Physical_ProcessCollisionImpl(CEntity *e)
 	int i;
 	CEntityData *ent = ENT(e);
 	CPhysicalData *p = PHYS(e);
-	CPedData *ped = PED(e);
 	bool isPed = Entity_IsPed(ent);
+	CPedData *ped = isPed ? PED(e) : NULL; // rouz edit (Claude)
 	bool isVehicle = Entity_IsVehicle(ent);
 	CMatrix savedMatrix;
 	float savedElasticity;

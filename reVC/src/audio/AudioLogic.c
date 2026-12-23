@@ -60,14 +60,15 @@
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) (&((CPlaceableData*)(e))->m_matrix)
-#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define AUTO(e) (&((CAutomobileStruct*)(e))->automobile)
-#define BIKE(e) (&((CBikeStruct*)(e))->bike)
-#define BOAT(e) (&((CBoatStruct*)(e))->boat)
-#define PLANE(e) ((CPlaneData*)((char*)(e) + sizeof(CVehicleStruct)))
-#define TRAIN(e) ((CTrainData*)((char*)(e) + sizeof(CVehicleStruct)))
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PHYS(e) (&((CPhysicalStruct*)ENTCHK(e, ENTCHK_PHYS))->physical) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define AUTO(e) (&((CAutomobileStruct*)ENTCHK(e, ENTCHK_AUTO))->automobile) // rouz edit (Claude)
+#define BIKE(e) (&((CBikeStruct*)ENTCHK(e, ENTCHK_BIKE))->bike) // rouz edit (Claude)
+#define BOAT(e) (&((CBoatStruct*)ENTCHK(e, ENTCHK_BOAT))->boat) // rouz edit (Claude)
+#define PLANE(e) ((CPlaneData*)((char*)ENTCHK(e, ENTCHK_PLANE) + sizeof(CVehicleStruct))) // rouz edit (Claude)
+#define TRAIN(e) ((CTrainData*)((char*)ENTCHK(e, ENTCHK_TRAIN) + sizeof(CVehicleStruct))) // rouz edit (Claude)
 
 // Plain copies between game vectors and audio positions
 static AudioSoundPosition

@@ -119,13 +119,14 @@
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define PLACE(e) Entity_GetPlaceable((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
-#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define AUTO(e) (&((CAutomobileStruct*)(e))->automobile)
-#define BIKE(e) (&((CBikeStruct*)(e))->bike)
-#define OBJ(e) (&((CObjectStruct*)(e))->object)
-#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)(e) + 1))
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PHYS(e) (&((CPhysicalStruct*)ENTCHK(e, ENTCHK_PHYS))->physical) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define AUTO(e) (&((CAutomobileStruct*)ENTCHK(e, ENTCHK_AUTO))->automobile) // rouz edit (Claude)
+#define BIKE(e) (&((CBikeStruct*)ENTCHK(e, ENTCHK_BIKE))->bike) // rouz edit (Claude)
+#define OBJ(e) (&((CObjectStruct*)ENTCHK(e, ENTCHK_OBJ))->object) // rouz edit (Claude)
+#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)ENTCHK(e, ENTCHK_PLAYER) + 1)) // rouz edit (Claude)
 
 // The vector members of the C data structs as CVector lvalues
 #define PVEC(x) (*(CVector*)&(x))
@@ -277,7 +278,7 @@ static float V2MagSqr(CVector2D a) { return a.x*a.x + a.y*a.y; }
 static CVector NodePos(const CPathNodeData *n) { return V3(n->x/8.0f, n->y/8.0f, n->z/8.0f); }
 static CVector TakeWidthWander(const void *n, uint16 random) { CVector out; PathFind_TakeWidthIntoAccountForWandering((const CPathNodeData*)n, random, &out); return out; }
 static ZonesPosition ZPos(CVector v) { ZonesPosition z = { v.x, v.y, v.z }; return z; }
-#define COP(e) ((CCopPedData*)((CPedStruct*)(e) + 1))
+#define COP(e) ((CCopPedData*)((CPedStruct*)ENTCHK(e, ENTCHK_COP) + 1)) // rouz edit (Claude)
 // The product m = m * r, keeping the RW attachment of m
 static void MatMulInPlace(CMatrix *m, const CMatrix *r) { CMatrix t = { 0 }; MatrixMath_Multiply(t.f, m->f, r->f); Matrix_Assign(m, &t); }
 

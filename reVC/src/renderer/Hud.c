@@ -51,8 +51,9 @@ static void Sprite2d_ExitHudLocal(void)
 #include <stdio.h>
 #include <stdlib.h>
 
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define PLAYERDATA(e) ((CPlayerPedData*)((CPedStruct*)(e) + 1))
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define PLAYERDATA(e) ((CPlayerPedData*)((CPedStruct*)ENTCHK(e, ENTCHK_PLAYER) + 1)) // rouz edit (Claude)
 #define PEDWEAPON(e) (&PED(e)->m_weapons[PED(e)->m_currentWeapon])
 //- rouz edit (Claude)
 

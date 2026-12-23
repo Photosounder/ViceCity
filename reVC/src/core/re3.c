@@ -69,8 +69,9 @@
 // Entity data access, as in Pad.c
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define AUTO(e) (&((CAutomobileStruct*)(e))->automobile)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define AUTO(e) (&((CAutomobileStruct*)ENTCHK(e, ENTCHK_AUTO))->automobile) // rouz edit (Claude)
 static void SetPos(void *e, CVector v) { CMatrix *m = MAT(e); m->px = v.x; m->py = v.y; m->pz = v.z; }
 //- rouz edit (Claude)
 

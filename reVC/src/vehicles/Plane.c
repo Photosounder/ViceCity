@@ -44,9 +44,10 @@
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
-#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define PLANE(e) ((CPlaneData*)((CVehicleStruct*)(e) + 1))
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PHYS(e) (&((CPhysicalStruct*)ENTCHK(e, ENTCHK_PHYS))->physical) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define PLANE(e) ((CPlaneData*)((CVehicleStruct*)ENTCHK(e, ENTCHK_PLANE) + 1)) // rouz edit (Claude)
 
 CPlaneNode *pPathNodes;
 CPlaneNode *pPath2Nodes;

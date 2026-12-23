@@ -37,7 +37,8 @@
 
 #define ENT(e) Entity_GetData(e)
 #define PHYS(e) Physical_GetData(e)
-#define OBJ(e) (&((CObjectStruct*)(e))->object)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define OBJ(e) (&((CObjectStruct*)ENTCHK(e, ENTCHK_OBJ))->object) // rouz edit (Claude)
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable(e)->m_matrix)
 #define PLACE(e) Entity_GetPlaceable(e)
 

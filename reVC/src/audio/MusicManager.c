@@ -23,7 +23,8 @@ _Static_assert(0, "R*'s radio implementation is quite buggy, RADIO_SCROLL_TO_PRE
 #endif
 
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable(e)->m_matrix)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
 
 cMusicManager MusicManager;
 

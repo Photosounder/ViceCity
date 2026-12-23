@@ -623,7 +623,8 @@ float Radar_cachedSin;
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
 #define POS(e) (*(CVector*)&MAT(e)->px)
-#define PED(e) (&((CPedStruct*)(e))->ped)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
 
 static void
 RadarDrawRect(Sprite2d *spriteSelf, CRect rect, CRGBA col)

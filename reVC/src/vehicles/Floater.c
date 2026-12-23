@@ -18,7 +18,8 @@
 #define ENT(e) Entity_GetData(e)
 #define PHYS(e) Physical_GetData(e)
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable(e)->m_matrix)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
 
 FloaterState mod_Buoyancy;
 

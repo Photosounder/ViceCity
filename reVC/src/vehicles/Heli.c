@@ -54,11 +54,12 @@
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
-#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define HELI(e) (&((CHeliStruct*)(e))->heli)
-#define COP(e) ((CCopPedData*)((CPedStruct*)(e) + 1))
-#define OBJ(e) (&((CObjectStruct*)(e))->object)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PHYS(e) (&((CPhysicalStruct*)ENTCHK(e, ENTCHK_PHYS))->physical) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define HELI(e) (&((CHeliStruct*)ENTCHK(e, ENTCHK_HELI))->heli) // rouz edit (Claude)
+#define COP(e) ((CCopPedData*)((CPedStruct*)ENTCHK(e, ENTCHK_COP) + 1)) // rouz edit (Claude)
+#define OBJ(e) (&((CObjectStruct*)ENTCHK(e, ENTCHK_OBJ))->object) // rouz edit (Claude)
 
 CHeli *Heli_pHelis[NUM_HELIS];
 int16 Heli_NumRandomHelis;

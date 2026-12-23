@@ -26,8 +26,9 @@
 #include "HandlingFlags.h"
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
 
 static void ControllerConfig_AffectControllerStateOn_ButtonDown_Driving(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state);
 static void ControllerConfig_AffectControllerStateOn_ButtonDown_FirstPersonOnly(CControllerConfigManager *self, int32 button, int32 type, CControllerState *state);

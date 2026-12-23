@@ -62,19 +62,20 @@
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
-#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define AUTO(e) (&((CAutomobileStruct*)(e))->automobile)
-#define OBJ(e) (&((CObjectStruct*)(e))->object)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PHYS(e) (&((CPhysicalStruct*)ENTCHK(e, ENTCHK_PHYS))->physical) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define AUTO(e) (&((CAutomobileStruct*)ENTCHK(e, ENTCHK_AUTO))->automobile) // rouz edit (Claude)
+#define OBJ(e) (&((CObjectStruct*)ENTCHK(e, ENTCHK_OBJ))->object) // rouz edit (Claude)
 #define MOVESPEED(e) (*(CVector*)&PHYS(e)->m_vecMoveSpeed)
 #define TURNSPEED(e) (*(CVector*)&PHYS(e)->m_vecTurnSpeed)
 #define VMI(e) ((VehicleModelInfoC*)ModelRegistry_Get(ENT(e)->m_modelIndex))
 #define CLUMP(e) ((RpClump*)ENT(e)->m_rwObject)
 #define ONGROUND(e) (PED(e)->m_nPedState == PED_FALL || PED(e)->m_nPedState == PED_DIE || PED(e)->m_nPedState == PED_DEAD)
 #define ONGROUNDORGETTINGUP(e) (ONGROUND(e) || PED(e)->m_nPedState == PED_GETUP)
-#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)(e) + 1))
-#define BIKE(e) (&((CBikeStruct*)(e))->bike)
+#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)ENTCHK(e, ENTCHK_PLAYER) + 1)) // rouz edit (Claude)
+#define BIKE(e) (&((CBikeStruct*)ENTCHK(e, ENTCHK_BIKE))->bike) // rouz edit (Claude)
 #define PV3(f) (*(CVector*)&(f))
 #define PV2(f) (*(CVector2D*)&(f))
 
@@ -3741,7 +3742,7 @@ Ped_DriveVehicle(CPed *ped)
 					walkbackAssoc->blendDelta = -4.0f;
 			} else {
 				float maxReverseSpeed = VEH(bike)->pHandling->Transmission.fMaxReverseVelocity;
-				if (3.5f * maxReverseSpeed > velocityFwdDotProd && (AUTO(bike)->m_nWheelsOnGround || MAT(bike)->uz < -0.5f)) {
+				if (3.5f * maxReverseSpeed > velocityFwdDotProd && (BIKE(bike)->m_nWheelsOnGround || MAT(bike)->uz < -0.5f)) { // rouz edit (Claude)
 					Bike_KnockOffRider((CVehicle*)bike, WEAPONTYPE_FALL, 2, ped, false);
 					if (VEH(bike)->pPassengers[0])
 						Bike_KnockOffRider((CVehicle*)bike, WEAPONTYPE_FALL, 2, VEH(bike)->pPassengers[0], false);

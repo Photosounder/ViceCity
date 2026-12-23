@@ -70,11 +70,12 @@
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
-#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define AUTO(e) (&((CAutomobileStruct*)(e))->automobile)
-#define OBJ(e) (&((CObjectStruct*)(e))->object)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PHYS(e) (&((CPhysicalStruct*)ENTCHK(e, ENTCHK_PHYS))->physical) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define AUTO(e) (&((CAutomobileStruct*)ENTCHK(e, ENTCHK_AUTO))->automobile) // rouz edit (Claude)
+#define OBJ(e) (&((CObjectStruct*)ENTCHK(e, ENTCHK_OBJ))->object) // rouz edit (Claude)
 #define MOVESPEED(e) (*(CVector*)&PHYS(e)->m_vecMoveSpeed)
 #define TURNSPEED(e) (*(CVector*)&PHYS(e)->m_vecTurnSpeed)
 #define VMI(e) ((VehicleModelInfoC*)ModelRegistry_Get(ENT(e)->m_modelIndex))
@@ -101,7 +102,7 @@ static bool VEq(CVector a, CVector b) { return a.x == b.x && a.y == b.y && a.z =
 static void VNormalise2D(CVector *a) { float inv = RecipSqrt(a->x*a->x + a->y*a->y); a->x *= inv; a->y *= inv; }
 // rouz edit (Claude): front seat position as in CVehicleModelInfo::GetFrontSeatPosn
 static CVector FrontSeatPosn(VehicleModelInfoC *mi) { return mi->m_vehicleType == VEHICLE_TYPE_BOAT ? mi->m_positions[BOAT_POS_FRONTSEAT] : mi->m_positions[CAR_POS_FRONTSEAT]; }
-#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)(e) + 1))
+#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)ENTCHK(e, ENTCHK_PLAYER) + 1)) // rouz edit (Claude)
 static void AddGunFlashBigGunsV(CVector start, CVector end);
 
 // The camera's forward vector
@@ -1112,7 +1113,7 @@ Weapon_FireInstantHit(CWeaponData *w, CEntity *shooter, CVector *fireSource)
 		}
 #ifdef FIX_BUGS
 		// fix muzzleflash rotation
-		heading = General_GetAngleBetweenPoints(source.x, source.y, target.x, target.y);
+		heading = General_GetAngleBetweenPoints(fireSource->x, fireSource->y, target.x, target.y); // rouz edit (Claude): source is never set in this branch, the shot starts at fireSource
 		angle = DEGTORAD(heading);
 
 		// Delegate the direction to the C implementation

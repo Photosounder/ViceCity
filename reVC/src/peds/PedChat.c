@@ -164,7 +164,8 @@ void PedChat_Say(CPedData *self, uint16_t audio, float camZ, float pedZ, float c
 #include "EntityLayout.h"
 #include "Ped.h"
 
-#define PED(e) (&((CPedStruct*)(e))->ped)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
 
 bool
 Ped_ServiceTalkingWhenDead(CEntity *ped)

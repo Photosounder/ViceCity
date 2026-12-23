@@ -62,7 +62,8 @@
 #include <math.h> // rouz edit (Claude)
 
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix) // rouz edit (Claude)
-#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)(e) + 1)) // rouz edit (Claude)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)ENTCHK(e, ENTCHK_PLAYER) + 1)) // rouz edit (Claude)
 
 CMemoryCard TheMemoryCard;
 

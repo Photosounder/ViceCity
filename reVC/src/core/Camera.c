@@ -58,10 +58,12 @@
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
-#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
-#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
-#define PED(e) (&((CPedStruct*)(e))->ped)
-#define AUTO(e) (&((CAutomobileStruct*)(e))->automobile)
+#include "EntityTypeCheck.h" // rouz edit (Claude)
+#define PHYS(e) (&((CPhysicalStruct*)ENTCHK(e, ENTCHK_PHYS))->physical) // rouz edit (Claude)
+#define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
+#define AUTO(e) (&((CAutomobileStruct*)ENTCHK(e, ENTCHK_AUTO))->automobile) // rouz edit (Claude)
+#define TRAIN(e) ((CTrainData*)((CVehicleStruct*)ENTCHK(e, ENTCHK_TRAIN) + 1)) // rouz edit (Claude)
 #define MOVESPEED(e) (*(CVector*)&PHYS(e)->m_vecMoveSpeed)
 #define TURNSPEED(e) (*(CVector*)&PHYS(e)->m_vecTurnSpeed)
 
@@ -130,7 +132,7 @@ ProcessVerticalLine(CVector p1, float z2, CColPoint *point, CEntity **entity, bo
 }
 
 // The player's own data after that of CPed
-#define PLAYERDATA(e) ((CPlayerPedData*)((CPedStruct*)(e) + 1))
+#define PLAYERDATA(e) ((CPlayerPedData*)((CPedStruct*)ENTCHK(e, ENTCHK_PLAYER) + 1)) // rouz edit (Claude)
 
 // The player's position, as FindPlayerCoors
 static CVector PlayerCoors(void) { CVector v; PlayerInfo_GetPlayerCoors(&v); return v; }
@@ -3582,7 +3584,7 @@ Camera_Process_Train_Camera_Control(void)
 		Camera_SetWideScreenOn();
 		if(VDot(MOVESPEED(TheCamera.pTargetEntity), Forward(TheCamera.pTargetEntity)) < 0.001f){
 			Camera_TakeControl((CEntity*)FindPlayerPed(), CAMERA_MODE_FOLLOWPED, JUMP_CUT, CAMCONTROL_SCRIPT);
-			if(TrainDoor_IsFullyOpen(&AUTO(target)->Doors[0]))
+			if(TrainDoor_IsFullyOpen(&TRAIN(target)->Doors[0])) // rouz edit (Claude)
 				Camera_SetWideScreenOff();
 		}else{
 			Camera_SetCamPositionForFixedMode(&TheCamera.m_arrTrainCamNode[TheCamera.m_iCurrentTrainCamNode].m_cvecCamPosition, (CVector[1]){V3(0.0f, 0.0f, 0.0f)});
@@ -3597,7 +3599,7 @@ Camera_Process_Train_Camera_Control(void)
 	}else{
 		if(VDot(MOVESPEED(TheCamera.pTargetEntity), Forward(TheCamera.pTargetEntity)) < 0.001f){
 			Camera_TakeControl((CEntity*)FindPlayerPed(), CAMERA_MODE_FOLLOWPED, JUMP_CUT, CAMCONTROL_SCRIPT);
-			if(TrainDoor_IsFullyOpen(&AUTO(target)->Doors[0]))
+			if(TrainDoor_IsFullyOpen(&TRAIN(target)->Doors[0])) // rouz edit (Claude)
 				Camera_SetWideScreenOff();
 		}
 	}
