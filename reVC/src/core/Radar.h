@@ -42,15 +42,9 @@ enum eBlipType
 	BLIP_COORD,
 	BLIP_CONTACT_POINT
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eBlipType eBlipType;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eBlipDisplay eBlipDisplay;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eRadarSprite eRadarSprite;
-#endif // rouz edit (Claude)
 
 enum eBlipDisplay
 {
@@ -110,9 +104,7 @@ enum eRadarSprite
 
 	RADAR_SPRITE_COUNT
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct sRadarTraceSave sRadarTraceSave;
-#endif // rouz edit (Claude)
 
 #include "RadarTrace.h"
 #include "RadarTraceData.h"
@@ -175,9 +167,6 @@ struct sRadarTraceSave
 
 //+ rouz edit (Claude)
 // Formerly the static class CRadar, now C globals and functions shared with C
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern float Radar_m_radarRange;
 extern sRadarTrace Radar_ms_RadarTrace[NUMRADARBLIPS]; // rouz edit (Claude)
 extern Sprite2d Radar_CentreSprite;
@@ -283,14 +272,6 @@ void Radar_TransformRadarPointToRealWorldSpace(CVector2D *out, const CVector2D *
 void Radar_TransformRadarPointToScreenSpace(CVector2D *out, const CVector2D *in);
 void Radar_TransformRealWorldPointToRadarSpace(CVector2D *out, const CVector2D *in);
 //- rouz edit (Claude)
-#ifdef __cplusplus
-}
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-#ifdef MAP_ENHANCEMENTS
-#endif
-#ifdef MAP_ENHANCEMENTS
-#endif
-#endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)

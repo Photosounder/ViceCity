@@ -43,12 +43,7 @@ typedef wchar* (*DrawFunc)(bool* disabled, bool userHovering); // you must retur
 typedef void (*ButtonPressFunc)(int8 action); // see FEOPTION_ACTIONs above
 
 //+ rouz edit (Claude)
-#ifdef __cplusplus
-extern "C" {
-#define FEOPTION_DEFAULT(x) = x
-#else
 #define FEOPTION_DEFAULT(x)
-#endif
 //- rouz edit (Claude)
 
 // -- Internal things
@@ -76,7 +71,6 @@ uint8 GetNumberOfMenuOptions(int screen);
 //		All of the calls below eventually manipulate the aScreens array, so keep in mind to add/replace options in order,
 //		i.e. don't set cursor to 8 first and then 3.
 
-
 // -- Placing the cursor to append/overwrite option
 //
 // Done via FrontendOptionSetCursor(screen, position, overwrite = false), parameters explained below:
@@ -96,8 +90,5 @@ void FrontendOptionAddDynamic(const char* gxtKey, uint16 x, uint16 y, uint8 alig
 // lineHeight = 0 means game will use MENU_DEFAULT_LINE_HEIGHT
 uint8 FrontendScreenAdd(const char* gxtKey, int prevPage, int lineHeight, bool showLeftRightHelper, ReturnPrevPageFunc returnPrevPageFunc FEOPTION_DEFAULT(nil));
 #undef FEOPTION_DEFAULT
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)
 #endif

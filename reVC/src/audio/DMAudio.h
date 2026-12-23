@@ -14,19 +14,10 @@
 #define NO_AUDIO_PROVIDER -3
 #define AUDIO_PROVIDER_NOT_DETERMINED -99
 
-#ifdef __cplusplus
-typedef struct cAudioScriptObject cAudioScriptObject;
-class CEntity;
-class CPed;
-class CVector;
-extern "C" {
-#else
 typedef struct cAudioScriptObject cAudioScriptObject;
 typedef struct CEntity CEntity;
 typedef struct CPed CPed;
 typedef struct CVector CVector;
-#endif
-
 
 	void DMAudio_Initialise(void);
 	void DMAudio_Terminate(void);

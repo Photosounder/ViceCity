@@ -3,13 +3,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
-#ifdef __cplusplus
-class CObject;
-struct CPlaneNode;
-#else
 typedef struct CObject CObject;
 typedef struct CPlaneNode CPlaneNode;
-#endif
 enum { SCRIPT_PATH_DISABLED=0,SCRIPT_PATH_INITIALIZED,SCRIPT_PATH_ACTIVE };
 typedef struct ScriptPathVector { float x,y,z; } ScriptPathVector;
 typedef struct ScriptPath {
@@ -19,9 +14,6 @@ typedef struct ScriptPath {
     int32_t m_state;
     CObject *m_pObjects[6];
 } ScriptPath;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern ScriptPath ScriptPaths_aArray[3];
 extern CObject *g_pScriptPathObjects[18];
 void ScriptPath_FindCoorsFromDistanceOnPath(ScriptPath *path,float t,float *x,float *y,float *z);
@@ -37,7 +29,4 @@ void ScriptPaths_Load(uint8_t *buffer,uint32_t size);
 void ScriptPaths_Save(uint8_t *buffer,uint32_t *size);
 void ScriptPaths_Load_ForReplay(void);
 void ScriptPaths_Save_ForReplay(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

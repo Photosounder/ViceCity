@@ -16,23 +16,13 @@ enum PhoneState {
 	PHONE_STATE_REPEATED_MESSAGE_STARTED,
 	PHONE_STATE_9 // just rings, picking being handled via script. most of the time game uses this
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum PhoneState PhoneState;
-#endif // rouz edit (Claude)
 
 // Types keep their engine form in C++ and plain data in C
-#ifdef __cplusplus
-#define PHONEDATA_ENUM(type) type
-#define PHONEINFO_PHONE CPhone
-typedef CVector PhoneVec;
-class CEntity;
-class CPhone;
-#else
 #define PHONEDATA_ENUM(type) int
 #define PHONEINFO_PHONE CPhoneData
 typedef struct PhoneVec {float x,y,z;} PhoneVec;
 typedef struct CEntity CEntity;
-#endif
 
 typedef struct CPhoneData {
 	PhoneVec m_vecPos;

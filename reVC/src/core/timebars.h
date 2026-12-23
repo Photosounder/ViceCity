@@ -2,13 +2,7 @@
 #pragma once
 #ifdef TIMEBARS
 #include "timebars_state.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 void tbDisplay(void);
-#ifdef __cplusplus
-}
-#endif
 #else
 #define tbInit()
 #define tbStartTimer(a, b)

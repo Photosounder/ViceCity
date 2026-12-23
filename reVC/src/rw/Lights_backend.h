@@ -7,9 +7,6 @@ typedef struct LightsVector {float x,y,z;} LightsVector;
 typedef struct LightsMatrix {LightsVector right;uint32_t flags;LightsVector up;uint32_t pad1;LightsVector at;uint32_t pad2;LightsVector pos;uint32_t pad3;} LightsMatrix;
 typedef struct LightsVectorOut {float *x,*y,*z;} LightsVectorOut;
 enum {LIGHTS_AMBIENT,LIGHTS_DIRECTIONAL};
-#ifdef __cplusplus
-extern "C" {
-#endif
 bool Lights_HostBlurColours(void);
 void Lights_HostColour(void *light,const LightsColour *colour);
 void Lights_HostRotate(void *frame,const LightsVector *axis,float angle);
@@ -30,7 +27,4 @@ void Lights_HostUpdateMatrix(void *matrix);
 void Lights_HostUpdateObjects(void *frame);
 void Lights_HostAdd(void *world,void *light);
 void Lights_HostRemove(void *world,void *light);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

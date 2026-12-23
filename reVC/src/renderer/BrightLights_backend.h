@@ -1,9 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "BrightLights.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 BrightLightVector BrightLights_BackendCameraPosition(void);
 BrightLightVector BrightLights_BackendCameraRight(void);
 BrightLightVector BrightLights_BackendCameraUp(void);
@@ -22,7 +19,4 @@ void BrightLights_BackendSrcBlend(void);
 void BrightLights_BackendDestBlend(void);
 void BrightLights_BackendSetRGBA(int32_t index,uint8_t r,uint8_t g,uint8_t b,uint8_t a);
 void BrightLights_BackendSetPos(int32_t index,float x,float y,float z);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

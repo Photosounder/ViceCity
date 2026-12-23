@@ -1,25 +1,15 @@
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntity CEntity;
 typedef struct CPickup CPickup;
 typedef struct CVehicle CVehicle;
 typedef struct tPickupMessage tPickupMessage; // rouz edit (Claude)
-#endif // rouz edit (Claude)
 #include "Weapon.h"
 
 #include "PickupData.h"
 
 //+ rouz edit (Claude)
 // A pickup is its plain data, the functions that were its members are in Pickups.c
-#ifdef __cplusplus
-class CEntity;
-class CObject;
-class CVehicle;
-class CPlayerPed;
-class CPickup : public CPickupData {};
-#else
 struct CPickup { CPickupData d; };
-#endif
 //- rouz edit (Claude)
 
 VALIDATE_SIZE(CPickup, 0x1C);
@@ -37,9 +27,6 @@ struct tPickupMessage
 
 //+ rouz edit (Claude)
 // Formerly the static class CPickups, now C globals and functions shared with C
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern int32 Pickups_aPickUpsCollected[NUMCOLLECTEDPICKUPS];
 extern int16 Pickups_CollectedPickUpIndex;
 extern int16 Pickups_NumMessages;
@@ -80,12 +67,6 @@ CPickup *Pickups_FindPickUpForThisObject(CEntity*);
 extern CPickup Pickups_aPickUps[NUMPICKUPS];
 void Pickups_RemoveUnnecessaryPickupsP(const CVector *center, float radius);
 //- rouz edit (Claude)
-#ifdef __cplusplus
-}
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-static inline int32 Pickups_GenerateNewOne(CVector pos, uint32 modelIndex, uint8 type, uint32 quantity, uint32 rate = 0, bool highPriority = false, char* pText = nil) { return Pickups_GenerateNewOneEx(pos, modelIndex, type, quantity, rate, highPriority, pText); } // rouz edit (Claude)
-static inline void Pickups_RemoveUnnecessaryPickups(const CVector& center, float radius) { Pickups_RemoveUnnecessaryPickupsP(&center, radius); } // rouz edit (Claude)
-#endif
 //- rouz edit (Claude)
 
 extern uint16 AmmoForWeapon[WEAPONTYPE_TOTALWEAPONS + 1];
@@ -100,9 +81,7 @@ enum ePacmanPickupType
 	PACMAN_SCRAMBLE,
 	PACMAN_RACE,
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum ePacmanPickupType ePacmanPickupType;
-#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Plain data, its empty Update is gone
@@ -116,9 +95,6 @@ typedef struct CPacManPickup
 
 //+ rouz edit (Claude)
 // Formerly the static class CPacManPickups, now C globals and functions shared with C
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern CVector PacManPickups_LastPickUpCoors;
 extern int PacManPickups_PillsEatenInRace;
 extern bool PacManPickups_bPMActive;
@@ -138,7 +114,4 @@ void PacManPickups_StartPacManScramble(CVector, float, int16);
 uint32 PacManPickups_QueryPowerPillsCarriedByPlayer(void);
 void PacManPickups_ResetPowerPillsCarriedByPlayer(void);
 extern CPacManPickup PacManPickups_aPMPickUps[NUMPACMANPICKUPS]; // rouz edit (Claude)
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

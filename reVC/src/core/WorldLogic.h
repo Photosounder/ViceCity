@@ -1,18 +1,13 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPool CPool;
 typedef struct CPtrList CPtrList;
-#endif // rouz edit (Claude)
 #include "VectorFwd.h" // rouz edit (Claude)
 #include <stdbool.h>
 #include <stdint.h>
 #include "Lists.h"
 #include "Pool.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // World bookkeeping that walks entity lists and pools using the C views of the entity objects
 void World_ClearScanCodesInList(CPtrList *list);
 void WorldLogic_SetAllCarsCanBeDamaged(const CPool *vehiclePool, bool toggle);
@@ -73,7 +68,4 @@ void World_ClampSectorRange(int lowIndex, int highIndex, int numSectors, int *st
 float World_FireDamage(float damageMultiplier);
 // The higher of two heights
 float World_HigherZ(float z1, float z2);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

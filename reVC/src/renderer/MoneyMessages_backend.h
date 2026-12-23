@@ -1,9 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "MoneyMessages.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 bool MoneyMessages_BackendProject(MoneyMessageVector position,MoneyMessageVector *out,float *width,float *height,bool farclip);
 float MoneyMessages_BackendScreenWidth(void);
 float MoneyMessages_BackendScreenHeight(void);
@@ -17,7 +14,4 @@ void MoneyMessages_BackendFontBackgroundOff(void);
 void MoneyMessages_BackendFontCentreOn(void);
 void MoneyMessages_BackendFontJustifyOff(void);
 void MoneyMessages_BackendFontBackGroundOnlyTextOff(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

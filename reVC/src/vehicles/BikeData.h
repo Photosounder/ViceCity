@@ -1,8 +1,6 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CColPoint CColPoint;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
@@ -14,23 +12,12 @@ typedef struct CColPoint CColPoint;
 #include "HandlingMgr.h"
 
 // Types keep their engine form in C++ and plain data in C
-#ifdef __cplusplus
-#include "AnimGroups.h"
-#include "Matrix.h"
-typedef CMatrix BikeMatrix;
-#define BIKEDATA_ENUM(type) type
-#define BIKEDATA_FRAME RwFrame
-typedef CVector BikeVec3;
-class CEntity;
-class CPhysical;
-#else
 #define BIKEDATA_ENUM(type) int
 #define BIKEDATA_FRAME void
 typedef struct BikeVec3 {float x,y,z;} BikeVec3;
 typedef CMatrixData BikeMatrix;
 typedef struct CEntity CEntity;
 typedef struct CPhysical CPhysical;
-#endif
 
 // The bike state that follows CVehicle, as plain data usable from C
 typedef struct CBikeData {

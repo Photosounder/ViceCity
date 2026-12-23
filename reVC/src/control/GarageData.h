@@ -1,22 +1,15 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CStoredCar CStoredCar;
 typedef struct CVehicle CVehicle;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "GarageTypes.h"
 #include "StoredCar.h"
 
 // The 2D vectors keep the engine type in C++ and plain floats in C
-#ifdef __cplusplus
-typedef CVector2D GarageVec2;
-class CEntity;
-#else
 typedef struct GarageVec2 {float x,y;} GarageVec2;
 typedef struct CEntity CEntity;
-#endif
 
 // The plain data of one garage, usable from C
 typedef struct CGarageData {

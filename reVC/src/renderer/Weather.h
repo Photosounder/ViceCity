@@ -8,9 +8,6 @@ typedef struct WeatherVector {float x,y,z;} WeatherVector;
 typedef struct WeatherColor {uint8_t red,green,blue,alpha;} WeatherColor;
 enum {NUM_RAIN_STREAKS=35};
 typedef struct WeatherRainStreak {WeatherVector position,direction;uint32_t timer;} WeatherRainStreak;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern int32_t Weather_SoundHandle;
 extern int32_t Weather_WeatherTypeInList;
 extern int16_t Weather_OldWeatherType;
@@ -52,15 +49,5 @@ void Weather_RenderRainStreaks(void);
 void Weather_RenderOneRainStreak(WeatherVector pos,WeatherVector unused,int32_t intensity,bool scale,float distance,WeatherVector right,WeatherVector up);
 #ifdef SECUROM
 void Weather_ForceHurricaneWeather(void);
-#endif
-#ifdef __cplusplus
-}
-#ifdef LIBRW
-namespace rw {struct Texture;}
-typedef rw::Texture WeatherTexture;
-#else
-typedef struct RwTexture WeatherTexture;
-#endif
-extern "C" WeatherTexture *gpRainDropTex; // rouz edit (Claude): C linkage, Weather_native.c reads it
 #endif
 //- rouz edit (ChatGPT)

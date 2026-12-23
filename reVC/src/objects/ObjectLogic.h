@@ -1,17 +1,12 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CObjectState CObjectState;
 typedef struct CObjectStruct CObjectStruct;
 typedef struct CPool CPool;
-#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "ObjectLayout.h"
 #include "Pool.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Field initialisation done by the default object constructor
 void Object_InitFields(CObjectStruct *self);
 // Whether the object may be deleted by the cleanup code
@@ -39,7 +34,4 @@ void Stinger_SpikeAngles(float maxZ, uint32_t elapsed, bool deploying, int numPo
 float ObjectLogic_SpeedDamping(float damping, float timeStep);
 // Upward speed of a beach ball after it is kicked by a ped: the speed plus 0.3 but at least 0.2
 float ObjectLogic_BeachballKickSpeed(float speedZ);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

@@ -9,7 +9,5 @@ enum eVehicleType {
 	VEHICLE_TYPE_BIKE,
 	NUM_VEHICLE_TYPES
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eVehicleType eVehicleType;
-#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

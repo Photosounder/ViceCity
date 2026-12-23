@@ -1,19 +1,13 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CColPoint CColPoint;
-#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include <stdint.h>
 #include "config.h"
 #include "ColPoint.h"
 #ifdef VU_COLLISION
 typedef struct StoredPolyVertex {
-#ifdef __cplusplus
-    alignas(16) float x;
-#else
     _Alignas(16) float x;
-#endif
     float y,z,w;
 } StoredPolyVertex;
 #else

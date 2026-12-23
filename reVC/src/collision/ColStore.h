@@ -1,7 +1,5 @@
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPool CPool;
-#endif // rouz edit (Claude)
 
 #include "templates.h"
 
@@ -9,9 +7,6 @@ typedef struct CPool CPool;
 
 //+ rouz edit (Claude)
 // Formerly the static class CColStore, now C globals and functions shared with C
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern CPool * ColStore_ms_pColPool;
 void ColStore_Initialise(void);
 void ColStore_Shutdown(void);
@@ -36,14 +31,4 @@ static inline ColDef *ColStore_GetSlot(int slot) {
 	assert(slot < CPool_GetSize(ColStore_ms_pColPool));
 	return ((ColDef*)CPool_GetSlot(ColStore_ms_pColPool, slot));
 }
-#ifdef __cplusplus
-}
-// Reference forms of the C functions above, for C++ callers
-static inline CRect &ColStore_GetBoundingBox(int32 slot) { return *ColStore_GetBoundingBoxP(slot); }
-static inline void ColStore_AddCollisionNeededAtPosn(const CVector2D &pos) { ColStore_AddCollisionNeededAtPosnP(&pos); }
-static inline void ColStore_LoadCollision(const CVector2D &pos) { ColStore_LoadCollisionP(&pos); }
-static inline void ColStore_RequestCollision(const CVector2D &pos) { ColStore_RequestCollisionP(&pos); }
-static inline void ColStore_EnsureCollisionIsInMemory(const CVector2D &pos) { ColStore_EnsureCollisionIsInMemoryP(&pos); }
-static inline bool ColStore_HasCollisionLoaded(const CVector2D &pos) { return ColStore_HasCollisionLoadedP(&pos); }
-#endif
 //- rouz edit (Claude)

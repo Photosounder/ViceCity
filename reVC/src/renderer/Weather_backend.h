@@ -2,12 +2,7 @@
 #pragma once
 #include "Weather.h"
 #include "ParticleType.h"
-#ifdef __cplusplus
-class CVehicle;class CEntity;
-extern "C" {
-#else
 typedef struct CVehicle CVehicle;typedef struct CEntity CEntity;
-#endif
 enum {WEATHER_TRIG_TABLE_SIZE=1024,WEATHER_rwRENDERSTATETEXTURERASTER=1,WEATHER_rwRENDERSTATEZTESTENABLE=6,WEATHER_rwRENDERSTATEZWRITEENABLE=8,WEATHER_rwRENDERSTATESRCBLEND=10,WEATHER_rwRENDERSTATEDESTBLEND=11,WEATHER_rwRENDERSTATEVERTEXALPHAENABLE=12,WEATHER_rwRENDERSTATEFOGENABLE=14,WEATHER_rwRENDERSTATEFOGTYPE=16,WEATHER_rwFOGTYPELINEAR=1,WEATHER_rwBLENDONE=2,WEATHER_rwBLENDSRCALPHA=5,WEATHER_rwBLENDINVSRCALPHA=6};
 bool Weather_BackendNoHurricanes(void);
 bool Weather_BackendShockDown(void);
@@ -60,7 +55,4 @@ WeatherVector Weather_BackendCameraPrevious(void);
 WeatherVector Weather_BackendMatrixPosition(void *matrix);
 WeatherVector Weather_BackendMatrixRight(void *matrix);
 WeatherVector Weather_BackendMatrixUp(void *matrix);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

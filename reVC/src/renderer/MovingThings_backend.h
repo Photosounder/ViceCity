@@ -1,12 +1,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntity CEntity;
-#endif // rouz edit (Claude)
 #include "MovingThings.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 int32_t MovingThings_BackendSectorsX(void);
 int32_t MovingThings_BackendSectorsY(void);
 void * MovingThings_BackendSectorFirst(int32_t x,int32_t y);
@@ -35,7 +30,4 @@ int16_t MovingThings_BackendModelHOTELFAN_DAY(void);
 int16_t MovingThings_BackendModelHOTROOMFAN(void);
 int16_t MovingThings_BackendModelBLIMP_NIGHT(void);
 int16_t MovingThings_BackendModelBLIMP_DAY(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

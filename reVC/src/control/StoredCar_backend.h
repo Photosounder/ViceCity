@@ -1,16 +1,9 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CVehicle CVehicle;
-#endif // rouz edit (Claude)
 #include "StoredCar.h"
-#ifdef __cplusplus
-class CVehicleModelInfo;class CPed;
-extern "C" {
-#else
 typedef struct CVehicleModelInfo CVehicleModelInfo;
 typedef struct CPed CPed;
-#endif
 int32_t StoredCar_BackendModelIndex(CVehicle *vehicle);
 StoredCarVector StoredCar_BackendPosition(CVehicle *vehicle);
 StoredCarVector StoredCar_BackendForward(CVehicle *vehicle);
@@ -58,7 +51,4 @@ CPed * StoredCar_BackendPlayerPed(void);
 void StoredCar_BackendSetBombRigger(CVehicle *vehicle, CPed *ped);
 void StoredCar_BackendUnlock(CVehicle *vehicle);
 void StoredCar_BackendAssertFailed(const char *expression, const char *file, unsigned line, const char *function);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

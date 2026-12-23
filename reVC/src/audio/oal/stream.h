@@ -11,12 +11,7 @@
 #include "AudioThread.h"
 #endif
 #define NUM_STREAMBUFFERS (AUDIO_BUFFER_PAIR_CAPACITY * 2)
-#ifdef __cplusplus
-static_assert(sizeof(ALuint) == sizeof(uint32_t), "Audio buffer IDs must be 32 bits");
-extern "C" {
-#else
 _Static_assert(sizeof(ALuint) == sizeof(uint32_t), "Audio buffer IDs must be 32 bits");
-#endif
 
 typedef struct CStream {
 	char     m_aFilename[128];
@@ -26,7 +21,6 @@ typedef struct CStream {
 	bool     m_bPaused;
 	bool     m_bActive;
 	
-
 #ifdef MULTITHREADED_AUDIO
 	AudioMutex m_mutex; // rouz edit (ChatGPT)
 	AudioBufferQueue m_fillBuffers;
@@ -88,8 +82,5 @@ void CStream_Update(CStream *stream);
 void CStream_SetLoopCount(CStream *stream, int32_t);
 void CStream_ProviderInit(CStream *stream);
 void CStream_ProviderTerm(CStream *stream);
-#ifdef __cplusplus
-}
-#endif
 #endif
 //- rouz edit (ChatGPT)

@@ -45,9 +45,7 @@ public:
 		return bHasTrigger;
 	}
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef struct FEC_MOVETAB FEC_MOVETAB;
-#endif // rouz edit (Claude)
+typedef struct FEC_MOVETAB FEC_MOVETAB; // rouz edit (Claude)
 
 class CPlaceableText
 {

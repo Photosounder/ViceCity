@@ -1,7 +1,6 @@
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CBuilding CBuilding;
 typedef struct CEntity CEntity;
 typedef struct CObject CObject;
@@ -10,35 +9,16 @@ typedef struct CPlayerInfo CPlayerInfo;
 typedef struct CStoredLine CStoredLine;
 typedef struct CVehicle CVehicle;
 typedef struct CRunningScript CRunningScript;
-#endif // rouz edit (Claude)
 #include "Font.h"
 #include "PedType.h"
 #include "Text.h"
 #include "Sprite2d.h"
 #include "ScriptBytecode.h"
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CEntity;
-class CBuilding;
-class CPhysical;
-class CVehicle;
-class CPed;
-class CObject;
-class CPlayerInfo;
-
-struct CRunningScript; // rouz edit (Claude)
-#endif // rouz edit (Claude)
-
 //+ rouz edit (Claude)
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern int32 ScriptParams[32];
 
 void FlushLog();
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)
 #define script_assert(_Expression) FlushLog(); assert(_Expression);
 
@@ -82,60 +62,24 @@ typedef struct intro_script_rectangle
 	CRGBA m_sColor;
 } intro_script_rectangle;
 //- rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct cleanup_entity_struct cleanup_entity_struct;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct upsidedown_car_data upsidedown_car_data;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct tCollectiveData tCollectiveData;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct tUsedObject tUsedObject;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct tBuildingSwap tBuildingSwap;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct cleanup_entity_struct cleanup_entity_struct;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct upsidedown_car_data upsidedown_car_data;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct tUsedObject tUsedObject;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct tBuildingSwap tBuildingSwap;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct cleanup_entity_struct cleanup_entity_struct;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct upsidedown_car_data upsidedown_car_data;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct tUsedObject tUsedObject;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct tBuildingSwap tBuildingSwap;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CStoredLine CStoredLine;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct cleanup_entity_struct cleanup_entity_struct;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct upsidedown_car_data upsidedown_car_data;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct tUsedObject tUsedObject;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct tBuildingSwap tBuildingSwap;
-#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(intro_script_rectangle, 0x18);
 
@@ -275,7 +219,6 @@ struct tBuildingSwap
 	int32 m_nOldModel;
 };
 
-
 enum {
 	MAX_STACK_DEPTH = 6,
 	NUM_LOCAL_VARS = 16,
@@ -306,9 +249,6 @@ struct CRunningScript {
 typedef struct CRunningScript CRunningScriptData;
 
 // Running script members that C files call, defined in Script.cpp and the ScriptN files
-#ifdef __cplusplus
-extern "C" {
-#endif
 void RunningScript_CollectParameters(CRunningScript *self, uint32 *pIp, int16 total);
 void RunningScript_StoreParameters(CRunningScript *self, uint32 *pIp, int16 number);
 void RunningScript_UpdateCompareFlag(CRunningScript *self, bool flag);
@@ -383,12 +323,7 @@ void RunningScript_LogAfterProcessingCommand(CRunningScript *self, int32 command
 #endif
 //- rouz edit (Claude)
 //- rouz edit (Claude)
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)
-
-
 
 enum {
 	VAR_LOCAL = 1,
@@ -420,16 +355,8 @@ enum {
 
 //+ rouz edit (Claude)
 // Formerly the static class CTheScripts, now C globals and functions shared with C
-#ifndef __cplusplus
 typedef struct CRunningScript CRunningScript;
-#endif
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern uint8 TheScripts_ScriptSpace[SIZE_SCRIPT_SPACE];
-#ifdef __cplusplus // rouz edit (Claude)
-}
-#endif // rouz edit (Claude)
 //+ rouz edit (Claude)
 // Script space readers, plain C so C files can use them
 static inline int32 TheScripts_Read4BytesFromScript(uint32* pIp) { return ScriptBC_Read4(TheScripts_ScriptSpace, pIp); }
@@ -442,9 +369,6 @@ static inline int32 TheScripts_GetSizeOfVariableSpace(void)
 }
 static inline int32* TheScripts_GetPointerToScriptVariable(int32 offset) { assert(offset >= 8 && offset < TheScripts_GetSizeOfVariableSpace()); return (int32*)&TheScripts_ScriptSpace[offset]; }
 //- rouz edit (Claude)
-#ifdef __cplusplus // rouz edit (Claude)
-extern "C" {
-#endif // rouz edit (Claude)
 extern intro_text_line TheScripts_IntroTextLines[MAX_NUM_INTRO_TEXT_LINES];
 extern intro_script_rectangle TheScripts_IntroRectangles[MAX_NUM_INTRO_RECTANGLES];
 extern Sprite2d TheScripts_ScriptSprites[MAX_NUM_SCRIPT_SRPITES];
@@ -555,61 +479,6 @@ extern CUpsideDownCarCheck TheScripts_UpsideDownCars;
 void TheScripts_ClearSpaceForMissionEntityP(const CVector *pos, CEntity *entity);
 const char *TheScripts_GetActiveScriptName(void);
 //- rouz edit (Claude)
-#ifdef __cplusplus
-}
-// Members that C cannot declare (references, overloads), with C++ linkage
-#if (defined GTA_PC && !defined GTAVC_JP_PATCH || defined GTA_XBOX || defined SUPPORT_XBOX_SCRIPT || defined GTA_MOBILE || defined SUPPORT_MOBILE_SCRIPT)
-#define CARDS_IN_SUIT (13)
-#define NUM_SUITS (4)
-#define MAX_DECKS (6)
-#define CARDS_IN_DECK (CARDS_IN_SUIT * NUM_SUITS)
-#define CARDS_IN_STACK (CARDS_IN_DECK * MAX_DECKS)
-#endif
-static inline void TheScripts_ClearSpaceForMissionEntity(const CVector &pos, CEntity *pEntity) { TheScripts_ClearSpaceForMissionEntityP(&pos, pEntity); } // rouz edit (Claude)
-static inline bool TheScripts_IsDebugOn();
-static inline void TheScripts_InvertDebugFlag();
-static inline float TheScripts_ReadFloatFromScript(uint32* pIp);
-static inline void TheScripts_ReadTextLabelFromScript(uint32* pIp, char* buf);
-static inline wchar* TheScripts_GetTextByKeyFromScript(uint32* pIp);
-static inline uint32& TheScripts_GetLastMissionPassedTime();
-#ifdef MISSION_SWITCHER
-#endif
-#ifdef GTA_SCRIPT_COLLECTIVE
-static inline void TheScripts_AdvanceCollectiveIndex();
-void TheScripts_SetObjectiveForAllPedsInCollective(int, eObjective, int16, int16);
-void TheScripts_SetObjectiveForAllPedsInCollective(int, eObjective, CVector, float);
-void TheScripts_SetObjectiveForAllPedsInCollective(int, eObjective, CVector);
-void TheScripts_SetObjectiveForAllPedsInCollective(int, eObjective, void*);
-void TheScripts_SetObjectiveForAllPedsInCollective(int, eObjective);
-#endif
-#ifdef USE_DEBUG_SCRIPT_LOADER
-#endif
-#ifdef USE_ADVANCED_SCRIPT_DEBUG_OUTPUT
-#endif
-static inline bool TheScripts_IsDebugOn() { return TheScripts_DbgFlag; };
-static inline void TheScripts_InvertDebugFlag() { TheScripts_DbgFlag = !TheScripts_DbgFlag; }
-static inline float TheScripts_ReadFloatFromScript(uint32* pIp) {
-		return TheScripts_Read2BytesFromScript(pIp) / 16.0f;
-	}
-static inline void TheScripts_ReadTextLabelFromScript(uint32* pIp, char* buf) {
-		strncpy(buf, (const char*)&TheScripts_ScriptSpace[*pIp], KEY_LENGTH_IN_SCRIPT);
-	}
-static inline wchar* TheScripts_GetTextByKeyFromScript(uint32* pIp) {
-		wchar* text = Text_Get(&TheText,(const char*)&TheScripts_ScriptSpace[*pIp]);
-		*pIp += KEY_LENGTH_IN_SCRIPT;
-		return text;
-	}
-static inline uint32& TheScripts_GetLastMissionPassedTime() { return TheScripts_LastMissionPassedTime; }
-#ifdef GTA_SCRIPT_COLLECTIVE
-static inline void TheScripts_AdvanceCollectiveIndex()
-	{
-		if (TheScripts_NextFreeCollectiveIndex == INT32_MAX)
-			TheScripts_NextFreeCollectiveIndex = 0;
-		else
-			TheScripts_NextFreeCollectiveIndex++;
-	}
-#endif
-#endif
 //- rouz edit (Claude)
 
 //+ rouz edit (Claude)
@@ -624,9 +493,6 @@ static inline bool TheScripts_MissionSupportsMissionReplay(int index)
 
 #ifdef MISSION_REPLAY
 //+ rouz edit (Claude): C linkage for all of these
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern int AllowMissionReplay;
 extern uint32 WaitForMissionActivate;
 extern uint32 WaitForSave;
@@ -641,25 +507,10 @@ extern int MissionSkipLevel;
 extern bool UsingMobileScript;
 extern bool AlreadySavedGame;
 #endif
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 uint32 AddExtraDeathDelay(void); // rouz edit (Claude): C linkage
-#ifdef __cplusplus
-}
-#endif
-#ifdef __cplusplus
-extern "C" {
-#endif
 void RetryMission(int type, int unk); // rouz edit (Claude): C linkage, unk passed explicitly
-#ifdef __cplusplus
-}
-#endif
 
 enum {
 	MISSION_RETRY_TYPE_SUGGEST_TO_PLAYER = 0,

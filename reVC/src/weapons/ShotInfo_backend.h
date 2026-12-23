@@ -1,12 +1,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntity CEntity;
-#endif // rouz edit (Claude)
 #include "ShotInfo.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 bool ShotInfo_HostIsPed(CEntity *entity);
 bool ShotInfo_HostValid(CEntity *entity);
 int32_t ShotInfo_HostNearCount(CEntity *entity);
@@ -21,7 +16,4 @@ void ShotInfo_HostCarsOnFire(float x,float y,float z,float radius,CEntity *sourc
 void ShotInfo_HostNormalise(ShotInfoVector *value);
 void ShotInfo_HostDebug(const char *message);
 void ShotInfo_HostAssert(const char *expression,const char *file,uint32_t line,const char *function);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

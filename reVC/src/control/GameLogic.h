@@ -1,19 +1,7 @@
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CVehicle CVehicle;
-#endif // rouz edit (Claude)
-#ifdef __cplusplus // rouz edit (Claude)
-class CPlayerPed;
-class CVehicle;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CAutomobile CAutomobile;
 typedef struct CPlayerPed CPlayerPed;
-#endif // rouz edit (Claude)
-
-#ifdef __cplusplus // rouz edit (Claude)
-class CAutomobile;
-#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CGameLogic, now C globals and functions shared with C
@@ -26,9 +14,6 @@ enum {
 		SHORTCUT_ARRIVING,
 		SHORTCUT_GETTING_OUT
 	};
-#ifdef __cplusplus
-extern "C" {
-#endif
 void GameLogic_InitAtStartOfGame();
 void GameLogic_PassTime(uint32 time);
 void GameLogic_Update();
@@ -60,7 +45,4 @@ extern CVector GameLogic_ShortCutDropOffForMission;
 extern float GameLogic_ShortCutDropOffOrientationForMission;
 extern bool GameLogic_MissionDropOffReadyToBeUsed;
 void GameLogic_SortOutStreamingAndMemory(const CVector *pos); // rouz edit (Claude)
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

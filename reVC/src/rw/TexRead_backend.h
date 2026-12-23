@@ -3,9 +3,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "Rect.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 typedef void *(*TexReadTextureVisitor)(void *texture,void *data);
 #ifdef LIBRW
 typedef int32_t TexReadStreamPosition;
@@ -83,7 +80,4 @@ const void * TexRead_HostWriteDictionary(void *dictionary,void *stream);
 void TexRead_HostWriteStream(void *stream,const void *buffer,uint32_t size);
 void TexRead_HostRemoveTxd(int32_t slot);
 void re3_assert(const char *expr,const char *filename,unsigned int lineno,const char *func);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

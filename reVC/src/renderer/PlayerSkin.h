@@ -2,20 +2,8 @@
 #pragma once
 #include <stdint.h>
 #define DEFAULT_SKIN_NAME "$$\"\""
-#ifdef __cplusplus
-#ifdef LIBRW
-namespace rw { struct Texture;struct Clump; }
-typedef rw::Texture PlayerSkinTexture;
-typedef rw::Clump PlayerSkinClump;
-#else
-typedef struct RwTexture PlayerSkinTexture;
-typedef struct RpClump PlayerSkinClump;
-#endif
-extern "C" {
-#else
-typedef struct RwTexture PlayerSkinTexture; // rouz edit (Claude): the RenderWare C tags, as in C++
-typedef struct RpClump PlayerSkinClump; // rouz edit (Claude)
-#endif
+typedef struct RwTextureFields PlayerSkinTexture; // rouz edit (Claude): the C RwTexture of rwlayouts.h
+typedef struct RpClumpFields PlayerSkinClump; // rouz edit (Claude): the C RpClump of rwlayouts.h
 extern PlayerSkinClump *PlayerSkin_Clump;
 extern float PlayerSkin_OldFov;
 extern int32_t PlayerSkin_txdSlot;

@@ -2,7 +2,7 @@
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
-#include <csignal>
+#include <signal.h>
 #define WITHWINDOWS
 #include "common.h"
 #include "ModelRegistry.h" // rouz edit (ChatGPT)
@@ -55,6 +55,24 @@
 #include "IniFile.h"
 #include "Zones.h"
 #include "Particle.h" // rouz edit (Claude)
+//+ rouz edit (Claude)
+#include "EntityLayout.h"
+#include "EntityLogic.h"
+#include "PhysicalLayout.h"
+#include "AutomobileLayout.h"
+#include "PlayerInfo.h"
+#include "PathFind.h"
+#include "DamageManager.h"
+#include "Sprite2d.h"
+#include "AudioSamples.h"
+
+// Entity data access, as in Pad.c
+#define ENT(e) Entity_GetData((CEntity*)(e))
+#define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
+#define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
+#define AUTO(e) (&((CAutomobileStruct*)(e))->automobile)
+static void SetPos(void *e, CVector v) { CMatrix *m = MAT(e); m->px = v.x; m->py = v.y; m->pz = v.z; }
+//- rouz edit (Claude)
 
 #include "crossplatform.h"
 
@@ -63,10 +81,37 @@
 #include <stdarg.h>
 #endif
 
-#include <list>
+
+//+ rouz edit (Claude)
+// FrontEndMenuManager is defined in Frontend.c, its former C++ constructor runs here before main and its destructor at exit
+static void MenuManager_ShutdownGlobal(void)
+{
+	MenuManager_UnloadTextures();
+	Sprite2d_DeinitArray(FrontEndMenuManager.m_aFrontEndSprites, NUM_MENU_SPRITES);
+}
+#if !defined(_MSC_VER) && (defined(__GNUC__) || defined(__clang__))
+static void MenuManager_InitialiseGlobal(void) __attribute__((constructor));
+#endif
+static void MenuManager_InitialiseGlobal(void)
+{
+	MenuManager_Construct();
+	atexit(MenuManager_ShutdownGlobal);
+}
+#if defined(_MSC_VER)
+#pragma section(".CRT$XCU",read)
+__declspec(allocate(".CRT$XCU")) void (__cdecl *const MenuManager_globalInitializer)(void)=MenuManager_InitialiseGlobal;
+#if defined(_M_IX86)
+#pragma comment(linker,"/include:_MenuManager_globalInitializer")
+#else
+#pragma comment(linker,"/include:MenuManager_globalInitializer")
+#endif
+#elif !defined(__GNUC__) && !defined(__clang__)
+#error "Register MenuManager_InitialiseGlobal with the platform C runtime startup"
+#endif
+//- rouz edit (Claude)
 
 #ifdef RWLIBS
-extern "C" int vsprintf(char* const _Buffer, char const* const _Format, va_list  _ArgList);
+int vsprintf(char* const _Buffer, char const* const _Format, va_list  _ArgList); // rouz edit (Claude)
 #endif
 
 
@@ -102,33 +147,33 @@ mysrand(unsigned int seed)
 
 
 #ifdef MORE_LANGUAGES
-void LangPolSelect(int8 action)
+static void LangPolSelect(int8 action) // rouz edit (Claude)
 {
 	if (action == FEOPTION_ACTION_SELECT) {
-		FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_POLISH;
+		FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_POLISH; // rouz edit (Claude)
 		FrontEndMenuManager.m_bFrontEnd_ReloadObrTxtGxt = true;
-		FrontEndMenuManager.InitialiseChangedLanguageSettings();
-		FrontEndMenuManager.SaveSettings();
+		MenuManager_InitialiseChangedLanguageSettings(); // rouz edit (Claude)
+		MenuManager_SaveSettings(); // rouz edit (Claude)
 	}
 }
 
-void LangRusSelect(int8 action)
+static void LangRusSelect(int8 action) // rouz edit (Claude)
 {
 	if (action == FEOPTION_ACTION_SELECT) {
-		FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_RUSSIAN;
+		FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_RUSSIAN; // rouz edit (Claude)
 		FrontEndMenuManager.m_bFrontEnd_ReloadObrTxtGxt = true;
-		FrontEndMenuManager.InitialiseChangedLanguageSettings();
-		FrontEndMenuManager.SaveSettings();
+		MenuManager_InitialiseChangedLanguageSettings(); // rouz edit (Claude)
+		MenuManager_SaveSettings(); // rouz edit (Claude)
 	}
 }
 
-void LangJapSelect(int8 action)
+static void LangJapSelect(int8 action) // rouz edit (Claude)
 {
 	if (action == FEOPTION_ACTION_SELECT) {
-		FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_JAPANESE;
+		FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_JAPANESE; // rouz edit (Claude)
 		FrontEndMenuManager.m_bFrontEnd_ReloadObrTxtGxt = true;
-		FrontEndMenuManager.InitialiseChangedLanguageSettings();
-		FrontEndMenuManager.SaveSettings();
+		MenuManager_InitialiseChangedLanguageSettings(); // rouz edit (Claude)
+		MenuManager_SaveSettings(); // rouz edit (Claude)
 	}
 }
 #endif
@@ -147,16 +192,16 @@ CustomFrontendOptionsPopulate(void)
 	if (fd) {
 #ifdef GRAPHICS_MENU_OPTIONS
 		FrontendOptionSetCursor(MENUPAGE_GRAPHICS_SETTINGS, -3, false);
-		FrontendOptionAddSelect("FED_VPL", 0, 0, MENUALIGN_LEFT, vehPipelineNames, ARRAY_SIZE(vehPipelineNames), (int8*)&CustomPipes::VehiclePipeSwitch, false, nil, "Graphics", "VehiclePipeline");
-		FrontendOptionAddSelect("FED_PRM", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8*)&CustomPipes::RimlightEnable, false, nil, "Graphics", "NeoRimLight");
-		FrontendOptionAddSelect("FED_WLM", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8*)&CustomPipes::LightmapEnable, false, nil, "Graphics", "NeoLightMaps");
-		FrontendOptionAddSelect("FED_RGL", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8*)&CustomPipes::GlossEnable, false, nil, "Graphics", "NeoRoadGloss");
+		FrontendOptionAddSelect("FED_VPL", 0, 0, MENUALIGN_LEFT, vehPipelineNames, ARRAY_SIZE(vehPipelineNames), (int8*)&CustomPipes_VehiclePipeSwitch, false, nil, "Graphics", "VehiclePipeline", false); // rouz edit (Claude)
+		FrontendOptionAddSelect("FED_PRM", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8*)&CustomPipes_RimlightEnable, false, nil, "Graphics", "NeoRimLight", false); // rouz edit (Claude)
+		FrontendOptionAddSelect("FED_WLM", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8*)&CustomPipes_LightmapEnable, false, nil, "Graphics", "NeoLightMaps", false); // rouz edit (Claude)
+		FrontendOptionAddSelect("FED_RGL", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8*)&CustomPipes_GlossEnable, false, nil, "Graphics", "NeoRoadGloss", false); // rouz edit (Claude)
 #else
 		FrontendOptionSetCursor(MENUPAGE_DISPLAY_SETTINGS, -3, false);
-		FrontendOptionAddSelect("FED_VPL", 0, 0, MENUALIGN_LEFT, vehPipelineNames, ARRAY_SIZE(vehPipelineNames), (int8*)&CustomPipes::VehiclePipeSwitch, false, nil, "Graphics", "VehiclePipeline");
-		FrontendOptionAddSelect("FED_PRM", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8*)&CustomPipes::RimlightEnable, false, nil, "Graphics", "NeoRimLight");
-		FrontendOptionAddSelect("FED_WLM", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8*)&CustomPipes::LightmapEnable, false, nil, "Graphics", "NeoLightMaps");
-		FrontendOptionAddSelect("FED_RGL", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8*)&CustomPipes::GlossEnable, false, nil, "Graphics", "NeoRoadGloss");
+		FrontendOptionAddSelect("FED_VPL", 0, 0, MENUALIGN_LEFT, vehPipelineNames, ARRAY_SIZE(vehPipelineNames), (int8*)&CustomPipes_VehiclePipeSwitch, false, nil, "Graphics", "VehiclePipeline", false); // rouz edit (Claude)
+		FrontendOptionAddSelect("FED_PRM", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8*)&CustomPipes_RimlightEnable, false, nil, "Graphics", "NeoRimLight", false); // rouz edit (Claude)
+		FrontendOptionAddSelect("FED_WLM", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8*)&CustomPipes_LightmapEnable, false, nil, "Graphics", "NeoLightMaps", false); // rouz edit (Claude)
+		FrontendOptionAddSelect("FED_RGL", 0, 0, MENUALIGN_LEFT, off_on, 2, (int8*)&CustomPipes_GlossEnable, false, nil, "Graphics", "NeoRoadGloss", false); // rouz edit (Claude)
 #endif
 		FileMgr_CloseFile(fd);
 	}
@@ -198,134 +243,158 @@ CustomFrontendOptionsPopulate(void)
 #endif
 
 #ifdef LOAD_INI_SETTINGS
-#define MINI_CASE_SENSITIVE
 #include "ini.h"
-#include "AudioSamples.h" // rouz edit (Claude)
 
 //+ rouz edit (Claude)
-// TheCamera is defined in Camera.c now, so its constructor's Init runs here at static init
-static struct CameraStaticInit { CameraStaticInit() { Camera_Init(); } } cameraStaticInit;
+// TheCamera is defined in Camera.c, its former C++ constructor's Init runs here before main
+#if !defined(_MSC_VER) && (defined(__GNUC__) || defined(__clang__))
+static void Camera_InitialiseGlobal(void) __attribute__((constructor));
+#endif
+static void Camera_InitialiseGlobal(void)
+{
+	Camera_Init();
+}
+#if defined(_MSC_VER)
+#pragma section(".CRT$XCU",read)
+__declspec(allocate(".CRT$XCU")) void (__cdecl *const Camera_globalInitializer)(void)=Camera_InitialiseGlobal;
+#if defined(_M_IX86)
+#pragma comment(linker,"/include:_Camera_globalInitializer")
+#else
+#pragma comment(linker,"/include:Camera_globalInitializer")
+#endif
+#elif !defined(__GNUC__) && !defined(__clang__)
+#error "Register Camera_InitialiseGlobal with the platform C runtime startup"
+#endif
+
+// The INI file and its contents, formerly the mINI file and structure objects
+#define INI_FILENAME "reVC.ini"
+static IniStructure cfg;
 //- rouz edit (Claude)
 
-mINI::INIFile ini("reVC.ini");
-mINI::INIStructure cfg;
-
-bool ReadIniIfExists(const char *cat, const char *key, uint32 *out)
+static bool ReadIniU32(const char *cat, const char *key, uint32 *out) // rouz edit (Claude)
 {
-	mINI::INIMap<std::string> section = cfg.get(cat);
-	if (section.has(key)) {
+	const char *value = Ini_Get(&cfg, cat, key); // rouz edit (Claude)
+	if (value) { // rouz edit (Claude)
 		char *endPtr;
-		*out = strtoul(section.get(key).c_str(), &endPtr, 0);
+		*out = strtoul(value, &endPtr, 0); // rouz edit (Claude)
 		return true;
 	}
 	return false;
 }
 
-bool ReadIniIfExists(const char *cat, const char *key, uint8 *out)
+static bool ReadIniU8(const char *cat, const char *key, uint8 *out) // rouz edit (Claude)
 {
-	mINI::INIMap<std::string> section = cfg.get(cat);
-	if (section.has(key)) {
+	const char *value = Ini_Get(&cfg, cat, key); // rouz edit (Claude)
+	if (value) { // rouz edit (Claude)
 		char *endPtr;
-		*out = strtoul(section.get(key).c_str(), &endPtr, 0);
+		*out = strtoul(value, &endPtr, 0); // rouz edit (Claude)
 		return true;
 	}
 	return false;
 }
 
-bool ReadIniIfExists(const char *cat, const char *key, bool *out)
+static bool ReadIniBool(const char *cat, const char *key, bool *out) // rouz edit (Claude)
 {
-	mINI::INIMap<std::string> section = cfg.get(cat);
-	if (section.has(key)) {
+	const char *value = Ini_Get(&cfg, cat, key); // rouz edit (Claude)
+	if (value) { // rouz edit (Claude)
 		char *endPtr;
-		*out = strtoul(section.get(key).c_str(), &endPtr, 0);
+		*out = strtoul(value, &endPtr, 0); // rouz edit (Claude)
 		return true;
 	}
 	return false;
 }
 
-bool ReadIniIfExists(const char *cat, const char *key, int32 *out)
+static bool ReadIniI32(const char *cat, const char *key, int32 *out) // rouz edit (Claude)
 {
-	mINI::INIMap<std::string> section = cfg.get(cat);
-	if (section.has(key)) {
+	const char *value = Ini_Get(&cfg, cat, key); // rouz edit (Claude)
+	if (value) { // rouz edit (Claude)
 		char *endPtr;
-		*out = strtol(section.get(key).c_str(), &endPtr, 0);
+		*out = strtol(value, &endPtr, 0); // rouz edit (Claude)
 		return true;
 	}
 	return false;
 }
 
-bool ReadIniIfExists(const char *cat, const char *key, int8 *out)
+static bool ReadIniI8(const char *cat, const char *key, int8 *out) // rouz edit (Claude)
 {
-	mINI::INIMap<std::string> section = cfg.get(cat);
-	if (section.has(key)) {
+	const char *value = Ini_Get(&cfg, cat, key); // rouz edit (Claude)
+	if (value) { // rouz edit (Claude)
 		char *endPtr;
-		*out = strtol(section.get(key).c_str(), &endPtr, 0);
+		*out = strtol(value, &endPtr, 0); // rouz edit (Claude)
 		return true;
 	}
 	return false;
 }
 
-bool ReadIniIfExists(const char *cat, const char *key, float *out)
+static bool ReadIniFloat(const char *cat, const char *key, float *out) // rouz edit (Claude)
 {
-	mINI::INIMap<std::string> section = cfg.get(cat);
-	if (section.has(key)) {
+	const char *value = Ini_Get(&cfg, cat, key); // rouz edit (Claude)
+	if (value) { // rouz edit (Claude)
 		char *endPtr;
-		*out = strtof(section.get(key).c_str(), &endPtr);
+		*out = strtof(value, &endPtr); // rouz edit (Claude)
 		return true;
 	}
 	return false;
 }
 
-bool ReadIniIfExists(const char *cat, const char *key, char *out, int size)
+static bool ReadIniStr(const char *cat, const char *key, char *out, int size) // rouz edit (Claude)
 {
-	mINI::INIMap<std::string> section = cfg.get(cat);
-	if (section.has(key)) {
-		strncpy(out, section.get(key).c_str(), size - 1);
+	const char *value = Ini_Get(&cfg, cat, key); // rouz edit (Claude)
+	if (value) { // rouz edit (Claude)
+		strncpy(out, value, size - 1); // rouz edit (Claude)
 		out[size - 1] = '\0';
 		return true;
 	}
 	return false;
 }
 
-void StoreIni(const char *cat, const char *key, uint32 val)
+static void StoreIniU32(const char *cat, const char *key, uint32 val) // rouz edit (Claude)
 {
 	char temp[11];
 	sprintf(temp, "%u", val);
-	cfg[cat][key] = temp;
+	Ini_Set(&cfg, cat, key, temp); // rouz edit (Claude)
 }
 
-void StoreIni(const char *cat, const char *key, uint8 val)
+static void StoreIniU8(const char *cat, const char *key, uint8 val) // rouz edit (Claude)
 {
 	char temp[11];
 	sprintf(temp, "%u", val);
-	cfg[cat][key] = temp;
+	Ini_Set(&cfg, cat, key, temp); // rouz edit (Claude)
 }
 
-void StoreIni(const char *cat, const char *key, int32 val)
+static void StoreIniI32(const char *cat, const char *key, int32 val) // rouz edit (Claude)
 {
 	char temp[11];
 	sprintf(temp, "%d", val);
-	cfg[cat][key] = temp;
+	Ini_Set(&cfg, cat, key, temp); // rouz edit (Claude)
 }
 
-void StoreIni(const char *cat, const char *key, int8 val)
+static void StoreIniI8(const char *cat, const char *key, int8 val) // rouz edit (Claude)
 {
 	char temp[11];
 	sprintf(temp, "%d", val);
-	cfg[cat][key] = temp;
+	Ini_Set(&cfg, cat, key, temp); // rouz edit (Claude)
 }
 
-void StoreIni(const char *cat, const char *key, float val)
+static void StoreIniFloat(const char *cat, const char *key, float val) // rouz edit (Claude)
 {
 	char temp[50];
 	sprintf(temp, "%f", val);
-	cfg[cat][key] = temp;
+	Ini_Set(&cfg, cat, key, temp); // rouz edit (Claude)
 }
 
-void StoreIni(const char *cat, const char *key, char *val, int size)
+static void StoreIniStr(const char *cat, const char *key, char *val, int size) // rouz edit (Claude)
 {
-	cfg[cat][key] = val;
+	Ini_Set(&cfg, cat, key, val); // rouz edit (Claude)
 }
+
+//+ rouz edit (Claude)
+// The overloads picked by the type of the variable, as the C++ overload resolution did, a bool or a promoted integer is stored as int32
+#define ReadIniIfExists(cat, key, out) _Generic((out), \
+	uint32*: ReadIniU32, uint8*: ReadIniU8, bool*: ReadIniBool, int32*: ReadIniI32, int8*: ReadIniI8, float*: ReadIniFloat)(cat, key, out)
+#define StoreIni(cat, key, val) _Generic((val), \
+	uint32: StoreIniU32, uint8: StoreIniU8, int8: StoreIniI8, float: StoreIniFloat, default: StoreIniI32)(cat, key, val)
+//- rouz edit (Claude)
 
 const char *iniControllerActions[] = { "PED_FIREWEAPON", "PED_CYCLE_WEAPON_RIGHT", "PED_CYCLE_WEAPON_LEFT", "GO_FORWARD", "GO_BACK", "GO_LEFT", "GO_RIGHT", "PED_SNIPER_ZOOM_IN",
 	"PED_SNIPER_ZOOM_OUT", "VEHICLE_ENTER_EXIT", "CAMERA_CHANGE_VIEW_ALL_SITUATIONS", "PED_JUMPING", "PED_SPRINT", "PED_LOOKBEHIND", "PED_DUCK", "PED_ANSWER_PHONE", 
@@ -347,58 +416,51 @@ const char *iniKeyboardButtons[] = {"ESC","F1","F2","F3","F4","F5","F6","F7","F8
 	"PADENTER", "SCROLL","PAUSE","BACKSP","TAB","CAPSLK","ENTER","LSHIFT","RSHIFT","SHIFT","LCTRL","RCTRL","LALT",
 	"RALT", "LWIN", "RWIN", "APPS", "NULL"};
 
-//+ rouz edit (Claude)
-#ifdef XINPUT
-int &CPad::XInputJoy1 = Pad_XInputJoy1;
-int &CPad::XInputJoy2 = Pad_XInputJoy2;
-#endif
-//- rouz edit (Claude)
-
-void LoadINIControllerSettings()
+void LoadINIControllerSettings(void) // rouz edit (Claude)
 {
 #ifdef DETECT_JOYSTICK_MENU
 #ifdef XINPUT
 	int storedJoy1 = -1;
 	if (ReadIniIfExists("Controller", "JoystickName", &storedJoy1)) {
-		CPad::XInputJoy1 = -1;
-		CPad::XInputJoy2 = -1;
+		Pad_XInputJoy1 = -1;
+		Pad_XInputJoy2 = -1;
 		XINPUT_STATE xstate;
 		memset(&xstate, 0, sizeof(XINPUT_STATE));
 
 		// Firstly confirm & set joy 1
 		if (XInputGetState(storedJoy1, &xstate) == ERROR_SUCCESS) {
-			CPad::XInputJoy1 = storedJoy1;
+			Pad_XInputJoy1 = storedJoy1;
 		}
 
 		for (int i = 0; i <= 3; i++) {
 			if (XInputGetState(i, &xstate) == ERROR_SUCCESS) {
-				if (CPad::XInputJoy1 == -1)
-					CPad::XInputJoy1 = i;
-				else if (CPad::XInputJoy2 == -1 && i != CPad::XInputJoy1)
-					CPad::XInputJoy2 = i;
+				if (Pad_XInputJoy1 == -1)
+					Pad_XInputJoy1 = i;
+				else if (Pad_XInputJoy2 == -1 && i != Pad_XInputJoy1)
+					Pad_XInputJoy2 = i;
 			}
 		}
 
 		// There is no plug event on XInput, so let's leave XInputJoy1/2 as 0/1 respectively, and hotplug will be possible.
-		if (CPad::XInputJoy1 == -1) {
-			CPad::XInputJoy1 = 0;
-			CPad::XInputJoy2 = 1;
-		} else if (CPad::XInputJoy2 == -1) {
-			CPad::XInputJoy2 = (CPad::XInputJoy1 + 1) % 4;
+		if (Pad_XInputJoy1 == -1) {
+			Pad_XInputJoy1 = 0;
+			Pad_XInputJoy2 = 1;
+		} else if (Pad_XInputJoy2 == -1) {
+			Pad_XInputJoy2 = (Pad_XInputJoy1 + 1) % 4;
 		}
 	}
 #else
-	ReadIniIfExists("Controller", "JoystickName", gSelectedJoystickName, 128);
+	ReadIniStr("Controller", "JoystickName", gSelectedJoystickName, 128); // rouz edit (Claude)
 #endif
 #endif
 	// force to default GTA behaviour (never overwrite bindings on joy change/initialization) if user init'ed/set bindings before we introduced that
 	if (!ReadIniIfExists("Controller", "PadButtonsInited", &ControllerConfig_ms_padButtonsInited)) {
-		ControllerConfig_ms_padButtonsInited = cfg.get("Bindings").size() != 0 ? 16 : 0;
+		ControllerConfig_ms_padButtonsInited = Ini_SectionSize(&cfg, "Bindings") != 0 /* rouz edit (Claude) */ ? 16 : 0;
 	}
 
 	for (int32 i = 0; i < MAX_CONTROLLERACTIONS; i++) {
 		char value[128];
-		if (ReadIniIfExists("Bindings", iniControllerActions[i], value, 128)) {
+		if (ReadIniStr("Bindings", iniControllerActions[i], value, 128) /* rouz edit (Claude) */) {
 			for (int32 j = 0; j < MAX_CONTROLLERTYPES; j++){
 				Input_ClearSettingsAssociatedWithAction(ControlsManager.m_aSettings, (e_ControllerAction)i, (eControllerType)j); // rouz edit (ChatGPT)
 			}
@@ -449,7 +511,7 @@ void LoadINIControllerSettings()
 	}
 }
 
-void SaveINIControllerSettings()
+void SaveINIControllerSettings(void) // rouz edit (Claude)
 {
 	for (int32 i = 0; i < MAX_CONTROLLERACTIONS; i++) {
 		char value[128] = { '\0' };
@@ -484,24 +546,24 @@ void SaveINIControllerSettings()
 		if (len > 0)
 			value[len - 1] = '\0'; // to remove comma
 
-		StoreIni("Bindings", iniControllerActions[i], value, 128);
+		StoreIniStr("Bindings", iniControllerActions[i], value, 128); // rouz edit (Claude)
 	}
 
 #ifdef DETECT_JOYSTICK_MENU
 #ifdef XINPUT
-	StoreIni("Controller", "JoystickName", CPad::XInputJoy1);
+	StoreIni("Controller", "JoystickName", Pad_XInputJoy1);
 #else
-	StoreIni("Controller", "JoystickName", gSelectedJoystickName, 128);
+	StoreIniStr("Controller", "JoystickName", gSelectedJoystickName, 128); // rouz edit (Claude)
 #endif
 #endif
 	StoreIni("Controller", "PadButtonsInited", ControllerConfig_ms_padButtonsInited);
 
-	ini.write(cfg);
+	Ini_Write(&cfg, INI_FILENAME); // rouz edit (Claude)
 }
 
-bool LoadINISettings()
+bool LoadINISettings(void) // rouz edit (Claude)
 {
-	if (!ini.read(cfg))
+	if (!Ini_Read(&cfg, INI_FILENAME)) // rouz edit (Claude)
 		return false;
 
 #ifdef IMPROVED_VIDEOMODE
@@ -516,7 +578,7 @@ bool LoadINISettings()
 	ReadIniIfExists("Controller", "HeadBob1stPerson", &TheCamera.m_bHeadBob);
 	ReadIniIfExists("Controller", "HorizantalMouseSens", &Camera_m_fMouseAccelHorzntl);
 	ReadIniIfExists("Controller", "InvertMouseVertically", &MousePointerStateHelper.bInvertVertically);
-	ReadIniIfExists("Controller", "DisableMouseSteering", &CVehicle::m_bDisableMouseSteering);
+	ReadIniIfExists("Controller", "DisableMouseSteering", &Vehicle_m_bDisableMouseSteering);
 	ReadIniIfExists("Controller", "Vibration", &FrontEndMenuManager.m_PrefsUseVibration);
 	ReadIniIfExists("Audio", "SfxVolume", &FrontEndMenuManager.m_PrefsSfxVolume);
 	ReadIniIfExists("Audio", "MusicVolume", &FrontEndMenuManager.m_PrefsMusicVolume);
@@ -537,7 +599,7 @@ bool LoadINISettings()
 	// Use the complete C motion-blur owner and its live shared state
 	ReadIniIfExists("Graphics", "Trails", &MBlur_BlurOn);
 #endif
-	ReadIniIfExists("General", "SkinFile", FrontEndMenuManager.m_PrefsSkinFile, 256);
+	ReadIniStr("General", "SkinFile", FrontEndMenuManager.m_PrefsSkinFile, 256); // rouz edit (Claude)
 	ReadIniIfExists("Controller", "Method", &FrontEndMenuManager.m_ControlMethod);
 	ReadIniIfExists("General", "Language", &FrontEndMenuManager.m_PrefsLanguage);
 	ReadIniIfExists("Display", "ShowHud", &FrontEndMenuManager.m_PrefsShowHud);
@@ -549,11 +611,11 @@ bool LoadINISettings()
 	ReadIniIfExists("CustomPipesValues", "PostFXIntensity", &PostFX_Intensity);
 #endif
 #ifdef EXTENDED_PIPELINES
-	ReadIniIfExists("CustomPipesValues", "NeoVehicleShininess", &CustomPipes::VehicleShininess);
-	ReadIniIfExists("CustomPipesValues", "NeoVehicleSpecularity", &CustomPipes::VehicleSpecularity);
-	ReadIniIfExists("CustomPipesValues", "RimlightMult", &CustomPipes::RimlightMult);
-	ReadIniIfExists("CustomPipesValues", "LightmapMult", &CustomPipes::LightmapMult);
-	ReadIniIfExists("CustomPipesValues", "GlossMult", &CustomPipes::GlossMult);
+	ReadIniIfExists("CustomPipesValues", "NeoVehicleShininess", &CustomPipes_VehicleShininess);
+	ReadIniIfExists("CustomPipesValues", "NeoVehicleSpecularity", &CustomPipes_VehicleSpecularity);
+	ReadIniIfExists("CustomPipesValues", "RimlightMult", &CustomPipes_RimlightMult);
+	ReadIniIfExists("CustomPipesValues", "LightmapMult", &CustomPipes_LightmapMult);
+	ReadIniIfExists("CustomPipesValues", "GlossMult", &CustomPipes_GlossMult);
 #endif
 	ReadIniIfExists("Rendering", "BackfaceCulling", &gBackfaceCulling);
 #ifdef NEW_RENDERER
@@ -577,26 +639,26 @@ bool LoadINISettings()
 #endif
 
 #ifdef CUSTOM_FRONTEND_OPTIONS
-	bool migrate = cfg.get("FrontendOptions").size() != 0;
+	bool migrate = Ini_SectionSize(&cfg, "FrontendOptions") != 0; // rouz edit (Claude)
 	for (int i = 0; i < MENUPAGES; i++) {
 		for (int j = 0; j < NUM_MENUROWS; j++) {
-			CMenuScreenCustom::CMenuEntry &option = aScreens[i].m_aEntries[j];
-			if (option.m_Action == MENUACTION_NOTHING)
+			struct CMenuEntry *option = &aScreens[i].m_aEntries[j]; // rouz edit (Claude)
+			if (option->m_Action == MENUACTION_NOTHING)
 				break;
 				
 			// CFO check
-			if (option.m_Action < MENUACTION_NOTHING && option.m_CFO->save) {
+			if (option->m_Action < MENUACTION_NOTHING && option->m_CFO->save) {
 				// Migrate from old .ini to new .ini
 				// Old values can only be int8, new ones can contain float if it is slider
-				if (migrate && ReadIniIfExists("FrontendOptions", option.m_CFO->save, (int8*)option.m_CFO->value))
-					cfg["FrontendOptions"].remove(option.m_CFO->save);
-				else if (option.m_Action == MENUACTION_CFO_SLIDER)
-					ReadIniIfExists(option.m_CFO->saveCat, option.m_CFO->save, (float*)option.m_CFO->value);
+				if (migrate && ReadIniIfExists("FrontendOptions", option->m_CFO->save, (int8*)option->m_CFO->value))
+					Ini_Remove(&cfg, "FrontendOptions", option->m_CFO->save); // rouz edit (Claude)
+				else if (option->m_Action == MENUACTION_CFO_SLIDER)
+					ReadIniIfExists(option->m_CFO->saveCat, option->m_CFO->save, (float*)option->m_CFO->value);
 				else
-					ReadIniIfExists(option.m_CFO->saveCat, option.m_CFO->save, (int8*)option.m_CFO->value);
+					ReadIniIfExists(option->m_CFO->saveCat, option->m_CFO->save, (int8*)option->m_CFO->value);
 
-				if (option.m_Action == MENUACTION_CFO_SELECT) {
-					option.m_CFOSelect->lastSavedValue = option.m_CFOSelect->displayedValue = *(int8*)option.m_CFO->value;
+				if (option->m_Action == MENUACTION_CFO_SELECT) {
+					option->m_CFOSelect->lastSavedValue = option->m_CFOSelect->displayedValue = *(int8*)option->m_CFO->value;
 				}
 			}
 		}
@@ -613,7 +675,7 @@ bool LoadINISettings()
 	return true;
 }
 
-void SaveINISettings()
+void SaveINISettings(void) // rouz edit (Claude)
 {
 #ifdef IMPROVED_VIDEOMODE
 	StoreIni("VideoMode", "Width", FrontEndMenuManager.m_nPrefsWidth);
@@ -627,7 +689,7 @@ void SaveINISettings()
 	StoreIni("Controller", "HeadBob1stPerson", TheCamera.m_bHeadBob);
 	StoreIni("Controller", "HorizantalMouseSens", Camera_m_fMouseAccelHorzntl);
 	StoreIni("Controller", "InvertMouseVertically", MousePointerStateHelper.bInvertVertically);
-	StoreIni("Controller", "DisableMouseSteering", CVehicle::m_bDisableMouseSteering);
+	StoreIni("Controller", "DisableMouseSteering", Vehicle_m_bDisableMouseSteering);
 	StoreIni("Controller", "Vibration", FrontEndMenuManager.m_PrefsUseVibration);
 	StoreIni("Audio", "SfxVolume", FrontEndMenuManager.m_PrefsSfxVolume);
 	StoreIni("Audio", "MusicVolume", FrontEndMenuManager.m_PrefsMusicVolume);
@@ -648,7 +710,7 @@ void SaveINISettings()
 	StoreIni("Graphics", "Trails", MBlur_BlurOn);
 #endif
 	StoreIni("Graphics", "FrameLimiter", FrontEndMenuManager.m_PrefsFrameLimiter);
-	StoreIni("General", "SkinFile", FrontEndMenuManager.m_PrefsSkinFile, 256);
+	StoreIniStr("General", "SkinFile", FrontEndMenuManager.m_PrefsSkinFile, 256); // rouz edit (Claude)
 	StoreIni("Controller", "Method", FrontEndMenuManager.m_ControlMethod);
 	StoreIni("General", "Language", FrontEndMenuManager.m_PrefsLanguage);
 	StoreIni("Display", "ShowHud", FrontEndMenuManager.m_PrefsShowHud);
@@ -660,11 +722,11 @@ void SaveINISettings()
 	StoreIni("CustomPipesValues", "PostFXIntensity", PostFX_Intensity);
 #endif
 #ifdef EXTENDED_PIPELINES
-	StoreIni("CustomPipesValues", "NeoVehicleShininess", CustomPipes::VehicleShininess);
-	StoreIni("CustomPipesValues", "NeoVehicleSpecularity", CustomPipes::VehicleSpecularity);
-	StoreIni("CustomPipesValues", "RimlightMult", CustomPipes::RimlightMult);
-	StoreIni("CustomPipesValues", "LightmapMult", CustomPipes::LightmapMult);
-	StoreIni("CustomPipesValues", "GlossMult", CustomPipes::GlossMult);
+	StoreIni("CustomPipesValues", "NeoVehicleShininess", CustomPipes_VehicleShininess);
+	StoreIni("CustomPipesValues", "NeoVehicleSpecularity", CustomPipes_VehicleSpecularity);
+	StoreIni("CustomPipesValues", "RimlightMult", CustomPipes_RimlightMult);
+	StoreIni("CustomPipesValues", "LightmapMult", CustomPipes_LightmapMult);
+	StoreIni("CustomPipesValues", "GlossMult", CustomPipes_GlossMult);
 #endif
 	StoreIni("Rendering", "BackfaceCulling", gBackfaceCulling);
 #ifdef NEW_RENDERER
@@ -689,69 +751,68 @@ void SaveINISettings()
 #ifdef CUSTOM_FRONTEND_OPTIONS
 	for (int i = 0; i < MENUPAGES; i++) {
 		for (int j = 0; j < NUM_MENUROWS; j++) {
-			CMenuScreenCustom::CMenuEntry &option = aScreens[i].m_aEntries[j];
-			if (option.m_Action == MENUACTION_NOTHING)
+			struct CMenuEntry *option = &aScreens[i].m_aEntries[j]; // rouz edit (Claude)
+			if (option->m_Action == MENUACTION_NOTHING)
 				break;
 				
-			if (option.m_Action < MENUACTION_NOTHING && option.m_CFO->save) {
-				if (option.m_Action == MENUACTION_CFO_SLIDER)
-					StoreIni(option.m_CFO->saveCat, option.m_CFO->save, *(float*)option.m_CFO->value);
+			if (option->m_Action < MENUACTION_NOTHING && option->m_CFO->save) {
+				if (option->m_Action == MENUACTION_CFO_SLIDER)
+					StoreIni(option->m_CFO->saveCat, option->m_CFO->save, *(float*)option->m_CFO->value);
 				else
-					StoreIni(option.m_CFO->saveCat, option.m_CFO->save, *(int8*)option.m_CFO->value);
+					StoreIni(option->m_CFO->saveCat, option->m_CFO->save, *(int8*)option->m_CFO->value);
 			}
 		}
 	}
 #endif
 
-	ini.write(cfg);
+	Ini_Write(&cfg, INI_FILENAME); // rouz edit (Claude)
 }
 
 #endif
 
 #ifdef DEBUGMENU
-extern "C" { // rouz edit (Claude): the cheats are in Pad.c
-void WeaponCheat1();
-void WeaponCheat2();
-void WeaponCheat3();
-void HealthCheat();
+// rouz edit (Claude): the cheats are in Pad.c
+void WeaponCheat1(void);
+void WeaponCheat2(void);
+void WeaponCheat3(void);
+void HealthCheat(void);
 void VehicleCheat(int model);
-void BlowUpCarsCheat();
-void ChangePlayerCheat();
-void MayhemCheat();
-void EverybodyAttacksPlayerCheat();
-void WeaponsForAllCheat();
-void FastTimeCheat();
-void SlowTimeCheat();
-void MoneyCheat();
-void ArmourCheat();
-void WantedLevelUpCheat();
-void WantedLevelDownCheat();
-void SunnyWeatherCheat();
-void CloudyWeatherCheat();
-void RainyWeatherCheat();
-void FoggyWeatherCheat();
-void FastWeatherCheat();
-void OnlyRenderWheelsCheat();
-void ChittyChittyBangBangCheat();
-void StrongGripCheat();
-void SpecialCarCheats();
-void PickUpChicksCheat();
-} // rouz edit (Claude)
+void BlowUpCarsCheat(void);
+void ChangePlayerCheat(void);
+void MayhemCheat(void);
+void EverybodyAttacksPlayerCheat(void);
+void WeaponsForAllCheat(void);
+void FastTimeCheat(void);
+void SlowTimeCheat(void);
+void MoneyCheat(void);
+void ArmourCheat(void);
+void WantedLevelUpCheat(void);
+void WantedLevelDownCheat(void);
+void SunnyWeatherCheat(void);
+void CloudyWeatherCheat(void);
+void RainyWeatherCheat(void);
+void FoggyWeatherCheat(void);
+void FastWeatherCheat(void);
+void OnlyRenderWheelsCheat(void);
+void ChittyChittyBangBangCheat(void);
+void StrongGripCheat(void);
+void SpecialCarCheats(void);
+void PickUpChicksCheat(void);
 
 DebugMenuEntry *carCol1;
 DebugMenuEntry *carCol2;
 
-void
+static void // rouz edit (Claude)
 SpawnCar(int id)
 {
 	CVector playerpos;
 	Streaming_RequestModel(id, 0); // rouz edit (ChatGPT)
 	Streaming_LoadAllRequestedModels(false);
 	if(Streaming_HasModelLoaded(id)){ // rouz edit (ChatGPT)
-		playerpos = FindPlayerCoors();
+		PlayerInfo_GetPlayerCoors(&playerpos); // rouz edit (Claude)
 		int node;
 		if(!ModelRegistry_IsBoatModel(id)){ // rouz edit (ChatGPT)
-			node = ThePaths.FindNodeClosestToCoors(playerpos, 0, 100.0f, false, false);
+			node = PathFind_FindNodeClosestToCoors(&playerpos, 0, 100.0f); // rouz edit (Claude)
 			if(node < 0)
 				return;
 		}
@@ -765,7 +826,7 @@ SpawnCar(int id)
 			v = ((CVehicle*)CPool_New(Pools_GetVehiclePool()));
 			//- rouz edit (ChatGPT)
 			assert(v);
-			std::allocator<CBoat>().construct((CBoat*)v, id, RANDOM_VEHICLE);
+			Boat_ConstructInSlot(v, id, RANDOM_VEHICLE); // rouz edit (Claude)
 		} else if(ModelRegistry_IsBikeModel(id)) { // rouz edit (ChatGPT)
 			// Allocate the debug-spawned bike without invoking C++ new.
 			//+ rouz edit (ChatGPT)
@@ -773,7 +834,7 @@ SpawnCar(int id)
 			v = ((CVehicle*)CPool_New(Pools_GetVehiclePool()));
 			//- rouz edit (ChatGPT)
 			assert(v);
-			std::allocator<CBike>().construct((CBike*)v, id, RANDOM_VEHICLE);
+			Bike_ConstructInSlot(v, id, RANDOM_VEHICLE); // rouz edit (Claude)
 		} else {
 			// Allocate the debug-spawned automobile without invoking C++ new.
 			//+ rouz edit (ChatGPT)
@@ -781,26 +842,35 @@ SpawnCar(int id)
 			v = ((CVehicle*)CPool_New(Pools_GetVehiclePool()));
 			//- rouz edit (ChatGPT)
 			assert(v);
-			std::allocator<CAutomobile>().construct((CAutomobile*)v, id, RANDOM_VEHICLE);
+			Automobile_ConstructInSlot(v, id, RANDOM_VEHICLE); // rouz edit (Claude)
 		}
 //- rouz edit (ChatGPT)
 
-		v->bHasBeenOwnedByPlayer = true;
+		VEH(v)->bHasBeenOwnedByPlayer = true; // rouz edit (Claude)
 		if(carCol1)
-			DebugMenuEntrySetAddress(carCol1, &v->m_currentColour1);
+			DebugMenuEntrySetAddress(carCol1, &VEH(v)->m_currentColour1); // rouz edit (Claude)
 		if(carCol2)
-			DebugMenuEntrySetAddress(carCol2, &v->m_currentColour2);
+			DebugMenuEntrySetAddress(carCol2, &VEH(v)->m_currentColour2); // rouz edit (Claude)
 
-		if(ModelRegistry_IsBoatModel(id)) // rouz edit (ChatGPT)
-			v->SetPosition(TheCamera.GetPosition() + TheCamera.GetForward()*15.0f);
-		else
-			v->SetPosition(ThePaths.m_pathNodes[node].GetPosition());
-
-		v->GetMatrix().GetPosition().z += 4.0f;
-		v->SetOrientation(0.0f, 0.0f, 3.49f);
-		v->SetStatus(STATUS_ABANDONED);
-		v->m_nDoorLock = CARLOCK_UNLOCKED;
-		World_Add(v);
+		//+ rouz edit (Claude)
+		// Place a boat in front of the camera and anything else on the path node, 4 units up
+		CVector pos;
+		if(ModelRegistry_IsBoatModel(id)){ // rouz edit (ChatGPT)
+			CVector camPos, camFwd;
+			Camera_GetPosition(&camPos);
+			Camera_GetForward(&camFwd);
+			pos.x = camPos.x + camFwd.x*15.0f;
+			pos.y = camPos.y + camFwd.y*15.0f;
+			pos.z = camPos.z + camFwd.z*15.0f;
+		}else
+			PathFind_GetNodePosition(node, &pos);
+		pos.z += 4.0f;
+		SetPos(v, pos);
+		Placeable_SetOrientation(Entity_GetPlaceable((CEntity*)v), 0.0f, 0.0f, 3.49f);
+		ENT(v)->m_status = STATUS_ABANDONED;
+		VEH(v)->m_nDoorLock = CARLOCK_UNLOCKED;
+		World_Add((CEntity*)v);
+		//- rouz edit (Claude)
 	}
 }
 
@@ -810,12 +880,12 @@ FixCar(void)
 	CVehicle *veh = FindPlayerVehicle();
 	if(veh == nil)
 		return;
-	veh->m_fHealth = 1000.0f;
-	if(veh->IsCar()){
-		Damage_SetEngineStatus(&((CAutomobile*)veh)->Damage, 0);
-		((CAutomobile*)veh)->Fix();
-	}else if(veh->IsBike()){
-		((CBike*)veh)->Fix();
+	VEH(veh)->m_fHealth = 1000.0f; // rouz edit (Claude)
+	if(VEH(veh)->m_vehType == VEHICLE_TYPE_CAR){ // rouz edit (Claude)
+		Damage_SetEngineStatus(&AUTO(veh)->Damage, 0); // rouz edit (Claude)
+		Automobile_Fix(veh); // rouz edit (Claude)
+	}else if(VEH(veh)->m_vehType == VEHICLE_TYPE_BIKE){ // rouz edit (Claude)
+		Bike_Fix(veh); // rouz edit (Claude)
 	}
 }
 
@@ -829,16 +899,16 @@ TeleportToWaypoint(void)
 	CVector vNewPos = Radar_TargetMarkerPos;
 	Streaming_LoadScene(&vNewPos); // rouz edit (Claude)
 	Streaming_LoadSceneCollision(&vNewPos); // rouz edit (Claude)
-	vNewPos.z = World_FindGroundZForCoord(vNewPos.x, vNewPos.y) + pEntityToTeleport->GetDistanceFromCentreOfMassToBaseOfModel();
-	pEntityToTeleport->Teleport(vNewPos);
+	vNewPos.z = World_FindGroundZForCoord(vNewPos.x, vNewPos.y) + Entity_GetDistanceFromCentreOfMassToBaseOfModel(ENT(pEntityToTeleport)); // rouz edit (Claude)
+	Entity_Teleport(pEntityToTeleport, &vNewPos); // rouz edit (Claude)
 }
 #endif
 
 static void
 SwitchCarCollision(void)
 {
-	if (FindPlayerVehicle() && FindPlayerVehicle()->IsCar())
-		FindPlayerVehicle()->bUsesCollision = !FindPlayerVehicle()->bUsesCollision;
+	if (FindPlayerVehicle() && VEH(FindPlayerVehicle())->m_vehType == VEHICLE_TYPE_CAR) // rouz edit (Claude)
+		ENT(FindPlayerVehicle())->bUsesCollision = !ENT(FindPlayerVehicle())->bUsesCollision; // rouz edit (Claude)
 }
 
 static void
@@ -847,7 +917,7 @@ ToggleComedy(void)
 	CVehicle *veh = FindPlayerVehicle();
 	if(veh == nil)
 		return;
-	veh->bComedyControls = !veh->bComedyControls;
+	VEH(veh)->bComedyControls = !VEH(veh)->bComedyControls; // rouz edit (Claude)
 }
 
 static void
@@ -857,8 +927,8 @@ PlaceOnRoad(void)
 	if(veh == nil)
 		return;
 
-	if(veh->IsCar())
-		((CAutomobile*)veh)->PlaceOnRoadProperly();
+	if(VEH(veh)->m_vehType == VEHICLE_TYPE_CAR) // rouz edit (Claude)
+		Automobile_PlaceOnRoadProperly(veh); // rouz edit (Claude)
 }
 
 static void
@@ -890,6 +960,19 @@ static const char *carnames[] = {
 	"bloodra", "bloodrb", "vicechee"
 };
 
+//+ rouz edit (Claude)
+// The particle, ped comment and debug display tweaks are added in TweakVars_AddDBG
+extern uint32 nDebugPlayPedComment;
+void DebugMenuPlayPedComment(void);
+#if !defined(FINAL) && !defined(MASTER)
+extern bool bDisplayPosn;
+extern bool bDisplayCheatStr;
+#endif
+#if defined(REVC_SOFTWARE_POLYGONS) && defined(RW_GL3)
+extern int SoftwarePolygons_maxFramebufferWidthPixels;
+#endif
+//- rouz edit (Claude)
+
 static CTweakVar** TweakVarsList;
 static int TweakVarsListSize = -1;
 static bool bAddTweakVarsNow = false;
@@ -908,34 +991,36 @@ void TweakVars_Add(CTweakVar *var)
 //	TweakVarsList.push_back(var);
 	
 	if ( bAddTweakVarsNow )
-		var->AddDBG(pTweakVarsDefaultPath);
+		var->addDBG(var, pTweakVarsDefaultPath); // rouz edit (Claude)
 }
 
 void TweakVars_AddDBG(const char *path)
 {
 	pTweakVarsDefaultPath = path;
 
+	//+ rouz edit (Claude)
+	// The tweaks of this file, formerly static C++ tweak objects registered before any other
+	DebugMenuAddInt32("Particle", "nParticleCreationInterval", &nParticleCreationInterval, NULL, 1, 0, 5, NULL);
+	DebugMenuAddFloat32("Particle", "fParticleScaleLimit", &fParticleScaleLimit, NULL, 0.1f, 0.0f, 1.0f);
+	DebugMenuAddCmd("Particle", "CParticle::ReloadConfig", Particle_ReloadConfig);
+	DebugMenuAddUInt32("Audio", "Ped Comment ID", &nDebugPlayPedComment, NULL, 1, SAMPLEBANK_PED_START, SAMPLEBANK_PED_END, NULL);
+	DebugMenuAddCmd("Audio", "Play Ped Comment", DebugMenuPlayPedComment);
+#if !defined(FINAL) && !defined(MASTER)
+	DebugMenuAddVarBool8("Debug", "bDisplayPosn", (int8*)&bDisplayPosn, NULL);
+	DebugMenuAddVarBool8("Debug", "bDisplayCheatStr", (int8*)&bDisplayCheatStr, NULL);
+#endif
+#if defined(REVC_SOFTWARE_POLYGONS) && defined(RW_GL3)
+	DebugMenuAddInt32("Software Renderer", "Max framebuffer width (pixels)", &SoftwarePolygons_maxFramebufferWidthPixels, NULL, 40, 320, 1920, NULL);
+#endif
+	//- rouz edit (Claude)
+
 	for(int i = 0; i < TweakVarsListSize; ++i)
-		TweakVarsList[i]->AddDBG(pTweakVarsDefaultPath);
+		TweakVarsList[i]->addDBG(TweakVarsList[i], pTweakVarsDefaultPath); // rouz edit (Claude)
 	
 	bAddTweakVarsNow = true;
 }
 
-void CTweakSwitch::AddDBG(const char *path)
-{		
-	DebugMenuEntry *e = DebugMenuAddVar(m_pPath == NULL ? path : m_pPath, m_pVarName, (int32_t *)m_pIntVar, m_pFunc, 1, m_nMin, m_nMax, m_aStr);
-	DebugMenuEntrySetWrap(e, true);
-}
-	
-void CTweakFunc::AddDBG  (const char *path) { DebugMenuAddCmd     (m_pPath == NULL ? path : m_pPath, m_pVarName, m_pFunc); }
-void CTweakBool::AddDBG  (const char *path) { DebugMenuAddVarBool8(m_pPath == NULL ? path : m_pPath, m_pVarName, (int8_t *)m_pBoolVar,  NULL); }
-void CTweakInt8::AddDBG  (const char *path) { DebugMenuAddVar     (m_pPath == NULL ? path : m_pPath, m_pVarName, (int8_t *)m_pIntVar,   NULL, m_nStep, m_nLoawerBound, m_nUpperBound, NULL); }
-void CTweakUInt8::AddDBG (const char *path) { DebugMenuAddVar     (m_pPath == NULL ? path : m_pPath, m_pVarName, (uint8_t *)m_pIntVar,  NULL, m_nStep, m_nLoawerBound, m_nUpperBound, NULL); }
-void CTweakInt16::AddDBG (const char *path) { DebugMenuAddVar     (m_pPath == NULL ? path : m_pPath, m_pVarName, (int16_t *)m_pIntVar,  NULL, m_nStep, m_nLoawerBound, m_nUpperBound, NULL); }
-void CTweakUInt16::AddDBG(const char *path) { DebugMenuAddVar     (m_pPath == NULL ? path : m_pPath, m_pVarName, (uint16_t *)m_pIntVar, NULL, m_nStep, m_nLoawerBound, m_nUpperBound, NULL); }
-void CTweakInt32::AddDBG (const char *path) { DebugMenuAddVar     (m_pPath == NULL ? path : m_pPath, m_pVarName, (int32_t *)m_pIntVar,  NULL, m_nStep, m_nLoawerBound, m_nUpperBound, NULL); }
-void CTweakUInt32::AddDBG(const char *path) { DebugMenuAddVar     (m_pPath == NULL ? path : m_pPath, m_pVarName, (uint32_t *)m_pIntVar, NULL, m_nStep, m_nLoawerBound, m_nUpperBound, NULL); }
-void CTweakFloat::AddDBG (const char *path) { DebugMenuAddVar     (m_pPath == NULL ? path : m_pPath, m_pVarName, (float *)m_pIntVar,    NULL, m_nStep, m_nLoawerBound, m_nUpperBound); }
+// rouz edit (Claude): the AddDBG bodies of the C++ tweak classes are inline in debugmenu.h now
 
 /*
 static const char *wt[] = {
@@ -946,35 +1031,6 @@ SETTWEAKPATH("TEST");
 TWEAKSWITCH(Weather_NewWeatherType, 0, 3, wt, NULL);
 */
 
-//+ rouz edit (Claude)
-// The particle tweaks, moved here from Particle.cpp when it became C
-namespace ParticleTweaks {
-SETTWEAKPATH("Particle");
-TWEAKINT32(nParticleCreationInterval, 0, 5, 1);
-TWEAKFLOAT(fParticleScaleLimit, 0.0f, 1.0f, 0.1f);
-TWEAKFUNCN(Particle_ReloadConfig, "CParticle::ReloadConfig");
-}
-
-// The ped comment tweaks, moved here from AudioLogic.cpp when it became C
-extern "C" uint32 nDebugPlayPedComment;
-extern "C" void DebugMenuPlayPedComment(void);
-namespace AudioLogicTweaks {
-SETTWEAKPATH("Audio");
-TWEAKUINT32N(nDebugPlayPedComment, SAMPLEBANK_PED_START, SAMPLEBANK_PED_END, 1, "Ped Comment ID");
-TWEAKFUNCN(DebugMenuPlayPedComment, "Play Ped Comment");
-}
-
-// The debug display tweaks, moved here from main.cpp when it became C
-#if !defined(FINAL) && !defined(MASTER)
-extern "C" bool bDisplayPosn;
-extern "C" bool bDisplayCheatStr;
-namespace MainTweaks {
-SETTWEAKPATH("Debug");
-TWEAKBOOL(bDisplayPosn);
-TWEAKBOOL(bDisplayCheatStr);
-}
-#endif
-//- rouz edit (Claude)
 
 void
 switchWeather(void)
@@ -984,7 +1040,6 @@ switchWeather(void)
 
 //+ rouz edit (Claude)
 // The render toggles defined in main.c
-extern "C" {
 extern bool gbRenderRoads;
 extern bool gbRenderEverythingBarRoads;
 extern bool gbRenderFadingInUnderwaterEntities;
@@ -995,9 +1050,30 @@ extern bool gbRenderVehicles;
 extern bool gbRenderWorld0;
 extern bool gbRenderWorld1;
 extern bool gbRenderWorld2;
-// Called from main.c, the externs in its body keep C++ linkage
+// Called from main.c
 void DebugMenuPopulate(void);
+extern int16 DebugCamMode;
+
+// The commands that were lambdas
+static void DebugMenuSetWeatherInterpolation(void) { Weather_InterpolationValue = Clock_GetMinutes()/60.0f; }
+static void DebugMenuTankCheat(void) { VehicleCheat(MI_TAXI); }
+static int spawnCarId = MI_LANDSTAL;
+static void DebugMenuSpawnSelectedCar(void)
+{
+	if(spawnCarId == MI_CHOPPER ||
+	   spawnCarId == MI_AIRTRAIN ||
+	   spawnCarId == MI_DEADDODO)
+		return;
+	SpawnCar(spawnCarId);
 }
+#define SPAWNCMD(mi) static void DebugMenuSpawn_##mi(void) { SpawnCar(mi); }
+SPAWNCMD(MI_STINGER) SPAWNCMD(MI_INFERNUS) SPAWNCMD(MI_CHEETAH) SPAWNCMD(MI_PHEONIX) SPAWNCMD(MI_BANSHEE) SPAWNCMD(MI_ESPERANT)
+SPAWNCMD(MI_STALLION) SPAWNCMD(MI_ADMIRAL) SPAWNCMD(MI_WASHING) SPAWNCMD(MI_TAXI) SPAWNCMD(MI_POLICE) SPAWNCMD(MI_ENFORCER)
+SPAWNCMD(MI_CUBAN) SPAWNCMD(MI_VOODOO) SPAWNCMD(MI_BFINJECT) SPAWNCMD(MI_MAVERICK) SPAWNCMD(MI_VCNMAV) SPAWNCMD(MI_SPARROW)
+SPAWNCMD(MI_SEASPAR) SPAWNCMD(MI_HUNTER) SPAWNCMD(MI_RHINO) SPAWNCMD(MI_FIRETRUCK) SPAWNCMD(MI_PREDATOR) SPAWNCMD(MI_PCJ600)
+SPAWNCMD(MI_FAGGIO) SPAWNCMD(MI_FREEWAY) SPAWNCMD(MI_SQUALO) SPAWNCMD(MI_SKIMMER)
+#undef SPAWNCMD
+static void DebugMenuCamNormal(void) { DebugCamMode = 0; }
 //- rouz edit (Claude)
 
 void
@@ -1028,18 +1104,18 @@ DebugMenuPopulate(void)
 			"18", "19", "20", "21", "22", "23", "24"
 		};
 		DebugMenuEntry *e;
-		e = DebugMenuAddVar("Time & Weather", "Current Hour", &(*Clock_GetHoursRef()), nil, 1, 0, 23, nil);
+		e = DebugMenuAddUInt8("Time & Weather", "Current Hour", Clock_GetHoursRef(), nil, 1, 0, 23, nil); // rouz edit (Claude)
 		DebugMenuEntrySetWrap(e, true);
-		e = DebugMenuAddVar("Time & Weather", "Current Minute", &(*Clock_GetMinutesRef()),
-			[](){ Weather_InterpolationValue = Clock_GetMinutes()/60.0f; }, 1, 0, 59, nil);
+		e = DebugMenuAddUInt8("Time & Weather", "Current Minute", Clock_GetMinutesRef(),
+			DebugMenuSetWeatherInterpolation, 1, 0, 59, nil); // rouz edit (Claude)
 			DebugMenuEntrySetWrap(e, true);
-		e = DebugMenuAddVar("Time & Weather", "Old Weather", (int16*)&Weather_OldWeatherType, switchWeather, 1, 0, 5, weathers);
+		e = DebugMenuAddInt16("Time & Weather", "Old Weather", (int16*)&Weather_OldWeatherType, switchWeather, 1, 0, 5, weathers);
 		DebugMenuEntrySetWrap(e, true);
-		e = DebugMenuAddVar("Time & Weather", "New Weather", (int16*)&Weather_NewWeatherType, switchWeather, 1, 0, 5, weathers);
+		e = DebugMenuAddInt16("Time & Weather", "New Weather", (int16*)&Weather_NewWeatherType, switchWeather, 1, 0, 5, weathers);
 		DebugMenuEntrySetWrap(e, true);
 		DebugMenuAddVarBool32("Time & Weather", "Extracolours On", &TimeCycle_m_bExtraColourOn, nil);
-		DebugMenuAddVar("Time & Weather", "Extracolour", &TimeCycle_m_ExtraColour, nil, 1, 0, 23, extracols);
-		DebugMenuAddVar("Time & Weather", "Time scale", (float*)&(*Timer_GetTimeScale()), nil, 0.1f, 0.0f, 10.0f);
+		DebugMenuAddInt32("Time & Weather", "Extracolour", &TimeCycle_m_ExtraColour, nil, 1, 0, 23, extracols);
+		DebugMenuAddFloat32("Time & Weather", "Time scale", (float*)Timer_GetTimeScale(), nil, 0.1f, 0.0f, 10.0f); // rouz edit (Claude)
 
 		DebugMenuAddCmd("Cheats", "Weapon set 1", WeaponCheat1);
 		DebugMenuAddCmd("Cheats", "Weapon set 2", WeaponCheat2);
@@ -1048,7 +1124,7 @@ DebugMenuPopulate(void)
 		DebugMenuAddCmd("Cheats", "Health", HealthCheat);
 		DebugMenuAddCmd("Cheats", "Wanted level up", WantedLevelUpCheat);
 		DebugMenuAddCmd("Cheats", "Wanted level down", WantedLevelDownCheat);
-		DebugMenuAddCmd("Cheats", "Tank", []() { VehicleCheat(MI_TAXI); });
+		DebugMenuAddCmd("Cheats", "Tank", DebugMenuTankCheat); // rouz edit (Claude)
 		DebugMenuAddCmd("Cheats", "Blow up cars", BlowUpCarsCheat);
 		DebugMenuAddCmd("Cheats", "Change player", ChangePlayerCheat);
 		DebugMenuAddCmd("Cheats", "Mayhem", MayhemCheat);
@@ -1068,65 +1144,58 @@ DebugMenuPopulate(void)
 		DebugMenuAddCmd("Cheats", "Special car", SpecialCarCheats);
 		DebugMenuAddCmd("Cheats", "Pickup chicks", PickUpChicksCheat);
 
-		static int spawnCarId = MI_LANDSTAL;
-		e = DebugMenuAddVar("Spawn", "Spawn Car ID", &spawnCarId, nil, 1, MI_LANDSTAL, MI_VICECHEE, carnames);
+		e = DebugMenuAddInt32("Spawn", "Spawn Car ID", &spawnCarId, nil, 1, MI_LANDSTAL, MI_VICECHEE, carnames);
 		DebugMenuEntrySetWrap(e, true);
-		DebugMenuAddCmd("Spawn", "Spawn Car", [](){
-			if(spawnCarId == MI_CHOPPER ||
-			   spawnCarId == MI_AIRTRAIN ||
-			   spawnCarId == MI_DEADDODO)
-				return;
-			SpawnCar(spawnCarId);
-		});
+		DebugMenuAddCmd("Spawn", "Spawn Car", DebugMenuSpawnSelectedCar); // rouz edit (Claude)
 		static uint8 dummy;
-		carCol1 = DebugMenuAddVar("Spawn", "First colour", &dummy, nil, 1, 0, 255, nil);
-		carCol2 = DebugMenuAddVar("Spawn", "Second colour", &dummy, nil, 1, 0, 255, nil);
-		DebugMenuAddCmd("Spawn", "Spawn Stinger", [](){ SpawnCar(MI_STINGER); });
-		DebugMenuAddCmd("Spawn", "Spawn Infernus", [](){ SpawnCar(MI_INFERNUS); });
-		DebugMenuAddCmd("Spawn", "Spawn Cheetah", [](){ SpawnCar(MI_CHEETAH); });
-		DebugMenuAddCmd("Spawn", "Spawn Phoenix", [](){ SpawnCar(MI_PHEONIX); });
-		DebugMenuAddCmd("Spawn", "Spawn Banshee", [](){ SpawnCar(MI_BANSHEE); });
-		DebugMenuAddCmd("Spawn", "Spawn Esperanto", [](){ SpawnCar(MI_ESPERANT); });
-		DebugMenuAddCmd("Spawn", "Spawn Stallion", [](){ SpawnCar(MI_STALLION); });
-		DebugMenuAddCmd("Spawn", "Spawn Admiral", [](){ SpawnCar(MI_ADMIRAL); });
-		DebugMenuAddCmd("Spawn", "Spawn Washington", [](){ SpawnCar(MI_WASHING); });
-		DebugMenuAddCmd("Spawn", "Spawn Taxi", [](){ SpawnCar(MI_TAXI); });
-		DebugMenuAddCmd("Spawn", "Spawn Police", [](){ SpawnCar(MI_POLICE); });
-		DebugMenuAddCmd("Spawn", "Spawn Enforcer", [](){ SpawnCar(MI_ENFORCER); });
-		DebugMenuAddCmd("Spawn", "Spawn Cuban", [](){ SpawnCar(MI_CUBAN); });
-		DebugMenuAddCmd("Spawn", "Spawn Voodoo", [](){ SpawnCar(MI_VOODOO); });
-		DebugMenuAddCmd("Spawn", "Spawn BF injection", [](){ SpawnCar(MI_BFINJECT); });
-		DebugMenuAddCmd("Spawn", "Spawn Maverick", [](){ SpawnCar(MI_MAVERICK); });
-		DebugMenuAddCmd("Spawn", "Spawn VCN Maverick", [](){ SpawnCar(MI_VCNMAV); });
-		DebugMenuAddCmd("Spawn", "Spawn Sparrow", [](){ SpawnCar(MI_SPARROW); });
-		DebugMenuAddCmd("Spawn", "Spawn Sea Sparrow", [](){ SpawnCar(MI_SEASPAR); });
-		DebugMenuAddCmd("Spawn", "Spawn Hunter", [](){ SpawnCar(MI_HUNTER); });
-		DebugMenuAddCmd("Spawn", "Spawn Rhino", [](){ SpawnCar(MI_RHINO); });
-		DebugMenuAddCmd("Spawn", "Spawn Firetruck", [](){ SpawnCar(MI_FIRETRUCK); });
-		DebugMenuAddCmd("Spawn", "Spawn Predator", [](){ SpawnCar(MI_PREDATOR); });
-		DebugMenuAddCmd("Spawn", "Spawn PCJ 600", [](){ SpawnCar(MI_PCJ600); });
-		DebugMenuAddCmd("Spawn", "Spawn Faggio", [](){ SpawnCar(MI_FAGGIO); });
-		DebugMenuAddCmd("Spawn", "Spawn Freeway", [](){ SpawnCar(MI_FREEWAY); });
-		DebugMenuAddCmd("Spawn", "Spawn Squalo", [](){ SpawnCar(MI_SQUALO); });
-		DebugMenuAddCmd("Spawn", "Spawn Skimmer", [](){ SpawnCar(MI_SKIMMER); });
+		carCol1 = DebugMenuAddUInt8("Spawn", "First colour", &dummy, nil, 1, 0, 255, nil);
+		carCol2 = DebugMenuAddUInt8("Spawn", "Second colour", &dummy, nil, 1, 0, 255, nil);
+		DebugMenuAddCmd("Spawn", "Spawn Stinger", DebugMenuSpawn_MI_STINGER); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Infernus", DebugMenuSpawn_MI_INFERNUS); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Cheetah", DebugMenuSpawn_MI_CHEETAH); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Phoenix", DebugMenuSpawn_MI_PHEONIX); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Banshee", DebugMenuSpawn_MI_BANSHEE); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Esperanto", DebugMenuSpawn_MI_ESPERANT); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Stallion", DebugMenuSpawn_MI_STALLION); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Admiral", DebugMenuSpawn_MI_ADMIRAL); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Washington", DebugMenuSpawn_MI_WASHING); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Taxi", DebugMenuSpawn_MI_TAXI); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Police", DebugMenuSpawn_MI_POLICE); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Enforcer", DebugMenuSpawn_MI_ENFORCER); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Cuban", DebugMenuSpawn_MI_CUBAN); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Voodoo", DebugMenuSpawn_MI_VOODOO); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn BF injection", DebugMenuSpawn_MI_BFINJECT); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Maverick", DebugMenuSpawn_MI_MAVERICK); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn VCN Maverick", DebugMenuSpawn_MI_VCNMAV); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Sparrow", DebugMenuSpawn_MI_SPARROW); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Sea Sparrow", DebugMenuSpawn_MI_SEASPAR); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Hunter", DebugMenuSpawn_MI_HUNTER); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Rhino", DebugMenuSpawn_MI_RHINO); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Firetruck", DebugMenuSpawn_MI_FIRETRUCK); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Predator", DebugMenuSpawn_MI_PREDATOR); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn PCJ 600", DebugMenuSpawn_MI_PCJ600); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Faggio", DebugMenuSpawn_MI_FAGGIO); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Freeway", DebugMenuSpawn_MI_FREEWAY); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Squalo", DebugMenuSpawn_MI_SQUALO); // rouz edit (Claude)
+		DebugMenuAddCmd("Spawn", "Spawn Skimmer", DebugMenuSpawn_MI_SKIMMER); // rouz edit (Claude)
 
-		DebugMenuAddVarBool8("Render", "Draw hud", &Hud_m_Wants_To_Draw_Hud, nil);
+		DebugMenuAddVarBool8("Render", "Draw hud", (int8*)&Hud_m_Wants_To_Draw_Hud, nil);
 #ifdef PROPER_SCALING	
-		DebugMenuAddVarBool8("Render", "Proper Scaling", &Draw_ms_bProperScaling, nil);
+		DebugMenuAddVarBool8("Render", "Proper Scaling", (int8*)&Draw_ms_bProperScaling, nil);
 #endif
 #ifdef FIX_RADAR
-		DebugMenuAddVarBool8("Render", "Fix Radar", &Draw_ms_bFixRadar, nil);
+		DebugMenuAddVarBool8("Render", "Fix Radar", (int8*)&Draw_ms_bFixRadar, nil);
 #endif
 #ifdef FIX_SPRITES
-		DebugMenuAddVarBool8("Render", "Fix Sprites", &Draw_ms_bFixSprites, nil);
+		DebugMenuAddVarBool8("Render", "Fix Sprites", (int8*)&Draw_ms_bFixSprites, nil);
 #endif
-		DebugMenuAddVarBool8("Render", "Backface Culling", &gBackfaceCulling, nil);
-		DebugMenuAddVarBool8("Render", "PS2 Alpha test Emu", &gPS2alphaTest, nil);
-		DebugMenuAddVarBool8("Render", "Frame limiter", &FrontEndMenuManager.m_PrefsFrameLimiter, nil);
-		DebugMenuAddVarBool8("Render", "VSynch", &FrontEndMenuManager.m_PrefsVsync, nil);
-		DebugMenuAddVar("Render", "Max FPS", &RsGlobal.maxFPS, nil, 1, 1, 1000, nil);
+		DebugMenuAddVarBool8("Render", "Backface Culling", (int8*)&gBackfaceCulling, nil);
+		DebugMenuAddVarBool8("Render", "PS2 Alpha test Emu", (int8*)&gPS2alphaTest, nil);
+		DebugMenuAddVarBool8("Render", "Frame limiter", (int8*)&FrontEndMenuManager.m_PrefsFrameLimiter, nil);
+		DebugMenuAddVarBool8("Render", "VSynch", (int8*)&FrontEndMenuManager.m_PrefsVsync, nil);
+		DebugMenuAddInt32("Render", "Max FPS", &RsGlobal.maxFPS, nil, 1, 1, 1000, nil);
 #ifdef NEW_RENDERER
-		DebugMenuAddVarBool8("Render", "New Renderer", &gbNewRenderer, nil);
+		DebugMenuAddVarBool8("Render", "New Renderer", (int8*)&gbNewRenderer, nil);
 extern bool gbRenderRoads;
 extern bool gbRenderEverythingBarRoads;
 extern bool gbRenderFadingInUnderwaterEntities;
@@ -1137,85 +1206,85 @@ extern bool gbRenderVehicles;
 extern bool gbRenderWorld0;
 extern bool gbRenderWorld1;
 extern bool gbRenderWorld2;
-		DebugMenuAddVarBool8("Debug Render", "gbRenderRoads", &gbRenderRoads, nil);
-		DebugMenuAddVarBool8("Debug Render", "gbRenderEverythingBarRoads", &gbRenderEverythingBarRoads, nil);
-		DebugMenuAddVarBool8("Debug Render", "gbRenderFadingInUnderwaterEntities", &gbRenderFadingInUnderwaterEntities, nil);
-		DebugMenuAddVarBool8("Debug Render", "gbRenderFadingInEntities", &gbRenderFadingInEntities, nil);
-		DebugMenuAddVarBool8("Debug Render", "gbRenderWater", &gbRenderWater, nil);
-		DebugMenuAddVarBool8("Debug Render", "gbRenderBoats", &gbRenderBoats, nil);
-		DebugMenuAddVarBool8("Debug Render", "gbRenderVehicles", &gbRenderVehicles, nil);
-		DebugMenuAddVarBool8("Debug Render", "gbRenderWorld0", &gbRenderWorld0, nil);
-		DebugMenuAddVarBool8("Debug Render", "gbRenderWorld1", &gbRenderWorld1, nil);
-		DebugMenuAddVarBool8("Debug Render", "gbRenderWorld2", &gbRenderWorld2, nil);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderRoads", (int8*)&gbRenderRoads, nil);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderEverythingBarRoads", (int8*)&gbRenderEverythingBarRoads, nil);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderFadingInUnderwaterEntities", (int8*)&gbRenderFadingInUnderwaterEntities, nil);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderFadingInEntities", (int8*)&gbRenderFadingInEntities, nil);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderWater", (int8*)&gbRenderWater, nil);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderBoats", (int8*)&gbRenderBoats, nil);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderVehicles", (int8*)&gbRenderVehicles, nil);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderWorld0", (int8*)&gbRenderWorld0, nil);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderWorld1", (int8*)&gbRenderWorld1, nil);
+		DebugMenuAddVarBool8("Debug Render", "gbRenderWorld2", (int8*)&gbRenderWorld2, nil);
 #endif
 
 #ifdef EXTENDED_COLOURFILTER
 		static const char *filternames[] = { "None", "Simple", "Normal", "Mobile" };
 		// Use the complete C post-processing owner and its live shared state
-		e = DebugMenuAddVar("Render", "Colourfilter", &PostFX_EffectSwitch, nil, 1, POSTFX_OFF, POSTFX_MOBILE, filternames);
+		e = DebugMenuAddInt32("Render", "Colourfilter", &PostFX_EffectSwitch, nil, 1, POSTFX_OFF, POSTFX_MOBILE, filternames);
 		DebugMenuEntrySetWrap(e, true);
 		// Use the complete C post-processing owner and its live shared state
-		DebugMenuAddVar("Render", "Intensity", &PostFX_Intensity, nil, 0.05f, 0, 10.0f);
+		DebugMenuAddFloat32("Render", "Intensity", &PostFX_Intensity, nil, 0.05f, 0, 10.0f);
 		// Use the complete C post-processing owner and its live shared state
-		DebugMenuAddVarBool8("Render", "Blur", &PostFX_BlurOn, nil);
+		DebugMenuAddVarBool8("Render", "Blur", (int8*)&PostFX_BlurOn, nil);
 		// Use the complete C post-processing owner and its live shared state
-		DebugMenuAddVarBool8("Render", "Motion Blur", &PostFX_MotionBlurOn, nil);
+		DebugMenuAddVarBool8("Render", "Motion Blur", (int8*)&PostFX_MotionBlurOn, nil);
 #endif
 		// Use the complete C motion-blur owner and its live shared state
-		DebugMenuAddVar("Render", "Drunkness", &MBlur_Drunkness, nil, 0.05f, 0, 1.0f);
+		DebugMenuAddFloat32("Render", "Drunkness", &MBlur_Drunkness, nil, 0.05f, 0, 1.0f);
 #ifndef MASTER
-		DebugMenuAddVarBool8("Render", "Occlusion debug", &bDispayOccDebugStuff, nil);
+		DebugMenuAddVarBool8("Render", "Occlusion debug", (int8*)&bDispayOccDebugStuff, nil);
 #endif
 #ifdef LIBRW
-		DebugMenuAddVarBool32("Render", "MatFX env map apply light", &rw::MatFX::envMapApplyLight, nil);
-		DebugMenuAddVarBool32("Render", "MatFX env map flip U", &rw::MatFX::envMapFlipU, nil);
-		DebugMenuAddVarBool32("Render", "MatFX env map use matcolor", &rw::MatFX::envMapUseMatColor, nil);
+		DebugMenuAddVarBool32("Render", "MatFX env map apply light", RwHelper_MatFXEnvMapFlag(0), nil); // rouz edit (Claude)
+		DebugMenuAddVarBool32("Render", "MatFX env map flip U", RwHelper_MatFXEnvMapFlag(1), nil); // rouz edit (Claude)
+		DebugMenuAddVarBool32("Render", "MatFX env map use matcolor", RwHelper_MatFXEnvMapFlag(2), nil); // rouz edit (Claude)
 #endif
 #ifdef EXTENDED_PIPELINES
 		static const char *vehpipenames[] = { "MatFX", "Neo" };
-		e = DebugMenuAddVar("Render", "Vehicle Pipeline", &CustomPipes::VehiclePipeSwitch, nil,
-			1, CustomPipes::VEHICLEPIPE_MATFX, CustomPipes::VEHICLEPIPE_NEO, vehpipenames);
+		e = DebugMenuAddInt32("Render", "Vehicle Pipeline", &CustomPipes_VehiclePipeSwitch, nil,
+			1, CUSTOMPIPES_VEHICLEPIPE_MATFX, CUSTOMPIPES_VEHICLEPIPE_NEO, vehpipenames); // rouz edit (Claude)
 		DebugMenuEntrySetWrap(e, true);
-		DebugMenuAddVar("Render", "Neo Vehicle Shininess", &CustomPipes::VehicleShininess, nil, 0.1f, 0, 1.0f);
-		DebugMenuAddVar("Render", "Neo Vehicle Specularity", &CustomPipes::VehicleSpecularity, nil, 0.1f, 0, 1.0f);
-		DebugMenuAddVarBool8("Render", "Neo Ped Rim light enable", &CustomPipes::RimlightEnable, nil);
-		DebugMenuAddVar("Render", "Mult", &CustomPipes::RimlightMult, nil, 0.1f, 0, 1.0f);
-		DebugMenuAddVarBool8("Render", "Neo World Lightmaps enable", &CustomPipes::LightmapEnable, nil);
-		DebugMenuAddVar("Render", "Mult", &CustomPipes::LightmapMult, nil, 0.1f, 0, 1.0f);
-		DebugMenuAddVarBool8("Render", "Neo Road Gloss enable", &CustomPipes::GlossEnable, nil);
-		DebugMenuAddVar("Render", "Mult", &CustomPipes::GlossMult, nil, 0.1f, 0, 1.0f);
+		DebugMenuAddFloat32("Render", "Neo Vehicle Shininess", &CustomPipes_VehicleShininess, nil, 0.1f, 0, 1.0f);
+		DebugMenuAddFloat32("Render", "Neo Vehicle Specularity", &CustomPipes_VehicleSpecularity, nil, 0.1f, 0, 1.0f);
+		DebugMenuAddVarBool8("Render", "Neo Ped Rim light enable", (int8*)&CustomPipes_RimlightEnable, nil);
+		DebugMenuAddFloat32("Render", "Mult", &CustomPipes_RimlightMult, nil, 0.1f, 0, 1.0f);
+		DebugMenuAddVarBool8("Render", "Neo World Lightmaps enable", (int8*)&CustomPipes_LightmapEnable, nil);
+		DebugMenuAddFloat32("Render", "Mult", &CustomPipes_LightmapMult, nil, 0.1f, 0, 1.0f);
+		DebugMenuAddVarBool8("Render", "Neo Road Gloss enable", (int8*)&CustomPipes_GlossEnable, nil);
+		DebugMenuAddFloat32("Render", "Mult", &CustomPipes_GlossMult, nil, 0.1f, 0, 1.0f);
 #endif
-		DebugMenuAddVarBool8("Debug Render", "Show Ped Paths", &gbShowPedPaths, nil);
-		DebugMenuAddVarBool8("Debug Render", "Show Car Paths", &gbShowCarPaths, nil);
-		DebugMenuAddVarBool8("Debug Render", "Show Car Path Links", &gbShowCarPathsLinks, nil);
-		DebugMenuAddVarBool8("Debug Render", "Show Collision Lines", &gbShowCollisionLines, nil);
-		DebugMenuAddVarBool8("Debug Render", "Show Collision Polys", &gbShowCollisionPolys, nil);
-		DebugMenuAddVarBool8("Debug Render", "Don't render Buildings", &gbDontRenderBuildings, nil);
-		DebugMenuAddVarBool8("Debug Render", "Don't render Big Buildings", &gbDontRenderBigBuildings, nil);
-		DebugMenuAddVarBool8("Debug Render", "Don't render Peds", &gbDontRenderPeds, nil);
-		DebugMenuAddVarBool8("Debug Render", "Don't render Vehicles", &gbDontRenderVehicles, nil);
-		DebugMenuAddVarBool8("Debug Render", "Don't render Objects", &gbDontRenderObjects, nil);
-		DebugMenuAddVarBool8("Debug Render", "Don't Render Water", &gbDontRenderWater, nil);
+		DebugMenuAddVarBool8("Debug Render", "Show Ped Paths", (int8*)&gbShowPedPaths, nil);
+		DebugMenuAddVarBool8("Debug Render", "Show Car Paths", (int8*)&gbShowCarPaths, nil);
+		DebugMenuAddVarBool8("Debug Render", "Show Car Path Links", (int8*)&gbShowCarPathsLinks, nil);
+		DebugMenuAddVarBool8("Debug Render", "Show Collision Lines", (int8*)&gbShowCollisionLines, nil);
+		DebugMenuAddVarBool8("Debug Render", "Show Collision Polys", (int8*)&gbShowCollisionPolys, nil);
+		DebugMenuAddVarBool8("Debug Render", "Don't render Buildings", (int8*)&gbDontRenderBuildings, nil);
+		DebugMenuAddVarBool8("Debug Render", "Don't render Big Buildings", (int8*)&gbDontRenderBigBuildings, nil);
+		DebugMenuAddVarBool8("Debug Render", "Don't render Peds", (int8*)&gbDontRenderPeds, nil);
+		DebugMenuAddVarBool8("Debug Render", "Don't render Vehicles", (int8*)&gbDontRenderVehicles, nil);
+		DebugMenuAddVarBool8("Debug Render", "Don't render Objects", (int8*)&gbDontRenderObjects, nil);
+		DebugMenuAddVarBool8("Debug Render", "Don't Render Water", (int8*)&gbDontRenderWater, nil);
 		
 		
 #ifdef DRAW_GAME_VERSION_TEXT
-		DebugMenuAddVarBool8("Debug", "Version Text", &gbDrawVersionText, nil);
+		DebugMenuAddVarBool8("Debug", "Version Text", (int8*)&gbDrawVersionText, nil);
 #endif
-		DebugMenuAddVarBool8("Debug", "Show DebugStuffInRelease", &gbDebugStuffInRelease, nil);
+		DebugMenuAddVarBool8("Debug", "Show DebugStuffInRelease", (int8*)&gbDebugStuffInRelease, nil);
 #ifdef TIMEBARS
-		DebugMenuAddVarBool8("Debug", "Show Timebars", &gbShowTimebars, nil);
+		DebugMenuAddVarBool8("Debug", "Show Timebars", (int8*)&gbShowTimebars, nil);
 #endif
 #ifndef FINAL
-		DebugMenuAddVarBool8("Debug", "Use debug render groups", &bDebugRenderGroups, nil);
-		DebugMenuAddVarBool8("Debug", "Print Memory Usage", &gbPrintMemoryUsage, nil);
+		DebugMenuAddVarBool8("Debug", "Use debug render groups", (int8*)&bDebugRenderGroups, nil);
+		DebugMenuAddVarBool8("Debug", "Print Memory Usage", (int8*)&gbPrintMemoryUsage, nil);
 #ifdef USE_CUSTOM_ALLOCATOR
 		DebugMenuAddCmd("Debug", "Parse Heap", ParseHeap);
 #endif
 #endif
 
-		DebugMenuAddVarBool8("Debug", "pad 1 -> pad 2", &Input_mapPadOneToPadTwo, nil); // rouz edit (ChatGPT)
+		DebugMenuAddVarBool8("Debug", "pad 1 -> pad 2", (int8*)&Input_mapPadOneToPadTwo, nil); // rouz edit (ChatGPT)
 #ifdef GTA_SCENE_EDIT
-		DebugMenuAddVarBool8("Debug", "Edit on", &SceneEdit_m_bEditOn, nil);
+		DebugMenuAddVarBool8("Debug", "Edit on", (int8*)&SceneEdit_m_bEditOn, nil);
 #endif
 		//DebugMenuAddCmd("Debug", "Start Credits", Credits_Start);
 		//DebugMenuAddCmd("Debug", "Stop Credits", Credits_Stop);
@@ -1257,18 +1326,17 @@ extern bool gbRenderWorld2;
 			"PIZZA BOY", "RC Raider Pickup", "RC Bandit Race", "RC Baron Race", "Checkpoint Charlie"
 		};
 
-		missionEntry = DebugMenuAddVar("Game", "Select mission", &nextMissionToSwitch, nil, 1, 0, ARRAY_SIZE(missions) - 1, missions);
+		missionEntry = DebugMenuAddInt8("Game", "Select mission", &nextMissionToSwitch, nil, 1, 0, ARRAY_SIZE(missions) - 1, missions);
 		DebugMenuEntrySetWrap(missionEntry, true);
 		DebugMenuAddCmd("Game", "Start selected mission ", SwitchToMission);
 #endif
-		extern int16 DebugCamMode;
-		DebugMenuAddVarBool8("Cam", "Use mouse Cam", &Camera_m_bUseMouse3rdPerson, nil);
+		DebugMenuAddVarBool8("Cam", "Use mouse Cam", (int8*)&Camera_m_bUseMouse3rdPerson, nil);
 #ifdef FREE_CAM
-		DebugMenuAddVarBool8("Cam", "Free Cam", &Camera_bFreeCam, nil);
+		DebugMenuAddVarBool8("Cam", "Free Cam", (int8*)&Camera_bFreeCam, nil);
 #endif
-		DebugMenuAddVarBool8("Cam", "Print Debug Code", &PrintDebugCode, nil);
-		DebugMenuAddVar("Cam", "Cam Mode", &DebugCamMode, nil, 1, 0, CCam::MODE_EDITOR, nil);
-		DebugMenuAddCmd("Cam", "Normal", []() { DebugCamMode = 0; });
+		DebugMenuAddVarBool8("Cam", "Print Debug Code", (int8*)&PrintDebugCode, nil);
+		DebugMenuAddInt16("Cam", "Cam Mode", &DebugCamMode, nil, 1, 0, CAMERA_MODE_EDITOR, nil); // rouz edit (Claude)
+		DebugMenuAddCmd("Cam", "Normal", DebugMenuCamNormal); // rouz edit (Claude)
 		DebugMenuAddCmd("Cam", "Reset Statics", ResetCamStatics);
 
 		TweakVars_AddDBG("Debug");
@@ -1278,7 +1346,7 @@ extern bool gbRenderWorld2;
 
 #ifndef __MWERKS__
 #ifndef MASTER
-const int   re3_buffsize = 1024;
+#define re3_buffsize 1024 // rouz edit (Claude)
 static char re3_buff[re3_buffsize];
 #endif
 
@@ -1311,7 +1379,7 @@ void re3_assert(const char *expr, const char *filename, unsigned int lineno, con
 	strcat_s(re3_buff, re3_buffsize, "(Press Retry to debug the application)");
 
 
-	nCode = ::MessageBoxA(nil, re3_buff, "REVC Assertion Failed!",
+	nCode = MessageBoxA(nil, re3_buff, "REVC Assertion Failed!",
 		MB_ABORTRETRYIGNORE|MB_ICONHAND|MB_SETFOREGROUND|MB_TASKMODAL);
 
 	if (nCode == IDABORT)
@@ -1386,7 +1454,7 @@ void re3_usererror(const char *format, ...)
 	vsprintf_s(re3_buff, re3_buffsize, format, va);
 	va_end(va);
 	
-	::MessageBoxA(nil, re3_buff, "REVC Error!",
+	MessageBoxA(nil, re3_buff, "REVC Error!",
 		MB_OK|MB_ICONHAND|MB_SETFOREGROUND|MB_TASKMODAL);
 
 	raise(SIGABRT);
@@ -1402,9 +1470,7 @@ void re3_usererror(const char *format, ...)
 
 #ifdef VALIDATE_SAVE_SIZE
 //+ rouz edit (ChatGPT)
-extern "C" {
-int32 _saveBufCount;
-}
+int32 _saveBufCount; // rouz edit (Claude)
 //- rouz edit (ChatGPT)
 #endif
 

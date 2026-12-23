@@ -8,7 +8,5 @@ enum tWheelState
 	WHEEL_STATE_SKIDDING,
 	WHEEL_STATE_FIXED,	// not rotating
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum tWheelState tWheelState;
-#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

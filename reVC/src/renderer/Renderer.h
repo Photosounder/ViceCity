@@ -1,19 +1,11 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntity CEntity;
 typedef struct CPtrList CPtrList;
 typedef struct CVehicle CVehicle;
-#endif // rouz edit (Claude)
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CEntity;
-#endif // rouz edit (Claude)
-
-#if defined(FIX_BUGS) && !defined(__cplusplus) // rouz edit (Claude)
+#ifdef FIX_BUGS
 #define LOD_DISTANCE (300.0f*Camera_GetLODDistMultiplier()) // rouz edit (Claude): the camera through its C accessor
-#elif defined(FIX_BUGS) // rouz edit (Claude)
-#define LOD_DISTANCE (300.0f*TheCamera.LODDistMultiplier)
 #else
 #define LOD_DISTANCE 300.0f
 #endif
@@ -32,29 +24,18 @@ COMMON_EXTERN_C bool gbDontRenderPeds; // rouz edit (Claude): C linkage, defined
 COMMON_EXTERN_C bool gbDontRenderObjects; // rouz edit (Claude): C linkage, defined in Renderer.c
 COMMON_EXTERN_C bool gbDontRenderVehicles; // rouz edit (Claude): C linkage, defined in Renderer.c
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CVehicle;
-#endif // rouz edit (Claude)
 struct CPtrList;
 
 // unused
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct BlockedRange BlockedRange;
-#endif // rouz edit (Claude)
 struct BlockedRange
 {
 	float a, b;	// unknown
 	BlockedRange *prev, *next;
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef struct BlockedRange BlockedRange;
-#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CRenderer, now C globals and functions shared with C
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern int32 Renderer_ms_nNoOfVisibleEntities;
 extern CEntity * Renderer_ms_aVisibleEntityPtrs[NUMVISIBLEENTITIES];
 extern int32 Renderer_ms_nNoOfInVisibleEntities;
@@ -117,9 +98,6 @@ void Renderer_ScanBigBuildingList(CPtrList *list); // rouz edit (Claude)
 bool Renderer_ShouldModelBeStreamed(CEntity *ent, const CVector *campos); // rouz edit (Claude)
 #ifdef NEW_RENDERER
 void Renderer_RenderOneBuilding(CEntity *ent, float camdist); // rouz edit (Claude)
-#endif
-#ifdef __cplusplus
-}
 #endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

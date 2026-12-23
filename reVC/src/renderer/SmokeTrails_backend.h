@@ -4,9 +4,6 @@
 typedef struct SmokeTrailPoint { void *owner;float *x,*y,*z; } SmokeTrailPoint;
 typedef struct SmokeTrailPoints { SmokeTrailPoint start,end; } SmokeTrailPoints;
 typedef void (*SmokeTrailPointsCallback)(SmokeTrailPoints points);
-#ifdef __cplusplus
-extern "C" {
-#endif
 bool SmokeTrails_BackendEnvMap(void);
 bool SmokeTrails_BackendSphereVisible(SmokeTrailVector position,float radius);
 bool SmokeTrails_BackendFirstPerson(void);
@@ -30,7 +27,4 @@ void SmokeTrails_BackendRasterNull(void);
 bool SmokeTrails_BackendTransform(int32_t count);
 void SmokeTrails_BackendRenderIndexed(uint16_t *indices,int32_t count);
 void SmokeTrails_BackendEnd(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

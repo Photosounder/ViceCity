@@ -1,13 +1,8 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CCarGeneratorData CCarGeneratorData;
-#endif // rouz edit (Claude)
 #include "CarGenData.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Switching generators on and off, activeCount is the number of generators that can still spawn
 void CarGen_SwitchOff(CCarGeneratorData *self, uint32_t *activeCount);
 void CarGen_SwitchOn(CCarGeneratorData *self, uint32_t *activeCount, uint32_t now);
@@ -22,7 +17,4 @@ void CarGen_ReleaseAfterPlayerTookOver(CCarGeneratorData *self);
 // Decide whether the generator is within range of the player, visible tells if a boat in view can be spawned in the distance
 typedef bool (*CarGenVisibleFn)(void *context);
 bool CarGen_CheckRange(CCarGeneratorData *self, float dirX, float dirY, float speedX, float speedY, float genDistMult, bool isBoat, CarGenVisibleFn visible, void *context, bool generateEvenIfPlayerIsClose);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

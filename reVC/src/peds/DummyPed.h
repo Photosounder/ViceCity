@@ -2,11 +2,13 @@
 
 #include "Dummy.h"
 
-// actually unused
-#ifdef __cplusplus // rouz edit (Claude)
-class CDummyPed : CDummy
-{
+//+ rouz edit (Claude)
+// A whole CDummyPed as C sees it, checked in EntityLayoutChecks.cpp
+typedef struct CDummyPedStruct {
+	CDummyStruct base;
 	int32 pedType;
 	int32 unknown;
-};
-#endif // rouz edit (Claude)
+} CDummyPedStruct;
+//- rouz edit (Claude)
+
+// actually unused

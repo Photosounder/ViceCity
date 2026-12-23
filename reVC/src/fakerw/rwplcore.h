@@ -64,7 +64,7 @@ typedef rw::Rect RwRect;
 #ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Sphere RwSphere;
 #else // rouz edit (Claude)
-typedef struct RwSphere { RwV3d center; RwReal radius; } RwSphere;
+typedef struct RwSphere RwSphere; // the fields are in rwlayouts.h
 #endif // rouz edit (Claude)
 
 enum RwTextureCoordinateIndex
@@ -92,12 +92,11 @@ typedef struct RwTexCoords { RwReal u, v; } RwTexCoords;
 #ifdef __cplusplus // rouz edit (Claude)
 typedef rw::SurfaceProperties RwSurfaceProperties;
 #else // rouz edit (Claude)
-typedef struct RwSurfaceProperties { RwReal ambient, specular, diffuse; } RwSurfaceProperties;
+typedef struct RwSurfaceProperties RwSurfaceProperties; // the fields are in rwlayouts.h
 #endif // rouz edit (Claude)
 
 #define RWRGBALONG(r,g,b,a)                                             \
     ((RwUInt32) (((a) << 24) | ((r) << 16) | ((g) << 8) | (b)))
-
 
 #define MAKECHUNKID(vendorID, chunkID) (((vendorID & 0xFFFFFF) << 8) | (chunkID & 0xFF))
 
@@ -146,7 +145,6 @@ enum RwCorePluginID
 typedef enum RwCorePluginID RwCorePluginID;
 #endif // rouz edit (Claude)
 
-
 /*
  ***********************************************
  *
@@ -184,7 +182,6 @@ RwFrame* rwObjectGetParent(const RwObject *obj);
 #define rwstrlwr    strlwr
 #define rwstrtok    strtok
 #define rwsscanf    sscanf
-
 
 /*
  ***********************************************
@@ -262,7 +259,6 @@ RwStream *RwStreamWrite(RwStream * stream, const void *buffer, RwUInt32 length);
 RwStream *RwStreamSkip(RwStream * stream, RwUInt32 offset);
 RwUInt32 RwStreamTell(RwStream * stream); // rouz edit (Claude): STREAMPOS for C
 
-
 /*
  ***********************************************
  *
@@ -306,23 +302,9 @@ enum RwOpCombineType
 typedef int RwOpCombineType; // rouz edit (Claude): constants in RwConstants.h
 #endif // rouz edit (Claude)
 
-#ifdef __cplusplus // rouz edit (Claude)
-enum RwMatrixType
-{
-	rwMATRIXTYPENORMAL = rw::Matrix::TYPENORMAL,
-	rwMATRIXTYPEORTHOGANAL = rw::Matrix::TYPEORTHOGONAL,
-	rwMATRIXTYPEORTHONORMAL = rw::Matrix::TYPEORTHONORMAL,
-	rwMATRIXTYPEMASK = 0x00000003,
-};
-#else // rouz edit (Claude)
 typedef int RwMatrixType; // rouz edit (Claude): constants in RwConstants.h
-#endif // rouz edit (Claude)
 
-#ifdef __cplusplus // rouz edit (Claude)
-typedef rw::Matrix::Tolerance RwMatrixTolerance;
-#else // rouz edit (Claude)
 typedef struct RwMatrixTolerance { RwReal normal, orthogonal, identity; } RwMatrixTolerance;
-#endif // rouz edit (Claude)
 
 RwBool RwMatrixDestroy(RwMatrix *mpMat);
 RwMatrix *RwMatrixCreate(void);
@@ -359,12 +341,6 @@ typedef rw::RGBA RwRGBA;
 typedef rw::RGBAf RwRGBAReal;
 #endif // rouz edit (Claude)
 
-
-#ifdef __cplusplus // rouz edit (Claude)
-static inline void RwRGBAAssign(RwRGBA *target, const RwRGBA *source) { *target = *source; }
-#endif // rouz edit (Claude)
-
-
 RwReal RwV3dNormalize(RwV3d * out, const RwV3d * in);
 RwReal RwV3dLength(const RwV3d * in);
 RwReal RwV2dLength(const RwV2d * in);
@@ -386,7 +362,6 @@ RwReal RwV3dDotProduct(const RwV3d * ina, const RwV3d * inb);
 void RwV3dCrossProduct(RwV3d * out, const RwV3d * ina, const RwV3d * inb);
 RwV3d *RwV3dTransformPoints(RwV3d * pointsOut, const RwV3d * pointsIn, RwInt32 numPoints, const RwMatrix * matrix);
 RwV3d *RwV3dTransformVectors(RwV3d * vectorsOut, const RwV3d * vectorsIn, RwInt32 numPoints, const RwMatrix * matrix);
-
 
 /*
  ***********************************************
@@ -540,10 +515,8 @@ typedef int RwPrimitiveType; // rouz edit (Claude): constants in RwConstants.h
 typedef struct RwFileFunctions RwFileFunctions;
 #endif // rouz edit (Claude)
 
-
 RwBool RwRenderStateGet(RwRenderState state, void *value);
 RwBool RwRenderStateSet(RwRenderState state, void *value);
-
 
 /*
  ***********************************************
@@ -561,28 +534,24 @@ struct RwEngineOpenParams
 #ifdef __cplusplus // rouz edit (Claude)
 typedef rw::SubSystemInfo RwSubSystemInfo;
 #else // rouz edit (Claude)
-typedef struct RwSubSystemInfo RwSubSystemInfo;
+//+ rouz edit (Claude)
+// C copy of rw::SubSystemInfo, checked in RwHelper_native.cpp
+typedef struct RwSubSystemInfo { char name[80]; } RwSubSystemInfo;
+//- rouz edit (Claude)
 #endif // rouz edit (Claude)
 
-#ifdef __cplusplus // rouz edit (Claude)
-enum RwVideoModeFlag
-{
-	rwVIDEOMODEEXCLUSIVE  = rw::VIDEOMODEEXCLUSIVE,
-/*
-	rwVIDEOMODEINTERLACE  = 0x2,
-	rwVIDEOMODEFFINTERLACE  = 0x4,
-	rwVIDEOMODEFSAA0 = 0x8,
-	rwVIDEOMODEFSAA1 = 0x10
-*/
-};
-#else // rouz edit (Claude)
 typedef int RwVideoModeFlag; // rouz edit (Claude): constants in RwConstants.h
+#ifdef __cplusplus // rouz edit (Claude): C takes this from RwConstants.h
+enum { rwVIDEOMODEEXCLUSIVE = 1 }; // rouz edit (Claude): rw::VIDEOMODEEXCLUSIVE
 #endif // rouz edit (Claude)
 
 #ifdef __cplusplus // rouz edit (Claude)
 typedef rw::VideoMode RwVideoMode;
 #else // rouz edit (Claude)
-typedef struct RwVideoMode RwVideoMode;
+//+ rouz edit (Claude)
+// C copy of rw::VideoMode, checked in RwHelper_native.cpp
+typedef struct RwVideoMode { RwInt32 width; RwInt32 height; RwInt32 depth; RwUInt32 flags; } RwVideoMode;
+//- rouz edit (Claude)
 #endif // rouz edit (Claude)
 
 #if 0
@@ -621,7 +590,6 @@ RwInt32 RwEngineGetCurrentVideoMode(void);
 RwBool RwEngineSetVideoMode(RwInt32 modeIndex);
 RwInt32 RwEngineGetTextureMemorySize(void);
 RwInt32 RwEngineGetMaxTextureSize(void);
-
 
 /*
  ***********************************************

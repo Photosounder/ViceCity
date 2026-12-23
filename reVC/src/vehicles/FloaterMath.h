@@ -2,9 +2,6 @@
 #pragma once
 #include <stdbool.h>
 #include "VectorMath.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 typedef enum FloaterBoatKind {
 	FLOATER_BOAT_PREDATOR,	// also the default
@@ -67,7 +64,4 @@ bool Floater_CalcForce(const FloaterState *s, float timeStep, VectorMath3 *point
 
 // Upward impulse of a floating point of a vehicle after the damping of the suspension: the impulse of the water scaled by one minus the speed along the water normal times the damping level, never below 0
 float Floater_DampedImpulse(float upImpulse, float speedAlongNormal, float dampingLevel);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

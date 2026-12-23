@@ -1,8 +1,6 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CDoor CDoor;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
@@ -11,17 +9,10 @@ typedef struct CDoor CDoor;
 #include "HandlingMgr.h"
 
 // Types keep their engine form in C++ and plain data in C
-#ifdef __cplusplus
-#define BOATDATA_FRAME RwFrame
-typedef CVector BoatVec3;
-typedef CVector2D BoatVec2;
-class CEntity;
-#else
 #define BOATDATA_FRAME void
 typedef struct BoatVec3 {float x,y,z;} BoatVec3;
 typedef struct BoatVec2 {float x,y;} BoatVec2;
 typedef struct CEntity CEntity;
-#endif
 
 // The boat state that follows CVehicle, as plain data usable from C
 typedef struct CBoatData {

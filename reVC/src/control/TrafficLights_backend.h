@@ -1,25 +1,15 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CBaseModelInfo CBaseModelInfo;
 typedef struct CEntity CEntity;
 typedef struct CPtrList CPtrList;
 typedef struct CPtrNode CPtrNode;
 typedef struct CVehicle CVehicle;
-#endif // rouz edit (Claude)
 #include "TrafficLights.h"
 typedef struct TrafficLightVector {float x,y,z;} TrafficLightVector;
-#ifdef __cplusplus
-class CBaseModelInfo;struct CPtrList;struct CPtrNode;
-typedef CBaseModelInfo TrafficLightModel;
-typedef CPtrList TrafficLightList;
-typedef CPtrNode TrafficLightNode;
-extern "C" {
-#else
 typedef struct CBaseModelInfo TrafficLightModel;
 typedef struct CPtrList TrafficLightList;
 typedef struct CPtrNode TrafficLightNode;
-#endif
 float TrafficLights_BackendUpZ(CEntity *entity);
 bool TrafficLights_BackendDamaged(CEntity *entity);
 int32_t TrafficLights_BackendModel(CEntity *entity);
@@ -70,7 +60,4 @@ int32_t TrafficLights_BackendPrevRouteNode(CVehicle *vehicle);
 int32_t TrafficLights_BackendNextDirection(CVehicle *vehicle);
 int32_t TrafficLights_BackendCurrentDirection(CVehicle *vehicle);
 int32_t TrafficLights_BackendPreviousDirection(CVehicle *vehicle);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

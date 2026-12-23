@@ -17,24 +17,9 @@ typedef struct CCivilianPedData {
 } CCivilianPedData;
 
 // CCivilianPed's implementation, in CivilianPed.c
-#ifdef __cplusplus
-extern "C" {
-#endif
 void CivilianPed_Init(CPed *ped, int32 pedtype, uint32 mi);
 void CivilianPed_ProcessControl(CPed *ped);
-void CivilianPed_ConstructInSlot(void *slot, int32 pedType, uint32 mi); // rouz edit (Claude): in EntityDispatch.cpp
-#ifdef __cplusplus
-}
-#endif
+void CivilianPed_ConstructInSlot(void *slot, int32 pedType, uint32 mi); // rouz edit (Claude): in EntityDispatch.c
 
-#ifdef __cplusplus
-class CCivilianPed : public CPed, public CCivilianPedData
-{
-public:
-	CCivilianPed(ePedType pedtype, uint32 mi) : CPed(pedtype) { m_entClass = ENTCLASS_CIVILIANPED; CivilianPed_Init(this, pedtype, mi); }
-	~CCivilianPed(void) { m_entClass = ENTCLASS_CIVILIANPED; }
-	void ProcessControl_Impl(void) { CivilianPed_ProcessControl(this); }
-};
-#endif
 //- rouz edit (Claude)
 //VALIDATE_SIZE(CCivilianPed, 0x53C);

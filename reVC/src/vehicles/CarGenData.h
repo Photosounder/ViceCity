@@ -3,12 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#ifdef __cplusplus
-#include "Vector.h"
-typedef CVector CarGenVec3;
-#else
 typedef struct CarGenVec3 {float x,y,z;} CarGenVec3;
-#endif
 
 // State of one parked car generator, saved as is in save games
 typedef struct CCarGeneratorData

@@ -1,11 +1,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPad CPad;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CControllerState CControllerState;
-#endif // rouz edit (Claude)
 #include "InputState.h"
 
 enum {
@@ -21,21 +17,11 @@ enum {
 	PLAYERCONTROL_SHORTCUT_TAXI = 256,
 };
 
-
 VALIDATE_SIZE(CControllerState, 0x2A);
-
-
 
 VALIDATE_SIZE(CMouseControllerState, 0x10);
 
-
-
 VALIDATE_SIZE(CMousePointerStateHelper, 0x2);
-
-
-
-
-
 
 VALIDATE_SIZE(CKeyboardState, 0x270);
 
@@ -74,10 +60,6 @@ enum { PAD_HORNHISTORY_SIZE = 5, PAD_DRUNK_STEERING_BUFFER_SIZE = 10 };
 	int32 LastTimeTouched; \
 	int32 AverageWeapon; \
 	int32 AverageEntries;
-
-#ifdef __cplusplus
-class CPad;
-#endif
 
 // C entry points into CPad, in Pad.c
 #ifdef __cplusplus
@@ -234,163 +216,7 @@ static inline int32 Pad_GetLastTimeTouched(CPad *pad);
 static inline void Pad_SetApplyBrakes(int32 pad, bool brakes);
 //- rouz edit (Claude)
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CPad
-{
-public:
-	enum
-	{
-		HORNHISTORY_SIZE = PAD_HORNHISTORY_SIZE, // rouz edit (Claude)
-		DRUNK_STEERING_BUFFER_SIZE = PAD_DRUNK_STEERING_BUFFER_SIZE, // rouz edit (Claude)
-	};
-	CPAD_FIELDS // rouz edit (Claude)
-
-	CPad() { }
-	~CPad() { }
-#ifdef XINPUT
-	static int &XInputJoy1; // rouz edit (Claude): refers to Pad_XInputJoy1, defined in re3.cpp
-	static int &XInputJoy2; // rouz edit (Claude): refers to Pad_XInputJoy2, defined in re3.cpp
-#endif
-
-	//+ rouz edit (Claude)
-	// The members forward to the Pad_ C functions
-#ifdef GTA_PS2_STUFF
-	static void Initialise(void) { Pad_Initialise(); }
-#endif
-	void Clear(bool bResetPlayerControls) { Pad_Clear(this, bResetPlayerControls); }
-	void UpdateMouse(void) { Pad_UpdateMouse(this); }
-	void StartShake(int16 nDur, uint8 nFreq) { Pad_StartShake(this, nDur, nFreq); }
-	void StartShake_Distance(int16 nDur, uint8 nFreq, float fX, float fY, float fz) { Pad_StartShakeDistance(this, nDur, nFreq, fX, fY, fz); }
-	void StartShake_Train(float fX, float fY) { Pad_StartShakeTrain(this, fX, fY); }
-#ifdef GTA_PS2_STUFF
-	void AddToCheatString(char c) { Pad_AddToCheatString(this, c); }
-#endif
-	void AddToPCCheatString(char c) { Pad_AddToPCCheatString(this, c); }
-	static void UpdatePads(void) { Pad_UpdatePads(); }
-	void ProcessPCSpecificStuff(void) { Pad_ProcessPCSpecificStuff(this); }
-	void Update(int16 pad) { Pad_Update(this, pad); }
-	static void DoCheats(void) { Pad_DoCheats(); }
-	void DoCheats(int16 unk) { Pad_DoCheatsPad(this, unk); }
-	static void StopPadsShaking(void) { Pad_StopPadsShaking(); }
-	void StopShaking(int16 pad) { Pad_StopShaking(this, pad); }
-	static CPad * GetPad(int32 pad) { return Pad_GetPad(pad); }
-	int16 GetSteeringLeftRight(void) { return Pad_GetSteeringLeftRight(this); }
-	int16 GetSteeringUpDown(void) { return Pad_GetSteeringUpDown(this); }
-	int16 GetCarGunUpDown(void) { return Pad_GetCarGunUpDown(this); }
-	int16 GetCarGunLeftRight(void) { return Pad_GetCarGunLeftRight(this); }
-	int16 GetPedWalkLeftRight(void) { return Pad_GetPedWalkLeftRight(this); }
-	int16 GetPedWalkUpDown(void) { return Pad_GetPedWalkUpDown(this); }
-	int16 GetAnalogueUpDown(void) { return Pad_GetAnalogueUpDown(this); }
-	int16 GetAnalogueLeftRight(void) { return Pad_GetAnalogueLeftRight(this); }
-	bool GetLookLeft(void) { return Pad_GetLookLeft(this); }
-	bool GetLookRight(void) { return Pad_GetLookRight(this); }
-	bool GetLookBehindForCar(void) { return Pad_GetLookBehindForCar(this); }
-	bool GetLookBehindForPed(void) { return Pad_GetLookBehindForPed(this); }
-	bool GetHorn(void) { return Pad_GetHorn(this); }
-	bool HornJustDown(void) { return Pad_HornJustDown(this); }
-	bool GetCarGunFired(void) { return Pad_GetCarGunFired(this); }
-	bool CarGunJustDown(void) { return Pad_CarGunJustDown(this); }
-	int16 GetHandBrake(void) { return Pad_GetHandBrake(this); }
-	int16 GetBrake(void) { return Pad_GetBrake(this); }
-	bool GetExitVehicle(void) { return Pad_GetExitVehicle(this); }
-	bool ExitVehicleJustDown(void) { return Pad_ExitVehicleJustDown(this); }
-	int32 GetWeapon(void) { return Pad_GetWeapon(this); }
-	bool WeaponJustDown(void) { return Pad_WeaponJustDown(this); }
-	int16 GetAccelerate(void) { return Pad_GetAccelerate(this); }
-	bool CycleCameraModeJustDown(void) { return Pad_CycleCameraModeJustDown(this); }
-	bool CycleCameraModeUpJustDown(void) { return Pad_CycleCameraModeUpJustDown(this); }
-	bool CycleCameraModeDownJustDown(void) { return Pad_CycleCameraModeDownJustDown(this); }
-	bool ChangeStationJustDown(void) { return Pad_ChangeStationJustDown(this); }
-	bool CycleWeaponLeftJustDown(void) { return Pad_CycleWeaponLeftJustDown(this); }
-	bool CycleWeaponRightJustDown(void) { return Pad_CycleWeaponRightJustDown(this); }
-	bool GetTarget(void) { return Pad_GetTarget(this); }
-	bool TargetJustDown(void) { return Pad_TargetJustDown(this); }
-	bool DuckJustDown(void) { return Pad_DuckJustDown(this); }
-	bool CollectPickupJustDown(void) { return Pad_CollectPickupJustDown(this); }
-	bool JumpJustDown(void) { return Pad_JumpJustDown(this); }
-	bool GetSprint(void) { return Pad_GetSprint(this); }
-	bool ShiftTargetLeftJustDown(void) { return Pad_ShiftTargetLeftJustDown(this); }
-	bool ShiftTargetRightJustDown(void) { return Pad_ShiftTargetRightJustDown(this); }
-	bool GetAnaloguePadUp(void) { return Pad_GetAnaloguePadUp(this); }
-	bool GetAnaloguePadDown(void) { return Pad_GetAnaloguePadDown(this); }
-	bool GetAnaloguePadLeft(void) { return Pad_GetAnaloguePadLeft(this); }
-	bool GetAnaloguePadRight(void) { return Pad_GetAnaloguePadRight(this); }
-	bool GetAnaloguePadLeftJustUp(void) { return Pad_GetAnaloguePadLeftJustUp(this); }
-	bool GetAnaloguePadRightJustUp(void) { return Pad_GetAnaloguePadRightJustUp(this); }
-	bool ForceCameraBehindPlayer(void) { return Pad_ForceCameraBehindPlayer(this); }
-	bool SniperZoomIn(void) { return Pad_SniperZoomIn(this); }
-	bool SniperZoomOut(void) { return Pad_SniperZoomOut(this); }
-	int16 SniperModeLookLeftRight(void) { return Pad_SniperModeLookLeftRight(this); }
-	int16 SniperModeLookUpDown(void) { return Pad_SniperModeLookUpDown(this); }
-	int16 LookAroundLeftRight(void) { return Pad_LookAroundLeftRight(this); }
-	int16 LookAroundUpDown(void) { return Pad_LookAroundUpDown(this); }
-	void ResetAverageWeapon(void) { Pad_ResetAverageWeapon(this); }
-	static void FixPadsAfterSave(void) { Pad_FixPadsAfterSave(); }
-	static void PrintErrorMessage(void) { Pad_PrintErrorMessage(); }
-	static void ResetCheats(void) { Pad_ResetCheats(); }
-	static char * EditString(char *pStr, int32 nSize) { return Pad_EditString(pStr, nSize); }
-	static int32 * EditCodesForControls(int32 *pRsKeys, int32 nSize) { return Pad_EditCodesForControls(pRsKeys, nSize); }
-	void SetDrunkInputDelay(int32 delay) { Pad_SetDrunkInputDelay(this, delay); }
-#ifdef XINPUT
-	void AffectFromXinput(uint32 pad) { Pad_AffectFromXinput(this, pad); }
-#endif
-	bool GetTriangleJustDown(void) { return Pad_GetTriangleJustDown(this); }
-	bool GetCircleJustDown(void) { return Pad_GetCircleJustDown(this); }
-	bool GetCrossJustDown(void) { return Pad_GetCrossJustDown(this); }
-	bool GetSquareJustDown(void) { return Pad_GetSquareJustDown(this); }
-	bool GetDPadUpJustDown(void) { return Pad_GetDPadUpJustDown(this); }
-	bool GetDPadDownJustDown(void) { return Pad_GetDPadDownJustDown(this); }
-	bool GetDPadLeftJustDown(void) { return Pad_GetDPadLeftJustDown(this); }
-	bool GetDPadRightJustDown(void) { return Pad_GetDPadRightJustDown(this); }
-	bool GetLeftShoulder1JustDown(void) { return Pad_GetLeftShoulder1JustDown(this); }
-	bool GetLeftShoulder2JustDown(void) { return Pad_GetLeftShoulder2JustDown(this); }
-	bool GetRightShoulder1JustDown(void) { return Pad_GetRightShoulder1JustDown(this); }
-	bool GetRightShoulder2JustDown(void) { return Pad_GetRightShoulder2JustDown(this); }
-	bool GetLeftShockJustDown(void) { return Pad_GetLeftShockJustDown(this); }
-	bool GetRightShockJustDown(void) { return Pad_GetRightShockJustDown(this); }
-	bool GetStartJustDown(void) { return Pad_GetStartJustDown(this); }
-	bool GetSelectJustDown(void) { return Pad_GetSelectJustDown(this); }
-	bool GetLeftStickXJustDown(void) { return Pad_GetLeftStickXJustDown(this); }
-	bool GetLeftStickYJustDown(void) { return Pad_GetLeftStickYJustDown(this); }
-	bool GetTriangleJustUp(void) { return Pad_GetTriangleJustUp(this); }
-	bool GetCircleJustUp(void) { return Pad_GetCircleJustUp(this); }
-	bool GetCrossJustUp(void) { return Pad_GetCrossJustUp(this); }
-	bool GetSquareJustUp(void) { return Pad_GetSquareJustUp(this); }
-	bool GetDPadUpJustUp(void) { return Pad_GetDPadUpJustUp(this); }
-	bool GetDPadDownJustUp(void) { return Pad_GetDPadDownJustUp(this); }
-	bool GetDPadLeftJustUp(void) { return Pad_GetDPadLeftJustUp(this); }
-	bool GetDPadRightJustUp(void) { return Pad_GetDPadRightJustUp(this); }
-	bool GetTriangle(void) { return Pad_GetTriangle(this); }
-	bool GetCircle(void) { return Pad_GetCircle(this); }
-	bool GetCross(void) { return Pad_GetCross(this); }
-	bool GetSquare(void) { return Pad_GetSquare(this); }
-	bool GetDPadUp(void) { return Pad_GetDPadUp(this); }
-	bool GetDPadDown(void) { return Pad_GetDPadDown(this); }
-	bool GetDPadLeft(void) { return Pad_GetDPadLeft(this); }
-	bool GetDPadRight(void) { return Pad_GetDPadRight(this); }
-	bool GetLeftShoulder1(void) { return Pad_GetLeftShoulder1(this); }
-	bool GetLeftShoulder2(void) { return Pad_GetLeftShoulder2(this); }
-	bool GetRightShoulder1(void) { return Pad_GetRightShoulder1(this); }
-	bool GetRightShoulder2(void) { return Pad_GetRightShoulder2(this); }
-	bool GetStart(void) { return Pad_GetStart(this); }
-	bool GetSelect(void) { return Pad_GetSelect(this); }
-	int16 GetLeftStickX(void) { return Pad_GetLeftStickX(this); }
-	int16 GetLeftStickY(void) { return Pad_GetLeftStickY(this); }
-	int16 GetRightStickX(void) { return Pad_GetRightStickX(this); }
-	int16 GetRightStickY(void) { return Pad_GetRightStickY(this); }
-	bool ArePlayerControlsDisabled(void) { return Pad_ArePlayerControlsDisabled(this); }
-	void SetDisablePlayerControls(uint16 who) { Pad_SetDisablePlayerControls(this, who); }
-	void SetEnablePlayerControls(uint16 who) { Pad_SetEnablePlayerControls(this, who); }
-	bool IsPlayerControlsDisabledBy(uint16 who) { return Pad_IsPlayerControlsDisabledBy(this, who); }
-	int16 GetMode(void) { return Pad_GetMode(this); }
-	void SetMode(int16 mode) { Pad_SetMode(this, mode); }
-	static bool IsNoOrObsolete(void) { return Pad_IsNoOrObsolete(); }
-	//- rouz edit (Claude)
-};
-//+ rouz edit (Claude)
-#else
 struct CPad { CPAD_FIELDS };
-#endif
 //- rouz edit (Claude)
 
 VALIDATE_SIZE(CPad, 0xFC);

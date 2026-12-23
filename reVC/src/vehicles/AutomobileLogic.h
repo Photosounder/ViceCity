@@ -1,10 +1,8 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CAutomobileData CAutomobileData;
 typedef struct CAutomobileStruct CAutomobileStruct;
 typedef struct CVehicleData CVehicleData;
-#endif // rouz edit (Claude)
 #include "VectorFwd.h" // rouz edit (Claude)
 #include <stdbool.h>
 #include <stdint.h>
@@ -12,9 +10,6 @@ typedef struct CVehicleData CVehicleData;
 #include "AutomobileLayout.h"
 #include "VehicleDoors.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Small automobile state helpers, doors are the eDoors values
 bool Automobile_IsComponentPresent(const CAutomobileData *self, int comp);
 bool Automobile_IsDoorMissing(CAutomobileData *self, int door);
@@ -190,7 +185,4 @@ bool Automobile_CameraIsFarAway(float dx, float dy, float limit);
 bool Automobile_WheelsOnBothSides(const float springRatio[4]);
 // Force that keeps a car from rolling over: gravity times the turn mass limited to 2500, as a magnitude
 float Automobile_AntiRollStrength(float gravity, float turnMass);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

@@ -19,7 +19,9 @@ typedef rw::Animation RpHAnimAnimation;
 typedef struct RpHAnimAnimation RpHAnimAnimation;
 #endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude): C takes this from RwConstants.h
 #define rpHANIMSTDKEYFRAMETYPEID 0x1
+#endif // rouz edit (Claude)
 
 // same as rw::HAnimKeyFrame, but we need RtQuat in this one
 #ifndef __cplusplus // rouz edit (Claude)
@@ -57,8 +59,10 @@ enum RpHAnimHierarchyFlag
 typedef int RpHAnimHierarchyFlag; // rouz edit (Claude): constants in RwConstants.h
 #endif // rouz edit (Claude)
 
+#ifdef __cplusplus // rouz edit (Claude): C takes these from RwConstants.h
 #define rpHANIMPOPPARENTMATRIX      rw::HAnimHierarchy::POP
 #define rpHANIMPUSHPARENTMATRIX     rw::HAnimHierarchy::PUSH
+#endif // rouz edit (Claude)
 
 RwBool RpHAnimPluginAttach(void);
 

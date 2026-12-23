@@ -15,16 +15,10 @@ typedef struct tAudioEntity {
 } tAudioEntity;
 
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 void AudioEntity_Init(tAudioEntity *entity, enum eAudioType type, void *pointer);
 void AudioEntities_Destroy(tAudioEntity *entities, uint32_t *order, uint32_t *count, uint8_t initialized, int32_t id);
 uint8_t AudioEntities_GetStatus(tAudioEntity *entities, uint8_t initialized, int32_t id);
 void AudioEntities_SetStatus(tAudioEntity *entities, uint8_t initialized, int32_t id, uint8_t status);
 void *AudioEntities_GetPointer(tAudioEntity *entities, uint8_t initialized, int32_t id);
 void AudioEntities_PlayOneShot(tAudioEntity *entities, cAudioScriptObjectManager *scripts, uint8_t initialized, int32_t index, uint16_t sound, float vol);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

@@ -4,9 +4,6 @@
 #include <stdint.h>
 #include "VectorMath.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Directions of the shadow quad of a ped from the direction of the light, only x and y of the light are used
 void ShadowMath_CalcPedShadowValues(float lightX, float lightY, float *frontX, float *frontY, float *sideX, float *sideY, float *displacementX, float *displacementY);
 // Corners (x and y of points) of the shadow quad in the space of an entity and the box around it, from the direction the shadow is cast along (front and side) and the entity axes, rel is the shadow position relative to the entity
@@ -42,7 +39,4 @@ bool ShadowMath_StaticShadowIsNear(float posX, float posY, float storedX, float 
 bool ShadowMath_StaticShadowIsSamePlace(float posX, float posY, float posZ, float storedX, float storedY, float storedZ);
 // Whether two stored shadows have the same geometry: the position (3 values), front (2 values) and side (2 values) all within 0.01 of each other
 bool ShadowMath_SameGeometry(const float a[7], const float b[7]);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

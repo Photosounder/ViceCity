@@ -1,11 +1,9 @@
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPool CPool;
 typedef struct CVehicle CVehicle;
 typedef struct CWanted CWanted;
-#endif // rouz edit (Claude)
 #include "RoadBlocks.h"
 #include "Pool.h"
 #include "Wanted.h"
@@ -15,12 +13,7 @@ typedef struct CWanted CWanted;
 #include "Draw_constants.h"
 enum {ROADBLOCKS_COP_STREET=0,ROADBLOCKS_COP_FBI=1,ROADBLOCKS_COP_SWAT=2,ROADBLOCKS_COP_ARMY=4,ROADBLOCKS_RANDOM_VEHICLE=1,ROADBLOCKS_CARLOCK_UNLOCKED=1,ROADBLOCKS_MISSION_NONE=0,ROADBLOCKS_TEMPACT_NONE=0,ROADBLOCKS_TEMP_OBJECT=3,ROADBLOCKS_STREAMFLAGS_DONT_REMOVE=1};
 typedef union RoadBlockMatrixStorage {uint64_t alignment;uint8_t bytes[80];} RoadBlockMatrixStorage;
-#ifdef __cplusplus
-class CMatrix;class CEntity;class CCopPed;class CAutomobile;class CObject;struct CColModel;class CBaseModelInfo;struct CPathNode;struct CCarPathLink;
-extern "C" {
-#else
 typedef struct CMatrix CMatrix;typedef struct CEntity CEntity;typedef struct CCopPed CCopPed;typedef struct CAutomobile CAutomobile;typedef struct CObject CObject;typedef struct CColModel CColModel;typedef struct CBaseModelInfo CBaseModelInfo;typedef struct CPathNode CPathNode;typedef struct CCarPathLink CCarPathLink;
-#endif
 int32_t RoadBlocks_BackendNumCarNodes(void);
 CPathNode * RoadBlocks_BackendNode(int32_t node);
 bool RoadBlocks_BackendNodeUse(CPathNode *node);
@@ -120,8 +113,5 @@ float * RoadBlocks_BackendMatrixY(CMatrix *matrix);
 float * RoadBlocks_BackendMatrixZ(CMatrix *matrix);
 RoadBlockVector RoadBlocks_BackendVehicleTransform(CVehicle *vehicle,RoadBlockVector point);
 void RoadBlocks_BackendAssertFailed(const char *expression,const char *file,unsigned line,const char *function);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)

@@ -3,9 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 typedef struct StoredCarVector { float x, y, z; } StoredCarVector;
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum StoredCarFlags StoredCarFlags;
-#endif // rouz edit (Claude)
 enum StoredCarFlags {
 		STORED_CAR_FLAG_BULLETPROOF = 0x1,
 		STORED_CAR_FLAG_FIREPROOF = 0x2,
@@ -25,19 +23,11 @@ typedef struct CStoredCar {
 	int8_t m_nVariationB;
 	int8_t m_nCarBombType;
 } CStoredCar;
-#ifdef __cplusplus
-class CVehicle;
-extern "C" {
-#else
 typedef struct CVehicle CVehicle;
-#endif
 void StoredCar_Init(CStoredCar *self);
 void StoredCar_Clear(CStoredCar *self);
 bool StoredCar_HasCar(CStoredCar *self);
 const CStoredCar *StoredCar_Assign(CStoredCar *self, const CStoredCar *other);
 void StoredCar_StoreCar(CStoredCar *self, CVehicle *vehicle);
 CVehicle *StoredCar_RestoreCar(CStoredCar *self);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

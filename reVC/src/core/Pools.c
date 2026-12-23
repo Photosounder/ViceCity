@@ -1,5 +1,5 @@
 //+ rouz edit (Claude)
-// C version of Pools.cpp, the C++ class sizes and save dispatch come from EntityDispatch.cpp, only the COMPATIBLE_SAVES save format is kept
+// C version of Pools.cpp, the C++ class sizes and save dispatch come from EntityDispatch.c, only the COMPATIBLE_SAVES save format is kept
 #include "common.h"
 
 #include "Pools.h"

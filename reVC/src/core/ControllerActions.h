@@ -89,8 +89,6 @@ enum e_ControllerAction
 	UNKNOWN_ACTION,
 	MAX_CONTROLLERACTIONS,
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum e_ControllerAction e_ControllerAction;
-#endif // rouz edit (Claude)
+typedef enum e_ControllerAction e_ControllerAction; // rouz edit (Claude)
 #define ACTIONNAME_LENGTH 40
 //- rouz edit (ChatGPT)

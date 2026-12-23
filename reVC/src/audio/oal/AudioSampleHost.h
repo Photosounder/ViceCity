@@ -4,9 +4,6 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "AudioReflectionTypes.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 bool AudioSample_IsAudioInitialised(void);
 bool AudioSample_IsMusicInitialised(void);
 bool AudioSample_IsCodePaused(void);
@@ -38,8 +35,5 @@ typedef struct AudioSampleFindData {
 void *AudioSample_FindFirstFile(const char *path, AudioSampleFindData *data);
 bool AudioSample_FindNextFile(void *handle, AudioSampleFindData *data);
 void AudioSample_FindClose(void *handle);
-#endif
-#ifdef __cplusplus
-}
 #endif
 //- rouz edit (ChatGPT)

@@ -1,9 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "Antennas.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 AntennasVector Antennas_BackendVector(const void *vector);
 void Antennas_BackendPush(const char *name);
 void Antennas_BackendPop(void);
@@ -17,7 +14,4 @@ void Antennas_BackendSetPos(int index, float x, float y, float z);
 bool Antennas_BackendTransform(void);
 void Antennas_BackendRenderLine(void);
 void Antennas_BackendEnd(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

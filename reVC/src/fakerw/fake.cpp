@@ -9,7 +9,6 @@
 #include <rtpng.h> // rouz edit (Claude)
 #include <assert.h>
 #include <string.h>
-#include <cmath> // rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 #ifdef REVC_SOFTWARE_POLYGONS
 #include "SoftwarePolygons.h"
@@ -21,40 +20,16 @@
 
 using namespace rw;
 
-RwUInt8 RwObjectGetType(const RwObject *obj) { return obj->type; }
-RwFrame* rwObjectGetParent(const RwObject *obj) { return (RwFrame*)obj->parent; }
+// rouz edit (Claude): RwCalloc, the RwV3d math, RwMatrixCopy, RwMatrixSetIdentity and RwMatrixOrthoNormalize are in fake_math.c
+
+// rouz edit (Claude): RwObjectGetType and rwObjectGetParent are in fake_api.c
 
 void *RwMalloc(size_t size) { return engine->memfuncs.rwmalloc(size, 0); }
-void *RwCalloc(size_t numObj, size_t sizeObj) {
-	void *mem = RwMalloc(numObj*sizeObj);
-	if(mem)
-		memset(mem, 0, numObj*sizeObj);
-	return mem;
-}
 void  RwFree(void *mem) { engine->memfuncs.rwfree(mem); }
+void *RwRealloc(void *mem, size_t newSize) { return engine->memfuncs.rwrealloc(mem, newSize, 0); } // rouz edit (Claude)
 
 
 //RwReal RwV3dNormalize(RwV3d * out, const RwV3d * in);
-RwReal RwV3dLength(const RwV3d * in) { return length(*in); }
-//+ rouz edit (ChatGPT)
-RwReal RwV3dNormalize(RwV3d *out, const RwV3d *in)
-{
-	// Normalize into a temporary so the input and output vectors may alias
-	if(!out || !in)
-		return 0.0f;
-	const RwV3d source = *in;
-	const float lengthSquared = source.x*source.x + source.y*source.y + source.z*source.z;
-	if(!std::isfinite(lengthSquared) || lengthSquared <= 0.0f){
-		*out = { 0.0f, 0.0f, 0.0f };
-		return 0.0f;
-	}
-	// Return the original magnitude after writing the unit vector
-	const float magnitude = std::sqrt(lengthSquared);
-	const float inverseMagnitude = 1.0f/magnitude;
-	*out = { source.x*inverseMagnitude, source.y*inverseMagnitude, source.z*inverseMagnitude };
-	return magnitude;
-}
-//- rouz edit (ChatGPT)
 //RwReal RwV2dLength(const RwV2d * in);
 //RwReal RwV2dNormalize(RwV2d * out, const RwV2d * in);
 //void RwV2dAssign(RwV2d * out, const RwV2d * ina);
@@ -65,179 +40,32 @@ RwReal RwV3dNormalize(RwV3d *out, const RwV3d *in)
 //void RwV2dScale(RwV2d * out, const RwV2d * in, RwReal scalar);
 //RwReal RwV2dDotProduct(const RwV2d * ina, const RwV2d * inb);
 //void RwV3dAssign(RwV3d * out, const RwV3d * ina);
-void RwV3dAdd(RwV3d * out, const RwV3d * ina, const RwV3d * inb) { *out = add(*ina, *inb); }
-void RwV3dSub(RwV3d * out, const RwV3d * ina, const RwV3d * inb) { *out = sub(*ina, *inb); }
-void RwV3dScale(RwV3d * out, const RwV3d * in, RwReal scalar) { *out = scale(*in, scalar); }
-void RwV3dIncrementScaled(RwV3d * out,  const RwV3d * in, RwReal scalar) { *out = add(*out, scale(*in, scalar)); }
-void RwV3dNegate(RwV3d * out, const RwV3d * in) { *out = neg(*in); }
-RwReal RwV3dDotProduct(const RwV3d * ina, const RwV3d * inb) { return dot(*ina, *inb); }
-//+ rouz edit (ChatGPT)
-void RwV3dCrossProduct(RwV3d *out, const RwV3d *a, const RwV3d *b)
-{
-	// Snapshot both inputs so the output may alias either operand
-	if(!out || !a || !b)
-		return;
-	const RwV3d left = *a;
-	const RwV3d right = *b;
-	*out = { left.y*right.z-left.z*right.y,
-		left.z*right.x-left.x*right.z,
-		left.x*right.y-left.y*right.x };
-}
-//- rouz edit (ChatGPT)
-RwV3d *RwV3dTransformPoints(RwV3d * pointsOut, const RwV3d * pointsIn, RwInt32 numPoints, const RwMatrix * matrix)
-	{ V3d::transformPoints(pointsOut, pointsIn, numPoints, matrix); return pointsOut; }
-//+ rouz edit (ChatGPT)
-RwV3d *RwV3dTransformVectors(RwV3d *vectorsOut, const RwV3d *vectorsIn,
-	RwInt32 numVectors, const RwMatrix *matrix)
-{
-	// Transform each direction with the matrix basis while excluding translation
-	if(!vectorsOut || !vectorsIn || !matrix || numVectors <= 0)
-		return vectorsOut;
-	for(RwInt32 i = 0; i < numVectors; i++){
-		const RwV3d source = vectorsIn[i];
-		vectorsOut[i].x = matrix->right.x*source.x + matrix->up.x*source.y + matrix->at.x*source.z;
-		vectorsOut[i].y = matrix->right.y*source.x + matrix->up.y*source.y + matrix->at.y*source.z;
-		vectorsOut[i].z = matrix->right.z*source.x + matrix->up.z*source.y + matrix->at.z*source.z;
-	}
-	return vectorsOut;
-}
-//- rouz edit (ChatGPT)
-
-
-
-//+ rouz edit (ChatGPT)
-static bool normalizeRwVector(RwV3d *vector)
-{
-	// Reject zero or non-finite axes before normalizing them
-	const float lengthSquared = vector->x*vector->x + vector->y*vector->y + vector->z*vector->z;
-	if(!std::isfinite(lengthSquared) || lengthSquared <= 1.0e-12f)
-		return false;
-	// Scale a valid axis to unit length
-	const float inverseLength = 1.0f/std::sqrt(lengthSquared);
-	vector->x *= inverseLength;
-	vector->y *= inverseLength;
-	vector->z *= inverseLength;
-	return std::isfinite(vector->x) && std::isfinite(vector->y) && std::isfinite(vector->z);
-}
-
-static void orthonormalizeRwMatrix(RwMatrix *matrix)
-{
-	// Select the basis orientation used by the active renderer
-#ifdef REVC_SOFTWARE_POLYGONS
-	const float orientation = -1.0f;
-#else
-	const float orientation = 1.0f;
-#endif
-	// Start from the matrix right and forward axes while retaining its translation
-	if(!matrix)
-		return;
-	RwV3d right = matrix->right;
-	RwV3d forward = matrix->at;
-	const RwV3d originalUp = matrix->up;
-	RwV3d up;
-	if(!normalizeRwVector(&right)){
-		right.x = orientation*(originalUp.y*forward.z-originalUp.z*forward.y);
-		right.y = orientation*(originalUp.z*forward.x-originalUp.x*forward.z);
-		right.z = orientation*(originalUp.x*forward.y-originalUp.y*forward.x);
-		if(!normalizeRwVector(&right))
-			return;
-	}
-	// Remove scale and skew from forward, recovering it from up if needed
-	const float projection = forward.x*right.x + forward.y*right.y + forward.z*right.z;
-	forward.x -= right.x*projection;
-	forward.y -= right.y*projection;
-	forward.z -= right.z*projection;
-	if(!normalizeRwVector(&forward)){
-		forward.x = orientation*(right.y*originalUp.z-right.z*originalUp.y);
-		forward.y = orientation*(right.z*originalUp.x-right.x*originalUp.z);
-		forward.z = orientation*(right.x*originalUp.y-right.y*originalUp.x);
-		if(!normalizeRwVector(&forward))
-			return;
-	}
-	// Rebuild up in native right-up-forward order or the software renderer convention
-	up.x = orientation*(forward.y*right.z-forward.z*right.y);
-	up.y = orientation*(forward.z*right.x-forward.x*right.z);
-	up.z = orientation*(forward.x*right.y-forward.y*right.x);
-	if(!normalizeRwVector(&up))
-		return;
-	// Store the normalized basis and refresh librw's matrix flags
-	matrix->right = right;
-	matrix->up = up;
-	matrix->at = forward;
-	matrix->update();
-}
-//- rouz edit (ChatGPT)
-
+// rouz edit (Claude): RwV3dTransformPoints is in fake_math.c
 
 RwBool RwMatrixDestroy(RwMatrix *mpMat) { mpMat->destroy(); return true; }
 RwMatrix *RwMatrixCreate(void) { return Matrix::create(); }
-void RwMatrixCopy(RwMatrix * dstMatrix, const RwMatrix * srcMatrix) { *dstMatrix = *srcMatrix; }
-void RwMatrixSetIdentity(RwMatrix * matrix) { matrix->setIdentity(); }
-RwMatrix *RwMatrixMultiply(RwMatrix * matrixOut, const RwMatrix * MatrixIn1, const RwMatrix * matrixIn2);
-RwMatrix *RwMatrixTransform(RwMatrix * matrix, const RwMatrix * transform, RwOpCombineType combineOp)
-	{ matrix->transform(transform, (rw::CombineOp)combineOp); return matrix; }
-//+ rouz edit (ChatGPT)
-RwMatrix *RwMatrixOrthoNormalize(RwMatrix *matrixOut, const RwMatrix *matrixIn)
-{
-	// Copy first so callers may normalize a matrix in place
-	if(!matrixOut || !matrixIn)
-		return nil;
-	*matrixOut = *matrixIn;
-	orthonormalizeRwMatrix(matrixOut);
-	return matrixOut;
-}
-//- rouz edit (ChatGPT)
-RwMatrix *RwMatrixInvert(RwMatrix * matrixOut, const RwMatrix * matrixIn) { Matrix::invert(matrixOut, matrixIn); return matrixOut; }
-RwMatrix *RwMatrixScale(RwMatrix * matrix, const RwV3d * scale, RwOpCombineType combineOp)
-	{ matrix->scale(scale, (rw::CombineOp)combineOp); return matrix; }
-RwMatrix *RwMatrixTranslate(RwMatrix * matrix, const RwV3d * translation, RwOpCombineType combineOp)
-	{ matrix->translate(translation, (rw::CombineOp)combineOp); return matrix; }
-RwMatrix *RwMatrixRotate(RwMatrix * matrix, const RwV3d * axis, RwReal angle, RwOpCombineType combineOp)
-	{ matrix->rotate(axis, angle, (rw::CombineOp)combineOp); return matrix; }
+// rouz edit (Claude): RwMatrixSetIdentity is in fake_math.c
+// rouz edit (Claude): RwMatrixMultiply is in fake_math.c
+// rouz edit (Claude): RwMatrixTransform, RwMatrixInvert, RwMatrixScale, RwMatrixTranslate and RwMatrixRotate are in fake_math.c
 //RwMatrix *RwMatrixRotateOneMinusCosineSine(RwMatrix * matrix, const RwV3d * unitAxis, RwReal oneMinusCosine, RwReal sine, RwOpCombineType combineOp);
 //const RwMatrix *RwMatrixQueryRotate(const RwMatrix * matrix, RwV3d * unitAxis, RwReal * angle, RwV3d * center);
-RwV3d *RwMatrixGetRight(RwMatrix * matrix) { return &matrix->right; }
-RwV3d *RwMatrixGetUp(RwMatrix * matrix) { return &matrix->up; }
-RwV3d *RwMatrixGetAt(RwMatrix * matrix) { return &matrix->at; }
-RwV3d *RwMatrixGetPos(RwMatrix * matrix) { return &matrix->pos; }
-RwMatrix *RwMatrixUpdate(RwMatrix * matrix) { matrix->update(); return matrix; }
+// rouz edit (Claude): RwMatrixGetRight, RwMatrixGetUp, RwMatrixGetAt and RwMatrixGetPos are in fake_api.c
+// rouz edit (Claude): RwMatrixUpdate is in fake_math.c
 //RwMatrix *RwMatrixOptimize(RwMatrix * matrix, const RwMatrixTolerance *tolerance);
 
 
 
 
-RwFrame *RwFrameForAllObjects(RwFrame * frame, RwObjectCallBack callBack, void *data) {
-	FORLIST(lnk, frame->objectList)
-		if(callBack(&ObjectWithFrame::fromFrame(lnk)->object, data) == nil)
-			break;
-	return frame;
-}
-RwFrame *RwFrameTranslate(RwFrame * frame, const RwV3d * v, RwOpCombineType combine) { frame->translate(v, (CombineOp)combine); return frame; }
-RwFrame *RwFrameRotate(RwFrame * frame, const RwV3d * axis, RwReal angle, RwOpCombineType combine) { frame->rotate(axis, angle, (CombineOp)combine); return frame; }
-RwFrame *RwFrameScale(RwFrame * frame, const RwV3d * v, RwOpCombineType combine) { frame->scale(v, (CombineOp)combine); return frame; }
-RwFrame *RwFrameTransform(RwFrame * frame, const RwMatrix * m, RwOpCombineType combine) { frame->transform(m, (CombineOp)combine); return frame; }
-//+ rouz edit (ChatGPT)
-RwFrame *RwFrameOrthoNormalize(RwFrame *frame)
-{
-	// Normalize this local basis before updating attached objects
-	if(!frame)
-		return frame;
-	orthonormalizeRwMatrix(&frame->matrix);
-	frame->updateObjects();
-	return frame;
-}
-//- rouz edit (ChatGPT)
-RwFrame *RwFrameSetIdentity(RwFrame * frame) { frame->matrix.setIdentity(); frame->updateObjects(); return frame; }
+// rouz edit (Claude): RwFrameForAllObjects is in fake_api.c
+// rouz edit (Claude): RwFrameTranslate, RwFrameRotate, RwFrameScale, RwFrameTransform, RwFrameOrthoNormalize and RwFrameSetIdentity are in fake_api.c
 //RwFrame *RwFrameCloneHierarchy(RwFrame * root);
 //RwBool RwFrameDestroyHierarchy(RwFrame * frame);
-RwFrame *RwFrameForAllChildren(RwFrame * frame, RwFrameCallBack callBack, void *data)
-	{ return frame->forAllChildren(callBack, data); }
-RwFrame *RwFrameRemoveChild(RwFrame * child) { child->removeChild(); return child; }
-RwFrame *RwFrameAddChild(RwFrame * parent, RwFrame * child) { parent->addChild(child); return parent; }
-RwFrame *RwFrameGetParent(const RwFrame * frame) { return frame->getParent(); }
+// rouz edit (Claude): RwFrameForAllChildren is in fake_api.c
+// rouz edit (Claude): RwFrameRemoveChild and RwFrameAddChild are in fake_api.c
+// rouz edit (Claude): RwFrameGetParent is in fake_api.c
 //RwFrame *RwFrameGetRoot(const RwFrame * frame);
-RwMatrix *RwFrameGetLTM(RwFrame * frame) { return frame->getLTM(); }
-RwMatrix *RwFrameGetMatrix(RwFrame * frame) { return &frame->matrix; }
+// rouz edit (Claude): RwFrameGetLTM is in fake_api.c
+// rouz edit (Claude): RwFrameGetMatrix is in fake_api.c
 RwFrame *RwFrameUpdateObjects(RwFrame * frame) { frame->updateObjects(); return frame; }
 RwFrame *RwFrameCreate(void) { return rw::Frame::create(); }
 //RwBool RwFrameInit(RwFrame *frame);
@@ -259,48 +87,32 @@ RwInt32 RwFrameRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCall
 	{ return Frame::registerPluginStream(pluginID, readCB, (StreamWrite)writeCB, (StreamGetSize)getSizeCB); }
 
 
-rwFrameList *rwFrameListDeinitialize(rwFrameList *frameList) {
-	rwFree(frameList->frames);
-	frameList->frames = nil;
-	return frameList;
-}
+// rouz edit (Claude): rwFrameListDeinitialize is in fake_api.c
 rwFrameList *rwFrameListStreamRead(RwStream *stream, rwFrameList *fl) { return fl->streamRead(stream); }
 
 
 
 
-RwCamera    *RwCameraBeginUpdate(RwCamera * camera) { camera->beginUpdate(); return camera; }
-RwCamera    *RwCameraEndUpdate(RwCamera * camera) { camera->endUpdate(); return camera; }
+// rouz edit (Claude): RwCameraBeginUpdate and RwCameraEndUpdate are in fake_api.c
 RwCamera    *RwCameraClear(RwCamera * camera, RwRGBA * colour, RwInt32 clearMode) { camera->clear(colour, clearMode); return camera; }
 // WARNING: ignored argument
 RwCamera    *RwCameraShowRaster(RwCamera * camera, void *pDev, RwUInt32 flags) { camera->showRaster(flags); return camera; }
 RwBool       RwCameraDestroy(RwCamera * camera) { camera->destroy(); return true; }
 RwCamera    *RwCameraCreate(void) { return rw::Camera::create(); }
 RwCamera    *RwCameraClone(RwCamera * camera) { return camera->clone(); }
-RwCamera    *RwCameraSetViewOffset(RwCamera *camera, const RwV2d *offset) { camera->setViewOffset(offset); return camera; }
-RwCamera    *RwCameraSetViewWindow(RwCamera *camera, const RwV2d *viewWindow) { camera->setViewWindow(viewWindow); return camera; }
-RwCamera    *RwCameraSetProjection(RwCamera *camera, RwCameraProjection projection) { camera->projection = projection; return camera; }
+// rouz edit (Claude): RwCameraSetViewOffset and RwCameraSetViewWindow are in fake_api.c
+// rouz edit (Claude): RwCameraSetProjection is in fake_api.c
 RwCamera    *RwCameraSetNearClipPlane(RwCamera *camera, RwReal nearClip) { camera->setNearPlane(nearClip); return camera; }
 RwCamera    *RwCameraSetFarClipPlane(RwCamera *camera, RwReal farClip) { camera->setFarPlane(farClip); return camera; }
 RwInt32      RwCameraRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
 RwInt32      RwCameraGetPluginOffset(RwUInt32 pluginID);
 RwBool       RwCameraValidatePlugins(const RwCamera * camera);
-RwFrustumTestResult RwCameraFrustumTestSphere(const RwCamera * camera, const RwSphere * sphere) { return (RwFrustumTestResult)camera->frustumTestSphere(sphere); }
-const RwV2d *RwCameraGetViewOffset(const RwCamera *camera) { return &camera->viewOffset; }
-RwCamera    *RwCameraSetRaster(RwCamera *camera, RwRaster *raster) { camera->frameBuffer = raster; return camera; }
-RwRaster    *RwCameraGetRaster(const RwCamera *camera) { return camera->frameBuffer; }
-RwCamera    *RwCameraSetZRaster(RwCamera *camera, RwRaster *zRaster) { camera->zBuffer = zRaster; return camera; }
-RwRaster    *RwCameraGetZRaster(const RwCamera *camera) { return camera->zBuffer; }
-RwReal       RwCameraGetNearClipPlane(const RwCamera *camera) { return camera->nearPlane; }
-RwReal       RwCameraGetFarClipPlane(const RwCamera *camera) { return camera->farPlane; }
-RwCamera    *RwCameraSetFogDistance(RwCamera *camera, RwReal fogDistance) { camera->fogPlane = fogDistance; return camera; }
-RwReal       RwCameraGetFogDistance(const RwCamera *camera) { return camera->fogPlane; }
+// rouz edit (Claude): RwCameraFrustumTestSphere is in fake_api.c
+// rouz edit (Claude): the RwCamera field setters and getters are in fake_api.c
 RwCamera    *RwCameraGetCurrentCamera(void) { return rw::engine->currentCamera; }
-RwCameraProjection RwCameraGetProjection(const RwCamera *camera);
-const RwV2d *RwCameraGetViewWindow(const RwCamera *camera) { return &camera->viewWindow; }
-RwMatrix    *RwCameraGetViewMatrix(RwCamera *camera) { return &camera->viewMatrix; }
-RwCamera    *RwCameraSetFrame(RwCamera *camera, RwFrame *frame) { camera->setFrame(frame); return camera; }
-RwFrame     *RwCameraGetFrame(const RwCamera *camera) { return camera->getFrame(); }
+// rouz edit (Claude): RwCameraGetProjection, RwCameraGetViewWindow and RwCameraGetViewMatrix are in fake_api.c
+// rouz edit (Claude): RwCameraSetFrame is in fake_api.c
+// rouz edit (Claude): RwCameraGetFrame is in fake_api.c
 
 
 
@@ -319,15 +131,7 @@ RwImage     *RwImageRead(const RwChar * imageName);
 RwImage     *RwImageWrite(RwImage * image, const RwChar * imageName);
 RwChar      *RwImageGetPath(void);
 const RwChar *RwImageSetPath(const RwChar * path) { Image::setSearchPath(path); return path; }
-RwImage     *RwImageSetStride(RwImage * image, RwInt32 stride) { image->stride = stride; return image; }
-RwImage     *RwImageSetPixels(RwImage * image, RwUInt8 * pixels) { image->pixels = pixels; return image; }
-RwImage     *RwImageSetPalette(RwImage * image, RwRGBA * palette) { image->palette = (uint8*)palette; return image; }
-RwInt32      RwImageGetWidth(const RwImage * image) { return image->width; }
-RwInt32      RwImageGetHeight(const RwImage * image) { return image->height; }
-RwInt32      RwImageGetDepth(const RwImage * image) { return image->depth; }
-RwInt32      RwImageGetStride(const RwImage * image) { return image->stride; }
-RwUInt8     *RwImageGetPixels(const RwImage * image) { return image->pixels; }
-RwRGBA      *RwImageGetPalette(const RwImage * image) { return (RwRGBA*)image->palette; }
+// rouz edit (Claude): the RwImage field setters and getters are in fake_api.c
 RwUInt32     RwRGBAToPixel(RwRGBA * rgbIn, RwInt32 rasterFormat);
 RwRGBA      *RwRGBASetFromPixel(RwRGBA * rgbOut, RwUInt32 pixelValue, RwInt32 rasterFormat);
 RwBool       RwImageSetGamma(RwReal gammaValue);
@@ -353,13 +157,10 @@ RwImage *RwImageFindRasterFormat(RwImage *ipImage,RwInt32 nRasterType, RwInt32 *
 
 RwRaster    *RwRasterCreate(RwInt32 width, RwInt32 height, RwInt32 depth, RwInt32 flags) { return Raster::create(width, height, depth, flags); }
 RwBool       RwRasterDestroy(RwRaster * raster) { raster->destroy(); return true; }
-RwInt32      RwRasterGetWidth(const RwRaster *raster) { return raster->width; }
-RwInt32      RwRasterGetHeight(const RwRaster *raster) { return raster->height; }
-RwInt32      RwRasterGetStride(const RwRaster *raster);
-RwInt32      RwRasterGetDepth(const RwRaster *raster) { return raster->depth; }
+// rouz edit (Claude): RwRasterGetWidth, RwRasterGetHeight, RwRasterGetStride and RwRasterGetDepth are in fake_api.c
 RwInt32      RwRasterGetFormat(const RwRaster *raster);
 RwInt32      RwRasterGetType(const RwRaster *raster);
-RwRaster    *RwRasterGetParent(const RwRaster *raster) { return raster->parent; }
+// rouz edit (Claude): RwRasterGetParent is in fake_api.c
 RwRaster    *RwRasterGetOffset(RwRaster *raster,  RwInt16 *xOffset, RwInt16 *yOffset);
 RwInt32      RwRasterGetNumLevels(RwRaster * raster);
 RwRaster    *RwRasterSubRaster(RwRaster * subRaster, RwRaster * raster, RwRect * rect);
@@ -387,7 +188,7 @@ RwRaster *RwRasterSetFromImage(RwRaster *raster, RwImage *image) { return raster
 
 RwTexture *RwTextureCreate(RwRaster * raster) { return Texture::create(raster); }
 RwBool RwTextureDestroy(RwTexture * texture) { texture->destroy(); return true; }
-RwTexture *RwTextureAddRef(RwTexture *texture) { texture->addRef(); return texture; }
+// rouz edit (Claude): RwTextureAddRef is in fake_api.c
 //+ rouz edit (ChatGPT)
 RwBool RwTextureSetMipmapping(RwBool enable)
 {
@@ -423,39 +224,21 @@ RwBool RwTextureGenerateMipmapName(RwChar * name, RwChar * maskName, RwUInt8 mip
 RwBool RwTextureRasterGenerateMipmaps(RwRaster * raster, RwImage * image);
 RwTextureCallBackRead RwTextureGetReadCallBack(void);
 RwBool RwTextureSetReadCallBack(RwTextureCallBackRead fpCallBack);
-RwTexture *RwTextureSetName(RwTexture * texture, const RwChar * name) { strncpy(texture->name, name, 32); return texture; }
+RwTextureCallBackFind RwTextureGetFindCallBack(void) { return Texture::findCB; } // rouz edit (Claude)
+RwBool RwTextureSetFindCallBack(RwTextureCallBackFind fpCallBack) { Texture::findCB = fpCallBack; return true; } // rouz edit (Claude)
+// rouz edit (Claude): RwTextureSetName, RwTextureGetName, RwTextureSetRaster and RwTextureGetRaster are in fake_api.c
 RwTexture *RwTextureSetMaskName(RwTexture * texture, const RwChar * maskName);
-RwChar *RwTextureGetName(RwTexture *texture) { return texture->name; }
 RwChar *RwTextureGetMaskName(RwTexture *texture);
-RwTexture *RwTextureSetRaster(RwTexture * texture, RwRaster * raster) { texture->raster = raster; return texture; }
 RwTexture   *RwTextureRead(const RwChar * name, const RwChar * maskName) { return Texture::read(name, maskName); }
-RwRaster *RwTextureGetRaster(const RwTexture *texture) { return texture->raster; }
 RwInt32 RwTextureRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
 RwInt32 RwTextureGetPluginOffset(RwUInt32 pluginID);
 RwBool RwTextureValidatePlugins(const RwTexture * texture);
 
 RwTexDictionary *RwTextureGetDictionary(RwTexture *texture);
-RwTexture *RwTextureSetFilterMode(RwTexture *texture, RwTextureFilterMode filtering) { texture->setFilter((Texture::FilterMode)filtering); return texture; }
-RwTextureFilterMode RwTextureGetFilterMode(const RwTexture *texture);
-RwTexture *RwTextureSetAddressing(RwTexture *texture, RwTextureAddressMode addressing) {
-	texture->setAddressU((Texture::Addressing)addressing);
-	texture->setAddressV((Texture::Addressing)addressing);
-	return texture;
-}
-RwTexture *RwTextureSetAddressingU(RwTexture *texture, RwTextureAddressMode addressing) {
-	texture->setAddressU((Texture::Addressing)addressing);
-	return texture;
-}
-RwTexture *RwTextureSetAddressingV(RwTexture *texture, RwTextureAddressMode addressing) {
-	texture->setAddressV((Texture::Addressing)addressing);
-	return texture;
-}
+// rouz edit (Claude): the RwTexture filter and addressing setters and getters are in fake_api.c
 RwTextureAddressMode RwTextureGetAddressing(const RwTexture *texture);
-RwTextureAddressMode RwTextureGetAddressingU(const RwTexture *texture);
-RwTextureAddressMode RwTextureGetAddressingV(const RwTexture *texture);
 
-// TODO
-void _rwD3D8TexDictionaryEnableRasterFormatConversion(bool enable) { }
+// rouz edit (Claude): _rwD3D8TexDictionaryEnableRasterFormatConversion is in fake_api.c
 
 
 // hack for reading native textures
@@ -474,17 +257,12 @@ RwBool rwNativeTextureHackRead(RwStream *stream, RwTexture **tex, RwInt32 size)
 
 RwTexDictionary *RwTexDictionaryCreate(void) { return TexDictionary::create(); }
 RwBool RwTexDictionaryDestroy(RwTexDictionary * dict) { dict->destroy(); return true; }
-RwTexture *RwTexDictionaryAddTexture(RwTexDictionary * dict, RwTexture * texture) { dict->addFront(texture); return texture; }
+// rouz edit (Claude): RwTexDictionaryAddTexture is in fake_api.c
 //RwTexture *RwTexDictionaryRemoveTexture(RwTexture * texture);
-RwTexture *RwTexDictionaryFindNamedTexture(RwTexDictionary * dict, const RwChar * name) { return dict->find(name); }
+// rouz edit (Claude): RwTexDictionaryFindNamedTexture is in fake_api.c
 RwTexDictionary *RwTexDictionaryGetCurrent(void) { return TexDictionary::getCurrent(); }
 RwTexDictionary *RwTexDictionarySetCurrent(RwTexDictionary * dict) { TexDictionary::setCurrent(dict); return dict; }
-const RwTexDictionary *RwTexDictionaryForAllTextures(const RwTexDictionary * dict, RwTextureCallBack fpCallBack, void *pData) {
-	FORLIST(lnk, ((RwTexDictionary*)dict)->textures)
-		if(fpCallBack(Texture::fromDict(lnk), pData) == nil)
-			break;
-	return dict;
-}
+// rouz edit (Claude): RwTexDictionaryForAllTextures is in fake_api.c
 RwBool RwTexDictionaryForAllTexDictionaries(RwTexDictionaryCallBack fpCallBack, void *pData);
 RwInt32 RwTexDictionaryRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
 RwInt32 RwTexDictionaryGetPluginOffset(RwUInt32 pluginID);
@@ -562,8 +340,8 @@ RwBool RwStreamFindChunk(RwStream *stream, RwUInt32 type, RwUInt32 *lengthOut, R
 
 
 
-void RwIm2DVertexSetCameraX(RwIm2DVertex *vert, RwReal camx) { }
-void RwIm2DVertexSetCameraY(RwIm2DVertex *vert, RwReal camy) { }
+// rouz edit (Claude): RwIm2DVertexSetCameraX and RwIm2DVertexSetCameraY are in fake_api.c
+#if !defined(RW_GL3) && !defined(RW_D3D9) // rouz edit (Claude): the GL3 and D3D9 vertex setters are in fake_api.c
 void RwIm2DVertexSetCameraZ(RwIm2DVertex *vert, RwReal camz) { vert->setCameraZ(camz); }
 void RwIm2DVertexSetRecipCameraZ(RwIm2DVertex *vert, RwReal recipz) { vert->setRecipCameraZ(recipz); }
 void RwIm2DVertexSetScreenX(RwIm2DVertex *vert, RwReal scrnx) { vert->setScreenX(scrnx); }
@@ -572,6 +350,7 @@ void RwIm2DVertexSetScreenZ(RwIm2DVertex *vert, RwReal scrnz) { vert->setScreenZ
 void RwIm2DVertexSetU(RwIm2DVertex *vert, RwReal texU, RwReal recipz) { vert->setU(texU, recipz); }
 void RwIm2DVertexSetV(RwIm2DVertex *vert, RwReal texV, RwReal recipz) { vert->setV(texV, recipz); }
 void RwIm2DVertexSetIntRGBA(RwIm2DVertex *vert, RwUInt8 red, RwUInt8 green, RwUInt8 blue, RwUInt8 alpha) { vert->setColor(red, green, blue, alpha); }
+#endif // rouz edit (Claude)
 
 RwReal RwIm2DGetNearScreenZ(void) { return im2d::GetNearZ(); }
 RwReal RwIm2DGetFarScreenZ(void) { return im2d::GetFarZ(); }
@@ -580,9 +359,9 @@ RwBool RwIm2DRenderLine(RwIm2DVertex *vertices, RwInt32 numVertices, RwInt32 ver
 	{
 	// Route screen-space world-effect lines into the CPU framebuffer during capture
 #ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::CapturingWorldEffects()){
+	if(SoftwarePolygons_CapturingWorldEffects()){ // rouz edit (Claude)
 		RwImVertexIndex indices[2] = { (RwImVertexIndex)vert1, (RwImVertexIndex)vert2 };
-		SoftwarePolygons::RenderImmediate2D(rwPRIMTYPELINELIST, vertices, numVertices, indices, 2);
+		SoftwarePolygons_RenderImmediate2D(rwPRIMTYPELINELIST, vertices, numVertices, indices, 2); // rouz edit (Claude)
 		return true;
 	}
 #endif
@@ -592,9 +371,9 @@ RwBool RwIm2DRenderTriangle(RwIm2DVertex *vertices, RwInt32 numVertices, RwInt32
 	{
 	// Route screen-space world-effect triangles into the CPU framebuffer during capture
 #ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::CapturingWorldEffects()){
+	if(SoftwarePolygons_CapturingWorldEffects()){ // rouz edit (Claude)
 		RwImVertexIndex indices[3] = { (RwImVertexIndex)vert1, (RwImVertexIndex)vert2, (RwImVertexIndex)vert3 };
-		SoftwarePolygons::RenderImmediate2D(rwPRIMTYPETRILIST, vertices, numVertices, indices, 3);
+		SoftwarePolygons_RenderImmediate2D(rwPRIMTYPETRILIST, vertices, numVertices, indices, 3); // rouz edit (Claude)
 		return true;
 	}
 #endif
@@ -604,8 +383,8 @@ RwBool RwIm2DRenderPrimitive(RwPrimitiveType primType, RwIm2DVertex *vertices, R
 	{
 	// Route screen-space world-effect primitives into the CPU framebuffer during capture
 #ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::CapturingWorldEffects()){
-		SoftwarePolygons::RenderImmediate2D(primType, vertices, numVertices, nullptr, 0);
+	if(SoftwarePolygons_CapturingWorldEffects()){ // rouz edit (Claude)
+		SoftwarePolygons_RenderImmediate2D(primType, vertices, numVertices, nullptr, 0); // rouz edit (Claude)
 		return true;
 	}
 #endif
@@ -615,8 +394,8 @@ RwBool RwIm2DRenderIndexedPrimitive(RwPrimitiveType primType, RwIm2DVertex *vert
 	{
 	// Route indexed screen-space effects into the CPU framebuffer during capture
 #ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::CapturingWorldEffects()){
-		SoftwarePolygons::RenderImmediate2D(primType, vertices, numVertices, indices, numIndices);
+	if(SoftwarePolygons_CapturingWorldEffects()){ // rouz edit (Claude)
+		SoftwarePolygons_RenderImmediate2D(primType, vertices, numVertices, indices, numIndices); // rouz edit (Claude)
 		return true;
 	}
 #endif
@@ -625,22 +404,24 @@ RwBool RwIm2DRenderIndexedPrimitive(RwPrimitiveType primType, RwIm2DVertex *vert
 //- rouz edit (ChatGPT)
 
 
+#if !defined(RW_GL3) && !defined(RW_D3D9) // rouz edit (Claude): the GL3 and D3D9 vertex setters are in fake_api.c
 void RwIm3DVertexSetPos(RwIm3DVertex *vert, RwReal x, RwReal y, RwReal z) { vert->setX(x); vert->setY(y); vert->setZ(z); }
 void RwIm3DVertexSetU(RwIm3DVertex *vert, RwReal u) { vert->setU(u); }
 void RwIm3DVertexSetV(RwIm3DVertex *vert, RwReal v) { vert->setV(v); }
 void RwIm3DVertexSetRGBA(RwIm3DVertex *vert, RwUInt8 r, RwUInt8 g, RwUInt8 b, RwUInt8 a) { vert->setColor(r, g, b, a); }
+#endif // rouz edit (Claude)
 
 //+ rouz edit (ChatGPT)
 void  *RwIm3DTransform(RwIm3DVertex *pVerts, RwUInt32 numVerts, RwMatrix *ltm, RwUInt32 flags) {
 	// Capture world effect vertices while the CPU effects pass is active
 #ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::CapturingWorldEffects()){
+	if(SoftwarePolygons_CapturingWorldEffects()){ // rouz edit (Claude)
 		// Match RenderWare's texture state for immediate batches without UV coordinates
 		//+ rouz edit (ChatGPT)
 		if((flags & rwIM3D_VERTEXUV) == 0)
 			SetRenderStatePtr(TEXTURERASTER, nullptr);
 		//- rouz edit (ChatGPT)
-		SoftwarePolygons::BeginImmediate(pVerts, numVerts, ltm, (flags & rwIM3D_VERTEXUV) != 0); // rouz edit (ChatGPT)
+		SoftwarePolygons_BeginImmediate(pVerts, numVerts, ltm, (flags & rwIM3D_VERTEXUV) != 0); // rouz edit (ChatGPT), rouz edit (Claude)
 		return pVerts;
 	}
 #endif
@@ -650,8 +431,8 @@ void  *RwIm3DTransform(RwIm3DVertex *pVerts, RwUInt32 numVerts, RwMatrix *ltm, R
 RwBool RwIm3DEnd(void) {
 	// Finish the CPU immediate batch without submitting it to OpenGL
 #ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::CapturingWorldEffects()){
-		SoftwarePolygons::EndImmediate();
+	if(SoftwarePolygons_CapturingWorldEffects()){ // rouz edit (Claude)
+		SoftwarePolygons_EndImmediate(); // rouz edit (Claude)
 		return true;
 	}
 #endif
@@ -665,8 +446,8 @@ RwBool RwIm3DRenderLine(RwInt32 vert1, RwInt32 vert2) {
 	indices[1] = vert2;
 	// Route world effect lines through the CPU framebuffer when capture is active
 #ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::CapturingWorldEffects()){
-		SoftwarePolygons::RenderImmediateIndexed(rwPRIMTYPELINELIST, indices, 2);
+	if(SoftwarePolygons_CapturingWorldEffects()){ // rouz edit (Claude)
+		SoftwarePolygons_RenderImmediateIndexed(rwPRIMTYPELINELIST, indices, 2); // rouz edit (Claude)
 		return true;
 	}
 #endif
@@ -678,8 +459,8 @@ RwBool RwIm3DRenderTriangle(RwInt32 vert1, RwInt32 vert2, RwInt32 vert3) {
 	// Route an immediate triangle through the active CPU effect capture
 	RwImVertexIndex indices[3] = { (RwImVertexIndex)vert1, (RwImVertexIndex)vert2, (RwImVertexIndex)vert3 };
 #ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::CapturingWorldEffects()){
-		SoftwarePolygons::RenderImmediateIndexed(rwPRIMTYPETRILIST, indices, 3);
+	if(SoftwarePolygons_CapturingWorldEffects()){ // rouz edit (Claude)
+		SoftwarePolygons_RenderImmediateIndexed(rwPRIMTYPETRILIST, indices, 3); // rouz edit (Claude)
 		return true;
 	}
 #endif
@@ -691,8 +472,8 @@ RwBool RwIm3DRenderTriangle(RwInt32 vert1, RwInt32 vert2, RwInt32 vert3) {
 RwBool RwIm3DRenderIndexedPrimitive(RwPrimitiveType primType, RwImVertexIndex *indices, RwInt32 numIndices) {
 	// Route indexed world effect triangles into the active CPU framebuffer
 #ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::CapturingWorldEffects()){
-		SoftwarePolygons::RenderImmediateIndexed(primType, indices, numIndices);
+	if(SoftwarePolygons_CapturingWorldEffects()){ // rouz edit (Claude)
+		SoftwarePolygons_RenderImmediateIndexed(primType, indices, numIndices); // rouz edit (Claude)
 		return true;
 	}
 #endif
@@ -704,8 +485,8 @@ RwBool RwIm3DRenderIndexedPrimitive(RwPrimitiveType primType, RwImVertexIndex *i
 RwBool RwIm3DRenderPrimitive(RwPrimitiveType primType) {
 	// Route sequential immediate geometry through the active CPU effect capture
 #ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::CapturingWorldEffects()){
-		SoftwarePolygons::RenderImmediatePrimitive(primType);
+	if(SoftwarePolygons_CapturingWorldEffects()){ // rouz edit (Claude)
+		SoftwarePolygons_RenderImmediatePrimitive(primType); // rouz edit (Claude)
 		return true;
 	}
 #endif
@@ -872,9 +653,7 @@ RwInt32 RwEngineGetMaxTextureSize(void);
 
 
 
-// TODO
-void RwD3D8EngineSetRefreshRate(RwUInt32 refreshRate) {}
-RwBool RwD3D8DeviceSupportsDXTTexture(void) { return true; }
+// rouz edit (Claude): RwD3D8EngineSetRefreshRate and RwD3D8DeviceSupportsDXTTexture are in fake_api.c
 
 
 void RwD3D8EngineSetMultiSamplingLevels(RwUInt32 level) { Engine::setMultiSamplingLevels(level); }
@@ -884,14 +663,12 @@ RwUInt32 RwD3D8EngineGetMaxMultiSamplingLevels(void) { return Engine::getMaxMult
 RpMaterial *RpMaterialCreate(void) { return Material::create(); }
 RwBool RpMaterialDestroy(RpMaterial *material) { material->destroy(); return true; }
 //RpMaterial *RpMaterialClone(RpMaterial *material);
-RpMaterial *RpMaterialSetTexture(RpMaterial *material, RwTexture *texture) { material->setTexture(texture); return material; }
+// rouz edit (Claude): RpMaterialSetTexture is in fake_api.c
 //RpMaterial *RpMaterialAddRef(RpMaterial *material);
-RwTexture *RpMaterialGetTexture(const RpMaterial *material) { return material->texture; }
-RpMaterial *RpMaterialSetColor(RpMaterial *material, const RwRGBA *color) { material->color = *color; return material; }
-const RwRGBA *RpMaterialGetColor(const RpMaterial *material) { return &material->color; }
+// rouz edit (Claude): RpMaterialGetTexture, RpMaterialSetColor, RpMaterialGetColor and RpMaterialGetSurfaceProperties are in fake_api.c
 RpMaterial *RpMaterialSetSurfaceProperties(RpMaterial *material, const RwSurfaceProperties *surfaceProperties);
-const RwSurfaceProperties *RpMaterialGetSurfaceProperties(const RpMaterial *material) { return &material->surfaceProps; }
-//RwInt32 RpMaterialRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
+RwInt32 RpMaterialRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB) // rouz edit (Claude)
+	{ return Material::registerPlugin(size, pluginID, constructCB, destructCB, (CopyConstructor)copyCB); } // rouz edit (Claude)
 //RwInt32 RpMaterialRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB, RwPluginDataChunkWriteCallBack writeCB, RwPluginDataChunkGetSizeCallBack getSizeCB);
 //RwInt32 RpMaterialSetStreamAlwaysCallBack(RwUInt32 pluginID, RwPluginDataChunkAlwaysCallBack alwaysCB);
 //RwInt32 RpMaterialGetPluginOffset(RwUInt32 pluginID);
@@ -905,17 +682,11 @@ const RwSurfaceProperties *RpMaterialGetSurfaceProperties(const RpMaterial *mate
 
 
 
-RwReal RpLightGetRadius(const RpLight *light) { return light->radius; }
-//const RwRGBAReal *RpLightGetColor(const RpLight *light);
-RpLight *RpLightSetFrame(RpLight *light, RwFrame *frame) { light->setFrame(frame); return light; }
-RwFrame *RpLightGetFrame(const RpLight *light) { return light->getFrame(); }
+// rouz edit (Claude): RpLightGetRadius, RpLightGetColor, RpLightGetFrame, RpLightSetFlags, RpLightGetFlags, RpLightSetRadius and RpLightSetColor are in fake_api.c
+// rouz edit (Claude): RpLightSetFrame is in fake_api.c
 //RpLightType RpLightGetType(const RpLight *light);
-RpLight *RpLightSetFlags(RpLight *light, RwUInt32 flags) { light->setFlags(flags); return light; }
-//RwUInt32 RpLightGetFlags(const RpLight *light);
 RpLight *RpLightCreate(RwInt32 type) { return rw::Light::create(type); }
 RwBool RpLightDestroy(RpLight *light) { light->destroy(); return true; }
-RpLight *RpLightSetRadius(RpLight *light, RwReal radius) { light->radius = radius; return light; }
-RpLight *RpLightSetColor(RpLight *light, const RwRGBAReal *color) { light->setColor(color->red, color->green, color->blue); return light; }
 //RwReal RpLightGetConeAngle(const RpLight *light);
 //RpLight *RpLightSetConeAngle(RpLight * ight, RwReal angle);
 //RwUInt32 RpLightStreamGetSize(const RpLight *light);
@@ -935,52 +706,22 @@ RpLight *RpLightSetColor(RpLight *light, const RwRGBAReal *color) { light->setCo
 RpGeometry  *RpGeometryCreate(RwInt32 numVert, RwInt32 numTriangles, RwUInt32 format) { return Geometry::create(numVert, numTriangles, format); }
 RwBool RpGeometryDestroy(RpGeometry *geometry) { geometry->destroy(); return true; }
 RpGeometry *_rpGeometryAddRef(RpGeometry *geometry);
-RpGeometry  *RpGeometryLock(RpGeometry *geometry, RwInt32 lockMode) { geometry->lock(lockMode); return geometry; }
+// rouz edit (Claude): RpGeometryLock is in fake_api.c
 RpGeometry  *RpGeometryUnlock(RpGeometry *geometry) { geometry->unlock(); return geometry; }
 RpGeometry  *RpGeometryTransform(RpGeometry *geometry, const RwMatrix *matrix);
 RpGeometry  *RpGeometryCreateSpace(RwReal radius);
-RpMorphTarget  *RpMorphTargetSetBoundingSphere(RpMorphTarget *morphTarget, const RwSphere *boundingSphere) { morphTarget->boundingSphere = *boundingSphere; return morphTarget; }
-RwSphere  *RpMorphTargetGetBoundingSphere(RpMorphTarget *morphTarget) { return &morphTarget->boundingSphere; }
-const RpMorphTarget  *RpMorphTargetCalcBoundingSphere(const RpMorphTarget *morphTarget, RwSphere *boundingSphere) { *boundingSphere = morphTarget->calculateBoundingSphere(); return morphTarget; }
+// rouz edit (Claude): RpMorphTargetSetBoundingSphere and RpMorphTargetGetBoundingSphere are in fake_api.c
+// rouz edit (Claude): RpMorphTargetCalcBoundingSphere is in fake_api.c
 RwInt32 RpGeometryAddMorphTargets(RpGeometry *geometry, RwInt32 mtcount) { RwInt32 n = geometry->numMorphTargets; geometry->addMorphTargets(mtcount); return n; }
-RwInt32 RpGeometryAddMorphTarget(RpGeometry *geometry) { return RpGeometryAddMorphTargets(geometry, 1); }
+// rouz edit (Claude): RpGeometryAddMorphTarget is in fake_api.c
 RpGeometry  *RpGeometryRemoveMorphTarget(RpGeometry *geometry, RwInt32 morphTarget);
 RwInt32 RpGeometryGetNumMorphTargets(const RpGeometry *geometry);
-RpMorphTarget  *RpGeometryGetMorphTarget(const RpGeometry *geometry, RwInt32 morphTarget) { return &geometry->morphTargets[morphTarget]; }
-RwRGBA  *RpGeometryGetPreLightColors(const RpGeometry *geometry) { return geometry->colors; }
-RwTexCoords  *RpGeometryGetVertexTexCoords(const RpGeometry *geometry, RwTextureCoordinateIndex uvIndex) {
-	if(uvIndex == rwNARWTEXTURECOORDINATEINDEX)
-		return nil;
-	return geometry->texCoords[uvIndex-rwTEXTURECOORDINATEINDEX0];
-}
-RwInt32 RpGeometryGetNumTexCoordSets(const RpGeometry *geometry) { return geometry->numTexCoordSets; }
-RwInt32 RpGeometryGetNumVertices (const RpGeometry *geometry) { return geometry->numVertices; }
-RwV3d  *RpMorphTargetGetVertices(const RpMorphTarget *morphTarget) { return morphTarget->vertices; }
-RwV3d  *RpMorphTargetGetVertexNormals(const RpMorphTarget *morphTarget) { return morphTarget->normals; }
-RpTriangle  *RpGeometryGetTriangles(const RpGeometry *geometry) { return geometry->triangles; }
-RwInt32 RpGeometryGetNumTriangles(const RpGeometry *geometry) { return geometry->numTriangles; }
-RpMaterial  *RpGeometryGetMaterial(const RpGeometry *geometry, RwInt32 matNum) { return geometry->matList.materials[matNum]; }
-const RpGeometry  *RpGeometryTriangleSetVertexIndices(const RpGeometry *geometry, RpTriangle *triangle, RwUInt16 vert1, RwUInt16 vert2, RwUInt16 vert3)
-	{ triangle->v[0] = vert1; triangle->v[1] = vert2; triangle->v[2] = vert3; return geometry; }
-RpGeometry  *RpGeometryTriangleSetMaterial(RpGeometry *geometry, RpTriangle *triangle, RpMaterial *material) {
-	int id = geometry->matList.findIndex(material);
-	if(id < 0)
-		id = geometry->matList.appendMaterial(material);
-	if(id < 0)
-		return nil;
-	triangle->matId = id;
-	return geometry;
-}
+// rouz edit (Claude): the RpGeometry and RpMorphTarget field accessors and RpGeometryTriangleSetVertexIndices are in fake_api.c
+// rouz edit (Claude): RpGeometryTriangleSetMaterial is in fake_api.c
 const RpGeometry  *RpGeometryTriangleGetVertexIndices(const RpGeometry *geometry, const RpTriangle *triangle, RwUInt16 *vert1, RwUInt16 *vert2, RwUInt16 *vert3);
 RpMaterial   *RpGeometryTriangleGetMaterial(const RpGeometry *geometry, const RpTriangle *triangle);
 RwInt32 RpGeometryGetNumMaterials(const RpGeometry *geometry);
-RpGeometry  *RpGeometryForAllMaterials(RpGeometry *geometry, RpMaterialCallBack fpCallBack, void *pData) {
-	int i;
-	for(i = 0; i < geometry->matList.numMaterials; i++)
-		if(fpCallBack(geometry->matList.materials[i], pData) == nil)
-			break;
-	return geometry;
-}
+// rouz edit (Claude): RpGeometryForAllMaterials is in fake_api.c
 //const RpGeometry  *RpGeometryForAllMeshes(const RpGeometry *geometry, RpMeshCallBack fpCallBack, void *pData);
 RwInt32 RpGeometryRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObjectConstructor constructCB, RwPluginObjectDestructor destructCB, RwPluginObjectCopy copyCB);
 RwInt32 RpGeometryRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCallBack readCB, RwPluginDataChunkWriteCallBack writeCB, RwPluginDataChunkGetSizeCallBack getSizeCB);
@@ -991,8 +732,7 @@ RwUInt32 RpGeometryStreamGetSize(const RpGeometry *geometry);
 const RpGeometry  *RpGeometryStreamWrite(const RpGeometry *geometry, RwStream *stream);
 RpGeometry  *RpGeometryStreamRead(RwStream *stream) { return Geometry::streamRead(stream); }
 //RpGeometryChunkInfo *_rpGeometryChunkInfoRead(RwStream *stream, RpGeometryChunkInfo *geometryChunkInfo, RwInt32 *bytesRead);
-RwUInt32 RpGeometryGetFlags(const RpGeometry *geometry) { return geometry->flags; }
-RpGeometry  *RpGeometrySetFlags(RpGeometry *geometry, RwUInt32 flags) { geometry->flags = flags; return geometry; }
+// rouz edit (Claude): RpGeometryGetFlags and RpGeometrySetFlags are in fake_api.c
 const RwSurfaceProperties *_rpGeometryGetSurfaceProperties(const RpGeometry *geometry);
 RpGeometry *_rpGeometrySetSurfaceProperties(RpGeometry *geometry, const RwSurfaceProperties *surfaceProperties);
 
@@ -1000,20 +740,13 @@ RpGeometry *_rpGeometrySetSurfaceProperties(RpGeometry *geometry, const RwSurfac
 
 
 
-RwFrame *RpClumpGetFrame(const RpClump * clump) { return clump->getFrame(); }
-RpClump *RpClumpSetFrame(RpClump * clump, RwFrame * frame) { clump->setFrame(frame); return clump; }
-RpClump *RpClumpForAllAtomics(RpClump * clump, RpAtomicCallBack callback, void *pData) {
-	FORLIST(lnk, clump->atomics)
-		if(callback(Atomic::fromClump(lnk), pData) == nil)
-			break;
-	return clump;
-}
+// rouz edit (Claude): RpClumpGetFrame is in fake_api.c
+// rouz edit (Claude): RpClumpSetFrame is in fake_api.c
+// rouz edit (Claude): RpClumpForAllAtomics is in fake_api.c
 RpClump *RpClumpForAllLights(RpClump * clump, RpLightCallBack callback, void *pData);
 RpClump *RpClumpForAllCameras(RpClump * clump, RwCameraCallBack callback, void *pData);
 //RpClump *RpClumpCreateSpace(const RwV3d * position, RwReal radius);
-RpClump *RpClumpRender(RpClump * clump) { clump->render(); return clump; }
-RpClump *RpClumpRemoveAtomic(RpClump * clump, RpAtomic * atomic) { clump->removeAtomic(atomic); return clump; }
-RpClump *RpClumpAddAtomic(RpClump * clump, RpAtomic * atomic) { clump->addAtomic(atomic); return clump; }
+// rouz edit (Claude): RpClumpRender, RpClumpRemoveAtomic and RpClumpAddAtomic are in fake_api.c
 //RpClump *RpClumpRemoveLight(RpClump * clump, RpLight * light);
 //RpClump *RpClumpAddLight(RpClump * clump, RpLight * light);
 //RpClump *RpClumpRemoveCamera(RpClump * clump, RwCamera * camera);
@@ -1023,7 +756,7 @@ RpClump *RpClumpCreate(void) { return rw::Clump::create(); }
 RpClump *RpClumpClone(RpClump * clump) { return clump->clone(); }
 //RpClump *RpClumpSetCallBack(RpClump * clump, RpClumpCallBack callback);
 //RpClumpCallBack RpClumpGetCallBack(const RpClump * clump);
-RwInt32 RpClumpGetNumAtomics(RpClump * clump) { return clump->countAtomics(); }
+// rouz edit (Claude): RpClumpGetNumAtomics is in fake_api.c
 //RwInt32 RpClumpGetNumLights(RpClump * clump);
 //RwInt32 RpClumpGetNumCameras(RpClump * clump);
 RpClump *RpClumpStreamRead(RwStream * stream) { return rw::Clump::streamRead(stream); }
@@ -1041,20 +774,13 @@ RwInt32 RpClumpRegisterPluginStream(RwUInt32 pluginID, RwPluginDataChunkReadCall
 RpAtomic *RpAtomicCreate(void) { return rw::Atomic::create(); }
 RwBool RpAtomicDestroy(RpAtomic * atomic) { atomic->destroy(); return true; }
 RpAtomic *RpAtomicClone(RpAtomic * atomic) { return atomic->clone(); }
-RpAtomic *RpAtomicSetFrame(RpAtomic * atomic, RwFrame * frame) { atomic->setFrame(frame); return atomic; }
-RpAtomic *RpAtomicSetGeometry(RpAtomic * atomic, RpGeometry * geometry, RwUInt32 flags) { atomic->setGeometry(geometry, flags); return atomic; }
+// rouz edit (Claude): RpAtomicSetFrame is in fake_api.c
+// rouz edit (Claude): RpAtomicSetGeometry is in fake_api.c
 
-RwFrame *RpAtomicGetFrame(const RpAtomic * atomic) { return atomic->getFrame(); }
-RpAtomic *RpAtomicSetFlags(RpAtomic * atomic, RwUInt32 flags) { atomic->setFlags(flags); return atomic; }
-RwUInt32 RpAtomicGetFlags(const RpAtomic * atomic) { return atomic->getFlags(); }
-RwSphere *RpAtomicGetBoundingSphere(RpAtomic * atomic) { return &atomic->boundingSphere; }
-RpAtomic *RpAtomicRender(RpAtomic * atomic) { atomic->render(); return atomic; }
-RpClump *RpAtomicGetClump(const RpAtomic * atomic) { return atomic->clump; }
+// rouz edit (Claude): RpAtomicGetFrame, RpAtomicSetFlags, RpAtomicGetFlags, RpAtomicGetBoundingSphere, RpAtomicRender, RpAtomicGetClump, RpAtomicGetGeometry and RpAtomicGetRenderCallBack are in fake_api.c
 //RpInterpolator *RpAtomicGetInterpolator(RpAtomic * atomic);
-RpGeometry *RpAtomicGetGeometry(const RpAtomic * atomic) { return atomic->geometry; }
 // WARNING: illegal cast
 void RpAtomicSetRenderCallBack(RpAtomic * atomic, RpAtomicCallBackRender callback) { atomic->setRenderCB((Atomic::RenderCB)callback); }
-RpAtomicCallBackRender RpAtomicGetRenderCallBack(const RpAtomic * atomic) { return (RpAtomicCallBackRender)atomic->renderCB; }
 //RwBool RpAtomicInstance(RpAtomic *atomic);
 //RwUInt32 RpAtomicStreamGetSize(RpAtomic * atomic);
 //RpAtomic *RpAtomicStreamRead(RwStream * stream);
@@ -1072,7 +798,7 @@ RpAtomic *AtomicDefaultRenderCallBack(RpAtomic * atomic)
 {
 	// Send world atomics through the software rasterizer in this target
 #ifdef REVC_SOFTWARE_POLYGONS
-	SoftwarePolygons::RenderAtomic(atomic);
+	SoftwarePolygons_RenderAtomic(atomic); // rouz edit (Claude)
 #else
 	Atomic::defaultRenderCB(atomic);
 #endif
@@ -1096,17 +822,15 @@ RwBool       RpWorldPluginAttach(void) {
 	return true;
 }
 
-RpWorld *RpWorldRemoveCamera(RpWorld *world, RwCamera *camera) { world->removeCamera(camera); return world; }
-RpWorld *RpWorldAddCamera(RpWorld *world, RwCamera *camera) { world->addCamera(camera); return world; }
-RpWorld *RwCameraGetWorld(const RwCamera *camera);
+// rouz edit (Claude): RpWorldRemoveCamera and RpWorldAddCamera are in fake_api.c
+// rouz edit (Claude): RwCameraGetWorld is in fake_api.c
 RpWorld *RpWorldRemoveAtomic(RpWorld *world, RpAtomic *atomic);
 RpWorld *RpWorldAddAtomic(RpWorld *world, RpAtomic *atomic);
 RpWorld *RpAtomicGetWorld(const RpAtomic *atomic);
 RpWorld *RpWorldAddClump(RpWorld *world, RpClump *clump);
 RpWorld *RpWorldRemoveClump(RpWorld *world, RpClump *clump);
 RpWorld *RpClumpGetWorld(const RpClump *clump);
-RpWorld *RpWorldAddLight(RpWorld *world, RpLight *light) { world->addLight(light); return world; }
-RpWorld *RpWorldRemoveLight(RpWorld *world, RpLight *light) { world->removeLight(light); return world; }
+// rouz edit (Claude): RpWorldAddLight and RpWorldRemoveLight are in fake_api.c
 RpWorld *RpLightGetWorld(const RpLight *light);
 RwCamera *RwCameraForAllClumpsInFrustum(RwCamera *camera, void *data);
 RwCamera *RwCameraForAllClumpsNotInFrustum(RwCamera *camera, RwInt32 numClumps, void *data);
@@ -1158,18 +882,18 @@ RwBool RpHAnimPluginAttach(void) {
 
 RwInt32 RpHAnimFrameGetID(RwFrame *frame) { return HAnimData::get(frame)->id; }
 
-RwInt32 RpHAnimIDGetIndex(RpHAnimHierarchy *hierarchy, RwInt32 ID) { return hierarchy->getIndex(ID); }
+// rouz edit (Claude): RpHAnimIDGetIndex is in fake_api.c
 
 RwBool RpHAnimFrameSetHierarchy(RwFrame *frame, RpHAnimHierarchy *hierarchy) { HAnimData::get(frame)->hierarchy = hierarchy; return true; }
 RpHAnimHierarchy *RpHAnimFrameGetHierarchy(RwFrame *frame) { return HAnimHierarchy::get(frame); }
 
-RpHAnimHierarchy *RpHAnimHierarchySetFlags(RpHAnimHierarchy *hierarchy, RpHAnimHierarchyFlag flags) { hierarchy->flags = flags; return hierarchy; }
+// rouz edit (Claude): RpHAnimHierarchySetFlags is in fake_api.c
 
 RwBool RpHAnimHierarchySetCurrentAnim(RpHAnimHierarchy *hierarchy, RpHAnimAnimation *anim) { hierarchy->interpolator->setCurrentAnim(anim); return true; }
-RwBool RpHAnimHierarchyAddAnimTime(RpHAnimHierarchy *hierarchy, RwReal time) { hierarchy->interpolator->addTime(time); return true; }
+// rouz edit (Claude): RpHAnimHierarchyAddAnimTime is in fake_api.c
 
-RwMatrix *RpHAnimHierarchyGetMatrixArray(RpHAnimHierarchy *hierarchy) { return hierarchy->matrices; }
-RwBool RpHAnimHierarchyUpdateMatrices(RpHAnimHierarchy *hierarchy) { hierarchy->updateMatrices(); return true; }
+// rouz edit (Claude): RpHAnimHierarchyGetMatrixArray is in fake_api.c
+// rouz edit (Claude): RpHAnimHierarchyUpdateMatrices is in fake_api.c
 
 RpHAnimAnimation *RpHAnimAnimationCreate(RwInt32 typeID, RwInt32 numFrames, RwInt32 flags, RwReal duration)
 	{ return Animation::create(AnimInterpolatorInfo::find(typeID), numFrames, flags, duration); }
@@ -1186,10 +910,7 @@ RwBool RpSkinPluginAttach(void) {
 	return true;
 }
 
-RwUInt32 RpSkinGetNumBones( RpSkin *skin ) { return skin->numBones; }
-const RwMatrixWeights *RpSkinGetVertexBoneWeights( RpSkin *skin ) { return (RwMatrixWeights*)skin->weights; }
-const RwUInt32 *RpSkinGetVertexBoneIndices( RpSkin *skin ) { return (RwUInt32*)skin->indices; }
-const RwMatrix *RpSkinGetSkinToBoneMatrices( RpSkin *skin ) { return (const RwMatrix*)skin->inverseMatrices; }
+// rouz edit (Claude): RpSkinGetNumBones, RpSkinGetVertexBoneWeights, RpSkinGetVertexBoneIndices and RpSkinGetSkinToBoneMatrices are in fake_api.c
 
 RpSkin *RpSkinGeometryGetSkin( RpGeometry *geometry ) { return Skin::get(geometry); }
 
@@ -1271,8 +992,7 @@ RtPNGImageRead(const RwChar *imageName)
 
 #include "rtquat.h"
 
-RtQuat *RtQuatRotate(RtQuat * quat, const RwV3d * axis, RwReal angle, RwOpCombineType combineOp) { return (RtQuat*)((rw::Quat*)quat)->rotate(axis, angle/180.0f*3.14159f, (CombineOp)combineOp); }
-void RtQuatConvertToMatrix(const RtQuat * const qpQuat, RwMatrix * const mpMatrix) { mpMatrix->rotate(*(rw::Quat*)qpQuat, COMBINEREPLACE); }
+// rouz edit (Claude): RtQuatRotate and RtQuatConvertToMatrix are in fake_math.c
 
 
 #include "rtcharse.h"
@@ -1283,7 +1003,7 @@ RtCharset   *RtCharsetPrint(RtCharset * charSet, const RwChar * string, RwInt32 
 RtCharset   *RtCharsetPrintBuffered(RtCharset * charSet, const RwChar * string, RwInt32 x, RwInt32 y, RwBool hideSpaces) { charSet->printBuffered(string, x, y, hideSpaces); return charSet; }
 RwBool       RtCharsetBufferFlush(void) { Charset::flushBuffer(); return true; }
 RtCharset   *RtCharsetSetColors(RtCharset * charSet, const RwRGBA * foreGround, const RwRGBA * backGround) { return charSet->setColors(foreGround, backGround); }
-RtCharset   *RtCharsetGetDesc(RtCharset * charset, RtCharsetDesc * desc) { *desc = charset->desc; return charset; }
+// rouz edit (Claude): RtCharsetGetDesc is in fake_api.c
 RtCharset   *RtCharsetCreate(const RwRGBA * foreGround, const RwRGBA * backGround) { return Charset::create(foreGround, backGround); }
 RwBool       RtCharsetDestroy(RtCharset * charSet) { charSet->destroy(); return true; }
 
@@ -1317,15 +1037,12 @@ void *RwGL3ShaderCreate(const char **vertices, const char **fragments) { return 
 void RwGL3ShaderDestroy(void *shader) { ((gl3::Shader *)shader)->destroy(); }
 void RwGL3ShaderUse(void *shader) { ((gl3::Shader *)shader)->use(); }
 void RwGL3SetIm2DOverrideShader(void *shader) { gl3::im2dOverrideShader = (gl3::Shader *)shader; }
-RwInt32 RwGL3ShaderUniformLocation(void *shader, RwInt32 uniform) { return ((gl3::Shader *)shader)->uniformLocations[uniform]; }
-void RwGL3Uniform3fv(RwInt32 location, RwInt32 count, const float *values) { glUniform3fv(location, count, values); }
-void RwGL3Uniform4fv(RwInt32 location, RwInt32 count, const float *values) { glUniform4fv(location, count, values); }
+// RwGL3ShaderUniformLocation, RwGL3Uniform3fv and RwGL3Uniform4fv are in fake_api.c
 #endif
 //- rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Hierarchy node access for C
-RwInt32 RpHAnimHierarchyGetNodeID(RpHAnimHierarchy *hierarchy, RwInt32 index) { return hierarchy->nodeInfo[index].id; }
-void RpHAnimHierarchyDestroyCurrentAnim(RpHAnimHierarchy *hierarchy) { if(hierarchy->interpolator->currentAnim){ RpHAnimAnimationDestroy(hierarchy->interpolator->currentAnim); hierarchy->interpolator->currentAnim = nil; } } // rouz edit (Claude)
-void *RpHAnimHierarchyGetInterpFrame(RpHAnimHierarchy *hierarchy, RwInt32 index) { return rpHANIMHIERARCHYGETINTERPFRAME(hierarchy, index); }
+// RpHAnimHierarchyGetNodeID is in fake_api.c
+// RpHAnimHierarchyDestroyCurrentAnim and RpHAnimHierarchyGetInterpFrame are in fake_api.c
 //- rouz edit (Claude)

@@ -5,16 +5,9 @@
 
 #ifdef RW_D3D9
 #include "main.h"
-#include "RwHelper.h"
 #include "Lights.h"
-#include "Timecycle.h"
 #include "FileMgr.h"
-#include "Clock.h"
-#include "Weather.h"
-#include "TxdStore.h"
-#include "Renderer.h"
-#include "World.h"
-#include "custompipes.h"
+#include "custompipes_backend.h" // rouz edit (Claude)
 
 #ifdef EXTENDED_PIPELINES
 
@@ -51,33 +44,12 @@ static void *neoVehicle_PS;
 void
 uploadSpecLights(void)
 {
-	struct VsLight {
-		rw::RGBAf color;
-		float pos[4];	// unused
-		rw::V3d dir;
-		float power;
-	} specLights[1 + NUMEXTRADIRECTIONALS];
-	memset(specLights, 0, sizeof(specLights));
-	for(int i = 0; i < 1+NUMEXTRADIRECTIONALS; i++)
-		specLights[i].power = 1.0f;
-	float power = Power.Get();
-	Color speccol = SpecColor.Get();
-	specLights[0].color.red = speccol.r;
-	specLights[0].color.green = speccol.g;
-	specLights[0].color.blue = speccol.b;
-	// Use the complete C lighting owner and its borrowed SDK handles
-	specLights[0].dir = ((RpLight*)Lights_Direct)->getFrame()->getLTM()->at;
-	specLights[0].power = power;
-	for(int i = 0; i < NUMEXTRADIRECTIONALS; i++){
-		// Use the complete C lighting owner and its borrowed SDK handles
-		if(((RpLight*)Lights_ExtraDirectionals[i])->getFlags() & rw::Light::LIGHTATOMICS){
-			// Use the complete C lighting owner and its borrowed SDK handles
-			specLights[1+i].color = ((RpLight*)Lights_ExtraDirectionals[i])->color;
-			// Use the complete C lighting owner and its borrowed SDK handles
-			specLights[1+i].dir = ((RpLight*)Lights_ExtraDirectionals[i])->getFrame()->getLTM()->at;
-			specLights[1+i].power = power*2.0f;
-		}
-	}
+	//+ rouz edit (Claude)
+	// The shared C specular lights have the vertex shader's light layout
+	CustomPipesSpecLight specLights[1 + NUMEXTRADIRECTIONALS];
+	static_assert(sizeof(CustomPipesSpecLight) == 3*4*sizeof(float), "spec light layout");
+	CustomPipes_GetSpecLights(specLights);
+	//- rouz edit (Claude)
 	rw::d3d::d3ddevice->SetVertexShaderConstantF(VSLOC_specLights, (float*)&specLights, 3*(1 + NUMEXTRADIRECTIONALS));
 }
 
@@ -400,19 +372,15 @@ uploadRimData(bool enable)
 
 	V3d viewVec = rw::engine->currentCamera->getFrame()->getLTM()->at;
 	d3ddevice->SetVertexShaderConstantF(VSLOC_viewVec, (float*)&viewVec, 1);
+	//+ rouz edit (Claude)
+	// Upload the shared C rim light values
 	float rimData[4];
-	rimData[0] = Offset.Get();
-	rimData[1] = Scale.Get();
-	if(enable)
-		rimData[2] = Scaling.Get()*RimlightMult;
-	else
-		rimData[2] = 0.0f;
-	rimData[3] = 0.0f;
+	CustomPipesColor rampStart, rampEnd;
+	CustomPipes_GetRimData(enable, rimData, &rampStart, &rampEnd);
 	d3ddevice->SetVertexShaderConstantF(VSLOC_rimData, rimData, 1);
-	Color col = RampStart.Get();
-	d3ddevice->SetVertexShaderConstantF(VSLOC_rampStart, (float*)&col, 1);
-	col = RampEnd.Get();
-	d3ddevice->SetVertexShaderConstantF(VSLOC_rampEnd, (float*)&col, 1);
+	d3ddevice->SetVertexShaderConstantF(VSLOC_rampStart, (float*)&rampStart, 1);
+	d3ddevice->SetVertexShaderConstantF(VSLOC_rampEnd, (float*)&rampEnd, 1);
+	//- rouz edit (Claude)
 }
 
 static void
@@ -582,7 +550,7 @@ struct BuildingInst
 enum { MAX_BLEND_INSTS = NUMVISIBLEENTITIES + NUMALPHAENTITYLIST };
 BuildingInst blendInsts[3][MAX_BLEND_INSTS];
 //- rouz edit (ChatGPT)
-int numBlendInsts[3];
+// rouz edit (Claude): numBlendInsts is now WorldRender_numBlendInsts, C data in custompipes_neo.c
 
 static RwRGBAReal black;
 
@@ -616,7 +584,7 @@ AtomicFirstPass(RpAtomic *atomic, int pass)
 
 	//+ rouz edit (ChatGPT)
 	BuildingInst localBuilding;
-	BuildingInst *building = numBlendInsts[pass] < MAX_BLEND_INSTS ? &blendInsts[pass][numBlendInsts[pass]] : &localBuilding;
+	BuildingInst *building = WorldRender_numBlendInsts[pass] < MAX_BLEND_INSTS ? &blendInsts[pass][WorldRender_numBlendInsts[pass]] : &localBuilding; // rouz edit (Claude)
 	//- rouz edit (ChatGPT)
 
 	atomic->getPipeline()->instance(atomic);
@@ -666,8 +634,8 @@ AtomicFirstPass(RpAtomic *atomic, int pass)
 
 		drawInst(building->instHeader, inst);
 	}
-	if(defer && numBlendInsts[pass] < MAX_BLEND_INSTS) // rouz edit (ChatGPT)
-		numBlendInsts[pass]++;
+	if(defer && WorldRender_numBlendInsts[pass] < MAX_BLEND_INSTS) // rouz edit (ChatGPT)
+		WorldRender_numBlendInsts[pass]++; // rouz edit (Claude)
 }
 
 void
@@ -678,10 +646,10 @@ AtomicFullyTransparent(RpAtomic *atomic, int pass, int fadeAlpha)
 	using namespace rw::d3d9;
 
 	// rouz edit (ChatGPT)
-	if(numBlendInsts[pass] >= MAX_BLEND_INSTS)
+	if(WorldRender_numBlendInsts[pass] >= MAX_BLEND_INSTS) // rouz edit (Claude)
 		return;
 
-	BuildingInst *building = &blendInsts[pass][numBlendInsts[pass]];
+	BuildingInst *building = &blendInsts[pass][WorldRender_numBlendInsts[pass]]; // rouz edit (Claude)
 
 	atomic->getPipeline()->instance(atomic);
 	building->instHeader = (d3d9::InstanceDataHeader*)atomic->geometry->instData;
@@ -690,7 +658,7 @@ AtomicFullyTransparent(RpAtomic *atomic, int pass, int fadeAlpha)
 	building->fadeAlpha = fadeAlpha;
 	building->lighting = !!(atomic->geometry->flags & rw::Geometry::LIGHT);
 	SetMatrix(building, atomic->getFrame()->getLTM());
-	numBlendInsts[pass]++;
+	WorldRender_numBlendInsts[pass]++; // rouz edit (Claude)
 }
 
 void
@@ -703,7 +671,7 @@ RenderBlendPass(int pass)
 	setVertexShader(default_amb_VS);
 
 	int i;
-	for(i = 0; i < numBlendInsts[pass]; i++){
+	for(i = 0; i < WorldRender_numBlendInsts[pass]; i++){ // rouz edit (Claude)
 		BuildingInst *building = &blendInsts[pass][i];
 
 		setStreamSource(0, building->instHeader->vertexStream[0].vertexBuffer, 0, building->instHeader->vertexStream[0].stride);
@@ -738,6 +706,27 @@ RenderBlendPass(int pass)
 }
 }
 #endif
+
+//+ rouz edit (Claude)
+#if defined(LIBRW) && defined(EXTENDED_PIPELINES)
+// Create and destroy the device pipelines for the pipeline setup in custompipes_neo.c
+void CustomPipes_CreatePipes(void) { CustomPipes::CreateVehiclePipe(); CustomPipes::CreateWorldPipe(); CustomPipes::CreateGlossPipe(); CustomPipes::CreateRimLightPipes(); }
+void CustomPipes_DestroyPipes(void) { CustomPipes::DestroyVehiclePipe(); CustomPipes::DestroyWorldPipe(); CustomPipes::DestroyGlossPipe(); CustomPipes::DestroyRimLightPipes(); }
+#endif
+
+#if defined(LIBRW) && defined(NEW_RENDERER)
+void WorldRender_AtomicFirstPass(RpAtomic *atomic, int pass) { WorldRender::AtomicFirstPass(atomic, pass); }
+void WorldRender_AtomicFullyTransparent(RpAtomic *atomic, int pass, int fadeAlpha) { WorldRender::AtomicFullyTransparent(atomic, pass, fadeAlpha); }
+void WorldRender_RenderBlendPass(int pass) { WorldRender::RenderBlendPass(pass); }
+// WorldRender_ClearBlendInsts is in custompipes_neo.c
+
+// WorldRender_SetStencilState is in custompipes_neo.c, its stencil constants must match librw
+static_assert(WORLDRENDER_STENCILKEEP == rw::STENCILKEEP, "stencil op mismatch");
+static_assert(WORLDRENDER_STENCILREPLACE == rw::STENCILREPLACE, "stencil op mismatch");
+static_assert(WORLDRENDER_STENCILNOTEQUAL == rw::STENCILNOTEQUAL, "stencil function mismatch");
+static_assert(WORLDRENDER_STENCILALWAYS == rw::STENCILALWAYS, "stencil function mismatch");
+#endif
+//- rouz edit (Claude)
 
 #endif
 //- rouz edit (ChatGPT)

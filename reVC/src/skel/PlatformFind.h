@@ -18,13 +18,7 @@ typedef struct WIN32_FIND_DATA {
     char cFileName[256];
     time_t ftLastWriteTime;
 } WIN32_FIND_DATA;
-#ifdef __cplusplus
-extern "C" {
-#endif
 HANDLE FindFirstFile(const char *pathname, WIN32_FIND_DATA *firstfile);
 bool FindNextFile(HANDLE handle, WIN32_FIND_DATA *finddata);
-#ifdef __cplusplus
-}
-#endif
 #endif
 //- rouz edit (ChatGPT)

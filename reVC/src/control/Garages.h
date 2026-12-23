@@ -1,23 +1,16 @@
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CAutomobile CAutomobile;
 typedef struct CEntity CEntity;
 typedef struct CStoredCar CStoredCar;
 typedef struct CVehicle CVehicle;
-#endif // rouz edit (Claude)
 #include "audio_enums.h"
 #include "Camera.h"
 #include "config.h"
 #include "Lists.h"
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CVehicle;
-#endif // rouz edit (Claude)
-
 //+ rouz edit (ChatGPT)
 #include "GarageTypes.h"
 //- rouz edit (ChatGPT)
-
 
 enum
 {
@@ -39,9 +32,6 @@ VALIDATE_SIZE(CStoredCar, 0x28);
 enum {
 		MESSAGE_LENGTH = 8,
 	};
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern int32 Garages_BankVansCollected;
 extern bool Garages_BombsAreFree;
 extern bool Garages_RespraysAreFree;
@@ -147,9 +137,6 @@ bool Garage_Does60SecondsNeedThisCarAtAll(CGarageData *g, int mi);
 bool Garage_Does60SecondsNeedThisCar(CGarageData *g, int mi);
 void Garage_MarkThisCarAsCollectedFor60Seconds(CGarageData *g, int mi);
 bool Garage_IsPlayerEntirelyInsideGarage(CGarageData *g);
-#ifdef __cplusplus
-}
-#endif
 static inline void Garages_OpenGarage(int16 garage);
 static inline void Garages_CloseGarage(int16 garage);
 static inline void Garages_SetFreeBombs(bool bValue);

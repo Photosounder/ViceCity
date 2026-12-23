@@ -118,7 +118,5 @@ enum eVehicleModel {
 	// TODO(MIAMI): check it out
 	DODO = -1
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eVehicleModel eVehicleModel;
-#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

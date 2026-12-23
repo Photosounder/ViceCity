@@ -4,13 +4,8 @@
 #include "MatrixData.h"
 
 // The matrix and original position keep their native types in C++ and the plain data layout in C
-#ifdef __cplusplus
-typedef CMatrix PlaceableMatrix;
-typedef xyz_t PlaceableXYZ;
-#else
 typedef CMatrixData PlaceableMatrix;
 typedef struct PlaceableXYZ {double x, y, z;} PlaceableXYZ;
-#endif
 
 typedef struct CPlaceableData {
 	PlaceableMatrix m_matrix;

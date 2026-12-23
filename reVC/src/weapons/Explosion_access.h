@@ -3,14 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "ExplosionTypes.h"
-#ifdef __cplusplus
-class CEntity;
-#else
 typedef struct CEntity CEntity;
-#endif
-#ifdef __cplusplus
-extern "C" {
-#endif
 typedef struct ExplosionPosition { float x,y,z; } ExplosionPosition;
 ExplosionPosition Explosion_GetExplosionPosition(uint8_t id);
 void Explosion_AddAtPosition(CEntity *source,enum eExplosionType type,ExplosionPosition position);
@@ -24,7 +17,4 @@ int8_t Explosion_GetExplosionActiveCounter(uint8_t id);
 void Explosion_ResetExplosionActiveCounter(uint8_t id);
 uint8_t Explosion_GetExplosionType(uint8_t id);
 bool Explosion_DoesExplosionMakeSound(uint8_t id);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

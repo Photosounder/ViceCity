@@ -16,7 +16,5 @@ enum eExplosionType
 	EXPLOSION_TANK_GRENADE,
 	EXPLOSION_HELI_BOMB
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eExplosionType eExplosionType;
-#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

@@ -4,9 +4,6 @@
 #include <stdbool.h>
 typedef struct PlayerSkinVector {float x,y,z;} PlayerSkinVector;
 typedef struct PlayerSkinColor {float red,green,blue,alpha;} PlayerSkinColor;
-#ifdef __cplusplus
-extern "C" {
-#endif
 typedef void (*PlayerSkinMemoryCallback)(void *memory);
 int PlayerSkin_BackendCompare(const char *a,const char *b);
 int32_t PlayerSkin_BackendImageCount(void);
@@ -47,7 +44,4 @@ void PlayerSkin_BackendUpdateObjects(void *frame);
 void PlayerSkin_BackendAmbient(PlayerSkinColor value);
 void PlayerSkin_BackendRenderClump(PlayerSkinClump *clump);
 void PlayerSkin_BackendWithMemory(uint8_t *buffer,uint32_t length,PlayerSkinMemoryCallback callback);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

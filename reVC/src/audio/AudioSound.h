@@ -61,16 +61,10 @@ typedef struct tSound {
 } tSound;
 
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 void AudioSoundQueue_ClearRequested(uint8_t *order, uint8_t *count, uint8_t activeSamples);
 void AudioSoundQueue_ClearActive(tSound *active, uint8_t activeSamples);
 #ifdef EXTERNAL_3D_SOUND
 void AudioSoundQueue_AdjustVolume(tSound *requested, const uint8_t *order, uint8_t count);
 #endif
 void AudioSoundQueue_InsertOrder(tSound *requested, uint8_t *order, uint8_t activeSamples, uint8_t sample);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

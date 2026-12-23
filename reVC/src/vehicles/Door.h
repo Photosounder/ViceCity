@@ -29,12 +29,7 @@ typedef struct CTrainDoor {
 	int field_14;	// unused?
 
 } CTrainDoor;
-#ifdef __cplusplus
-class CVehicle;
-extern "C" {
-#else
 typedef struct CVehicle CVehicle;
-#endif
 void Door_Init(CDoor *self);
 void Door_SetLimits(CDoor *self,float minAngle,float maxAngle,int8_t dir,int8_t axis);
 void Door_Open(CDoor *self,float ratio);
@@ -51,7 +46,4 @@ float TrainDoor_RetTranslationWhenClosed(CTrainDoor *self);
 float TrainDoor_RetTranslationWhenOpen(CTrainDoor *self);
 bool TrainDoor_IsFullyOpen(CTrainDoor *self);
 bool TrainDoor_IsClosed(CTrainDoor *self);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

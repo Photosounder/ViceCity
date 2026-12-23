@@ -14,9 +14,6 @@ typedef struct TimeBarState {
     sTimeBar Timers[MAX_TIMERS];
     uint32_t count;
 } TimeBarState;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern TimeBarState TimerBar;
 extern float MaxTimes[MAX_TIMERS];
 extern float MaxFrameTime;
@@ -27,7 +24,4 @@ void tbInit(void);
 void tbStartTimer(int32_t value, const char *name);
 void tbEndTimer(const char *name);
 float Diag_GetFPS(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

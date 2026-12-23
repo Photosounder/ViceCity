@@ -1,15 +1,10 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CObject CObject;
 typedef struct CPool CPool;
-#endif // rouz edit (Claude)
 #include "Escalator.h"
 #include "Pool.h"
 enum { ESCALATOR_TEMP_OBJECT=3,ESCALATOR_CONTROLLED_SUB_OBJECT=5 };
-#ifdef __cplusplus
-extern "C" {
-#endif
 float Escalator_BackendStepHeight(void);
 EscalatorVector Escalator_BackendCameraPosition(void);
 bool Escalator_BackendSphereVisible(EscalatorVector center,float radius);
@@ -30,7 +25,4 @@ void Escalator_BackendMatrixUp(int32_t index,EscalatorVector value);
 void Escalator_BackendMatrixForward(int32_t index,EscalatorVector value);
 void Escalator_BackendMatrixRight(int32_t index,EscalatorVector value);
 void Escalator_BackendMatrixPosition(int32_t index,EscalatorVector value);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

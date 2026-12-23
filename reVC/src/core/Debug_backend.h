@@ -1,9 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "Debug.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 void Debug_BackendSetPropOn(void);
 void Debug_BackendSetPropOff(void);
 void Debug_BackendSetBackgroundOff(void);
@@ -23,7 +20,4 @@ void Debug_BackendPrintString(float x,float y,uint16_t *text);
 void Debug_BackendObrsPrintfString(const char *str,int16_t x,int16_t y);
 void Debug_BackendTextureNone(void);
 void Debug_BackendDepthTestOff(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

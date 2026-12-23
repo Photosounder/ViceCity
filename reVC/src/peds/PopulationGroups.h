@@ -7,9 +7,6 @@
 typedef struct PedGroup {
     int32_t models[NUMMODELSPERPEDGROUP];
 } PedGroup;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern PedGroup Population_pedGroups[NUMPEDGROUPS];
 void Population_LoadPedGroups(void);
 int32_t Population_ChoosePolicePedOccupation(void);
@@ -27,7 +24,4 @@ void Population_ChooseCivilianCoupleOccupations(int32_t group, int32_t *man, int
 bool Population_IsSunbather(int32_t model);
 int32_t Population_ChooseCivilianOccupation(int32_t group);
 int32_t Population_ChooseNextCivilianOccupation(int32_t group);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

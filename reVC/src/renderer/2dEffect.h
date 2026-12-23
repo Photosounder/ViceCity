@@ -4,7 +4,6 @@
 #include "2dEffectTypes.h"
 #include "Effect2dData.h"
 
-
 enum {
 	LIGHT_ON,
 	LIGHT_ON_NIGHT,
@@ -50,15 +49,6 @@ typedef struct C2dEffect {
     };
 } C2dEffect;
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 void Effect2d_Load(const char *line);
-#ifdef __cplusplus
-}
-#endif
 
-#ifdef __cplusplus
-VALIDATE_SIZE(C2dEffect, 0x34);
-#endif
 //- rouz edit (ChatGPT)

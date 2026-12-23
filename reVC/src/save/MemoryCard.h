@@ -1,9 +1,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CMemoryCard CMemoryCard;
 typedef struct CMemoryCardInfo CMemoryCardInfo; // rouz edit (Claude)
-#endif // rouz edit (Claude)
 #include "common.h"
 #ifdef PS2_MENU
 #include "Date.h"

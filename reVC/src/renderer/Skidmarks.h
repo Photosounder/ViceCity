@@ -24,9 +24,6 @@ typedef struct Skidmark {
 	uint8_t m_state;
 	bool m_wasUpdated;
 } Skidmark;
-#ifdef __cplusplus
-extern "C" {
-#endif
 void Skidmarks_Init(void);
 void Skidmarks_Shutdown(void);
 void Skidmarks_Clear(void);
@@ -35,7 +32,4 @@ void Skidmarks_Render(void);
 void Skidmarks_RegisterOneType(uintptr_t id, const void *pos, float fwdX, float fwdY, eSkidmarkType type, bool *isBloody);
 void Skidmarks_RegisterOneFlags(uintptr_t id, const void *pos, float fwdX, float fwdY, bool *isMuddy, bool *isBloody);
 extern uint16_t SkidmarkIndexList[SKIDMARK_LENGTH * 6];
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

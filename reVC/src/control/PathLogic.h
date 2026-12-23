@@ -1,18 +1,13 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CCarPathLinkData CCarPathLinkData;
 typedef struct CPathNodeData CPathNodeData;
 typedef struct CPedPathNode CPedPathNode;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "PathNodeData.h"
 #include "PedPathNode.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Offset from a path node for a wandering ped, a random number picks one of 16 by 16 spots across the node width
 void PathLogic_WanderOffset(float pedNodeWidth, uint16_t random, float *dx, float *dy);
 // Same for a place between two nodes, the narrower node counts and widthToPedNodeWidth converts the width units
@@ -61,7 +56,4 @@ float PathLogic_LargestAxisDistance(float dx, float dy);
 bool PathLogic_TooFarFromGround(float groundZ, float posZ);
 // Distance stored for a connection between two nodes: the distance limited to 255 and truncated to a byte
 uint8_t PathLogic_LinkDistance(float dist);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

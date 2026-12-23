@@ -1,3 +1,4 @@
+// C version of glfw.cpp // rouz edit (Claude)
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
@@ -38,6 +39,10 @@ long _dwOperatingSystemVersion;
 #include "rwcore.h"
 #include "skeleton.h"
 #include "platform.h"
+//+ rouz edit (Claude)
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+//- rouz edit (Claude)
 #include "crossplatform.h"
 
 #include "main.h"
@@ -55,6 +60,7 @@ long _dwOperatingSystemVersion;
 #include "AnimViewer.h"
 #include "Font.h"
 #include "MemoryMgr_native.h"
+#include "RwHelper_backend.h" // rouz edit (Claude)
 
 // This is defined on project-level, via premake5 or cmake
 #ifdef GET_KEYBOARD_INPUT_FROM_X11
@@ -71,7 +77,15 @@ long _dwOperatingSystemVersion;
 
 #define MAX_SUBSYSTEMS		(16)
 
-rw::EngineOpenParams openParams;
+//+ rouz edit (Claude)
+typedef struct EngineOpenParams
+{
+	GLFWwindow **window;
+	int width, height;
+	const char *windowtitle;
+} EngineOpenParams;
+EngineOpenParams openParams;
+//- rouz edit (Claude)
 
 static RwBool		  ForegroundApp = TRUE;
 static RwBool		  WindowIconified = FALSE;
@@ -98,7 +112,6 @@ static psGlobalType PsGlobal;
 
 #define PSGLOBAL(var) (((psGlobalType *)(RsGlobal.ps))->var)
 
-extern "C" size_t _dwMemAvailPhys; // rouz edit (Claude)
 size_t _dwMemAvailPhys;
 RwUInt32 gGameState;
 
@@ -220,20 +233,7 @@ psCameraShowRaster(RwCamera *camera)
 RwImage *
 psGrabScreen(RwCamera *pCamera)
 {
-#ifndef LIBRW
-	RwRaster *pRaster = RwCameraGetRaster(pCamera);
-	if (RwImage *pImage = RwImageCreate(pRaster->width, pRaster->height, 32)) {
-		RwImageAllocatePixels(pImage);
-		RwImageSetFromRaster(pImage, pRaster);
-		return pImage;
-	}
-#else
-	rw::Image *image = RwCameraGetRaster(pCamera)->toImage();
-	image->removeMask();
-	if(image)
-		return image;
-#endif
-	return nil;
+	return (RwImage *)RwHelper_HostCameraGrabImage(pCamera); // rouz edit (Claude)
 }
 
 /*
@@ -375,7 +375,7 @@ static void _psHandleVibration()
 	uint8 target_device = padIsHandheld(&SwitchPad) ? 0 : 1;
 
 	if(R_SUCCEEDED(HidInitializationResult[target_device])) {
-		CPad* pad = CPad::GetPad(0);
+		CPad* pad = Pad_GetPad(0);
 
 		// value conversion based on SDL2 switch port
 		SwitchVibrationValues[0].amp_high = SwitchVibrationValues[0].amp_low = pad->ShakeFreq == 0 ? 0.0f : 320.0f;
@@ -424,13 +424,13 @@ psInitialize(void)
 	FileMgr_Initialise();
 	
 #ifdef PS2_MENU
-	CPad::Initialise();
-	CPad::GetPad(0)->Mode = 0;
+	Pad_Initialise();
+	Pad_GetPad(0)->Mode = 0;
 
 	Game_frenchGame = false;
 	Game_germanGame = false;
 	Game_nastyGame = true;
-	CMenuManager::m_PrefsAllowNastyGame = true;
+	FrontEndMenuManager.m_PrefsAllowNastyGame = true;
 
 #ifndef _WIN32
 	// Mandatory for Linux(Unix? Posix?) to set lang. to environment lang.
@@ -453,27 +453,27 @@ psInitialize(void)
 #endif
 
 	if ( lang  == LANG_ITALIAN )
-		CMenuManager::m_PrefsLanguage = CMenuManager::LANGUAGE_ITALIAN;
+		FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_ITALIAN;
 	else if ( lang  == LANG_SPANISH )
-		CMenuManager::m_PrefsLanguage = CMenuManager::LANGUAGE_SPANISH;
+		FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_SPANISH;
 	else if ( lang  == LANG_GERMAN )
 	{
 		Game_germanGame = true;
 		Game_nastyGame = false;
-		CMenuManager::m_PrefsAllowNastyGame = false;
-		CMenuManager::m_PrefsLanguage = CMenuManager::LANGUAGE_GERMAN;
+		FrontEndMenuManager.m_PrefsAllowNastyGame = false;
+		FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_GERMAN;
 	}
 	else if ( lang  == LANG_FRENCH )
 	{
 		Game_frenchGame = true;
 		Game_nastyGame = false;
-		CMenuManager::m_PrefsAllowNastyGame = false;
-		CMenuManager::m_PrefsLanguage = CMenuManager::LANGUAGE_FRENCH;
+		FrontEndMenuManager.m_PrefsAllowNastyGame = false;
+		FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_FRENCH;
 	}
 	else
-		CMenuManager::m_PrefsLanguage = CMenuManager::LANGUAGE_AMERICAN;
+		FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_AMERICAN;
 
-	FrontEndMenuManager.InitialiseMenuContentsAfterLoadingGame();
+	MenuManager_InitialiseMenuContentsAfterLoadingGame();
 
 	// Construct the memory card state the C++ global constructor used to set up
 
@@ -481,7 +481,7 @@ psInitialize(void)
 
 	MemoryCard_Init(&TheMemoryCard); // rouz edit (Claude)
 #else
-	C_PcSave::SetSaveDirectory(_psGetUserFilesFolder());
+	PcSave_SetSaveDirectory(_psGetUserFilesFolder());
 	
 	InitialiseLanguage();
 
@@ -536,7 +536,7 @@ psInitialize(void)
 
 	
 #ifndef PS2_MENU
-	FrontEndMenuManager.LoadSettings();
+	MenuManager_LoadSettings();
 #endif
 
 
@@ -680,7 +680,7 @@ void _psSelectScreenVM(RwInt32 videoMode)
 {
 	RwTexDictionarySetCurrent( nil );
 	
-	FrontEndMenuManager.UnloadTextures();
+	MenuManager_UnloadTextures();
 	
 	if (!_psSetVideoMode(RwEngineGetCurrentSubSystem(), videoMode))
 	{
@@ -689,7 +689,7 @@ void _psSelectScreenVM(RwInt32 videoMode)
 		printf("ERROR: Failed to select new screen resolution\n");
 	}
 	else
-		FrontEndMenuManager.LoadAllTextures();
+		MenuManager_LoadAllTextures();
 }
 
 /*
@@ -1030,7 +1030,7 @@ void _InputInitialiseJoys()
 #ifdef DETECT_JOYSTICK_MENU
 		strcpy(gSelectedJoystickName, glfwGetJoystickName(PSGLOBAL(joy1id)));
 #endif
-		ControlsManager.InitDefaultControlConfigJoyPad(count);
+		ControllerConfig_InitDefaultControlConfigJoyPad(&ControlsManager, count);
 	}
 }
 
@@ -1086,8 +1086,8 @@ void psPostRWinit(void)
 		glfwSetWindowSize(PSGLOBAL(window), RsGlobal.maximumWidth, RsGlobal.maximumHeight);
 
 	// Make sure all keys are released
-	CPad::GetPad(0)->Clear(true);
-	CPad::GetPad(1)->Clear(true);
+	Pad_Clear(Pad_GetPad(0), true);
+	Pad_Clear(Pad_GetPad(1), true);
 }
 
 /*
@@ -1320,27 +1320,27 @@ void InitialiseLanguage()
 	{
 		case LANG_GERMAN:
 		{
-			FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_GERMAN;
+			FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_GERMAN;
 			break;
 		}
 		case LANG_SPANISH:
 		{
-			FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_SPANISH;
+			FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_SPANISH;
 			break;
 		}
 		case LANG_FRENCH:
 		{
-			FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_FRENCH;
+			FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_FRENCH;
 			break;
 		}
 		case LANG_ITALIAN:
 		{
-			FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_ITALIAN;
+			FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_ITALIAN;
 			break;
 		}
 		default:
 		{
-			FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_AMERICAN;
+			FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_AMERICAN;
 			break;
 		}
 	}
@@ -1843,8 +1843,13 @@ void checkKeyPresses()
 // R* calls that in ControllerConfig, idk why
 void
 _InputTranslateShiftKeyUpDown(RsKeyCodes *rs) {
-	RsKeyboardEventHandler(lshiftStatus ? rsKEYDOWN : rsKEYUP, &(*rs = rsLSHIFT));
-	RsKeyboardEventHandler(rshiftStatus ? rsKEYDOWN : rsKEYUP, &(*rs = rsRSHIFT));
+	//+ rouz edit (Claude)
+	// Send the left then right shift states
+	*rs = rsLSHIFT;
+	RsKeyboardEventHandler(lshiftStatus ? rsKEYDOWN : rsKEYUP, rs);
+	*rs = rsRSHIFT;
+	RsKeyboardEventHandler(rshiftStatus ? rsKEYDOWN : rsKEYUP, rs);
+	//- rouz edit (Claude)
 }
 
 // TODO this only works in frontend(and luckily only frontend use this). Fun fact: if I get pos manually in game, glfw reports that it's > 32000
@@ -1969,8 +1974,8 @@ main(int argc, char *argv[])
 	openParams.windowtitle = RsGlobal.appName;
 	openParams.window = &PSGLOBAL(window);
 	
-	ControlsManager.MakeControllerActionsBlank();
-	ControlsManager.InitDefaultControlConfiguration();
+	ControllerConfig_MakeControllerActionsBlank(&ControlsManager);
+	ControllerConfig_InitDefaultControlConfiguration(&ControlsManager);
 
 	/* 
 	 * Initialize the 3D (RenderWare) components of the app...
@@ -1993,7 +1998,13 @@ main(int argc, char *argv[])
 
 	psPostRWinit();
 
-	ControlsManager.InitDefaultControlConfigMouse(MousePointerState_GetMouseSetUp(&MousePointerStateHelper));
+	//+ rouz edit (Claude)
+	// Set up the mouse controls from the buttons the mouse has
+	{
+		CMouseControllerState mouseSetUp = MousePointerState_GetMouseSetUp(&MousePointerStateHelper);
+		ControllerConfig_InitDefaultControlConfigMouse(&ControlsManager, &mouseSetUp);
+	}
+	//- rouz edit (Claude)
 
 //	glfwSetWindowPos(PSGLOBAL(window), 0, 0);
 
@@ -2050,7 +2061,7 @@ main(int argc, char *argv[])
 		
 		if ( gta3set )
 		{
-			ControlsManager.LoadSettings(gta3set);
+			ControllerConfig_LoadSettings(&ControlsManager, gta3set);
 			FileMgr_CloseFile(gta3set);
 		}
 		
@@ -2059,7 +2070,7 @@ main(int argc, char *argv[])
 #ifdef LOAD_INI_SETTINGS
 		LoadINIControllerSettings();
 		if (connectedPadButtons != 0)
-			ControlsManager.InitDefaultControlConfigJoyPad(connectedPadButtons); // add (connected-saved) amount of new button assignments on top of ours
+			ControllerConfig_InitDefaultControlConfigJoyPad(&ControlsManager, connectedPadButtons); // add (connected-saved) amount of new button assignments on top of ours
 
 		// these have 2 purposes: creating .ini at the start, and adding newly introduced settings to old .ini at the start
 		SaveINISettings();
@@ -2083,7 +2094,7 @@ main(int argc, char *argv[])
 		
 		Font_Initialise();
 		
-		FrontEndMenuManager.DrawMemoryCardStartUpMenus();
+		MenuManager_DrawMemoryCardStartUpMenus();
 	}
 #endif
 	
@@ -2166,9 +2177,9 @@ main(int argc, char *argv[])
 
 				    case GS_LOGO_MPEG:
 					{
-//					    CPad::UpdatePads();
+//					    Pad_UpdatePads();
 
-//					    if (startupDeactivate || ControlsManager.GetJoyButtonJustDown() != 0)
+//					    if (startupDeactivate || ControllerConfig_GetJoyButtonJustDown(&ControlsManager) != 0)
 						    ++gGameState;
 //					    else if (Input_GetLeftMouseJustDown()) // rouz edit (ChatGPT)
 //						    ++gGameState;
@@ -2191,7 +2202,7 @@ main(int argc, char *argv[])
 //					    CoUninitialize();
 //#endif
 //
-//					    if (CMenuManager::OS_Language == LANG_FRENCH || CMenuManager::OS_Language == LANG_GERMAN)
+//					    if (FrontEndMenuManager.OS_Language == LANG_FRENCH || FrontEndMenuManager.OS_Language == LANG_GERMAN)
 //						    PlayMovieInWindow(cmdShow, "movies\\GTAtitlesGER.mpg");
 //					    else
 //						    PlayMovieInWindow(cmdShow, "movies\\GTAtitles.mpg");
@@ -2203,9 +2214,9 @@ main(int argc, char *argv[])
 
 				    case GS_INTRO_MPEG:
 					{
-//					    CPad::UpdatePads();
+//					    Pad_UpdatePads();
 //
-//					    if (startupDeactivate || ControlsManager.GetJoyButtonJustDown() != 0)
+//					    if (startupDeactivate || ControllerConfig_GetJoyButtonJustDown(&ControlsManager) != 0)
 						    ++gGameState;
 //					    else if (Input_GetLeftMouseJustDown()) // rouz edit (ChatGPT)
 //						    ++gGameState;
@@ -2315,9 +2326,9 @@ main(int argc, char *argv[])
 							strcpy(TheMemoryCard.LoadFileName, TheMemoryCard.MostRecentFile);
 							TheMemoryCard.b_FoundRecentSavedGameWantToLoad = true;
 					
-							if (CMenuManager::m_PrefsLanguage != MemoryCard_GetLanguageToLoad(&TheMemoryCard)) // rouz edit (Claude)
+							if (FrontEndMenuManager.m_PrefsLanguage != MemoryCard_GetLanguageToLoad(&TheMemoryCard)) // rouz edit (Claude)
 							{
-								CMenuManager::m_PrefsLanguage = MemoryCard_GetLanguageToLoad(&TheMemoryCard); // rouz edit (Claude)
+								FrontEndMenuManager.m_PrefsLanguage = MemoryCard_GetLanguageToLoad(&TheMemoryCard); // rouz edit (Claude)
 								Text_Unload(&TheText);
 								Text_Load(&TheText);
 							}
@@ -2364,7 +2375,7 @@ main(int argc, char *argv[])
 		*/
 		RwInitialised = FALSE;
 		
-		FrontEndMenuManager.UnloadTextures();
+		MenuManager_UnloadTextures();
 #ifdef PS2_MENU	
 		if ( !(FrontEndMenuManager.m_bWantToRestart || TheMemoryCard.b_FoundRecentSavedGameWantToLoad))
 			break;
@@ -2373,8 +2384,8 @@ main(int argc, char *argv[])
 			break;
 #endif
 		
-		CPad::ResetCheats();
-		CPad::StopPadsShaking();
+		Pad_ResetCheats();
+		Pad_StopPadsShaking();
 		
 		DMAudio_ChangeMusicMode(MUSICMODE_DISABLE);
 		
@@ -2564,7 +2575,7 @@ void CapturePad(RwInt32 padID)
 		if (Input_mapPadOneToPadTwo) // rouz edit (ChatGPT)
 			bs.padID = 1;
 		
-		CPad *pad = CPad::GetPad(bs.padID);
+		CPad *pad = Pad_GetPad(bs.padID);
 
 		if ( Abs(leftStickPos.x)  > 0.3f )
 			pad->PCTempJoyState.LeftStickX	= (int32)(leftStickPos.x  * 128.0f);
@@ -2596,7 +2607,7 @@ void joysChangeCB(int jid, int event)
 #ifdef LOAD_INI_SETTINGS
 			int count;
 			glfwGetJoystickButtons(PSGLOBAL(joy1id), &count);
-			ControlsManager.InitDefaultControlConfigJoyPad(count);
+			ControllerConfig_InitDefaultControlConfigJoyPad(&ControlsManager, count);
 #endif
 		} else if (PSGLOBAL(joy2id) == -1)
 			PSGLOBAL(joy2id) = jid;

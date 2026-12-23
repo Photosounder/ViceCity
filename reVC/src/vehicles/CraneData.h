@@ -3,21 +3,11 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#ifdef __cplusplus
-#include "Vector.h"
-#include "Vector2D.h"
-typedef CVector CraneVec3;
-typedef CVector2D CraneVec2;
-class CBuilding;
-class CObject;
-class CVehicle;
-#else
 typedef struct CraneVec3 {float x,y,z;} CraneVec3;
 typedef struct CraneVec2 {float x,y;} CraneVec2;
 typedef struct CBuilding CBuilding;
 typedef struct CObject CObject;
 typedef struct CVehicle CVehicle;
-#endif
 
 // State of one crane, as plain data usable from C
 typedef struct CCraneData

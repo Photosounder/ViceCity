@@ -19,7 +19,7 @@
 #ifndef LIBRW
 #include <d3d8caps.h>
 extern D3DCAPS8 _RwD3D8DeviceCaps;
-extern void _GetVideoMemInfo(LPDWORD total,LPDWORD available); // Needs C linkage in win.cpp for D3D8 builds
+extern void _GetVideoMemInfo(LPDWORD total,LPDWORD available); // Defined in win.c for D3D8 builds // rouz edit (Claude)
 extern DWORD _dwMemTotalVideo;
 #endif
 static RwIm2DVertex nativeVertices[2][4];

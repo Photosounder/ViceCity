@@ -140,9 +140,6 @@
 	X("blimp_day",		MI_BLIMP_DAY) \
 	X("yt_main_body",	MI_YT_MAIN_BODY) \
 	X("yt_main_body2",	MI_YT_MAIN_BODY2)
-#ifdef __cplusplus
-extern "C" {
-#endif
 #define X(name,var) extern int16_t var;
 MODELINDICES
 #undef X
@@ -164,7 +161,4 @@ bool IsPolicePedModel(int16_t id);
 bool IsPoliceVehicleModel(int16_t id);
 bool IsExplosiveThingModel(int16_t id);
 bool IsFence(int16_t id);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

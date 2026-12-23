@@ -1,15 +1,10 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CBoatData CBoatData;
 typedef struct CBoatStruct CBoatStruct;
-#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "BoatLayout.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Wake trail upkeep, the time step is in game frames
 void Boat_PruneWakeTrail(CBoatData *self, float timeStep);
 void Boat_AddWakePoint(CBoatStruct *self, float x, float y);
@@ -86,7 +81,4 @@ void Boat_PropellerThrust(float propellerDepth, float gasPedal, float engineAcce
 float Boat_SmoothSteeringUD(float current, float target, float timeStep);
 // Alpha of the windscreen of a seaplane, from the alpha of the plane: it is more transparent the more opaque the plane is, never below 0
 int Boat_WindscreenAlpha(int alpha);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

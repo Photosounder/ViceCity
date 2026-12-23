@@ -1,16 +1,9 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPool CPool;
-#endif // rouz edit (Claude)
 #include "WaterCannon.h"
 #include "Pool.h"
-#ifdef __cplusplus
-class CPed;
-extern "C" {
-#else
 typedef struct CPed CPed;
-#endif
 WaterCannonVector WaterCannon_BackendReadVector(const void *value);
 WaterCannonVector WaterCannon_BackendCameraForward(void);
 bool WaterCannon_BackendEnvMap(void);
@@ -49,7 +42,4 @@ void WaterCannon_BackendRenderIndexed(uint16_t *indices);
 void WaterCannon_BackendEnd(void);
 void WaterCannon_BackendPush(const char *name);
 void WaterCannon_BackendPop(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

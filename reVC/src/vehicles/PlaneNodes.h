@@ -3,16 +3,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#ifdef __cplusplus
-#include "Vector.h"
-#define PLANE_VEC3 CVector
-#else
 typedef struct PlaneVec3 {float x,y,z;} PlaneVec3;
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum ePlaneNodes ePlaneNodes;
-#endif // rouz edit (Claude)
 #define PLANE_VEC3 PlaneVec3
-#endif
 
 enum ePlaneNodes
 {
@@ -26,14 +19,12 @@ enum ePlaneNodes
 	NUM_PLANE_NODES
 };
 
-
 typedef struct CPlaneNode
 {
 	PLANE_VEC3 p;	// position
 	float t;	// xy-distance from start on path
 	bool bOnGround;	// i.e. not flying
 } CPlaneNode;
-
 
 typedef struct CPlaneInterpolationLine
 {

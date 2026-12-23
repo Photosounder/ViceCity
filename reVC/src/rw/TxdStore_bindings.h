@@ -1,9 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include <stdint.h>
-#ifdef __cplusplus
-extern "C" {
-#endif
 void BulletTraces_BackendPushTxd(void);
 int32_t BulletTraces_BackendFindTxd(const char *name);
 void BulletTraces_BackendSetTxd(int32_t slot);
@@ -31,7 +28,4 @@ void Skidmarks_BackendTxdPush(void);
 int Skidmarks_BackendTxdFind(const char *name);
 void Skidmarks_BackendTxdSet(int slot);
 void Skidmarks_BackendTxdPop(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

@@ -11,12 +11,12 @@ _Static_assert(MEMID_COLLISION == 13, "Original collision allocation category");
 void *ColModel_BackendAllocate(size_t size)
 {
 	// Forward the original byte allocation through the existing SDK memory functions
-	return RwHelper_Malloc(size);
+	return RwMalloc(size); // rouz edit (Claude)
 }
 void ColModel_BackendFree(void *memory)
 {
 	// Release the exact original pointer through the existing SDK memory functions
-	RwHelper_Free(memory);
+	RwFree(memory); // rouz edit (Claude)
 }
 void ColModel_BackendRemoveCachedPlanes(CColModel *model)
 {

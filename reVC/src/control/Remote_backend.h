@@ -1,16 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CVehicle CVehicle;
-#endif // rouz edit (Claude)
 #include "Remote.h"
-#ifdef __cplusplus
-class CVehicle;
-typedef CVehicle RemoteVehicle;
-extern "C" {
-#else
 typedef struct CVehicle RemoteVehicle;
-#endif
 enum {REMOTE_RANDOM_VEHICLE=1,REMOTE_MISSION_VEHICLE=2,REMOTE_MISSION_NONE=0,REMOTE_TEMPACT_NONE=0,REMOTE_DRIVINGSTYLE_STOP_FOR_CARS=0};
 RemoteVehicle * Remote_BackendAllocate(uint16_t model);
 float Remote_BackendBaseDistance(RemoteVehicle *car);
@@ -42,7 +34,4 @@ uint32_t * Remote_BackendLostTime(void);
 bool * Remote_BackendRemoteMode(void);
 bool * Remote_BackendBlowUp(void);
 bool * Remote_BackendLostFlag(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

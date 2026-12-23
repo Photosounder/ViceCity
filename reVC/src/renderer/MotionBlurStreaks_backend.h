@@ -1,9 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "MotionBlurStreaks.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 void MotionBlurStreaks_BackendFogColor(uint32_t color);
 void MotionBlurStreaks_BackendSrcBlend(void);
 void MotionBlurStreaks_BackendDestBlend(void);
@@ -19,7 +16,4 @@ void MotionBlurStreaks_BackendSetU(int index,float value);
 void MotionBlurStreaks_BackendSetV(int index,float value);
 void MotionBlurStreaks_BackendSetRGBA(int index,int r,int g,int b,int a);
 void MotionBlurStreaks_BackendSetPos(int index,float x,float y,float z);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

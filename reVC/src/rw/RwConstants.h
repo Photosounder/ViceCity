@@ -152,6 +152,13 @@
 	X(rpHANIMHIERARCHYUPDATEMODELLINGMATRICES, 0x1000) \
 	X(rpHANIMHIERARCHYUPDATELTMS, 0x2000) \
 	X(rpHANIMHIERARCHYLOCALSPACEMATRICES, 0x4000) \
+	/* RpHAnimHierarchy node flags */ \
+	X(rpHANIMPOPPARENTMATRIX, 1) \
+	X(rpHANIMPUSHPARENTMATRIX, 2) \
+	/* RpHAnim keyframe type */ \
+	X(rpHANIMSTDKEYFRAMETYPEID, 1) \
+	/* RwVideoModeFlag */ \
+	X(rwVIDEOMODEEXCLUSIVE, 1) \
 	/* RpMatFXMaterialFlags */ \
 	X(rpMATFXEFFECTNULL, 0) \
 	X(rpMATFXEFFECTBUMPMAP, 1) \
@@ -171,5 +178,20 @@ enum {
 };
 enum {
 	rwSTENCILNEVER = 1, rwSTENCILLESS, rwSTENCILEQUAL, rwSTENCILLESSEQUAL, rwSTENCILGREATER, rwSTENCILNOTEQUAL, rwSTENCILGREATEREQUAL, rwSTENCILALWAYS
+};
+
+// librw alpha test states, alpha test functions and plugin ids (rw::ALPHATESTFUNC, rw::ALPHAALWAYS, rw::ID_SKIN etc.), asserted in RwHelper_native.cpp
+enum {
+	rwALPHATESTFUNC = 21, rwALPHATESTREF = 22, rwGSALPHATEST = 23
+};
+enum {
+	rwALPHAALWAYS = 0, rwALPHAGREATEREQUAL = 1
+};
+enum {
+	rwLIBID_SKIN = 0x116, rwLIBID_MATFX = 0x120
+};
+// The Direct3D alpha test render states and comparisons of the build without librw, asserted in RwHelper_native.cpp
+enum {
+	rwD3DRS_ALPHAREF = 24, rwD3DRS_ALPHAFUNC = 25, rwD3DCMP_GREATER = 5, rwD3DCMP_GREATEREQUAL = 7
 };
 //- rouz edit (Claude)

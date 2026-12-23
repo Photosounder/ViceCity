@@ -12,9 +12,7 @@ enum eEngineStatus
 	ENGINE_STATUS_SMOKE = 200,
 	ENGINE_STATUS_ON_FIRE = 225
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eEngineStatus eEngineStatus;
-#endif // rouz edit (Claude)
 
 #include "DoorTypes.h"
 
@@ -25,12 +23,8 @@ enum ePanelStatus
 	PANEL_STATUS_SMASHED2,
 	PANEL_STATUS_MISSING,
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum ePanelStatus ePanelStatus;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eLightStatus eLightStatus;
-#endif // rouz edit (Claude)
 
 #include "WheelStatus.h"
 
@@ -73,7 +67,6 @@ typedef enum tComponentGroup
 	COMPGROUP_DEFAULT,
 } tComponentGroup;
 
-
 typedef struct CDamageManager {
 	float m_fWheelDamageEffect;
 	uint8_t m_engineStatus;
@@ -84,9 +77,6 @@ typedef struct CDamageManager {
 	uint8_t field_18;
 
 } CDamageManager;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern float G_aComponentDamage[7];
 void Damage_Init(CDamageManager *self);
 void Damage_ResetDamageStatus(CDamageManager *self);
@@ -108,10 +98,4 @@ bool Damage_ProgressWheelDamage(CDamageManager *self,uint8_t wheel);
 void Damage_SetEngineStatus(CDamageManager *self,uint32_t status);
 int32_t Damage_GetEngineStatus(CDamageManager *self);
 bool Damage_ProgressEngineDamage(CDamageManager *self);
-#ifdef __cplusplus
-}
-#if defined(VALIDATE_SIZE)
-VALIDATE_SIZE(CDamageManager,0x1C);
-#endif
-#endif
 //- rouz edit (ChatGPT)

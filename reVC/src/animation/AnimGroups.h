@@ -69,7 +69,5 @@ enum AssocGroupId
 
 	NUM_ANIM_ASSOC_GROUPS
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum AssocGroupId AssocGroupId;
-#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

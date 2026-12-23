@@ -1,6 +1,7 @@
 //+ rouz edit (ChatGPT)
 #include "RwHelper.h"
 #include "RwHelper_backend.h"
+#include "RwConstants.h" // rouz edit (Claude)
 #include "Timecycle.h"
 #include "Debug.h"
 #include "MBlur.h"
@@ -91,32 +92,32 @@ void
 DefinedState(void)
 {
     // Preserve the original rendering-helper operation and its live application state
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATETEXTUREADDRESS), (void*)(uintptr_t)RwHelper_HostConstant(RWH_CONST_rwTEXTUREADDRESSWRAP));
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATETEXTUREPERSPECTIVE), (void*)TRUE);
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATEZTESTENABLE), (void*)TRUE);
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATEZWRITEENABLE), (void*)TRUE);
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATESHADEMODE), (void*)(uintptr_t)RwHelper_HostConstant(RWH_CONST_rwSHADEMODEGOURAUD));
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATETEXTUREFILTER), (void*)(uintptr_t)RwHelper_HostConstant(RWH_CONST_rwFILTERLINEAR));
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATEVERTEXALPHAENABLE), (void*)FALSE);
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATESRCBLEND), (void*)(uintptr_t)RwHelper_HostConstant(RWH_CONST_rwBLENDSRCALPHA));
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATEDESTBLEND), (void*)(uintptr_t)RwHelper_HostConstant(RWH_CONST_rwBLENDINVSRCALPHA));
+	RwHelper_HostRenderState(rwRENDERSTATETEXTUREADDRESS, (void*)(uintptr_t)rwTEXTUREADDRESSWRAP); // rouz edit (Claude)
+	RwHelper_HostRenderState(rwRENDERSTATETEXTUREPERSPECTIVE, (void*)TRUE); // rouz edit (Claude)
+	RwHelper_HostRenderState(rwRENDERSTATEZTESTENABLE, (void*)TRUE); // rouz edit (Claude)
+	RwHelper_HostRenderState(rwRENDERSTATEZWRITEENABLE, (void*)TRUE); // rouz edit (Claude)
+	RwHelper_HostRenderState(rwRENDERSTATESHADEMODE, (void*)(uintptr_t)rwSHADEMODEGOURAUD); // rouz edit (Claude)
+	RwHelper_HostRenderState(rwRENDERSTATETEXTUREFILTER, (void*)(uintptr_t)rwFILTERLINEAR); // rouz edit (Claude)
+	RwHelper_HostRenderState(rwRENDERSTATEVERTEXALPHAENABLE, (void*)FALSE); // rouz edit (Claude)
+	RwHelper_HostRenderState(rwRENDERSTATESRCBLEND, (void*)(uintptr_t)rwBLENDSRCALPHA); // rouz edit (Claude)
+	RwHelper_HostRenderState(rwRENDERSTATEDESTBLEND, (void*)(uintptr_t)rwBLENDINVSRCALPHA); // rouz edit (Claude)
 	//RwHelper_HostRenderState(rwRENDERSTATEALPHAPRIMITIVEBUFFER, (void*)FALSE);
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATEBORDERCOLOR), (void*)(uintptr_t)RwHelper_PackColour(0, 0, 0, 255));
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATEFOGENABLE), (void*)FALSE);
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATEFOGCOLOR),
+	RwHelper_HostRenderState(rwRENDERSTATEBORDERCOLOR, (void*)(uintptr_t)RwHelper_PackColour(0, 0, 0, 255)); // rouz edit (Claude)
+	RwHelper_HostRenderState(rwRENDERSTATEFOGENABLE, (void*)FALSE); // rouz edit (Claude)
+	RwHelper_HostRenderState(rwRENDERSTATEFOGCOLOR, // rouz edit (Claude)
 		(void*)(uintptr_t)RwHelper_PackColour(TimeCycle_GetFogRed(), TimeCycle_GetFogGreen(), TimeCycle_GetFogBlue(), 255));
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATEFOGTYPE), (void*)(uintptr_t)RwHelper_HostConstant(RWH_CONST_rwFOGTYPELINEAR));
-	RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATECULLMODE), (void*)(uintptr_t)RwHelper_HostConstant(RWH_CONST_rwCULLMODECULLNONE));
+	RwHelper_HostRenderState(rwRENDERSTATEFOGTYPE, (void*)(uintptr_t)rwFOGTYPELINEAR); // rouz edit (Claude)
+	RwHelper_HostRenderState(rwRENDERSTATECULLMODE, (void*)(uintptr_t)rwCULLMODECULLNONE); // rouz edit (Claude)
 
 #ifdef LIBRW
-	RwHelper_HostLibSetState(RwHelper_HostConstant(RWH_CONST_LIB_ALPHATESTFUNC), RwHelper_HostConstant(RWH_CONST_LIB_ALPHAGREATEREQUAL));
-	RwHelper_HostLibSetState(RwHelper_HostConstant(RWH_CONST_LIB_ALPHATESTREF), 3);
+	RwHelper_HostLibSetState(rwALPHATESTFUNC, rwALPHAGREATEREQUAL); // rouz edit (Claude)
+	RwHelper_HostLibSetState(rwALPHATESTREF, 3); // rouz edit (Claude)
 
-	RwHelper_HostLibSetState(RwHelper_HostConstant(RWH_CONST_LIB_GSALPHATEST), gPS2alphaTest);
+	RwHelper_HostLibSetState(rwGSALPHATEST, gPS2alphaTest); // rouz edit (Claude)
 #else
 	// D3D stuff
-	RwHelper_HostD3DSetState(RwHelper_HostConstant(RWH_CONST_D3DRS_ALPHAFUNC), RwHelper_HostConstant(RWH_CONST_D3DCMP_GREATER));
-	RwHelper_HostD3DSetState(RwHelper_HostConstant(RWH_CONST_D3DRS_ALPHAREF), 2);
+	RwHelper_HostD3DSetState(rwD3DRS_ALPHAFUNC, rwD3DCMP_GREATER); // rouz edit (Claude)
+	RwHelper_HostD3DSetState(rwD3DRS_ALPHAREF, 2); // rouz edit (Claude)
 #endif
 }
 
@@ -125,9 +126,9 @@ SetCullMode(uint32_t mode)
 {
     // Preserve the original rendering-helper operation and its live application state
 	if(gBackfaceCulling)
-		RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATECULLMODE), (void*)(uintptr_t)mode);
+		RwHelper_HostRenderState(rwRENDERSTATECULLMODE, (void*)(uintptr_t)mode); // rouz edit (Claude)
 	else
-		RwHelper_HostRenderState(RwHelper_HostConstant(RWH_CONST_rwRENDERSTATECULLMODE), (void*)(uintptr_t)RwHelper_HostConstant(RWH_CONST_rwCULLMODECULLNONE));
+		RwHelper_HostRenderState(rwRENDERSTATECULLMODE, (void*)(uintptr_t)rwCULLMODECULLNONE); // rouz edit (Claude)
 }
 
 #ifndef FINAL
@@ -325,9 +326,9 @@ static void RwHelper_SkinGetBonePositionsToTableBody(void *data,void *m,void *in
 		RwHelper_HostInvertMatrix(invmat, m);
 		const void *x = RwHelper_HostSkinMatrices(skin);
 		RwHelper_HostTransformPoints(RwHelper_HostVectorAt(boneTable,i), RwHelper_HostMatrixPosition(invmat), 1, RwHelper_HostMatrixAt(x,parent));
-		if(RwHelper_HostNodeFlags(hier,i) & RwHelper_HostConstant(RWH_CONST_rpHANIMPUSHPARENTMATRIX))
+		if(RwHelper_HostNodeFlags(hier,i) & rpHANIMPUSHPARENTMATRIX) // rouz edit (Claude)
 			stack[++sp] = parent;
-		if(RwHelper_HostNodeFlags(hier,i) & RwHelper_HostConstant(RWH_CONST_rpHANIMPOPPARENTMATRIX))
+		if(RwHelper_HostNodeFlags(hier,i) & rpHANIMPOPPARENTMATRIX) // rouz edit (Claude)
 			parent = stack[sp--];
 		else
 			parent = i;
@@ -353,7 +354,7 @@ HAnimAnimationCreateForHierarchy(void *hier)
 #else
 	int numNodes = RwHelper_HostNumNodes(hier);
 #endif
-	void *anim = RwHelper_HostCreateAnimation(RwHelper_HostConstant(RWH_CONST_rpHANIMSTDKEYFRAMETYPEID), numNodes, 0, 0.0f);
+	void *anim = RwHelper_HostCreateAnimation(rpHANIMSTDKEYFRAMETYPEID, numNodes, 0, 0.0f); // rouz edit (Claude)
 	if(anim == nil)
 		return nil;
 	void *frame;
@@ -394,10 +395,10 @@ RenderSkeleton(void *hier)
 		p1 = RwHelper_HostVectorValue(RwHelper_HostMatrixPosition(RwHelper_HostMatrixAt(mats,par)));
 		p2 = RwHelper_HostVectorValue(RwHelper_HostMatrixPosition(RwHelper_HostMatrixAt(mats,i)));
 		Debug_AddLine(p1,p2,0xFFFFFFFF,0xFFFFFFFF);
-		if(RwHelper_HostNodeFlags(hier,i) & RwHelper_HostConstant(RWH_CONST_rpHANIMPUSHPARENTMATRIX))
+		if(RwHelper_HostNodeFlags(hier,i) & rpHANIMPUSHPARENTMATRIX) // rouz edit (Claude)
 			stack[sp++] = par;
 		par = i;
-		if(RwHelper_HostNodeFlags(hier,i) & RwHelper_HostConstant(RWH_CONST_rpHANIMPOPPARENTMATRIX))
+		if(RwHelper_HostNodeFlags(hier,i) & rpHANIMPOPPARENTMATRIX) // rouz edit (Claude)
 			par = stack[--sp];
 	}
 }
@@ -614,7 +615,7 @@ void CameraSize(void *camera,void *rectangle,float viewWindow,float aspectRatio)
 
 		if (!rect.w)
 		{
-			if (videoMode.flags & RwHelper_HostConstant(RWH_CONST_rwVIDEOMODEEXCLUSIVE))
+			if (videoMode.flags & rwVIDEOMODEEXCLUSIVE) // rouz edit (Claude)
 			{
 				/* For full screen applications, resizing the camera just doesn't
 				 * make sense, use the video mode size.
@@ -666,8 +667,8 @@ void CameraSize(void *camera,void *rectangle,float viewWindow,float aspectRatio)
 			 * Create new rasters...
 			 */
 
-			raster = RwHelper_HostCreateRaster((*rect.w), (*rect.h), 0, RwHelper_HostConstant(RWH_CONST_rwRASTERTYPECAMERA));
-			zRaster = RwHelper_HostCreateRaster((*rect.w), (*rect.h), 0, RwHelper_HostConstant(RWH_CONST_rwRASTERTYPEZBUFFER));
+			raster = RwHelper_HostCreateRaster((*rect.w), (*rect.h), 0, rwRASTERTYPECAMERA); // rouz edit (Claude)
+			zRaster = RwHelper_HostCreateRaster((*rect.w), (*rect.h), 0, rwRASTERTYPEZBUFFER); // rouz edit (Claude)
 
 			if( raster && zRaster )
 			{
@@ -695,10 +696,10 @@ void CameraSize(void *camera,void *rectangle,float viewWindow,float aspectRatio)
 				 * Use default values...
 				 */
 				raster =
-					RwHelper_HostCreateRaster((*rect.w), (*rect.h), 0, RwHelper_HostConstant(RWH_CONST_rwRASTERTYPECAMERA));
+					RwHelper_HostCreateRaster((*rect.w), (*rect.h), 0, rwRASTERTYPECAMERA); // rouz edit (Claude)
 
 				zRaster =
-					RwHelper_HostCreateRaster((*rect.w), (*rect.h), 0, RwHelper_HostConstant(RWH_CONST_rwRASTERTYPEZBUFFER));
+					RwHelper_HostCreateRaster((*rect.w), (*rect.h), 0, rwRASTERTYPEZBUFFER); // rouz edit (Claude)
 
 				RwHelper_HostSetCameraRaster(camera, raster);
 				RwHelper_HostSetCameraZRaster(camera, zRaster);
@@ -722,7 +723,7 @@ void CameraSize(void *camera,void *rectangle,float viewWindow,float aspectRatio)
 		}
 
 		/* Figure out the view window */
-		if (videoMode.flags & RwHelper_HostConstant(RWH_CONST_rwVIDEOMODEEXCLUSIVE))
+		if (videoMode.flags & rwVIDEOMODEEXCLUSIVE) // rouz edit (Claude)
 		{
 			/* derive ratio from aspect ratio */
 			vw.x = viewWindow;
@@ -812,13 +813,13 @@ CameraCreate(int32_t width, int32_t height, int32_t zBuffer)
 	{
 		RwHelper_HostSetCameraFrame(camera, RwHelper_HostCreateFrame());
 		RwHelper_HostSetCameraRaster(camera,
-						  RwHelper_HostCreateRaster(0, 0, 0, RwHelper_HostConstant(RWH_CONST_rwRASTERTYPECAMERA)));
+						  RwHelper_HostCreateRaster(0, 0, 0, rwRASTERTYPECAMERA)); // rouz edit (Claude)
 
 		if (zBuffer)
 		{
 			RwHelper_HostSetCameraZRaster(camera,
 							   RwHelper_HostCreateRaster(0, 0, 0,
-											  RwHelper_HostConstant(RWH_CONST_rwRASTERTYPEZBUFFER)));
+											  rwRASTERTYPEZBUFFER)); // rouz edit (Claude)
 		}
 
 		/* now check that everything is valid */
@@ -861,9 +862,9 @@ attachPipe(void *atomic)
 	if(RwHelper_HostGeometrySkin(RwHelper_HostAtomicGeometry(atomic)))
 		RwHelper_HostSetPipeline(atomic,RwHelper_HostSkinPipeline(RwHelper_HostPlatform()));
 	else{
-		int fx = RwHelper_HostConstant(RWH_CONST_rpMATFXEFFECTNULL);
+		int fx = rpMATFXEFFECTNULL; // rouz edit (Claude)
 		RwHelper_HostForMaterials(RwHelper_HostAtomicGeometry(atomic),&fx);
-		if(fx != RwHelper_HostConstant(RWH_CONST_rpMATFXEFFECTNULL))
+		if(fx != rpMATFXEFFECTNULL) // rouz edit (Claude)
 			RwHelper_HostMaterialEffects(atomic);
 	}
 }
@@ -875,9 +876,9 @@ switchPipes(void *a, int32_t platform)
     // Preserve the original rendering-helper operation and its live application state
 	if(RwHelper_HostPipeline(a) && RwHelper_HostPipelinePlatform(RwHelper_HostPipeline(a)) != platform){
 		uint32_t plgid = RwHelper_HostPipelinePlugin(RwHelper_HostPipeline(a));
-		if(plgid==RwHelper_HostConstant(RWH_CONST_LIB_ID_SKIN)){
+		if(plgid==rwLIBID_SKIN){ // rouz edit (Claude)
 			RwHelper_HostSetPipeline(a,RwHelper_HostSkinPipeline(platform));
-			}else if(plgid==RwHelper_HostConstant(RWH_CONST_LIB_ID_MATFX)){
+			}else if(plgid==rwLIBID_MATFX){ // rouz edit (Claude)
 			RwHelper_HostSetPipeline(a,RwHelper_HostMatFXPipeline(platform));
 			}
 	}
@@ -894,7 +895,7 @@ RwHelper_ConvertPlatformAtomic(void *atomic, void *data)
 		void *origPipe=RwHelper_HostPipeline(atomic);
 		RwHelper_HostStorePlatform(platform);
 		switchPipes(atomic, RwHelper_HostPlatform());
-		if(RwHelper_HostGeometryFlags(RwHelper_HostAtomicGeometryField(atomic)) & RwHelper_HostConstant(RWH_CONST_LIB_Geometry_NATIVE))
+		if(RwHelper_HostGeometryFlags(RwHelper_HostAtomicGeometryField(atomic)) & rpGEOMETRYNATIVE) // rouz edit (Claude)
 			RwHelper_HostUninstance(atomic);
 		// no ADC in this game
 		//rw::ps2::unconvertADC(atomic->geometry);
@@ -913,17 +914,17 @@ SetAlphaTest(uint32_t alpharef)
 {
     // Preserve the original rendering-helper operation and its live application state
 #ifdef LIBRW
-	saved_alphafunc = RwHelper_HostLibGetState(RwHelper_HostConstant(RWH_CONST_LIB_ALPHATESTFUNC));
-	saved_alpharef = RwHelper_HostLibGetState(RwHelper_HostConstant(RWH_CONST_LIB_ALPHATESTREF));
+	saved_alphafunc = RwHelper_HostLibGetState(rwALPHATESTFUNC); // rouz edit (Claude)
+	saved_alpharef = RwHelper_HostLibGetState(rwALPHATESTREF); // rouz edit (Claude)
 
-	RwHelper_HostLibSetState(RwHelper_HostConstant(RWH_CONST_LIB_ALPHATESTFUNC), RwHelper_HostConstant(RWH_CONST_LIB_ALPHAGREATEREQUAL));
-	RwHelper_HostLibSetState(RwHelper_HostConstant(RWH_CONST_LIB_ALPHATESTREF), 0);
+	RwHelper_HostLibSetState(rwALPHATESTFUNC, rwALPHAGREATEREQUAL); // rouz edit (Claude)
+	RwHelper_HostLibSetState(rwALPHATESTREF, 0); // rouz edit (Claude)
 #else
-	RwHelper_HostD3DGetState(RwHelper_HostConstant(RWH_CONST_D3DRS_ALPHAFUNC), &saved_alphafunc);
-	RwHelper_HostD3DGetState(RwHelper_HostConstant(RWH_CONST_D3DRS_ALPHAREF), &saved_alpharef);
+	RwHelper_HostD3DGetState(rwD3DRS_ALPHAFUNC, &saved_alphafunc); // rouz edit (Claude)
+	RwHelper_HostD3DGetState(rwD3DRS_ALPHAREF, &saved_alpharef); // rouz edit (Claude)
 	
-	RwHelper_HostD3DSetState(RwHelper_HostConstant(RWH_CONST_D3DRS_ALPHAFUNC), RwHelper_HostConstant(RWH_CONST_D3DCMP_GREATEREQUAL));
-	RwHelper_HostD3DSetState(RwHelper_HostConstant(RWH_CONST_D3DRS_ALPHAREF), alpharef);
+	RwHelper_HostD3DSetState(rwD3DRS_ALPHAFUNC, rwD3DCMP_GREATEREQUAL); // rouz edit (Claude)
+	RwHelper_HostD3DSetState(rwD3DRS_ALPHAREF, alpharef); // rouz edit (Claude)
 #endif
 }
 
@@ -932,11 +933,11 @@ RestoreAlphaTest(void)
 {
     // Preserve the original rendering-helper operation and its live application state
 #ifdef LIBRW
-	RwHelper_HostLibSetState(RwHelper_HostConstant(RWH_CONST_LIB_ALPHATESTFUNC), saved_alphafunc);
-	RwHelper_HostLibSetState(RwHelper_HostConstant(RWH_CONST_LIB_ALPHATESTREF), saved_alpharef);
+	RwHelper_HostLibSetState(rwALPHATESTFUNC, saved_alphafunc); // rouz edit (Claude)
+	RwHelper_HostLibSetState(rwALPHATESTREF, saved_alpharef); // rouz edit (Claude)
 #else
-	RwHelper_HostD3DSetState(RwHelper_HostConstant(RWH_CONST_D3DRS_ALPHAFUNC), saved_alphafunc);
-	RwHelper_HostD3DSetState(RwHelper_HostConstant(RWH_CONST_D3DRS_ALPHAREF), saved_alpharef);
+	RwHelper_HostD3DSetState(rwD3DRS_ALPHAFUNC, saved_alphafunc); // rouz edit (Claude)
+	RwHelper_HostD3DSetState(rwD3DRS_ALPHAREF, saved_alpharef); // rouz edit (Claude)
 #endif
 }
 #endif

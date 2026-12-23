@@ -1,9 +1,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CColPoint CColPoint;
 typedef struct CEntity CEntity;
-#endif // rouz edit (Claude)
 
 #include "WeaponType.h"
 #include "WeaponData.h"
@@ -12,25 +10,15 @@ typedef struct CEntity CEntity;
 #define CAR_DRIVEBYAUTOAIMING_MAXDIST (2.5f)
 #define DOOMAUTOAIMING_MAXDIST    (9000.0f)
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CEntity;
-class CPhysical;
-class CVehicle;
-class CPed;
-#endif // rouz edit (Claude)
 struct CColPoint;
 struct CWeaponInfo;
 
 //+ rouz edit (Claude)
 // The weapon operations, implemented in C on CWeaponData
-#ifdef __cplusplus
-extern "C" {
-#else
 typedef struct CPed CPed;
 typedef struct CPhysical CPhysical;
 typedef struct CVehicle CVehicle;
 typedef struct CWeaponInfo CWeaponInfo;
-#endif
 extern bool Weapon_bPhotographHasBeenTaken;
 struct CWeaponInfo *Weapon_GetInfo(CWeaponData *w);
 void Weapon_InitialiseWeapons(void);
@@ -71,55 +59,6 @@ void Weapon_Save(CWeaponData *w, uint8 **buf);
 void Weapon_Load(CWeaponData *w, uint8 **buf);
 void FireOneInstantHitRound(CVector *source, CVector *target, int32 damage);
 bool Ped_IsPedDoingDriveByShooting(CPed *ped);
-#ifdef __cplusplus
-}
-#endif
 
-#ifdef __cplusplus
-// The C++ face of a weapon slot, forwarding to the C operations
-class CWeapon : public CWeaponData
-{
-public:
-	CWeapon() {
-		m_bAddRotOffset = false;
-	}
-	CWeapon(eWeaponType type, int32 ammo) {
-		Weapon_Initialise(this, type, ammo);
-		m_bAddRotOffset = false;
-	}
-
-	CWeaponInfo *GetInfo() { return Weapon_GetInfo(this); }
-
-	static void InitialiseWeapons(void) { Weapon_InitialiseWeapons(); }
-	static void ShutdownWeapons(void) { Weapon_ShutdownWeapons(); }
-	static void UpdateWeapons(void) { Weapon_UpdateWeapons(); }
-
-	void Initialise(eWeaponType type, int32 ammo) { Weapon_Initialise(this, type, ammo); }
-	void Shutdown() { Weapon_Shutdown(this); }
-
-	bool Fire(CEntity *shooter, CVector *fireSource) { return Weapon_Fire(this, shooter, fireSource); }
-	bool FireFromCar(CVehicle *shooter, bool left, bool right) { return Weapon_FireFromCar(this, (CEntity*)shooter, left, right); }
-	bool FireInstantHit(CEntity *shooter, CVector *fireSource) { return Weapon_FireInstantHit(this, shooter, fireSource); }
-	bool FireProjectile(CEntity *shooter, CVector *fireSource, float power) { return Weapon_FireProjectile(this, shooter, fireSource, power); }
-	void AddGunshell(CEntity *shooter, CVector const &source, CVector2D const &direction, float size) { Weapon_AddGunshell(this, shooter, source, direction, size); }
-	bool LaserScopeDot(CVector *pOutPos, float *pOutSize) { return Weapon_LaserScopeDot(this, pOutPos, pOutSize); }
-
-	static void DoTankDoomAiming(CEntity *shooter, CEntity *driver, CVector *source, CVector *target) { Weapon_DoTankDoomAiming(shooter, driver, source, target); }
-
-	void Reload(void) { Weapon_ReloadWeapon(this); }
-	void Update(int32 audioEntity, CPed *pedToAdjustSound) { Weapon_Update(this, audioEntity, pedToAdjustSound); }
-	bool IsTypeMelee(void) { return Weapon_IsTypeMelee(this); }
-	bool IsType2Handed(void) { return Weapon_IsType2Handed(m_eWeaponType); }
-	bool HasWeaponAmmoToBeUsed(void) { return Weapon_HasWeaponAmmoToBeUsed(this); }
-
-	static bool IsShotgun(int weapon) { return Weapon_IsShotgun(weapon); }
-
-#ifdef COMPATIBLE_SAVES
-	void Save(uint8*& buf) { Weapon_Save(this, &buf); }
-	void Load(uint8*& buf) { Weapon_Load(this, &buf); }
-#endif
-};
-VALIDATE_SIZE(CWeapon, 0x18);
-#endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

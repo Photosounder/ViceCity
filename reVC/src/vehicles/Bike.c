@@ -2585,7 +2585,7 @@ Bike_KnockOffRider(CVehicle *veh, int32 weapon, uint8 direction, CPed *ped, bool
 	// Use the complete C animation manager at the original call boundary
 	AnimManager_BlendAnimation(ENT(ped)->m_rwObject, pd->m_animGroup, ANIM_STD_IDLE, 100.0f);
 	pd->m_vehDoor = CAR_DOOR_LF;
-	Ped_PedSetOutCarCB(ped);
+	Ped_PedSetOutCarCB(nil, ped); // rouz edit (Claude)
 	Ped_SetMoveState((CEntity*)ped, PEDMOVE_STILL);
 	// Delegate the heading of the ped to the C implementation
 	Placeable_SetHeading(Entity_GetPlaceable((CEntity*)ped), Bike_KnockOffHeading(Up(veh).z, VHeading(Forward(veh))));

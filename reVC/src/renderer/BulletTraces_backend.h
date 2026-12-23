@@ -1,9 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "BulletTraces.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 BulletTraceVector BulletTraces_BackendReadVector(const void *value);
 const void * BulletTraces_BackendCameraPosition(void);
 const void * BulletTraces_BackendCameraForward(void);
@@ -36,7 +33,4 @@ void BulletTraces_BackendSetU(int index,float value);
 void BulletTraces_BackendSetV(int index,float value);
 void BulletTraces_BackendSetRGBA(int index,int red,int green,int blue,int alpha);
 void BulletTraces_BackendSetPos(int index,float x,float y,float z);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

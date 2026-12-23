@@ -13,9 +13,7 @@ enum eCopType
 	COP_ARMY = 4,
 	COP_MIAMIVICE = 5
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum eCopType eCopType;
-#endif // rouz edit (Claude)
+typedef enum eCopType eCopType; // rouz edit (Claude)
 //- rouz edit (ChatGPT)
 
 // Index into the PedType array

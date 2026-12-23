@@ -10,9 +10,6 @@ typedef struct CAnimBlendSequence {
     int16_t boneTag;
     void *keyFrames,*keyFramesCompressed;
 } CAnimBlendSequence;
-#ifdef __cplusplus
-extern "C" {
-#endif
 void AnimSequence_Init(CAnimBlendSequence *self);
 void AnimSequence_Destroy(CAnimBlendSequence *self);
 void AnimSequence_SetName(CAnimBlendSequence *self,char *name);
@@ -26,7 +23,4 @@ void AnimSequence_CompressKeyframes(CAnimBlendSequence *self);
 void AnimSequence_RemoveUncompressedData(CAnimBlendSequence *self);
 bool AnimSequence_MoveMemory(CAnimBlendSequence *self);
 void AnimSequence_SetBoneTag(CAnimBlendSequence *self,int32_t tag);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

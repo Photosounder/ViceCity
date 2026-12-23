@@ -1,9 +1,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CAnimBlendAssociation CAnimBlendAssociation;
 typedef struct CAnimBlock CAnimBlock;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include "AnimBlock.h"
 #include "AnimBlendAssociation.h"
@@ -12,9 +10,6 @@ typedef struct CAnimBlendAssocGroup {
     CAnimBlendAssociation *assocList;
     int32_t numAssociations,firstAnimId,groupId;
 } CAnimBlendAssocGroup;
-#ifdef __cplusplus
-extern "C" {
-#endif
 void AnimGroup_Init(CAnimBlendAssocGroup *self);
 void AnimGroup_Destroy(CAnimBlendAssocGroup *self);
 void AnimGroup_DestroyAssociations(CAnimBlendAssocGroup *self);
@@ -27,7 +22,4 @@ void AnimGroup_CreateForClump(CAnimBlendAssocGroup *self,const char *blockName,v
 CAnimBlendAssocGroup AnimGroup_InitStaticCutscene(CAnimBlendAssocGroup *self);
 bool AnimGroup_CompareIgnoringDigits(const char *s1,const char *s2);
 void *AnimGroup_FindModel(const char *name);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

@@ -33,12 +33,8 @@ enum {
 #endif
 
 enum PLAY_STATUS { PLAY_STATUS_STOPPED = 0, PLAY_STATUS_PLAYING, PLAY_STATUS_FINISHED };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum PLAY_STATUS PLAY_STATUS;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum LOADING_STATUS LOADING_STATUS;
-#endif // rouz edit (Claude)
 enum LOADING_STATUS { LOADING_STATUS_NOT_LOADED = 0, LOADING_STATUS_LOADED, LOADING_STATUS_LOADING };
 
 //- rouz edit (ChatGPT)

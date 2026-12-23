@@ -3,9 +3,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
-#ifdef __cplusplus
-extern "C" {
-#endif
 size_t MemoryHeap_HostMemoryUsed(void);
 void MemoryHeap_HostMakeSpaceFor(int32_t size);
 void MemoryHeap_HostTidyGame(bool a,bool b);
@@ -24,7 +21,4 @@ void MemoryHeap_HostRemoveBuildingsIndustrial(void);
 void MemoryHeap_HostRemoveBuildingsCommercial(void);
 void MemoryHeap_HostRemoveBuildingsSuburban(void);
 void re3_assert(const char *expr,const char *filename,unsigned int lineno,const char *func);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

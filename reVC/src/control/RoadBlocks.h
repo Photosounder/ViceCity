@@ -3,16 +3,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
-#ifdef __cplusplus
-class CVehicle;
-#else
 typedef struct CVehicle CVehicle;
-#endif
 typedef struct RoadBlockVector {float x,y,z;} RoadBlockVector;
 typedef struct CScriptRoadblock {RoadBlockVector m_vInf,m_vSup;bool m_bInUse;} CScriptRoadblock;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern int16_t RoadBlocks_NumRoadBlocks;
 extern int16_t RoadBlocks_RoadBlockNodes[NUMROADBLOCKS];
 extern bool RoadBlocks_InOrOut[NUMROADBLOCKS];
@@ -27,7 +20,4 @@ void RoadBlocks_GenerateRoadBlocks(void);
 void RoadBlocks_ClearScriptRoadBlocks(void);
 void RoadBlocks_RegisterScriptRoadBlock(RoadBlockVector inf,RoadBlockVector sup);
 void RoadBlocks_CreateRoadBlockBetween2Points(RoadBlockVector point1,RoadBlockVector point2);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

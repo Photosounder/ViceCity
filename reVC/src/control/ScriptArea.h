@@ -11,9 +11,6 @@ typedef struct ScriptAngledArea {
 	float side2X, side2Y, side2Length;
 } ScriptAngledArea;
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Whether a point is in a box given by its center and the distance to its sides, edges included
 bool ScriptArea_InCenteredBox2D(float X, float Y, float dX, float dY, float posX, float posY);
 bool ScriptArea_InCenteredBox3D(float X, float Y, float Z, float dX, float dY, float dZ, float posX, float posY, float posZ);
@@ -58,7 +55,4 @@ float ScriptMath_Distance2D(float ax, float ay, float bx, float by);
 float ScriptMath_Distance3D(float ax, float ay, float az, float bx, float by, float bz);
 // Whether a car is upside down and still, from the z of its up vector, its speeds and the three thresholds
 bool ScriptMath_IsUpsideDown(float upZ, float moveX, float moveY, float moveZ, float turnX, float turnY, float turnZ, float upThreshold, float moveThreshold, float turnThreshold);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

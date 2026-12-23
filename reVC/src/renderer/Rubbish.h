@@ -3,11 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
-#ifdef __cplusplus
-class CVehicle;
-#else
 typedef struct CVehicle CVehicle;
-#endif
 enum {
 #ifdef SQUEEZE_PERFORMANCE
 	NUM_RUBBISH_SHEETS = 32
@@ -34,9 +30,6 @@ typedef struct RubbishSheet {
 	struct RubbishSheet *m_next;
 	struct RubbishSheet *m_prev;
 } RubbishSheet;
-#ifdef __cplusplus
-extern "C" {
-#endif
 void RubbishSheet_AddToList(RubbishSheet *sheet, RubbishSheet *list);
 void RubbishSheet_RemoveFromList(RubbishSheet *sheet);
 void Rubbish_Render(void);
@@ -47,7 +40,4 @@ void Rubbish_Init(void);
 void Rubbish_Shutdown(void);
 extern void *gpRubbishTexture[4];
 extern uint16_t RubbishIndexList[6];
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

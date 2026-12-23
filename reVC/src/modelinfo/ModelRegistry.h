@@ -1,14 +1,9 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CStore CStore;
-#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include <stdint.h>
 struct CStore;
-#ifdef __cplusplus
-extern "C" {
-#endif
 void *ModelRegistry_AddSimple(int id);
 void *ModelRegistry_AddTime(int id);
 void *ModelRegistry_AddWeapon(int id);
@@ -34,7 +29,4 @@ bool ModelRegistry_IsCarModel(int id);
 bool ModelRegistry_IsHeliModel(int id);
 bool ModelRegistry_IsPlaneModel(int id);
 void *ModelRegistry_Find(const char *name,int minIndex,int maxIndex,int *id);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

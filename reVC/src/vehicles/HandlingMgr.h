@@ -5,11 +5,7 @@
 #include "Transmission.h"
 
 // The vector members keep the engine HandlingVec type in C++ and the same three floats in C
-#ifdef __cplusplus
-typedef CVector HandlingVec;
-#else
 typedef struct HandlingVec {float x,y,z;} HandlingVec;
-#endif
 
 typedef enum tVehicleType
 {
@@ -231,9 +227,6 @@ typedef struct cHandlingDataMgrState
 	tBoatHandlingData BoatHandlingData[NUMBOATHANDLINGS];
 } cHandlingDataMgrState;
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 void HandlingMgr_Initialise(cHandlingDataMgrState *self);
 void HandlingMgr_LoadHandlingData(cHandlingDataMgrState *self);
 int HandlingMgr_FindExactWord(const char *word, const char *words, int wordLen, int numWords);
@@ -242,29 +235,5 @@ void HandlingMgr_ConvertBikeDataToGameUnits(tBikeHandlingData *handling);
 int32_t HandlingMgr_GetHandlingId(const char *name);
 tFlyingHandlingData *HandlingMgr_GetFlyingPointer(cHandlingDataMgrState *self, uint8_t id);
 tBoatHandlingData *HandlingMgr_GetBoatPointer(cHandlingDataMgrState *self, uint8_t id);
-#ifdef __cplusplus
-}
-
-class cHandlingDataMgr : public cHandlingDataMgrState
-{
-public:
-	cHandlingDataMgr(void) { memset((void*)this, 0, sizeof(*this)); }
-	void Initialise(void) { HandlingMgr_Initialise(this); }
-	void LoadHandlingData(void) { HandlingMgr_LoadHandlingData(this); }
-	int FindExactWord(const char *word, const char *words, int wordLen, int numWords) { return HandlingMgr_FindExactWord(word, words, wordLen, numWords); }
-	void ConvertDataToGameUnits(tHandlingData *handling) { HandlingMgr_ConvertDataToGameUnits(handling); }
-	void ConvertBikeDataToGameUnits(tBikeHandlingData *handling) { HandlingMgr_ConvertBikeDataToGameUnits(handling); }
-	int32_t GetHandlingId(const char *name) { return HandlingMgr_GetHandlingId(name); }
-	tHandlingData *GetHandlingData(tVehicleType id) { return &HandlingData[id]; }
-	tBikeHandlingData *GetBikePointer(uint8_t id) { return &BikeHandlingData[id-HANDLING_BIKE]; }
-	tFlyingHandlingData *GetFlyingPointer(uint8_t id) { return HandlingMgr_GetFlyingPointer(this, id); }
-	tBoatHandlingData *GetBoatPointer(uint8_t id) { return HandlingMgr_GetBoatPointer(this, id); }
-	bool HasRearWheelDrive(tVehicleType id) { return HandlingData[id].Transmission.nDriveType != 'F'; }
-	bool HasFrontWheelDrive(tVehicleType id) { return HandlingData[id].Transmission.nDriveType != 'R'; }
-};
-extern "C" cHandlingDataMgr mod_HandlingManager; // rouz edit (Claude): defined in HandlingMgr.c as its cHandlingDataMgrState
-static_assert(sizeof(cHandlingDataMgr) == sizeof(cHandlingDataMgrState), "cHandlingDataMgr must add no data to its C state"); // rouz edit (Claude)
-#else
 extern cHandlingDataMgrState mod_HandlingManager; // rouz edit (Claude)
-#endif
 //- rouz edit (Claude)

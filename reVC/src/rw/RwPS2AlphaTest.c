@@ -5,11 +5,12 @@
 #ifdef PS2_ALPHA_TEST
 #include "rwcore.h"
 
-extern "C" {
+//+ rouz edit (Claude)
+// The RW D3D8 internals this file uses
 RwBool _rwD3D8RenderStateIsVertexAlphaEnable(void);
 RwBool _rwD3D8RenderStateVertexAlphaEnable(RwBool enable);
 RwRaster *_rwD3D8RWGetRasterStage(RwUInt32 stage);
-}
+//- rouz edit (Claude)
 
 extern bool gPS2alphaTest;
 
@@ -236,7 +237,7 @@ _rxD3D8DualPassRenderCallback(RwResEntry *repEntry, void *object, RwUInt8 type, 
 }
 
 void
-ReplaceAtomicPipeCallback()
+ReplaceAtomicPipeCallback(void) // rouz edit (Claude)
 {
 	RxD3D8AllInOneSetRenderCallBack(RxPipelineFindNodeByName(RXPIPELINEGLOBAL(platformAtomicPipeline), RxNodeDefinitionGetD3D8AtomicAllInOne()->name, nil, nil),
 	                                _rxD3D8DualPassRenderCallback);

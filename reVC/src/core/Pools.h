@@ -1,40 +1,19 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include <stdint.h> // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CObject CObject;
 typedef struct CPed CPed;
 typedef struct CVehicle CVehicle;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPool CPool;
-#endif // rouz edit (Claude)
 
 //+ rouz edit (ChatGPT)
 #include "Pool.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 CPool *CPools_GetAudioScriptObjectPool(void);
 CPool *CPools_GetPtrNodePool(void);
 CPool *CPools_GetEntryInfoNodePool(void);
 CPool *CPools_GetPedPool(void); // rouz edit (ChatGPT)
 CPool *CPools_GetVehiclePool(void); // rouz edit (ChatGPT)
 CPool *CPools_GetObjectPool(void); // rouz edit (ChatGPT)
-#ifdef __cplusplus
-}
-//- rouz edit (ChatGPT)
-
-#include "templates.h"
-#include "Lists.h"
-#include "Treadable.h"
-#include "Object.h"
-#include "CutsceneObject.h"
-#include "PlayerPed.h"
-#include "Automobile.h"
-#include "DummyPed.h"
-#include "AudioScriptObject.h"
-#endif // rouz edit (Claude): only the includes are C++, the pool types and Pools_ functions are shared with C
 
 //+ rouz edit (ChatGPT)
 typedef CPool CCPtrNodePool;
@@ -51,9 +30,6 @@ typedef CPool CColModelPool;
 
 //+ rouz edit (Claude)
 // Formerly the static class CPools, now C globals and functions shared with C
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern CCPtrNodePool * Pools_ms_pPtrNodePool;
 extern CEntryInfoNodePool * Pools_ms_pEntryInfoNodePool;
 extern CPedPool * Pools_ms_pPedPool;
@@ -81,7 +57,7 @@ void Pools_SaveObjectPool(uint8_t *buf, uint32_t *size);
 void Pools_SavePedPool(uint8_t *buf, uint32_t *size);
 void Pools_SaveVehiclePool(uint8_t *buf, uint32_t *size);
 //+ rouz edit (Claude)
-// C++ class sizes and save dispatch, in EntityDispatch.cpp
+// C++ class sizes and save dispatch, in EntityDispatch.c
 void Pools_GetEntrySizes(uint32_t *ped, uint32_t *vehicle, uint32_t *building, uint32_t *treadable, uint32_t *object, uint32_t *dummy);
 uint32_t Pools_PlayerPedSaveSize(void);
 uint32_t Pools_AutomobileSaveSize(void);
@@ -92,9 +68,6 @@ void Vehicle_LoadFromBuf(CVehicle *vehicle, uint8_t **buf);
 void Ped_SaveToBuf(CPed *ped, uint8_t **buf);
 void Ped_LoadFromBuf(CPed *ped, uint8_t **buf);
 //- rouz edit (Claude)
-#ifdef __cplusplus
-}
-#endif
 // Pool getters, plain C (rouz edit (Claude): moved out of the C++-only part)
 static inline CCPtrNodePool *Pools_GetPtrNodePool(void) { return Pools_ms_pPtrNodePool; }
 static inline CEntryInfoNodePool *Pools_GetEntryInfoNodePool(void) { return Pools_ms_pEntryInfoNodePool; }

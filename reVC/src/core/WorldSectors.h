@@ -1,8 +1,6 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPtrList CPtrList;
-#endif // rouz edit (Claude)
 #include "Lists.h"
 
 /* Sectors span from -2400 to 1600 in x and -2000 to 2000 y.
@@ -40,9 +38,7 @@ enum
 
 	NUMSECTORENTITYLISTS
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CSector CSector;
-#endif // rouz edit (Claude)
 
 struct CSector
 {

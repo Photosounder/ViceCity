@@ -14,7 +14,5 @@ enum TextLanguage
 		TEXT_LANGUAGE_JAPANESE,
 #endif
 	};
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum TextLanguage TextLanguage;
-#endif // rouz edit (Claude)
+typedef enum TextLanguage TextLanguage; // rouz edit (Claude)
 //- rouz edit (ChatGPT)

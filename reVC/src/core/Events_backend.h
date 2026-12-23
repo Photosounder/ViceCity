@@ -1,17 +1,12 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CAccident CAccident;
 typedef struct CEntity CEntity;
 typedef struct CPed CPed;
-#endif // rouz edit (Claude)
 #include "EventList.h"
 #include "Accident.h"
 #include "CrimeTypes.h"
 enum {EVENTS_MISSION_CHAR=2};
-#ifdef __cplusplus
-extern "C" {
-#endif
 void Events_BackendDebug(const char *message);
 void Events_BackendError(const char *message);
 int32_t Events_BackendPedRef(CEntity *entity);
@@ -47,7 +42,4 @@ bool Events_BackendVerticalLine(EventsVector position,float endZ);
 void Events_BackendSetLastAccident(CPed *ped,CAccident *accident);
 CPed * Events_BackendPed(int32_t reference);
 float Events_BackendHealth(CPed *ped);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

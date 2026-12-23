@@ -26,16 +26,8 @@ enum BoneTag
 	BONE_r_calf = 52,
 	BONE_r_foot = 53,
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum BoneTag BoneTag;
-#endif // rouz edit (Claude)
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 int ConvertPedNode2BoneTag(int node);
 const char *ConvertBoneTag2BoneName(int tag);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

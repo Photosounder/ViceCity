@@ -1,13 +1,11 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CAnimBlendAssocGroup CAnimBlendAssocGroup;
 typedef struct CCutsceneHead CCutsceneHead;
 typedef struct CCutsceneObject CCutsceneObject;
 typedef struct CDirectory CDirectory;
 typedef struct CEntity CEntity;
 typedef struct CObject CObject;
-#endif // rouz edit (Claude)
 #include "CutsceneObject.h"
 #include "CutsceneState.h" // rouz edit (ChatGPT)
 
@@ -15,15 +13,9 @@ typedef struct CObject CObject;
 
 struct CDirectory;
 struct CAnimBlendAssocGroup;
-#ifdef __cplusplus // rouz edit (Claude)
-class CCutsceneHead;
-#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CCutsceneMgr, now C globals and functions shared with C
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern CCutsceneObject * CutsceneMgr_ms_pCutsceneObjects[NUMCUTSCENEOBJECTS];
 extern int32 CutsceneMgr_ms_numCutsceneObjs;
 extern bool CutsceneMgr_ms_loaded;
@@ -36,7 +28,7 @@ extern bool CutsceneMgr_ms_wasCutsceneSkipped;
 extern bool CutsceneMgr_ms_useCutsceneShadows;
 extern CDirectory * CutsceneMgr_ms_pCutsceneDir;
 extern uint32 CutsceneMgr_ms_cutsceneLoadStatus;
-extern CAnimBlendAssocGroup CutsceneMgr_ms_cutsceneAssociations; // rouz edit (Claude): defined in EntityDispatch.cpp
+extern CAnimBlendAssocGroup CutsceneMgr_ms_cutsceneAssociations; // rouz edit (Claude): defined in EntityDispatch.c
 bool CutsceneMgr_HasCutsceneFinished(void);
 void CutsceneMgr_Initialise(void);
 void CutsceneMgr_Shutdown(void);
@@ -59,17 +51,5 @@ static inline bool CutsceneMgr_WasCutsceneSkipped(void) { return CutsceneMgr_ms_
 static inline bool CutsceneMgr_UseLodMultiplier(void) { return CutsceneMgr_ms_useLodMultiplier; } // rouz edit (Claude)
 static inline bool CutsceneMgr_HasLoaded(void) { return CutsceneMgr_ms_loaded; }
 static inline CCutsceneObject* CutsceneMgr_GetCutsceneObject(int id) { return CutsceneMgr_ms_pCutsceneObjects[id]; }
-#ifdef __cplusplus
-}
-// Members that C cannot declare yet (references, default arguments, overloads, C++ class values), with C++ linkage
-static inline int CutsceneMgr_GetCutsceneTimeInMilleseconds(void);
-static inline char *CutsceneMgr_GetCutsceneName(void);
-static inline void CutsceneMgr_SetCutsceneOffset(const CVector& vec);
-static inline void CutsceneMgr_DisableCutsceneShadows();
-static inline int CutsceneMgr_GetCutsceneTimeInMilleseconds(void) { return 1000.0f * CutsceneMgr_ms_cutsceneTimer; }
-static inline char *CutsceneMgr_GetCutsceneName(void) { return CutsceneMgr_ms_cutsceneName; }
-static inline void CutsceneMgr_SetCutsceneOffset(const CVector& vec) { CutsceneMgr_ms_cutsceneOffset = vec; }
-static inline void CutsceneMgr_DisableCutsceneShadows() { CutsceneMgr_ms_useCutsceneShadows = false; }
-#endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

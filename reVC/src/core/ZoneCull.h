@@ -1,8 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPool CPool;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
@@ -21,9 +19,7 @@ enum eZoneAttribs
 	ATTRZONE_ROOMFORAUDIO		= 0x200,
 	ATTRZONE_WATERFUDGE		= 0x400,
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eZoneAttribs eZoneAttribs;
-#endif // rouz edit (Claude)
 
 typedef struct CAttributeZone
 {
@@ -38,22 +34,8 @@ typedef struct CAttributeZone
 } CAttributeZone;
 
 typedef struct CullZonesPosition { float x, y, z; } CullZonesPosition;
-#ifdef __cplusplus
-#include "Vector.h"
-class CEntity;
-class CVehicle;
-static inline CullZonesPosition
-CullZonesPosition_FromVector(const CVector &position)
-{
-    // Copy the original vector coordinates into the C value argument
-    CullZonesPosition result = { position.x, position.y, position.z };
-    return result;
-}
-extern "C" {
-#else
 typedef struct CEntity CEntity;
 typedef struct CVehicle CVehicle;
-#endif
 extern int32_t CullZones_numAttributeZones;
 extern CAttributeZone CullZones_attributeZones[NUMATTRIBZONES];
 extern int32_t CullZones_playerWantedLevelDrop;
@@ -140,7 +122,4 @@ static inline int32_t CullZones_GetWantedLevelDrop(void)
     // Read the original live zone flags or wanted-level drop
     return CullZones_playerWantedLevelDrop;
 }
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

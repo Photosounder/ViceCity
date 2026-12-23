@@ -5,11 +5,7 @@
 #include "config.h"
 #include "HeliNodes.h"
 
-#ifdef __cplusplus
-#define HELIDATA_FRAME RwFrame
-#else
 #define HELIDATA_FRAME void
-#endif
 
 // The helicopter state that follows CVehicle, as plain data usable from C
 typedef struct CHeliData {

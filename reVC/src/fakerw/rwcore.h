@@ -63,7 +63,6 @@ RwBool RwIm2DRenderTriangle(RwIm2DVertex *vertices, RwInt32 numVertices, RwInt32
 RwBool RwIm2DRenderPrimitive(RwPrimitiveType primType, RwIm2DVertex *vertices, RwInt32 numVertices);
 RwBool RwIm2DRenderIndexedPrimitive(RwPrimitiveType primType, RwIm2DVertex *vertices, RwInt32 numVertices, RwImVertexIndex *indices, RwInt32 numIndices);
 
-
 void RwIm3DVertexSetPos(RwIm3DVertex *vert, RwReal x, RwReal y, RwReal z);
 void RwIm3DVertexSetU(RwIm3DVertex *vert, RwReal u);
 void RwIm3DVertexSetV(RwIm3DVertex *vert, RwReal v);
@@ -75,7 +74,6 @@ RwBool RwIm3DRenderLine(RwInt32 vert1, RwInt32 vert2);
 RwBool RwIm3DRenderTriangle(RwInt32 vert1, RwInt32 vert2, RwInt32 vert3);
 RwBool RwIm3DRenderIndexedPrimitive(RwPrimitiveType primType, RwImVertexIndex *indices, RwInt32 numIndices);
 RwBool RwIm3DRenderPrimitive(RwPrimitiveType primType);
-
 
 /*
  ***********************************************
@@ -182,7 +180,6 @@ RwInt32      RwRasterRegisterPlugin(RwInt32 size, RwUInt32 pluginID, RwPluginObj
 RwInt32      RwRasterGetPluginOffset(RwUInt32 pluginID);
 RwBool       RwRasterValidatePlugins(const RwRaster * raster);
 
-
 /*
  ***********************************************
  *
@@ -233,7 +230,6 @@ RwInt32      RwImageStreamGetSize(const RwImage * image);
 RwImage     *RwImageStreamRead(RwStream * stream);
 const RwImage *RwImageStreamWrite(const RwImage * image, RwStream * stream);
 
-
 /*
  ***********************************************
  *
@@ -252,6 +248,7 @@ typedef rw::TexDictionary RwTexDictionary;
 #endif // rouz edit (Claude)
 
 typedef RwTexture *(*RwTextureCallBackRead)(const RwChar *name, const RwChar *maskName);
+typedef RwTexture *(*RwTextureCallBackFind)(const RwChar *name); // rouz edit (Claude)
 typedef RwTexture *(*RwTextureCallBack)(RwTexture *texture, void *pData);
 typedef RwTexDictionary *(*RwTexDictionaryCallBack)(RwTexDictionary *dict, void *data);
 typedef RwRaster *(*RwTextureCallBackMipmapGeneration)(RwRaster * raster, RwImage * image);
@@ -272,6 +269,8 @@ RwBool RwTextureGenerateMipmapName(RwChar * name, RwChar * maskName, RwUInt8 mip
 RwBool RwTextureRasterGenerateMipmaps(RwRaster * raster, RwImage * image);
 RwTextureCallBackRead RwTextureGetReadCallBack(void);
 RwBool RwTextureSetReadCallBack(RwTextureCallBackRead fpCallBack);
+RwTextureCallBackFind RwTextureGetFindCallBack(void); // rouz edit (Claude)
+RwBool RwTextureSetFindCallBack(RwTextureCallBackFind fpCallBack); // rouz edit (Claude)
 RwTexture *RwTextureSetName(RwTexture * texture, const RwChar * name);
 RwTexture *RwTextureSetMaskName(RwTexture * texture, const RwChar * maskName);
 RwChar *RwTextureGetName(RwTexture *texture);
@@ -298,7 +297,6 @@ void _rwD3D8TexDictionaryEnableRasterFormatConversion(bool enable);
 // hack for reading native textures
 RwBool rwNativeTextureHackRead(RwStream *stream, RwTexture **tex, RwInt32 size);
 
-
 RwTexDictionary *RwTexDictionaryCreate(void);
 RwBool RwTexDictionaryDestroy(RwTexDictionary * dict);
 RwTexture *RwTexDictionaryAddTexture(RwTexDictionary * dict, RwTexture * texture);
@@ -324,7 +322,6 @@ RwRaster *RwRasterRead(const RwChar *filename);
 RwRaster *RwRasterReadMaskedRaster(const RwChar *filename, const RwChar *maskname);
 RwImage *RwImageFindRasterFormat(RwImage *ipImage,RwInt32 nRasterType, RwInt32 *npWidth,RwInt32 *npHeight, RwInt32 *npDepth,RwInt32 *npFormat);
 
-
 /*
  ***********************************************
  *
@@ -334,12 +331,8 @@ RwImage *RwImageFindRasterFormat(RwImage *ipImage,RwInt32 nRasterType, RwInt32 *
  */
 
 //struct RwFrame;
-#ifdef __cplusplus // rouz edit (Claude)
-typedef rw::Frame RwFrame;
-#endif // rouz edit (Claude)
 
 typedef RwFrame *(*RwFrameCallBack)(RwFrame *frame, void *data);
-
 
 RwFrame *RwFrameForAllObjects(RwFrame * frame, RwObjectCallBack callBack, void *data);
 RwFrame *RwFrameTranslate(RwFrame * frame, const RwV3d * v, RwOpCombineType combine);
@@ -388,12 +381,7 @@ RwUInt32 rwFrameListStreamGetSize(const rwFrameList *frameList);
 rwFrameList *rwFrameListStreamRead(RwStream *stream, rwFrameList *fl);
 const rwFrameList *rwFrameListStreamWrite(const rwFrameList *frameList, RwStream *stream);
 
-
-#ifdef __cplusplus // rouz edit (Claude)
-typedef rw::BBox RwBBox;
-#else // rouz edit (Claude)
 typedef struct RwBBox { RwV3d sup, inf; } RwBBox;
-#endif // rouz edit (Claude)
 
 /*
  ***********************************************
@@ -471,7 +459,6 @@ const RwV2d *RwCameraGetViewWindow(const RwCamera *camera);
 RwMatrix    *RwCameraGetViewMatrix(RwCamera *camera);
 RwCamera    *RwCameraSetFrame(RwCamera *camera, RwFrame *frame);
 RwFrame     *RwCameraGetFrame(const RwCamera *camera);
-
 
 /*
  *

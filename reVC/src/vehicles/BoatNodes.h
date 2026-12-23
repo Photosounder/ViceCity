@@ -12,7 +12,5 @@ enum eBoatNodes
 	BOAT_REARFLAP_RIGHT,
 	NUM_BOAT_NODES
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eBoatNodes eBoatNodes;
-#endif // rouz edit (Claude)
 //- rouz edit (Claude)

@@ -3,11 +3,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "SurfaceTypes.h"
+typedef struct CColPoint CColPoint; // rouz edit (Claude)
 #ifdef __cplusplus
-struct CColPoint;
 extern "C" {
-#else
-typedef struct CColPoint CColPoint;
 #endif
 void SurfaceTable_Initialise(const char *filename);
 int SurfaceTable_GetAdhesionGroup(uint8_t surfaceType);

@@ -2,9 +2,6 @@
 #pragma once
 #include <stdint.h>
 #include <stddef.h>
-#ifdef __cplusplus
-extern "C" {
-#endif
 uint8_t
 AudioControls_GetNum3DProvidersAvailable(uint8_t initialised);
 char *
@@ -25,7 +22,4 @@ uint8_t
 AudioControls_CheckForAnAudioFileOnCD(void);
 char
 AudioControls_GetCDAudioDriveLetter(uint8_t initialised);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

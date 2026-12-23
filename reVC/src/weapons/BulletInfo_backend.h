@@ -1,15 +1,10 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CBulletInfo CBulletInfo;
 typedef struct CColPoint CColPoint;
 typedef struct CEntity CEntity;
-#endif // rouz edit (Claude)
 #include "BulletInfo.h"
 #include "ColPoint.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 bool BulletInfo_HostLineOfSight(const BulletInfoVector *start,const BulletInfoVector *end,CColPoint *point,CEntity **entity,bool buildings,bool vehicles,bool peds,bool objects,bool dummies,bool seeThrough,bool someObjects,bool shootThrough);
 void BulletInfo_HostCheckOccupant(CEntity **entity,CColPoint *point,enum eWeaponType weapon,const BulletInfoVector *start,const BulletInfoVector *end);
 bool BulletInfo_QueryCollision(const CBulletInfo *bullet,const BulletInfoVector *start,const BulletInfoVector *end,CColPoint *point,CEntity **entity);
@@ -71,7 +66,4 @@ bool BulletInfo_ShouldAnimatePed(CEntity *entity);
 bool BulletInfo_HostIsPed(CEntity *entity);
 bool BulletInfo_HostPedValid(CEntity *entity);
 bool BulletInfo_PrepareStep(CBulletInfo *bullet, BulletInfoVector *oldPosition, BulletInfoVector *newPosition);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

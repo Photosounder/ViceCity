@@ -1,9 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "PointLights.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 PointLightsVector PointLights_BackendReadVector(const void *value);
 PointLightsVector PointLights_BackendCamera(void);
 bool PointLights_BackendEnvMap(void);
@@ -44,7 +41,4 @@ void PointLights_BackendSetPos(void *vertices,int index,float x,float y,float z)
 void PointLights_BackendSetRGBA(void *vertices,int index,uint8_t red,uint8_t green,uint8_t blue,uint8_t alpha);
 void PointLights_BackendSetU(void *vertices,int index,float value);
 void PointLights_BackendSetV(void *vertices,int index,float value);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

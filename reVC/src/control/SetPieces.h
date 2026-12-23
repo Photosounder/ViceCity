@@ -3,12 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
-#ifdef __cplusplus
-class CVehicle;class CCopPed;
-extern "C" {
-#else
 typedef struct CVehicle CVehicle;typedef struct CCopPed CCopPed;
-#endif
 enum eSetPieceType {SETPIECE_NONE=0,SETPIECE_TWOCOPCARSINALLEY,SETPIECE_CARBLOCKINGPLAYERFROMSIDE,SETPIECE_CARRAMMINGPLAYERFROMSIDE,SETPIECE_CREATECOPPERONFOOT,SETPIECE_CREATETWOCOPPERSONFOOT,SETPIECE_TWOCARSBLOCKINGPLAYERFROMSIDE,SETPIECE_TWOCARSRAMMINGPLAYERFROMSIDE};
 typedef struct SetPiecePoint {float x,y;} SetPiecePoint;
 typedef struct SetPieceVector {float x,y,z;} SetPieceVector;
@@ -28,7 +23,4 @@ void SetPieces_Load(uint8_t *buffer,uint32_t size);
 void SetPiece_Update(SetPiece *record);
 CVehicle *SetPiece_TryToGenerateCopCar(SetPiece *record,SetPiecePoint spawn,SetPiecePoint target);
 CCopPed *SetPiece_TryToGenerateCopPed(SetPiece *record,SetPiecePoint spawn);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

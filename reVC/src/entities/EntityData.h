@@ -1,8 +1,6 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CReference CReference;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 
 //+ rouz edit (Claude)
@@ -35,11 +33,7 @@ enum {
 //- rouz edit (Claude)
 
 // The entity state that follows CPlaceable, as plain data usable from C
-#ifdef __cplusplus
-#define ENTITYDATA_RWOBJECT_TYPE RwObject
-#else
 #define ENTITYDATA_RWOBJECT_TYPE void
-#endif
 
 typedef struct CEntityData {
 	ENTITYDATA_RWOBJECT_TYPE *m_rwObject;

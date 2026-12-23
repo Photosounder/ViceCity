@@ -1,26 +1,13 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CZone CZone;
 typedef struct CZoneInfo CZoneInfo;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
 #include "config.h"
 #include "ZoneRecords.h"
 typedef struct ZonesPosition { float x, y, z; } ZonesPosition;
-#ifdef __cplusplus
-#include "Vector.h"
-static inline ZonesPosition
-ZonesPosition_FromVector(const CVector &position)
-{
-    // Copy the original vector coordinates into the C value argument
-    ZonesPosition result = { position.x, position.y, position.z };
-    return result;
-}
-extern "C" {
-#endif
 uint16_t *Zone_GetTranslatedName(CZone *zone);
 ZonesPosition ZonesHost_Player(void);
 extern int16_t Zones_findIndex;
@@ -102,7 +89,4 @@ void Zones_SaveAllZones(uint8_t *buffer, uint32_t *length);
 void Zones_SaveOneZone(CZone *zone, uint8_t **buffer, uint32_t *length, eZoneType zoneType);
 void Zones_LoadAllZones(uint8_t *buffer, uint32_t length);
 void Zones_LoadOneZone(CZone *zone, uint8_t **buffer, uint32_t *length, eZoneType zoneType);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

@@ -15,9 +15,6 @@ typedef struct WaterCannon {
 	WaterCannonVector m_avecVelocity[WATERCANNON_SEGMENTS];
 	bool m_abUsed[WATERCANNON_SEGMENTS];
 } WaterCannon;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern WaterCannon WaterCannons_aCannons[NUM_WATERCANNONS];
 extern uint16_t WaterCannonIndexList[12];
 void WaterCannon_Init(WaterCannon *cannon);
@@ -31,7 +28,4 @@ void WaterCannons_UpdateOne(uint32_t id, const WaterCannonVector *pos, const Wat
 void WaterCannons_UpdateOneLegacy(uint32_t id, const void *pos, const void *dir);
 void WaterCannons_Update(void);
 void WaterCannons_Render(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

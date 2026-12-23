@@ -10128,6 +10128,4 @@ enum eSfxSample
 	SAMPLEBANK_PED_END = SFX_PLAYER_ON_FIRE_16,
 	SAMPLEBANK_PED_MAX = SAMPLEBANK_PED_END + 1,
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eSfxSample eSfxSample;
-#endif // rouz edit (Claude)

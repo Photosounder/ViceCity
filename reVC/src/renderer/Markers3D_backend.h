@@ -19,9 +19,6 @@ typedef struct Markers3DFields {
     float *m_fBrightness;
     float *m_fCameraRange;
 } Markers3DFields;
-#ifdef __cplusplus
-extern "C" {
-#endif
 void * Markers3D_BackendMarker(int32_t index);
 Markers3DFields Markers3D_BackendFields(void *marker);
 void * Markers3D_BackendAtomic(void *marker);
@@ -88,7 +85,4 @@ void Markers3D_BackendWithRenderMatrix(void *marker,void (*render)(void *,void *
 bool Markers3D_RecordAdd(void *marker,uint32_t identifier,uint16_t type,float size,uint8_t r,uint8_t g,uint8_t b,uint8_t a,uint16_t pulsePeriod,float pulseFraction,int16_t rotateRate);
 void Markers3D_RecordDelete(void *marker);
 void Markers3D_RecordRender(void *marker);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

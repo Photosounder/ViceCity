@@ -5,9 +5,6 @@
 enum {POSTFX_STATE_TEXTUREFILTER,POSTFX_STATE_FOGENABLE,POSTFX_STATE_ZTESTENABLE,POSTFX_STATE_ZWRITEENABLE,POSTFX_STATE_TEXTURERASTER,POSTFX_STATE_VERTEXALPHAENABLE,POSTFX_STATE_SRCBLEND,POSTFX_STATE_DESTBLEND};
 enum {POSTFX_BLEND_ONE,POSTFX_BLEND_SRCALPHA,POSTFX_BLEND_INVSRCALPHA,POSTFX_BLEND_DESTALPHA,POSTFX_BLEND_INVDESTALPHA};
 enum {POSTFX_SHADER_DECL,POSTFX_VERTEX_HEADER,POSTFX_FRAGMENT_HEADER};
-#ifdef __cplusplus
-extern "C" {
-#endif
 void * PostFX_HostCameraRaster(void *camera);
 float PostFX_HostNearClip(void *camera);
 int32_t PostFX_HostWidth(void *raster);
@@ -49,7 +46,4 @@ int32_t PostFX_HostGLLocation(void *shader,int32_t uniform);
 void PostFX_HostGLUniform3(int32_t location,int32_t count,const float *values);
 void PostFX_HostGLUniform4(int32_t location,int32_t count,const float *values);
 void re3_assert(const char *expression,const char *filename,unsigned int line,const char *function);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

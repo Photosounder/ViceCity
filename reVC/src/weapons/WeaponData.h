@@ -4,11 +4,7 @@
 #include <stdbool.h>
 
 // Enums keep their engine type in C++ and int in C
-#ifdef __cplusplus
-#define WEAPONDATA_ENUM(type) type
-#else
 #define WEAPONDATA_ENUM(type) int
-#endif
 
 // The plain data of a weapon slot, usable from C
 typedef struct CWeaponData {

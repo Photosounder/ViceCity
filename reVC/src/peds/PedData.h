@@ -1,9 +1,7 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPed CPed;
 typedef struct CStoredCollPoly CStoredCollPoly;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
@@ -15,15 +13,6 @@ typedef struct CStoredCollPoly CStoredCollPoly;
 #include "PathNodeData.h"
 
 // Enums keep their engine type in C++ and int in C, engine classes keep their real type in C++ and plain data in C
-#ifdef __cplusplus
-#define PEDDATA_ENUM(type) type
-#define PEDDATA_PATHNODE CPathNode
-#define PEDDATA_WEAPON CWeapon
-#define PEDDATA_PEDIK CPedIK
-typedef CVector PedVec;
-typedef CVector2D PedVec2;
-struct Range2D;
-#else
 #define PEDDATA_ENUM(type) int
 #define PEDDATA_PATHNODE CPathNodeData
 #define PEDDATA_WEAPON CWeaponData
@@ -36,13 +25,12 @@ typedef struct CVehicle CVehicle;
 typedef struct CPathNode CPathNode;
 typedef struct CAnimBlendAssociation CAnimBlendAssociation;
 typedef struct AnimBlendFrameData AnimBlendFrameData;
-typedef struct RpAtomic RpAtomic;
+typedef struct RpAtomicFields RpAtomic; // rouz edit (Claude): the C RpAtomic of rwlayouts.h
 typedef struct CPedAttractor CPedAttractor;
 typedef struct PedStats PedStats;
 typedef struct CAccident CAccident;
 typedef struct CFire CFire;
 typedef struct Range2D Range2D;
-#endif
 
 // The ped state that follows CPhysical, as plain data usable from C
 typedef struct CPedData {

@@ -1,11 +1,9 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CAnimBlendAssocGroup CAnimBlendAssocGroup;
 typedef struct CAnimBlendAssociation CAnimBlendAssociation;
 typedef struct CAnimBlendHierarchy CAnimBlendHierarchy;
 typedef struct CAnimBlock CAnimBlock;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "AnimBlendHierarchy.h"
@@ -15,9 +13,6 @@ typedef struct CAnimBlock CAnimBlock;
 #include "AnimationId.h"
 #include "AnimGroups.h"
 #include "AnimManagerData.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 void AnimManager_Initialise(void);
 void AnimManager_Shutdown(void);
 void AnimManager_UncompressAnimation(CAnimBlendHierarchy *hier);
@@ -46,7 +41,4 @@ void AnimManager_LoadAnimStream(void *stream,bool compress,char (*uncompressedAn
 void AnimManager_CreateAnimAssocGroups(void);
 void AnimManager_RemoveLastAnimFile(void);
 CAnimBlendAssocGroup * AnimManager_GetAnimAssocGroups(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

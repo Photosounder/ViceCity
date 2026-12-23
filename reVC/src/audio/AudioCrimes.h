@@ -15,12 +15,7 @@ typedef struct cAMCrime {
 	uint16_t timer;
 } cAMCrime;
 
-#ifdef __cplusplus
-static_assert(sizeof(cAMCrime) == 20, "Audio crime record layout");
-extern "C" {
-#else
 _Static_assert(sizeof(cAMCrime) == 20, "Audio crime record layout");
-#endif
 
 void AudioCrimes_Init(cAMCrime crimes[AUDIO_CRIME_COUNT]);
 void AudioCrimes_Report(cAMCrime crimes[AUDIO_CRIME_COUNT], uint32_t *nextReport, enum eCrimeType type, uint32_t frame, float x, float y, float z);

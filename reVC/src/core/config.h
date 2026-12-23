@@ -147,9 +147,7 @@ enum Config {
 	NUM_SETPIECES = 96,
 	NUM_SHORTCUT_START_POINTS = 16
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum Config Config;
-#endif // rouz edit (Claude)
+typedef enum Config Config; // rouz edit (Claude)
 
 // We don't expect to compile for PS2 or Xbox
 // but it might be interesting for documentation purposes

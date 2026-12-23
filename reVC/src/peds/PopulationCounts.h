@@ -3,9 +3,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "PedType.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern uint32_t Population_nTotalMissionPeds;
 extern uint32_t Population_nNumCivMale;
 extern uint32_t Population_nNumCivFemale;
@@ -44,7 +41,4 @@ void Population_ResetCounts(void);
 void Population_RecalculateTotals(void);
 void Population_UpdatePedCount(ePedType pedType, bool decrease);
 void PopulationCounts_UnknownPedType(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

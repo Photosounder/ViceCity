@@ -10,9 +10,7 @@ enum eGarageState
 	GS_CLOSEDCONTAINSCAR,
 	GS_AFTERDROPOFF,
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eGarageState eGarageState;
-#endif // rouz edit (Claude)
 
 enum eGarageType
 {
@@ -50,7 +48,5 @@ enum eGarageType
 	GARAGE_HIDEOUT_ELEVEN,
 	GARAGE_HIDEOUT_TWELVE
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eGarageType eGarageType;
-#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

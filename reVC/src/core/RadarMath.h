@@ -4,9 +4,6 @@
 #include <stdbool.h>
 #include "RadarTraceData.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Opacity of a blip by its distance in radar units
 uint8_t RadarMath_CalculateBlipAlpha(bool menuMapActive, float dist);
 // Clip a quad of four xy points to the radar square, poly receives up to eight xy points and the number of points is returned
@@ -29,7 +26,4 @@ float Radar_DebugRadiusStep(float radius);
 void Radar_MarkerCorner(int corner, float x, float y, float sizeX, float sizeY, float correctedAngle, float *outX, float *outY);
 // Point of a quarter circle of the rounded corner of the radar, from the corner and the step (0 to 6)
 void Radar_QuarterCirclePoint(float cornerX, float cornerY, int step, float *outX, float *outY);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

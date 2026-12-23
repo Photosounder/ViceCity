@@ -18,9 +18,6 @@ typedef struct ScrollBar {
     uint8_t m_uRed,m_uGreen,m_uBlue;
     float m_fScale;
 } ScrollBar;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern ScrollBar aScrollBars[NUMSCROLLBARS];
 extern int32_t ScrollBar_TonightsEvent;
 void ScrollBar_Init(ScrollBar *bar,ScrollBarVector first,ScrollBarVector last,uint8_t type,uint8_t r,uint8_t g,uint8_t b,float scale);
@@ -30,8 +27,5 @@ void ScrollBar_SetVisibility(ScrollBar *bar,bool visible);
 bool ScrollBar_IsVisible(ScrollBar *bar);
 #ifdef REVC_SOFTWARE_POLYGONS
 void ScrollBar_RenderForEnvMap(ScrollBar *bar,void *camera);
-#endif
-#ifdef __cplusplus
-}
 #endif
 //- rouz edit (ChatGPT)

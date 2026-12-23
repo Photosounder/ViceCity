@@ -4,10 +4,6 @@
 #include <stdbool.h>
 #include "AnimGroups.h"
 #include "WeaponType.h"
-#ifdef __cplusplus
-#include "AnimManager.h"
-#include "AnimationId.h"
-#endif
 enum
 {
 	WEAPONFLAG_USE_GRAVITY = 1,
@@ -61,9 +57,6 @@ typedef struct CWeaponInfo {
 	uint32_t m_nWeaponSlot;
 
 } CWeaponInfo;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern uint16_t WeaponInfo_ms_aReloadSampleTime[WEAPONTYPE_TOTALWEAPONS];
 extern int32_t WeaponInfo_ms_aMaxAmmoForWeapon[WEAPONTYPE_TOTALWEAPONS];
 void WeaponInfo_Initialise(void);
@@ -74,14 +67,4 @@ enum eWeaponType WeaponInfo_FindWeaponType(char *name);
 void WeaponInfo_Shutdown(void);
 bool WeaponInfo_IsWeaponSlotAmmoMergeable(uint32_t slot);
 bool WeaponInfo_IsFlagSet(const CWeaponInfo *info,uint32_t flag);
-#ifdef __cplusplus
-}
-//+ rouz edit (Claude)
-// Native vector for C++ callers (formerly in WeaponInfo.cpp)
-static inline CVector WeaponInfo_VectorToNative(WeaponInfoVector value)
-{
-	return CVector(value.x, value.y, value.z);
-}
-//- rouz edit (Claude)
-#endif
 //- rouz edit (ChatGPT)

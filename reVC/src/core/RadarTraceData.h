@@ -3,12 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#ifdef __cplusplus
-#include "Vector.h"
-typedef CVector RadarVec3;
-#else
 typedef struct RadarVec3 {float x,y,z;} RadarVec3;
-#endif
 
 // The plain data of a radar blip, usable from C
 typedef struct sRadarTraceData

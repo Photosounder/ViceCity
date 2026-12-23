@@ -181,7 +181,7 @@ bool CutsceneMgr_ms_loaded;
 bool CutsceneMgr_ms_animLoaded;
 bool CutsceneMgr_ms_useLodMultiplier;
 char CutsceneMgr_ms_cutsceneName[CUTSCENENAMESIZE];
-// CutsceneMgr_ms_cutsceneAssociations is defined in EntityDispatch.cpp, initialised before main // rouz edit (Claude)
+// CutsceneMgr_ms_cutsceneAssociations is defined in EntityDispatch.c, initialised before main // rouz edit (Claude)
 CVector CutsceneMgr_ms_cutsceneOffset;
 float CutsceneMgr_ms_cutsceneTimer;
 bool CutsceneMgr_ms_wasCutsceneSkipped;

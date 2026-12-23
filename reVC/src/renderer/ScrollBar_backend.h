@@ -6,9 +6,6 @@ typedef struct ScrollBarPoint { void *owner;float *x,*y,*z; } ScrollBarPoint;
 typedef struct ScrollBarPoints { ScrollBarPoint input,output; } ScrollBarPoints;
 typedef struct ScrollBarBasis { ScrollBarVector position,right,up,forward; } ScrollBarBasis;
 typedef void (*ScrollBarPointsCallback)(ScrollBar *,ScrollBarPoints,uint8_t,uint8_t,uint8_t);
-#ifdef __cplusplus
-extern "C" {
-#endif
 ScrollBarVector ScrollBar_BackendCameraPosition(void);
 bool ScrollBar_BackendSphereVisible(ScrollBarVector value,float radius);
 void ScrollBar_BackendInitSprites(void);
@@ -36,8 +33,5 @@ void ScrollBar_BackendSetPos(void *vertices,int32_t index,float x,float y,float 
 void ScrollBar_BackendSetRGBA(void *vertices,int32_t index,uint8_t r,uint8_t g,uint8_t b,uint8_t a);
 void ScrollBar_BackendSetU(void *vertices,int32_t index,float u);
 void ScrollBar_BackendSetV(void *vertices,int32_t index,float value);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)
 //- rouz edit (ChatGPT)

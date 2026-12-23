@@ -14,9 +14,6 @@ typedef enum eProfile
 	NUM_PROFILES,
 } eProfile;
 typedef struct ProfileColor {uint8_t red,green,blue,alpha;} ProfileColor;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern float Profile_ms_afStartTime[NUM_PROFILES];
 extern float Profile_ms_afCumulativeTime[NUM_PROFILES];
 extern float Profile_ms_afEndTime[NUM_PROFILES];
@@ -27,7 +24,4 @@ extern ProfileColor Profile_ms_aBarColours[NUM_PROFILES];
 void Profile_Initialise(void);
 void Profile_SuspendProfile(eProfile profile);
 void Profile_ShowResults(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

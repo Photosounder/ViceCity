@@ -24,12 +24,11 @@ void RwHelper_DestroyTexture(void *texture); // rouz edit (ChatGPT)
 void OpenCharsetSafe(void);
 void CreateDebugFont(void);
 void RwHelper_SetupMatFXEnvMap(void); // rouz edit (Claude): librw only
+int32_t *RwHelper_MatFXEnvMapFlag(int which); // rouz edit (Claude): librw only, 0 apply light, 1 flip U, 2 use matcolor
 void DestroyDebugFont(void);
 void ObrsPrintfString(const char *str, short x, short y);
 void FlushObrsPrintfs(void);
 void DefinedState(void);
-void *RwHelper_Malloc(size_t size); // rouz edit (Claude)
-void RwHelper_Free(void *mem); // rouz edit (Claude)
 void SetCullMode(uint32_t mode);
 void *RwHelper_GetFirstChild(void *frame);
 void *GetFirstObject(void *frame);

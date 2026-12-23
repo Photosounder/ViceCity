@@ -2,12 +2,11 @@
 #include <time.h>
 #include <limits.h>
 
-// This is the common include for platform/renderer specific skeletons(glfw.cpp, win.cpp etc.) and using cross platform things (like Windows directories wrapper, platform specific global arrays etc.) 
+// This is the common include for platform/renderer specific skeletons(glfw.c, win.c etc.) and using cross platform things (like Windows directories wrapper, platform specific global arrays etc.) // rouz edit (Claude)
 // Functions that's different on glfw and win but have same signature, should be located on platform.h.
 
 #include "crossplatform_constants.h"
 #include "PlatformTime.h" // rouz edit (ChatGPT)
-
 
 #ifdef _WIN32
 
@@ -65,6 +64,15 @@ extern long _dwOperatingSystemVersion;
 #endif
 
 #ifdef RW_GL3
+//+ rouz edit (Claude)
+// C code doesn't get GLFW through librw's rwgl3.h like C++ did
+#ifndef LIBRW_SDL2
+#ifndef GLFW_INCLUDE_NONE
+#define GLFW_INCLUDE_NONE
+#endif
+#include <GLFW/glfw3.h>
+#endif
+//- rouz edit (Claude)
 typedef struct
 {
     GLFWwindow* window;
@@ -84,6 +92,8 @@ void joysChangeCB(int jid, int event);
 #endif
 
 #ifdef DETECT_JOYSTICK_MENU
+//+ rouz edit (Claude): C linkage, MenuScreensCustom.c uses it
+//- rouz edit (Claude)
 extern char gSelectedJoystickName[128];
 #endif
 
@@ -138,7 +148,6 @@ RwBool IsForegroundApp(void);
 
 // Compatible with Linux/POSIX and MinGW on Windows
 #ifndef _WIN32
-#include <iostream>
 #include <dirent.h>
 #include <sys/types.h>
 #include <sys/stat.h>

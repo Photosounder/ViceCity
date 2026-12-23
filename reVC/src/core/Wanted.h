@@ -1,9 +1,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CCopPed CCopPed;
 typedef struct CCrimeBeingQd CCrimeBeingQd;
-#endif // rouz edit (Claude)
 #include "Crime.h"
 #include "Validate.h"
 typedef struct CWanted {
@@ -29,9 +27,6 @@ typedef struct CWanted {
 	CCopPed *m_pCops[10];
 
 } CWanted;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern int32_t Wanted_MaximumWantedLevel,Wanted_nMaximumWantedLevel;
 void Wanted_Initialise(CWanted *self);
 bool Wanted_AreMiamiViceRequired(CWanted *self);
@@ -59,9 +54,6 @@ int32_t Wanted_WorkOutPolicePresence(WantedVector posn,float radius);
 void Wanted_SetMaximumWantedLevel(int32_t level);
 void Wanted_ConstructValue(CWanted *self);
 void Wanted_Copy(CWanted *self,const CWanted *source);
-#ifdef __cplusplus
-}
-#endif
 #ifdef CHECK_STRUCT_SIZES
 VALIDATE_SIZE(CWanted,0x204);
 #endif

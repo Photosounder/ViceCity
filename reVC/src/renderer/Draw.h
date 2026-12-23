@@ -16,9 +16,7 @@ enum eAspectRatio
 
 	AR_MAX,
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum eAspectRatio eAspectRatio;
-#endif // rouz edit (Claude)
+typedef enum eAspectRatio eAspectRatio; // rouz edit (Claude)
 #ifdef __cplusplus
 extern "C" {
 #endif

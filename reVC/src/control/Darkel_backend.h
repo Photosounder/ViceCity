@@ -1,19 +1,12 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPed CPed;
 typedef struct CVehicle CVehicle;
 typedef struct CWanted CWanted;
-#endif // rouz edit (Claude)
 #include "Darkel.h"
 #include "Wanted.h"
 #include "WeaponInfo.h"
-#ifdef __cplusplus
-class CPlayerPed;class CWeapon;class CBaseModelInfo;
-extern "C" {
-#else
 typedef struct CPlayerPed CPlayerPed;typedef struct CWeapon CWeapon;typedef struct CBaseModelInfo CBaseModelInfo;
-#endif
 void Darkel_BackendJustifyOff(void);
 void Darkel_BackendBackgroundOff(void);
 void Darkel_BackendCentreSize(float size);
@@ -69,7 +62,4 @@ void Darkel_BackendRemoveDriveby(CPlayerPed *player);
 void Darkel_BackendFrenzyPassed(void);
 CWanted * Darkel_BackendWanted(CPlayerPed *player);
 void Darkel_BackendRemoveSlotModel(int32_t slot);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

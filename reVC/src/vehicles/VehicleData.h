@@ -1,9 +1,7 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CAutoPilot CAutoPilot;
 typedef struct CStoredCollPoly CStoredCollPoly;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
@@ -12,14 +10,10 @@ typedef struct CStoredCollPoly CStoredCollPoly;
 #include "StoredCollPoly.h"
 
 // Enums keep their engine type in C++ and int in C, pointers to engine classes use the forward declared name
-#ifdef __cplusplus
-#define VEHICLEDATA_ENUM(type) type
-#else
 #define VEHICLEDATA_ENUM(type) int
 typedef struct CEntity CEntity;
 typedef struct CPed CPed;
 typedef struct CFire CFire;
-#endif
 
 // The vehicle state that follows CPhysical, as plain data usable from C
 typedef struct CVehicleData {

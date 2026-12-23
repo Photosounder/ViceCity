@@ -3,9 +3,6 @@
 #include "SpecialFX_control.h"
 #include "MotionBlurStreaks.h"
 typedef struct SpecialFXMatrix { float rx,ry,rz,fx,fy,fz,ux,uy,uz,px,py,pz; } SpecialFXMatrix;
-#ifdef __cplusplus
-extern "C" {
-#endif
 void * SpecialFX_BackendWeaponMatrix(void);
 void * SpecialFX_BackendCallbackMatrix(void);
 void SpecialFX_BackendSetMatrix(void *target,void *source);
@@ -35,7 +32,4 @@ void SpecialFX_BackendFontCentreOff(void);
 void SpecialFX_BackendFontPropOn(void);
 void SpecialFX_BackendSrcBlend(bool additive);
 void SpecialFX_BackendDestBlend(bool additive);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

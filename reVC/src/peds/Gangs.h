@@ -12,9 +12,6 @@ typedef struct GangInfo {
     int32_t m_Weapon1;
     int32_t m_Weapon2;
 } GangInfo;
-#ifdef __cplusplus
-extern "C" {
-#endif
 void Gangs_Initialise(void);
 bool Gangs_HaveGangModelsLoaded(int16_t gang);
 void Gangs_SetGangPedModels(int16_t gang,int32_t first,int32_t second);
@@ -31,7 +28,4 @@ int32_t Gangs_GetGangPedModel1(int16_t gang);
 int32_t Gangs_GetGangPedModel2(int16_t gang);
 int32_t Gangs_GetGangVehicleModel(int16_t gang);
 GangInfo * Gangs_GetGangInfo(int16_t gang);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

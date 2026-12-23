@@ -11,7 +11,5 @@ enum e_ControllerActionType
 	ACTIONTYPE_1RST3RDPERSON,
 	ACTIONTYPE_NONE,
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum e_ControllerActionType e_ControllerActionType;
-#endif // rouz edit (Claude)
 //- rouz edit (Claude)

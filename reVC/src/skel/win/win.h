@@ -1,5 +1,5 @@
 
-// DON'T include directly. crossplatform.h includes this if you're using D3D9 backend(win.cpp).
+// DON'T include directly. crossplatform.h includes this if you're using D3D9 backend(win.c). // rouz edit (Claude)
 
 #if (!defined(_PLATFORM_WIN_H))
 #define _PLATFORM_WIN_H
@@ -51,24 +51,17 @@ struct tJoy
 	int          m_nProductID;
 };
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CJoySticks
+//+ rouz edit (Claude)
+// The joystick list, in win.c
+typedef struct CJoySticks
 {
-public:
-	tJoy m_aJoys[MAX_JOYSTICKS];
-	
-	CJoySticks();
-	void ClearJoyInfo(int joyID);
-};
-
-extern CJoySticks AllValidWinJoys;
-#endif // rouz edit (Claude)
+	struct tJoy m_aJoys[MAX_JOYSTICKS];
+} CJoySticks;
+COMMON_EXTERN_C CJoySticks AllValidWinJoys;
+COMMON_EXTERN_C void JoySticks_ClearJoyInfo(CJoySticks *joys, int joyID);
+//- rouz edit (Claude)
 #endif
 
-#ifdef    __cplusplus
-extern "C"
-{
-#endif                          /* __cplusplus */
 
 #ifdef __DINPUT_INCLUDED__
 HRESULT _InputInitialise();
@@ -86,8 +79,5 @@ BOOL _InputIsExtended(INT flag);
 void CenterVideo(void);
 void CloseClip(void);
 
-#ifdef    __cplusplus
-}
-#endif                          /* __cplusplus */
 
 #endif /* (!defined(_PLATFORM_WIN_H)) */

@@ -1,27 +1,14 @@
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntity CEntity;
 typedef struct CPed CPed;
 typedef struct CAutomobile CAutomobile;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CCamera CCamera;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CQueuedMode CQueuedMode;
 typedef struct CTrainCamNode CTrainCamNode;
-#endif // rouz edit (Claude)
 #include "CameraModes.h"
 #include "Placeable.h"
-
-#ifdef __cplusplus // rouz edit (Claude)
-class CEntity;
-class CPed;
-class CAutomobile;
-struct CGarageData; // rouz edit (Claude)
-#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Camera globals shared by Cam.cpp and Camera.c, with C linkage
@@ -157,12 +144,7 @@ static const float DefaultFOV = 70.0f; // rouz edit (Claude): static so C files 
 
 //+ rouz edit (Claude)
 // The CCam members, as C functions in Cam.c
-#ifdef __cplusplus
-class CCam;
-extern "C" {
-#else
 typedef struct CCam CCam;
-#endif
 void Cam_Init(CCam *cam);
 void Cam_Process(CCam *cam);
 void Cam_ProcessSpecialHeightRoutines(CCam *cam);
@@ -176,93 +158,11 @@ bool Cam_IsTargetInWater(CCam *cam, const CVector *CamCoors);
 #endif
 //- rouz edit (Claude)
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CCam
-{
-public:
-	enum
-	{
-		MODE_NONE = CAMERA_MODE_NONE,
-		MODE_TOPDOWN = CAMERA_MODE_TOPDOWN,
-		MODE_GTACLASSIC = CAMERA_MODE_GTACLASSIC,
-		MODE_BEHINDCAR = CAMERA_MODE_BEHINDCAR,
-		MODE_FOLLOWPED = CAMERA_MODE_FOLLOWPED,
-		MODE_AIMING = CAMERA_MODE_AIMING,
-		MODE_DEBUG = CAMERA_MODE_DEBUG,
-		MODE_SNIPER = CAMERA_MODE_SNIPER,
-		MODE_ROCKETLAUNCHER = CAMERA_MODE_ROCKETLAUNCHER,
-		MODE_MODELVIEW = CAMERA_MODE_MODELVIEW,
-		MODE_BILL = CAMERA_MODE_BILL,
-		MODE_SYPHON = CAMERA_MODE_SYPHON,
-		MODE_CIRCLE = CAMERA_MODE_CIRCLE,
-		MODE_CHEESYZOOM = CAMERA_MODE_CHEESYZOOM,
-		MODE_WHEELCAM = CAMERA_MODE_WHEELCAM,
-		MODE_FIXED = CAMERA_MODE_FIXED,
-		MODE_1STPERSON = CAMERA_MODE_1STPERSON,
-		MODE_FLYBY = CAMERA_MODE_FLYBY,
-		MODE_CAM_ON_A_STRING = CAMERA_MODE_CAM_ON_A_STRING,
-		MODE_REACTION = CAMERA_MODE_REACTION,
-		MODE_FOLLOW_PED_WITH_BIND = CAMERA_MODE_FOLLOW_PED_WITH_BIND,
-		MODE_CHRIS = CAMERA_MODE_CHRIS,
-		MODE_BEHINDBOAT = CAMERA_MODE_BEHINDBOAT,
-		MODE_PLAYER_FALLEN_WATER = CAMERA_MODE_PLAYER_FALLEN_WATER,
-		MODE_CAM_ON_TRAIN_ROOF = CAMERA_MODE_CAM_ON_TRAIN_ROOF,
-		MODE_CAM_RUNNING_SIDE_TRAIN = CAMERA_MODE_CAM_RUNNING_SIDE_TRAIN,
-		MODE_BLOOD_ON_THE_TRACKS = CAMERA_MODE_BLOOD_ON_THE_TRACKS,
-		MODE_IM_THE_PASSENGER_WOOWOO = CAMERA_MODE_IM_THE_PASSENGER_WOOWOO,
-		MODE_SYPHON_CRIM_IN_FRONT = CAMERA_MODE_SYPHON_CRIM_IN_FRONT,
-		MODE_PED_DEAD_BABY = CAMERA_MODE_PED_DEAD_BABY,
-		MODE_PILLOWS_PAPS = CAMERA_MODE_PILLOWS_PAPS,
-		MODE_LOOK_AT_CARS = CAMERA_MODE_LOOK_AT_CARS,
-		MODE_ARRESTCAM_ONE = CAMERA_MODE_ARRESTCAM_ONE,
-		MODE_ARRESTCAM_TWO = CAMERA_MODE_ARRESTCAM_TWO,
-		MODE_M16_1STPERSON = CAMERA_MODE_M16_1STPERSON,
-		MODE_SPECIAL_FIXED_FOR_SYPHON = CAMERA_MODE_SPECIAL_FIXED_FOR_SYPHON,
-		MODE_FIGHT_CAM = CAMERA_MODE_FIGHT_CAM,
-		MODE_TOP_DOWN_PED = CAMERA_MODE_TOP_DOWN_PED,
-		MODE_LIGHTHOUSE = CAMERA_MODE_LIGHTHOUSE,
-		MODE_SNIPER_RUNABOUT = CAMERA_MODE_SNIPER_RUNABOUT,
-		MODE_ROCKETLAUNCHER_RUNABOUT = CAMERA_MODE_ROCKETLAUNCHER_RUNABOUT,
-		MODE_1STPERSON_RUNABOUT = CAMERA_MODE_1STPERSON_RUNABOUT,
-		MODE_M16_1STPERSON_RUNABOUT = CAMERA_MODE_M16_1STPERSON_RUNABOUT,
-		MODE_FIGHT_CAM_RUNABOUT = CAMERA_MODE_FIGHT_CAM_RUNABOUT,
-		MODE_EDITOR = CAMERA_MODE_EDITOR,
-		MODE_HELICANNON_1STPERSON = CAMERA_MODE_HELICANNON_1STPERSON,
-		MODE_CAMERA = CAMERA_MODE_CAMERA,
-	};
-
-	CCAM_FIELDS; // rouz edit (Claude)
-
-	//+ rouz edit (Claude)
-	// The members live in Cam.c, these forward to them
-	CCam(void) { Cam_Init(this); }
-	void Init(void) { Cam_Init(this); }
-	void Process(void) { Cam_Process(this); }
-	void ProcessSpecialHeightRoutines(void) { Cam_ProcessSpecialHeightRoutines(this); }
-	void KeepTrackOfTheSpeed(const CVector &source, const CVector &target, const CVector &up, const float &alpha, const float &beta, const float &fov) { Cam_KeepTrackOfTheSpeed(this, &source, &target, &up, alpha, beta, fov); }
-	bool Using3rdPersonMouseCam(void) { return Cam_Using3rdPersonMouseCam(this); }
-	bool GetWeaponFirstPersonOn(void) { return Cam_GetWeaponFirstPersonOn(this); }
-	bool IsTargetInWater(const CVector &CamCoors) { return Cam_IsTargetInWater(this, &CamCoors); }
-	void PrintMode(void) { Cam_PrintMode(this); }
-	//- rouz edit (Claude)
-};
-
-class CCamPathSplines
-{
-public:
-	enum {MAXPATHLENGTH=800};
-//	float m_arr_PathData[MAXPATHLENGTH];
-	float *m_arr_PathData;
-	CCamPathSplines(void) { m_arr_PathData = nil; } // rouz edit (Claude)
-};
-//+ rouz edit (Claude)
-#else
 // The C views of CCam and CCamPathSplines
 struct CCam { CCAM_FIELDS };
 enum { CAMPATHSPLINES_MAXPATHLENGTH = 800 };
 typedef struct CCamPathSplines { float *m_arr_PathData; } CCamPathSplines;
 //- rouz edit (Claude)
-#endif // rouz edit (Claude)
 
 struct CTrainCamNode
 {
@@ -291,8 +191,6 @@ enum
 };
 
 #include "Camera_effects.h"
-
-
 
 enum
 {
@@ -587,124 +485,18 @@ bool Camera_IsBoxVisible(CVUVECTOR *box, const CMatrix *mat);
 }
 #endif
 
-#ifdef __cplusplus
-class CCamera : public CPlaceable
-{
-public:
-	CCAMERA_FIELDS;
-
-	// The members forward to the C functions, which work on TheCamera, the only camera
-	void Init(void) { Camera_Init(); }
-	void Process(void) { Camera_Process(); }
-	void CamControl(void) { Camera_CamControl(); }
-	void UpdateTargetEntity(void) { Camera_UpdateTargetEntity(); }
-	void UpdateSoundDistances(void) { Camera_UpdateSoundDistances(); }
-	void InitialiseCameraForDebugMode(void) { Camera_InitialiseCameraForDebugMode(); }
-	void CamShake(float strength, float x, float y, float z) { Camera_CamShake(strength, x, y, z); }
-	bool Get_Just_Switched_Status() { return m_bJust_Switched; }
-	void AvoidTheGeometry(const CVector &Source, const CVector &TargetPos, CVector &NewSource, float FOV) { Camera_AvoidTheGeometry(&Source, &TargetPos, &NewSource, FOV); }
-	void GetArrPosForVehicleType(int apperance, int &index) { Camera_GetArrPosForVehicleType(apperance, &index); }
-	void GetScreenRect(CRect &rect) { Camera_GetScreenRect(&rect); }
-
-	// Who's in control
-	void TakeControl(CEntity *target, int16 mode, int16 typeOfSwitch, int32 controller) { Camera_TakeControl(target, mode, typeOfSwitch, controller); }
-	void TakeControlNoEntity(const CVector &position, int16 typeOfSwitch, int32 controller) { Camera_TakeControlNoEntity(&position, typeOfSwitch, controller); }
-	void TakeControlWithSpline(int16 typeOfSwitch) { Camera_TakeControlWithSpline(typeOfSwitch); }
-	void Restore(void) { Camera_Restore(); }
-	void RestoreWithJumpCut(void) { Camera_RestoreWithJumpCut(); }
-	void SetCamPositionForFixedMode(const CVector &Source, const CVector &UppOffSet) { Camera_SetCamPositionForFixedMode(&Source, &UppOffSet); }
-
-	// Transition
-	void StartTransition(int16 mode) { Camera_StartTransition(mode); }
-	void StartTransitionWhenNotFinishedInter(int16 mode) { Camera_StartTransitionWhenNotFinishedInter(mode); }
-	void StoreValuesDuringInterPol(CVector &source, CVector &target, CVector &up, float &FOV) { Camera_StoreValuesDuringInterPol(&source, &target, &up, &FOV); }
-
-	// Widescreen borders
-	void SetWideScreenOn(void) { Camera_SetWideScreenOn(); }
-	void SetWideScreenOff(void) { Camera_SetWideScreenOff(); }
-	void ProcessWideScreenOn(void) { Camera_ProcessWideScreenOn(); }
-	void DrawBordersForWideScreen(void) { Camera_DrawBordersForWideScreen(); }
-
-	// Obbe's cam
-	bool IsItTimeForNewcam(int32 obbeMode, int32 time) { return Camera_IsItTimeForNewcam(obbeMode, time); }
-	bool TryToStartNewCamMode(int32 obbeMode) { return Camera_TryToStartNewCamMode(obbeMode); }
-	void DontProcessObbeCinemaCamera(void) { Camera_DontProcessObbeCinemaCamera(); }
-	void ProcessObbeCinemaCameraCar(void) { Camera_ProcessObbeCinemaCameraCar(); }
-	void ProcessObbeCinemaCameraHeli(void) { Camera_ProcessObbeCinemaCameraHeli(); }
-	void ProcessObbeCinemaCameraPed(void) { Camera_ProcessObbeCinemaCameraPed(); }
-
-	// Train
-	void LoadTrainCamNodes(char const *name) { Camera_LoadTrainCamNodes(name); }
-	void Process_Train_Camera_Control(void) { Camera_Process_Train_Camera_Control(); }
-
-	// Script
-	void LoadPathSplines(int file) { Camera_LoadPathSplines(file); }
-	void DeleteCutSceneCamDataMemory(void) { Camera_DeleteCutSceneCamDataMemory(); }
-	void FinishCutscene(void) { Camera_FinishCutscene(); }
-	float GetPositionAlongSpline(void) { return m_fPositionAlongSpline; }
-	uint32 GetCutSceneFinishTime(void) { return Camera_GetCutSceneFinishTime(); }
-	void SetCamCutSceneOffSet(const CVector &pos) { Camera_SetCamCutSceneOffSet(&pos); }
-	void SetPercentAlongCutScene(float percent) { Camera_SetPercentAlongCutScene(percent); }
-	void SetParametersForScriptInterpolation(float stopMoving, float catchUp, int32 time) { Camera_SetParametersForScriptInterpolation(stopMoving, catchUp, time); }
-	void SetZoomValueFollowPedScript(int16 dist) { Camera_SetZoomValueFollowPedScript(dist); }
-	void SetZoomValueCamStringScript(int16 dist) { Camera_SetZoomValueCamStringScript(dist); }
-	void SetNearClipScript(float clip) { Camera_SetNearClipScript(clip); }
-
-	// Fading
-	void ProcessFade(void) { Camera_ProcessFade(); }
-	void ProcessMusicFade(void) { Camera_ProcessMusicFade(); }
-	void Fade(float timeout, int16 direction) { Camera_Fade(timeout, direction); }
-	void SetFadeColour(uint8 r, uint8 g, uint8 b) { Camera_SetFadeColour(r, g, b); }
-	bool GetFading(void) { return Camera_GetFading(); }
-	int GetFadingDirection(void) { return Camera_GetFadingDirection(); }
-	int GetScreenFadeStatus(void) { return Camera_GetScreenFadeStatus(); }
-
-	// Motion blur
-	void RenderMotionBlur(void) { Camera_RenderMotionBlur(); }
-	void SetMotionBlur(int r, int g, int b, int a, int type) { Camera_SetMotionBlur(r, g, b, a, type); }
-	void SetMotionBlurAlpha(int a) { Camera_SetMotionBlurAlpha(a); }
-
-	// Player looking and aiming
-	int GetLookDirection(void) { return Camera_GetLookDirection(); }
-	bool GetLookingForwardFirstPerson(void) { return Camera_GetLookingForwardFirstPerson(); }
-	bool GetLookingLRBFirstPerson(void) { return Camera_GetLookingLRBFirstPerson(); }
-	void SetCameraDirectlyInFrontForFollowPed_CamOnAString(void) { Camera_SetCameraDirectlyInFrontForFollowPed_CamOnAString(); }
-	void SetCameraDirectlyBehindForFollowPed_CamOnAString(void) { Camera_SetCameraDirectlyBehindForFollowPed_CamOnAString(); }
-	void SetNewPlayerWeaponMode(int16 mode, int16 minZoom, int16 maxZoom) { Camera_SetNewPlayerWeaponMode(mode, minZoom, maxZoom); }
-	void ClearPlayerWeaponMode(void) { Camera_ClearPlayerWeaponMode(); }
-	void UpdateAimingCoors(CVector const &coors) { Camera_UpdateAimingCoors(&coors); }
-	bool Find3rdPersonCamTargetVector(float dist, CVector pos, CVector &source, CVector &target) { return Camera_Find3rdPersonCamTargetVector(dist, pos, &source, &target); }
-	float Find3rdPersonQuickAimPitch(void) { return Camera_Find3rdPersonQuickAimPitch(); }
-	bool Using1stPersonWeaponMode(void) { return Camera_Using1stPersonWeaponMode(); }
-
-	// Physical camera
-	void SetRwCamera(RwCamera *cam) { Camera_SetRwCamera(cam); }
-	const CMatrix& GetCameraMatrix(void) { return m_cameraMatrix; }
-	CVector &GetGameCamPosition(void) { return m_vecGameCamPos; }
-	void CalculateDerivedValues(void) { Camera_CalculateDerivedValues(); }
-	bool IsPointVisible(const CVector &center, const CMatrix *mat) { return Camera_IsPointVisible(&center, mat); }
-	bool IsSphereVisible(const CVector &center, float radius, const CMatrix *mat) { return Camera_IsSphereVisibleMat(&center, radius, mat); }
-	bool IsSphereVisible(const CVector &center, float radius) { return Camera_IsSphereVisible(&center, radius); }
-	bool IsBoxVisible(CVUVECTOR *box, const CMatrix *mat) { return Camera_IsBoxVisible(box, mat); }
-};
-#else
 // The C view of CCamera
 struct CCamera {
 	CPlaceableData placeable;
 	CCAMERA_FIELDS
 };
-#endif
 //- rouz edit (Claude)
 
 VALIDATE_SIZE(CCamera, 0xE9D8);
 
 //+ rouz edit (Claude)
 // The camera is defined in Camera.c
-#ifdef __cplusplus
-extern "C" CCamera TheCamera;
-#else
 extern CCamera TheCamera;
-#endif
 //- rouz edit (Claude)
 
 //+ rouz edit (Claude)

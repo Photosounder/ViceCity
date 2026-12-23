@@ -3,14 +3,8 @@
 #include "Explosion_access.h"
 #include "CollisionVector.h"
 #include "config.h"
-#ifdef __cplusplus
-class CEntity;
-class CVector;
-extern "C" {
-#else
 typedef struct CEntity CEntity;
 typedef struct CVector CVector;
-#endif
 typedef struct ExplosionColor { uint8_t red,green,blue,alpha; } ExplosionColor;
 extern ExplosionColor Explosion_colorMedium,Explosion_colorUpdate;
 extern const ExplosionColor Explosion_colorAdd,Explosion_colorGrenade;
@@ -58,9 +52,7 @@ bool Explosion_HostIsVehicle(CEntity *entity);
 bool Explosion_HostIsBoat(CEntity *entity);
 void Explosion_HostCreationVehicleComponents(uint32_t index);
 enum ExplosionVehiclePart { EXPLOSION_PART_BUMPER,EXPLOSION_PART_WHEEL,EXPLOSION_PART_BOOT,EXPLOSION_PART_BIKE_FORK };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum ExplosionVehiclePart ExplosionVehiclePart;
-#endif // rouz edit (Claude)
 void Explosion_CreateVehicleComponents(CEntity *victim,CVector *position);
 bool Explosion_HostVehicleHasPart(CEntity *victim,enum ExplosionVehiclePart part);
 void Explosion_HostVehicleComponentPosition(CEntity *victim,enum ExplosionVehiclePart part,CVector *position);
@@ -104,7 +96,4 @@ int32_t Explosion_BeginCreation(enum eExplosionType type,CollisionPointRef posit
 void Explosion_HostCreationShadow(CollisionVector3 position);
 int32_t Explosion_FindFreeSlot(void);
 void Explosion_InitialiseSlot(uint32_t index,enum eExplosionType type,CollisionPointRef position,CEntity *creator,CEntity *victim,bool makeSound,uint32_t lifetime);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

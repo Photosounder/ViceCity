@@ -10,35 +10,17 @@
 #include "debugmenu.h"
 
 #ifdef _WIN32
+#undef snprintf // rouz edit (Claude): rouziclib defines it in C
 #define snprintf _snprintf
 
 #define strdup _strdup
 #endif
 
-//+ rouz edit (ChatGPT)
-#define DEBUGMENU_NEW(TYPE, ...) [&]() -> TYPE* { \
-	/* Allocate a debug menu object without invoking C++ new. */ \
-	TYPE *ptr = (TYPE*)malloc(sizeof(TYPE)); \
-	assert(ptr); \
-	std::allocator<TYPE>().construct(ptr, __VA_ARGS__); \
-	return ptr; \
-}()
-
-#define DEBUGMENU_NEW0(TYPE) [&]() -> TYPE* { \
-	/* Allocate a debug menu object without invoking C++ new. */ \
-	TYPE *ptr = (TYPE*)malloc(sizeof(TYPE)); \
-	assert(ptr); \
-	std::allocator<TYPE>().construct(ptr); \
-	return ptr; \
-}()
-//- rouz edit (ChatGPT)
-
-
 // Font stuff
-struct Pt
+typedef struct Pt // rouz edit (Claude)
 {
 	int x, y;
-};
+} Pt; // rouz edit (Claude)
 
 enum MenuFontStyle
 {
@@ -48,9 +30,18 @@ enum MenuFontStyle
 	MENUFONT_MOUSE
 };
 
-RtCharset *fontStyles[4];
-RtCharsetDesc fontDesc;
-int fontscale = 1;	// not supported right now
+static RtCharset *fontStyles[4]; // rouz edit (Claude)
+static RtCharsetDesc fontDesc; // rouz edit (Claude)
+static int fontscale = 1;	// not supported right now
+
+//+ rouz edit (Claude)
+// Everything below is private to the debug menu
+static Pt fontGetStringSize(const char *s);
+static Pt fontPrint(const char *s, float x, float y, int style);
+static int fontGetLen(int len);
+static void createMenuFont(void);
+static void destroyMenuFont(void);
+//- rouz edit (Claude)
 
 Pt
 fontGetStringSize(const char *s)
@@ -60,7 +51,7 @@ fontGetStringSize(const char *s)
 	char c;
 	sz.y = fontDesc.height*fontscale;	// always assume one line;
 	x = 0;
-	while(c = *s++){
+	while((c = *s++)){ // rouz edit (Claude)
 		if(c == '\n'){
 			sz.y += fontDesc.height*fontscale;
 			if(x > sz.x)
@@ -147,6 +138,10 @@ enum EntryType
 	MENUSCROLL	// dummy
 };
 
+//+ rouz edit (Claude)
+// The C++ classes are structs with their base as the first member, the virtual methods are function pointers in MenuEntry_Var
+typedef struct MenuEntry_Var MenuEntry_Var;
+
 struct Menu
 {
 	Menu *parent;
@@ -155,62 +150,31 @@ struct Menu
 	int numEntries;
 	int maxNameWidth, maxValWidth;
 
-	MenuEntry *findEntry(const char *entryname);
-	void insertEntrySorted(MenuEntry *entry);
-	void appendEntry(MenuEntry *entry);
-
 	bool isScrollingUp, isScrollingDown;
 	int scrollStart;
 	int numVisible;
 	RwRect scrollUpR, scrollDownR;
-	void scroll(int off);
 
 	int selection;
 	MenuEntry *selectedEntry;	// updated by update
-	void changeSelection(int newsel);
-	void changeSelection(MenuEntry *e);
-
-	void update(void);
-	void draw(void);
-	Menu(void){ memset(this, 0, sizeof(Menu)); }
-	~Menu(void);
 };
-extern Menu toplevel;
 
-struct MenuEntry_Sub : MenuEntry
+typedef struct MenuEntry_Sub
 {
+	MenuEntry base;
 	Menu *submenu;
+} MenuEntry_Sub;
 
-	MenuEntry_Sub(const char *name, Menu *menu);
-//+ rouz edit (ChatGPT)
-	~MenuEntry_Sub(void) {
-		// Destroy and release the submenu without invoking C++ delete.
-		if(submenu){
-			submenu->~Menu();
-			free(submenu);
-			submenu = nil;
-		}
-	}
-//- rouz edit (ChatGPT)
-};
-
-struct MenuEntry_Var : MenuEntry
+struct MenuEntry_Var
 {
+	MenuEntry base;
 	int maxvallen;
 	int vartype;
 	bool wrapAround;
 
-	virtual void processInput(bool mouseOver, bool selected) = 0;
-	int getValWidth(void) { return maxvallen; }
-	virtual void getValStr(char *str, int len) = 0;
-	MenuEntry_Var(const char *name, int type);
-};
-
-struct MenuEntry_Int : MenuEntry_Var
-{
-	virtual void setStrings(const char **strings) = 0;
-	virtual int findStringLen(void) = 0;
-	MenuEntry_Int(const char *name);
+	void (*processInput)(MenuEntry_Var *self, bool mouseOver, bool selected);
+	void (*getValStr)(MenuEntry_Var *self, char *str, int len);
+	void (*setStrings)(MenuEntry_Var *self, const char **strings);	// MenuEntry_Int types only
 };
 
 #define INTTYPES \
@@ -227,56 +191,40 @@ struct MenuEntry_Int : MenuEntry_Var
 	X(Float64, double, 11, "%11.3lf")
 
 #define X(NAME, TYPE, MAXLEN, FMT) \
-struct MenuEntry_##NAME : MenuEntry_Int														       \
-{																		       \
-	TYPE *variable;																       \
-	TYPE lowerBound, upperBound;														       \
-	TYPE step;																       \
-	TriggerFunc triggerFunc;														       \
-	const char *fmt;															       \
-	const char **strings;															       \
-																		       \
-	void processInput(bool mouseOver, bool selected);														       \
-	void getValStr(char *str, int len);													       \
-																		       \
-	void setStrings(const char **strings);													       \
-	int findStringLen(void);														       \
-	MenuEntry_##NAME(const char *name, TYPE *ptr, TriggerFunc triggerFunc, TYPE step, TYPE lowerBound, TYPE upperBound, const char **strings);     \
-};
+typedef struct MenuEntry_##NAME \
+{ \
+	MenuEntry_Var var; \
+	TYPE *variable; \
+	TYPE lowerBound, upperBound; \
+	TYPE step; \
+	TriggerFunc triggerFunc; \
+	const char *fmt; \
+	const char **strings; \
+} MenuEntry_##NAME;
 INTTYPES
 #undef X
 
 #define X(NAME, TYPE, MAXLEN, FMT) \
-struct MenuEntry_##NAME : MenuEntry_Var												 \
-{																 \
-	TYPE *variable;														 \
-	TYPE lowerBound, upperBound;												 \
-	TYPE step;														 \
-	TriggerFunc triggerFunc;												 \
-	const char *fmt;													 \
-																 \
-	void processInput(bool mouseOver, bool selected);												 \
-	void getValStr(char *str, int len);											 \
-																 \
-	MenuEntry_##NAME(const char *name, TYPE *ptr, TriggerFunc triggerFunc, TYPE step, TYPE lowerBound, TYPE upperBound);	 \
-};
+typedef struct MenuEntry_##NAME \
+{ \
+	MenuEntry_Var var; \
+	TYPE *variable; \
+	TYPE lowerBound, upperBound; \
+	TYPE step; \
+	TriggerFunc triggerFunc; \
+	const char *fmt; \
+} MenuEntry_##NAME;
 FLOATTYPES
 #undef X
 
-struct MenuEntry_Cmd : MenuEntry_Var
+typedef struct MenuEntry_Cmd
 {
+	MenuEntry_Var var;
 	TriggerFunc triggerFunc;
+} MenuEntry_Cmd;
 
-	void processInput(bool mouseOver, bool selected);
-	void getValStr(char *str, int len);
-
-	MenuEntry_Cmd(const char *name, TriggerFunc triggerFunc);
-};
-
-
-Menu *findMenu(const char *name);
-
-
+static Menu *findMenu(const char *name);
+//- rouz edit (Claude)
 
 #define MUHKEYS \
 	X(leftjustdown, rsLEFT) \
@@ -318,15 +266,17 @@ static int leading = 4;
 static int gap = 10;
 static int minwidth = 100;
 
-void drawMouse(void);
-void drawArrow(RwRect r, int direction, int style);
+static void drawMouse(void); // rouz edit (Claude)
+static void drawArrow(RwRect r, int direction, int style); // rouz edit (Claude)
 
-Menu toplevel;
-Menu *activeMenu = &toplevel;
-Menu *deepestMenu = &toplevel;
-Menu *mouseOverMenu;
-MenuEntry *mouseOverEntry;
-MenuEntry scrollUpEntry("SCROLLUP"), scrollDownEntry("SCROLLDOWN");	// dummies
+//+ rouz edit (Claude)
+static Menu toplevel;
+static Menu *activeMenu = &toplevel;
+static Menu *deepestMenu = &toplevel;
+static Menu *mouseOverMenu;
+static MenuEntry *mouseOverEntry;
+static MenuEntry scrollUpEntry = { MENUEMPTY, "SCROLLUP" }, scrollDownEntry = { MENUEMPTY, "SCROLLDOWN" };	// dummies
+//- rouz edit (Claude)
 
 
 #define KEYJUSTDOWN(k) Input_GetIsKeyboardKeyJustDown((RsKeyCodes)k) // rouz edit (ChatGPT)
@@ -337,39 +287,46 @@ MenuEntry scrollUpEntry("SCROLLUP"), scrollDownEntry("SCROLLDOWN");	// dummies
 #define CTRLDOWN(key) ((KEYDOWN(rsLCTRL) || KEYDOWN(rsRCTRL)) && KEYDOWN((RsKeyCodes)key))
 
 
-bool
+static bool // rouz edit (Claude)
 isMouseInRect(RwRect r)
 {
 	return (mouseX >= r.x && mouseX < r.x+r.w &&
 		mouseY >= r.y && mouseY < r.y+r.h);
 }
 
+//+ rouz edit (Claude)
 /*
  * MenuEntry
  */
 
-MenuEntry::MenuEntry(const char *name)
+static void
+MenuEntry_Init(MenuEntry *e, const char *name)
 {
-	this->type = MENUEMPTY;
-	this->name = strdup(name);
-	this->next = nil;
-	this->menu = nil;
+	e->type = MENUEMPTY;
+	e->name = strdup(name);
+	e->next = nil;
+	e->menu = nil;
 }
 
-MenuEntry_Sub::MenuEntry_Sub(const char *name, Menu *menu)
-: MenuEntry(name)
+static void
+MenuEntry_Sub_Init(MenuEntry_Sub *e, const char *name, Menu *menu)
 {
-	this->type = MENUSUB;
-	this->submenu = menu;
+	MenuEntry_Init(&e->base, name);
+	e->base.type = MENUSUB;
+	e->submenu = menu;
 }
 
-MenuEntry_Var::MenuEntry_Var(const char *name, int vartype)
-: MenuEntry(name)
+static void
+MenuEntry_Var_Init(MenuEntry_Var *e, const char *name, int vartype)
 {
-	this->type = MENUVAR;
-	this->vartype = vartype;
-	this->maxvallen = 0;
-	this->wrapAround = false;
+	MenuEntry_Init(&e->base, name);
+	e->base.type = MENUVAR;
+	e->vartype = vartype;
+	e->maxvallen = 0;
+	e->wrapAround = false;
+	e->processInput = nil;
+	e->getValStr = nil;
+	e->setStrings = nil;
 }
 
 /*
@@ -378,87 +335,89 @@ MenuEntry_Var::MenuEntry_Var(const char *name, int vartype)
  * *****************************
  */
 
-MenuEntry_Int::MenuEntry_Int(const char *name)
-: MenuEntry_Var(name, MENUVAR_INT)
-{
-}
-
 #define X(NAME, TYPE, MAXLEN, FMT) \
-int								     \
-MenuEntry_##NAME::findStringLen(void){				     \
-	TYPE i;							     \
-	int len, maxlen = 0;					     \
-	for(i = this->lowerBound; i <= this->upperBound; i++){	     \
-		len = strlen(this->strings[i-this->lowerBound]);     \
-		if(len > maxlen)				     \
-			maxlen = len;				     \
-	}							     \
-	return maxlen;						     \
-}								     \
-void								     \
-MenuEntry_##NAME::processInput(bool mouseOver, bool selected)				     \
-{								     \
-	TYPE v, oldv;						     \
-	int overflow = 0;					     \
-	int underflow = 0;					     \
-								     \
-	v = *this->variable;					     \
-	oldv = v;						     \
-								     \
-	if((selected && leftjustdown) || (mouseOver && button3justdown)){					     \
-		v -= this->step;				     \
-		if(v > oldv)					     \
-			underflow = 1;				     \
-	}							     \
-	if((selected && rightjustdown) || (mouseOver && button1justdown)){					     \
-		v += this->step;				     \
-		if(v < oldv)					     \
-			overflow = 1;				     \
-	}							     \
-	if(this->wrapAround){					     \
-		if(v > this->upperBound || overflow) v = this->lowerBound;	     \
-		if(v < this->lowerBound || underflow) v = this->upperBound;	     \
-	}else{									     \
-		if(v > this->upperBound || overflow) v = this->upperBound;	     \
-		if(v < this->lowerBound || underflow) v = this->lowerBound;	     \
-	}							     \
-								     \
-	*this->variable = v;					     \
-	if(oldv != v && this->triggerFunc)			     \
-		this->triggerFunc();				     \
-}								     \
-void											       \
-MenuEntry_##NAME::getValStr(char *str, int len)						       \
-{											       \
-	static char tmp[20];								       \
-	if(this->strings){								       \
-		snprintf(tmp, 20, "%%%ds", this->maxvallen);				       \
-		if(*this->variable < this->lowerBound || *this->variable > this->upperBound){  \
-			snprintf(str, len, "ERROR");					       \
-			return;								       \
-		}									       \
-		snprintf(str, len, tmp, this->strings[*this->variable-this->lowerBound]);      \
-	}else										       \
-		snprintf(str, len, this->fmt, *this->variable);				       \
-}											       \
-void																			   \
-MenuEntry_##NAME::setStrings(const char **strings)													   \
-{																			   \
-	this->strings = strings;															   \
-	if(this->strings)																   \
-		this->maxvallen = findStringLen();													   \
-}																			   \
-MenuEntry_##NAME::MenuEntry_##NAME(const char *name, TYPE *ptr, TriggerFunc triggerFunc, TYPE step, TYPE lowerBound, TYPE upperBound, const char **strings)   \
-: MenuEntry_Int(name)																	   \
-{																			   \
-	this->variable = ptr;																   \
-	this->step = step;																   \
-	this->lowerBound = lowerBound;															   \
-	this->upperBound = upperBound;															   \
-	this->triggerFunc = triggerFunc;														   \
-	this->maxvallen = MAXLEN;															   \
-	this->fmt = FMT;																   \
-	this->setStrings(strings);																   \
+static int \
+MenuEntry_##NAME##_findStringLen(MenuEntry_##NAME *self){ \
+	TYPE i; \
+	int len, maxlen = 0; \
+	for(i = self->lowerBound; i <= self->upperBound; i++){ \
+		len = strlen(self->strings[i-self->lowerBound]); \
+		if(len > maxlen) \
+			maxlen = len; \
+	} \
+	return maxlen; \
+} \
+static void \
+MenuEntry_##NAME##_processInput(MenuEntry_Var *var, bool mouseOver, bool selected) \
+{ \
+	MenuEntry_##NAME *self = (MenuEntry_##NAME*)var; \
+	TYPE v, oldv; \
+	int overflow = 0; \
+	int underflow = 0; \
+ \
+	v = *self->variable; \
+	oldv = v; \
+ \
+	if((selected && leftjustdown) || (mouseOver && button3justdown)){ \
+		v -= self->step; \
+		if(v > oldv) \
+			underflow = 1; \
+	} \
+	if((selected && rightjustdown) || (mouseOver && button1justdown)){ \
+		v += self->step; \
+		if(v < oldv) \
+			overflow = 1; \
+	} \
+	if(self->var.wrapAround){ \
+		if(v > self->upperBound || overflow) v = self->lowerBound; \
+		if(v < self->lowerBound || underflow) v = self->upperBound; \
+	}else{ \
+		if(v > self->upperBound || overflow) v = self->upperBound; \
+		if(v < self->lowerBound || underflow) v = self->lowerBound; \
+	} \
+ \
+	*self->variable = v; \
+	if(oldv != v && self->triggerFunc) \
+		self->triggerFunc(); \
+} \
+static void \
+MenuEntry_##NAME##_getValStr(MenuEntry_Var *var, char *str, int len) \
+{ \
+	MenuEntry_##NAME *self = (MenuEntry_##NAME*)var; \
+	static char tmp[20]; \
+	if(self->strings){ \
+		snprintf(tmp, 20, "%%%ds", self->var.maxvallen); \
+		if(*self->variable < self->lowerBound || *self->variable > self->upperBound){ \
+			snprintf(str, len, "ERROR"); \
+			return; \
+		} \
+		snprintf(str, len, tmp, self->strings[*self->variable-self->lowerBound]); \
+	}else \
+		snprintf(str, len, self->fmt, *self->variable); \
+} \
+static void \
+MenuEntry_##NAME##_setStrings(MenuEntry_Var *var, const char **strings) \
+{ \
+	MenuEntry_##NAME *self = (MenuEntry_##NAME*)var; \
+	self->strings = strings; \
+	if(self->strings) \
+		self->var.maxvallen = MenuEntry_##NAME##_findStringLen(self); \
+} \
+static void \
+MenuEntry_##NAME##_Init(MenuEntry_##NAME *self, const char *name, TYPE *ptr, TriggerFunc triggerFunc, TYPE step, TYPE lowerBound, TYPE upperBound, const char **strings) \
+{ \
+	MenuEntry_Var_Init(&self->var, name, MENUVAR_INT); \
+	self->var.processInput = MenuEntry_##NAME##_processInput; \
+	self->var.getValStr = MenuEntry_##NAME##_getValStr; \
+	self->var.setStrings = MenuEntry_##NAME##_setStrings; \
+	self->variable = ptr; \
+	self->step = step; \
+	self->lowerBound = lowerBound; \
+	self->upperBound = upperBound; \
+	self->triggerFunc = triggerFunc; \
+	self->var.maxvallen = MAXLEN; \
+	self->fmt = FMT; \
+	MenuEntry_##NAME##_setStrings(&self->var, strings); \
 }
 INTTYPES
 #undef X
@@ -470,53 +429,58 @@ INTTYPES
  */
 
 #define X(NAME, TYPE, MAXLEN, FMT) \
-MenuEntry_##NAME::MenuEntry_##NAME(const char *name, TYPE *ptr, TriggerFunc triggerFunc, TYPE step, TYPE lowerBound, TYPE upperBound)	     \
-: MenuEntry_Var(name, MENUVAR_FLOAT)															     \
-{																	     \
-	this->variable = ptr;														     \
-	this->step = step;														     \
-	this->lowerBound = lowerBound;													     \
-	this->upperBound = upperBound;													     \
-	this->triggerFunc = triggerFunc;												     \
-	this->maxvallen = MAXLEN;													     \
-	this->fmt = FMT;														     \
-}																	     \
-void																	     \
-MenuEntry_##NAME::getValStr(char *str, int len)												     \
-{																	     \
-	snprintf(str, len, this->fmt, *this->variable);											     \
-}																	     \
-void																	     \
-MenuEntry_##NAME::processInput(bool mouseOver, bool selected)													     \
-{																	     \
-	float v, oldv;															     \
-	int overflow = 0;					     \
-	int underflow = 0;					     \
-																	     \
-	v = *this->variable;														     \
-	oldv = v;															     \
-																	     \
-	if((selected && leftjustdown) || (mouseOver && button3justdown)){					     \
-		v -= this->step;				     \
-		if(v > oldv)					     \
-			underflow = 1;				     \
-	}							     \
-	if((selected && rightjustdown) || (mouseOver && button1justdown)){					     \
-		v += this->step;				     \
-		if(v < oldv)					     \
-			overflow = 1;				     \
-	}							     \
-	if(this->wrapAround){					     \
-		if(v > this->upperBound || overflow) v = this->lowerBound;	     \
-		if(v < this->lowerBound || underflow) v = this->upperBound;	     \
-	}else{									     \
-		if(v > this->upperBound || overflow) v = this->upperBound;	     \
-		if(v < this->lowerBound || underflow) v = this->lowerBound;	     \
-	}							     \
-																	     \
-	*this->variable = v;														     \
-	if(oldv != v && this->triggerFunc)												     \
-		this->triggerFunc();													     \
+static void \
+MenuEntry_##NAME##_getValStr(MenuEntry_Var *var, char *str, int len) \
+{ \
+	MenuEntry_##NAME *self = (MenuEntry_##NAME*)var; \
+	snprintf(str, len, self->fmt, *self->variable); \
+} \
+static void \
+MenuEntry_##NAME##_processInput(MenuEntry_Var *var, bool mouseOver, bool selected) \
+{ \
+	MenuEntry_##NAME *self = (MenuEntry_##NAME*)var; \
+	float v, oldv; \
+	int overflow = 0; \
+	int underflow = 0; \
+ \
+	v = *self->variable; \
+	oldv = v; \
+ \
+	if((selected && leftjustdown) || (mouseOver && button3justdown)){ \
+		v -= self->step; \
+		if(v > oldv) \
+			underflow = 1; \
+	} \
+	if((selected && rightjustdown) || (mouseOver && button1justdown)){ \
+		v += self->step; \
+		if(v < oldv) \
+			overflow = 1; \
+	} \
+	if(self->var.wrapAround){ \
+		if(v > self->upperBound || overflow) v = self->lowerBound; \
+		if(v < self->lowerBound || underflow) v = self->upperBound; \
+	}else{ \
+		if(v > self->upperBound || overflow) v = self->upperBound; \
+		if(v < self->lowerBound || underflow) v = self->lowerBound; \
+	} \
+ \
+	*self->variable = v; \
+	if(oldv != v && self->triggerFunc) \
+		self->triggerFunc(); \
+} \
+static void \
+MenuEntry_##NAME##_Init(MenuEntry_##NAME *self, const char *name, TYPE *ptr, TriggerFunc triggerFunc, TYPE step, TYPE lowerBound, TYPE upperBound) \
+{ \
+	MenuEntry_Var_Init(&self->var, name, MENUVAR_FLOAT); \
+	self->var.processInput = MenuEntry_##NAME##_processInput; \
+	self->var.getValStr = MenuEntry_##NAME##_getValStr; \
+	self->variable = ptr; \
+	self->step = step; \
+	self->lowerBound = lowerBound; \
+	self->upperBound = upperBound; \
+	self->triggerFunc = triggerFunc; \
+	self->var.maxvallen = MAXLEN; \
+	self->fmt = FMT; \
 }
 
 FLOATTYPES
@@ -528,25 +492,29 @@ FLOATTYPES
  * *****************************
  */
 
-void
-MenuEntry_Cmd::processInput(bool mouseOver, bool selected)
+static void
+MenuEntry_Cmd_processInput(MenuEntry_Var *var, bool mouseOver, bool selected)
 {
+	MenuEntry_Cmd *self = (MenuEntry_Cmd*)var;
 	// Don't execute on button3
-	if(this->triggerFunc && (selected && (leftjustdown || rightjustdown) || (mouseOver && button1justdown)))
-		this->triggerFunc();
+	if(self->triggerFunc && ((selected && (leftjustdown || rightjustdown)) || (mouseOver && button1justdown)))
+		self->triggerFunc();
 }
 
-void
-MenuEntry_Cmd::getValStr(char *str, int len)
+static void
+MenuEntry_Cmd_getValStr(MenuEntry_Var *var, char *str, int len)
 {
 	strncpy(str, "<", len);
 }
 
-MenuEntry_Cmd::MenuEntry_Cmd(const char *name, TriggerFunc triggerFunc)
-: MenuEntry_Var(name, MENUVAR_CMD)
+static void
+MenuEntry_Cmd_Init(MenuEntry_Cmd *self, const char *name, TriggerFunc triggerFunc)
 {
-	this->maxvallen = 1;
-	this->triggerFunc = triggerFunc;
+	MenuEntry_Var_Init(&self->var, name, MENUVAR_CMD);
+	self->var.processInput = MenuEntry_Cmd_processInput;
+	self->var.getValStr = MenuEntry_Cmd_getValStr;
+	self->var.maxvallen = 1;
+	self->triggerFunc = triggerFunc;
 }
 
 
@@ -556,34 +524,34 @@ MenuEntry_Cmd::MenuEntry_Cmd(const char *name, TriggerFunc triggerFunc)
  * *****************************
  */
 
-void
-Menu::scroll(int off) {
-	if(isScrollingUp && off < 0)
-		scrollStart += off;
-	if(isScrollingDown && off > 0)
-		scrollStart += off;
-	if(scrollStart < 0) scrollStart = 0;
-	if(scrollStart > numEntries-numVisible) scrollStart = numEntries-numVisible;
+static void
+Menu_scroll(Menu *menu, int off) {
+	if(menu->isScrollingUp && off < 0)
+		menu->scrollStart += off;
+	if(menu->isScrollingDown && off > 0)
+		menu->scrollStart += off;
+	if(menu->scrollStart < 0) menu->scrollStart = 0;
+	if(menu->scrollStart > menu->numEntries-menu->numVisible) menu->scrollStart = menu->numEntries-menu->numVisible;
 }
 
-void
-Menu::changeSelection(int newsel){
-	selection = newsel;
-	if(selection < 0) selection = 0;
-	if(selection >= numEntries) selection = numEntries-1;
-	if(selection < scrollStart) scrollStart = selection;
-	if(selection >= scrollStart+numVisible) scrollStart = selection-numVisible+1;
+static void
+Menu_changeSelection(Menu *menu, int newsel){
+	menu->selection = newsel;
+	if(menu->selection < 0) menu->selection = 0;
+	if(menu->selection >= menu->numEntries) menu->selection = menu->numEntries-1;
+	if(menu->selection < menu->scrollStart) menu->scrollStart = menu->selection;
+	if(menu->selection >= menu->scrollStart+menu->numVisible) menu->scrollStart = menu->selection-menu->numVisible+1;
 }
 
-void
-Menu::changeSelection(MenuEntry *sel)
+static void
+Menu_changeSelectionEntry(Menu *menu, MenuEntry *sel)
 {
 	MenuEntry *e;
 	int i = 0;
-	for(e = this->entries; e; e = e->next){
+	for(e = menu->entries; e; e = e->next){
 		if(e == sel){
-			this->selection = i;
-			this->selectedEntry = sel;
+			menu->selection = i;
+			menu->selectedEntry = sel;
 			break;
 		}
 		i++;
@@ -592,22 +560,22 @@ Menu::changeSelection(MenuEntry *sel)
 
 
 
-MenuEntry*
-Menu::findEntry(const char *entryname)
+static MenuEntry*
+Menu_findEntry(Menu *menu, const char *entryname)
 {
 	MenuEntry *m;
-	for(m = this->entries; m; m = m->next)
+	for(m = menu->entries; m; m = m->next)
 		if(strcmp(entryname, m->name) == 0)
 			return m;
 	return nil;
 }
 
-void
-Menu::insertEntrySorted(MenuEntry *entry)
+static void
+Menu_insertEntrySorted(Menu *menu, MenuEntry *entry)
 {
 	MenuEntry **mp;
 	int cmp;
-	for(mp = &this->entries; *mp; mp = &(*mp)->next){
+	for(mp = &menu->entries; *mp; mp = &(*mp)->next){
 		cmp = strcmp(entry->name, (*mp)->name);
 		if(cmp == 0)
 			return;
@@ -616,145 +584,150 @@ Menu::insertEntrySorted(MenuEntry *entry)
 	}
 	entry->next = *mp;
 	*mp = entry;
-	entry->menu = this;
-	this->numEntries++;
+	entry->menu = menu;
+	menu->numEntries++;
 }
 
-void
-Menu::appendEntry(MenuEntry *entry)
+static void
+Menu_appendEntry(Menu *menu, MenuEntry *entry)
 {
 	MenuEntry **mp;
-	for(mp = &this->entries; *mp; mp = &(*mp)->next);
+	for(mp = &menu->entries; *mp; mp = &(*mp)->next);
 	entry->next = *mp;
 	*mp = entry;
-	entry->menu = this;
-	this->numEntries++;
+	entry->menu = menu;
+	menu->numEntries++;
 }
 
-void
-Menu::update(void)
+static void
+Menu_update(Menu *menu)
 {
 	int i;
 	int x, y;
 	Pt sz;
 	MenuEntry *e;
 	int onscreen;
-	x = this->r.x;
-	y = this->r.y + 18;
-	int end = this->r.y+this->r.h - 18;
-	this->numVisible = 0;
+	x = menu->r.x;
+	y = menu->r.y + 18;
+	int end = menu->r.y+menu->r.h - 18;
+	menu->numVisible = 0;
 
-	deepestMenu = this;
+	deepestMenu = menu;
 
 	int bottomy = end;
 	onscreen = 1;
 	i = 0;
-	this->maxNameWidth = 0;
-	this->maxValWidth = 0;
-	this->isScrollingUp = this->scrollStart > 0;
-	this->isScrollingDown = false;
-	this->selectedEntry = nil;
-	for(e = this->entries; e; e = e->next){
+	menu->maxNameWidth = 0;
+	menu->maxValWidth = 0;
+	menu->isScrollingUp = menu->scrollStart > 0;
+	menu->isScrollingDown = false;
+	menu->selectedEntry = nil;
+	for(e = menu->entries; e; e = e->next){
 		sz = fontGetStringSize(e->name);
 		e->r.x = x;
 		e->r.y = y;
 		e->r.w = sz.x;
 		e->r.h = sz.y;
 
-		if(i == this->selection)
-			this->selectedEntry = e;
+		if(i == menu->selection)
+			menu->selectedEntry = e;
 
-		if(i >= this->scrollStart)
+		if(i >= menu->scrollStart)
 			y += sz.y + leading*fontscale;
 		if(y >= end){
-			this->isScrollingDown = true;
+			menu->isScrollingDown = true;
 			onscreen = 0;
 		}else
 			bottomy = y;
-		if(i >= this->scrollStart && onscreen)
-			this->numVisible++;
+		if(i >= menu->scrollStart && onscreen)
+			menu->numVisible++;
 
 		if(e->type == MENUVAR){
-			int valwidth = fontGetLen(((MenuEntry_Var*)e)->getValWidth());
-			if(valwidth > maxValWidth)
-				maxValWidth = valwidth;
+			int valwidth = fontGetLen(((MenuEntry_Var*)e)->maxvallen);
+			if(valwidth > menu->maxValWidth)
+				menu->maxValWidth = valwidth;
 		}
-		if(e->r.w > maxNameWidth)
-			maxNameWidth = e->r.w;
+		if(e->r.w > menu->maxNameWidth)
+			menu->maxNameWidth = e->r.w;
 		i++;
 	}
-	if(this->r.w < maxNameWidth + maxValWidth + gap*fontscale)
-		this->r.w = maxNameWidth + maxValWidth + gap*fontscale;
+	if(menu->r.w < menu->maxNameWidth + menu->maxValWidth + gap*fontscale)
+		menu->r.w = menu->maxNameWidth + menu->maxValWidth + gap*fontscale;
 
-	this->scrollUpR = this->r;
-	this->scrollUpR.h = 16;
-	this->scrollDownR = this->scrollUpR;
-	this->scrollDownR.y = bottomy;
+	menu->scrollUpR = menu->r;
+	menu->scrollUpR.h = 16;
+	menu->scrollDownR = menu->scrollUpR;
+	menu->scrollDownR.y = bottomy;
 
 	// Update active submenu
-	if(this->selectedEntry && this->selectedEntry->type == MENUSUB){
-		Menu *submenu = ((MenuEntry_Sub*)this->selectedEntry)->submenu;
-		submenu->r.x = this->r.x+this->r.w + 10;
-		submenu->r.y = this->r.y;
+	if(menu->selectedEntry && menu->selectedEntry->type == MENUSUB){
+		Menu *submenu = ((MenuEntry_Sub*)menu->selectedEntry)->submenu;
+		submenu->r.x = menu->r.x+menu->r.w + 10;
+		submenu->r.y = menu->r.y;
 		submenu->r.w = minwidth;	// update menu will expand
-		submenu->r.h = this->r.h;
-		submenu->update();
+		submenu->r.h = menu->r.h;
+		Menu_update(submenu);
 	}
 }
 
-void
-Menu::draw(void)
+static void
+Menu_draw(Menu *menu)
 {
 	static char val[100];
 	int i;
 	MenuEntry *e;
 	i = 0;
-	for(e = this->entries; e; e = e->next){
-		if(i >= this->scrollStart+this->numVisible)
+	for(e = menu->entries; e; e = e->next){
+		if(i >= menu->scrollStart+menu->numVisible)
 			break;
-		if(i >= this->scrollStart){
+		if(i >= menu->scrollStart){
 			int style = MENUFONT_NORMAL;
-			if(i == this->selection)
-				style = this == activeMenu ? MENUFONT_SEL_ACTIVE : MENUFONT_SEL_INACTIVE;
+			if(i == menu->selection)
+				style = menu == activeMenu ? MENUFONT_SEL_ACTIVE : MENUFONT_SEL_INACTIVE;
 			if(style != MENUFONT_SEL_ACTIVE && e == mouseOverEntry)
 				style = MENUFONT_MOUSE;
 			fontPrint(e->name, e->r.x, e->r.y, style);
 			if(e->type == MENUVAR){
-				int valw = fontGetLen(((MenuEntry_Var*)e)->getValWidth());
-				((MenuEntry_Var*)e)->getValStr(val, 100);
-				fontPrint(val, e->r.x+this->r.w-valw, e->r.y, style);
+				MenuEntry_Var *ev = (MenuEntry_Var*)e;
+				int valw = fontGetLen(ev->maxvallen);
+				ev->getValStr(ev, val, 100);
+				fontPrint(val, e->r.x+menu->r.w-valw, e->r.y, style);
 			}
 		}
 		i++;
 	}
 
-	if(this->isScrollingUp)
-		drawArrow(this->scrollUpR, -1, isMouseInRect(this->scrollUpR));
-	if(this->isScrollingDown)
-		drawArrow(this->scrollDownR, 1, isMouseInRect(this->scrollDownR));
+	if(menu->isScrollingUp)
+		drawArrow(menu->scrollUpR, -1, isMouseInRect(menu->scrollUpR));
+	if(menu->isScrollingDown)
+		drawArrow(menu->scrollDownR, 1, isMouseInRect(menu->scrollDownR));
 
-	if(this->selectedEntry && this->selectedEntry->type == MENUSUB)
-		((MenuEntry_Sub*)this->selectedEntry)->submenu->draw();
+	if(menu->selectedEntry && menu->selectedEntry->type == MENUSUB)
+		Menu_draw(((MenuEntry_Sub*)menu->selectedEntry)->submenu);
 }
 
-Menu::~Menu(void)
+// Was the Menu destructor: frees the entries, their names and the submenus, then zeroes the menu
+static void
+Menu_Destroy(Menu *menu)
 {
 	MenuEntry *e, *next;
-	for(e = entries; e; e = next){
+	for(e = menu->entries; e; e = next){
 		next = e->next;
-//+ rouz edit (ChatGPT)
-		// Destroy and release the menu entry without invoking C++ delete.
-		if(e->type == MENUSUB)
-			((MenuEntry_Sub*)e)->~MenuEntry_Sub();
-		else
-			e->~MenuEntry();
+		if(e->type == MENUSUB){
+			MenuEntry_Sub *es = (MenuEntry_Sub*)e;
+			if(es->submenu){
+				Menu_Destroy(es->submenu);
+				free(es->submenu);
+				es->submenu = nil;
+			}
+		}
+		free((void*)e->name);
 		free(e);
-//- rouz edit (ChatGPT)
 	}
-	memset(this, 0, sizeof(Menu));
+	memset(menu, 0, sizeof(Menu));
 }
 
-Menu*
+static Menu*
 findMenu(const char *name)
 {
 	Menu *m;
@@ -775,7 +748,7 @@ findMenu(const char *name)
 			}
 			next++;
 		}
-		e = m->findEntry(curname);
+		e = Menu_findEntry(m, curname);
 		if(e){
 			// return an error if the entry exists but isn't a menu
 			if(e->type != MENUSUB){
@@ -785,20 +758,17 @@ findMenu(const char *name)
 			m = ((MenuEntry_Sub*)e)->submenu;
 		}else{
 			// Create submenus that don't exist yet
-//+ rouz edit (ChatGPT)
-			// Allocate the submenu without invoking C++ new.
-			Menu *submenu = DEBUGMENU_NEW0(Menu);
-//- rouz edit (ChatGPT)
+			Menu *submenu = (Menu*)calloc(1, sizeof(Menu));
+			assert(submenu);
 			submenu->parent = m;
-//+ rouz edit (ChatGPT)
-			// Allocate the submenu entry without invoking C++ new.
-			MenuEntry *me = DEBUGMENU_NEW(MenuEntry_Sub, curname, submenu);
-//- rouz edit (ChatGPT)
+			MenuEntry_Sub *me = (MenuEntry_Sub*)malloc(sizeof(MenuEntry_Sub));
+			assert(me);
+			MenuEntry_Sub_Init(me, curname, submenu);
 			// Don't sort submenus outside the toplevel menu
 			if(m == &toplevel)
-				m->insertEntrySorted(me);
+				Menu_insertEntrySorted(m, &me->base);
 			else
-				m->appendEntry(me);
+				Menu_appendEntry(m, &me->base);
 			m = submenu;
 		}
 	}
@@ -806,6 +776,7 @@ findMenu(const char *name)
 	free(tmppath);
 	return m;
 }
+//- rouz edit (Claude)
 
 /*
  * ****************
@@ -861,11 +832,7 @@ DebugMenuShutdown(void)
 		RwRasterDestroy(arrow);
 		arrow = nil;
 
-		toplevel.~Menu();
-//+ rouz edit (ChatGPT)
-		// Reconstruct the top-level menu without invoking C++ new.
-		std::allocator<Menu>().construct(&toplevel);
-//- rouz edit (ChatGPT)
+		Menu_Destroy(&toplevel); // rouz edit (Claude): also zeroes it, as the C++ reconstruction did
 
 		activeMenu = &toplevel;
 		deepestMenu = &toplevel;
@@ -875,7 +842,7 @@ DebugMenuShutdown(void)
 	menuInitialized = false;
 }
 
-void
+static void // rouz edit (Claude)
 processInput(void)
 {
 	int shift = KEYDOWN(rsRSHIFT) || KEYDOWN(rsLSHIFT);
@@ -970,42 +937,42 @@ processInput(void)
 	}
 
 	if(pgupjustdown)
-		activeMenu->scroll(shift ? -5 : -1);
+		Menu_scroll(activeMenu, shift ? -5 : -1);
 	if(pgdnjustdown)
-		activeMenu->scroll(shift ? 5 : 1);
+		Menu_scroll(activeMenu, shift ? 5 : 1);
 	if(downjustdown)
-		activeMenu->changeSelection(activeMenu->selection + (shift ? 5 : 1));
+		Menu_changeSelection(activeMenu, activeMenu->selection + (shift ? 5 : 1));
 	if(upjustdown)
-		activeMenu->changeSelection(activeMenu->selection - (shift ? 5 : 1));
+		Menu_changeSelection(activeMenu, activeMenu->selection - (shift ? 5 : 1));
 
 	if(Input_newMouseState.WHEELUP){ // rouz edit (ChatGPT)
 		if(mouseOverMenu)
 			activeMenu = mouseOverMenu;
-		activeMenu->scroll(shift ? -5 : -1);
+		Menu_scroll(activeMenu, shift ? -5 : -1);
 	}
 	if(Input_newMouseState.WHEELDN){ // rouz edit (ChatGPT)
 		if(mouseOverMenu)
 			activeMenu = mouseOverMenu;
-		activeMenu->scroll(shift ? 5 : 1);
+		Menu_scroll(activeMenu, shift ? 5 : 1);
 	}
 
 	if(mouseOverEntry == &scrollUpEntry){
 		if(button1justdown){
 			activeMenu = mouseOverEntry->menu;
-			activeMenu->scroll(shift ? -5 : -1);
+			Menu_scroll(activeMenu, shift ? -5 : -1);
 		}
 	}
 	if(mouseOverEntry == &scrollDownEntry){
 		if(button1justdown){
 			activeMenu = mouseOverEntry->menu;
-			activeMenu->scroll(shift ? 5 : 1);
+			Menu_scroll(activeMenu, shift ? 5 : 1);
 		}
 	}
 
 	// Have to call this before processInput below because menu entry can change
 	if((button1justdown || button3justdown) && mouseOverEntry){
 		activeMenu = mouseOverEntry->menu;
-		activeMenu->changeSelection(mouseOverEntry);
+		Menu_changeSelectionEntry(activeMenu, mouseOverEntry);
 	}
 	if(KEYJUSTDOWN(rsENTER)){
 		if(activeMenu->selectedEntry && activeMenu->selectedEntry->type == MENUSUB)
@@ -1015,17 +982,17 @@ processInput(void)
 			activeMenu = activeMenu->parent;
 	}else{
 		if(mouseOverEntry && mouseOverEntry->type == MENUVAR)
-			((MenuEntry_Var*)mouseOverEntry)->processInput(true, mouseOverEntry == activeMenu->selectedEntry);
+			((MenuEntry_Var*)mouseOverEntry)->processInput((MenuEntry_Var*)mouseOverEntry, true, mouseOverEntry == activeMenu->selectedEntry); // rouz edit (Claude)
 		if(activeMenu->selectedEntry && activeMenu->selectedEntry->type == MENUVAR &&
 		   mouseOverEntry != activeMenu->selectedEntry)
-			((MenuEntry_Var*)activeMenu->selectedEntry)->processInput(false, true);
+			((MenuEntry_Var*)activeMenu->selectedEntry)->processInput((MenuEntry_Var*)activeMenu->selectedEntry, false, true); // rouz edit (Claude)
 	}
 }
 
-void
+static void // rouz edit (Claude)
 updateMouse(void)
 {
-	CPad *pad = CPad::GetPad(0);
+	CPad *pad = Pad_GetPad(0); // rouz edit (Claude)
 	int dirX = 1;
 	int dirY = 1;
 
@@ -1057,7 +1024,7 @@ DebugMenuProcess(void)
 {
 	// We only process some input here
 
-	CPad *pad = CPad::GetPad(0);
+	CPad *pad = Pad_GetPad(0); // rouz edit (Claude)
 	if(CTRLJUSTDOWN('M'))
 		menuOn = !menuOn;
 	if(!menuOn)
@@ -1101,8 +1068,8 @@ DebugMenuRender(void)
 	toplevel.r.y = topBorder + sz.y + 10;
 	toplevel.r.w = minwidth;	// update menu will expand
 	toplevel.r.h = screenHeight - 10 - toplevel.r.y;
-	toplevel.update();
-	toplevel.draw();
+	Menu_update(&toplevel); // rouz edit (Claude)
+	Menu_draw(&toplevel); // rouz edit (Claude)
 	processInput();
 	RtCharsetBufferFlush();
 
@@ -1111,7 +1078,7 @@ DebugMenuRender(void)
 
 
 
-void
+static void // rouz edit (Claude)
 drawArrow(RwRect r, int direction, int style)
 {
 	static RwImVertexIndex indices[] = { 0, 1, 2, 2, 1, 3 };
@@ -1213,7 +1180,7 @@ drawArrow(RwRect r, int direction, int style)
 	RwIm2DRenderIndexedPrimitive(rwPRIMTYPETRILIST, arrowVerts, 4, indices, 6);
 }
 
-void
+static void // rouz edit (Claude)
 drawMouse(void)
 {
 	static RwImVertexIndex indices[] = { 0, 1, 2, 2, 1, 3 };
@@ -1286,58 +1253,50 @@ drawMouse(void)
  */
 
 
-//+ rouz edit (ChatGPT)
+//+ rouz edit (Claude)
 #define X(NAME, TYPE, unused1, unused2) \
-MenuEntry*																			\
-DebugMenuAdd##NAME(const char *path, const char *name, TYPE *ptr, TriggerFunc triggerFunc, TYPE step, TYPE lowerBound, TYPE upperBound, const char **strings)	\
-{																				\
-	Menu *m = findMenu(path);																\
-	if(m == nil)																		\
-		return nil;																		\
-	/* Allocate a typed debug menu entry without invoking C++ new. */								\
-	MenuEntry_##NAME *entry = (MenuEntry_##NAME*)malloc(sizeof(MenuEntry_##NAME));							\
-	assert(entry);																		\
-	std::allocator<MenuEntry_##NAME>().construct(entry, name, ptr, triggerFunc, step, lowerBound, upperBound, strings);	\
-	MenuEntry *e = entry;							\
-	m->appendEntry(e);							\
-	return e;																		\
+MenuEntry* \
+DebugMenuAdd##NAME(const char *path, const char *name, TYPE *ptr, TriggerFunc triggerFunc, TYPE step, TYPE lowerBound, TYPE upperBound, const char **strings) \
+{ \
+	Menu *m = findMenu(path); \
+	if(m == nil) \
+		return nil; \
+	MenuEntry_##NAME *entry = (MenuEntry_##NAME*)malloc(sizeof(MenuEntry_##NAME)); \
+	assert(entry); \
+	MenuEntry_##NAME##_Init(entry, name, ptr, triggerFunc, step, lowerBound, upperBound, strings); \
+	Menu_appendEntry(m, &entry->var.base); \
+	return &entry->var.base; \
 }
-//- rouz edit (ChatGPT)
 INTTYPES
 #undef X
 
-//+ rouz edit (ChatGPT)
 #define X(NAME, TYPE, unused1, unused2) \
-MenuEntry*																			\
-DebugMenuAdd##NAME(const char *path, const char *name, TYPE *ptr, TriggerFunc triggerFunc, TYPE step, TYPE lowerBound, TYPE upperBound)	\
-{																				\
-	Menu *m = findMenu(path);																\
-	if(m == nil)																		\
-		return nil;																		\
-	/* Allocate a typed debug menu entry without invoking C++ new. */								\
-	MenuEntry_##NAME *entry = (MenuEntry_##NAME*)malloc(sizeof(MenuEntry_##NAME));								\
-	assert(entry);																		\
-	std::allocator<MenuEntry_##NAME>().construct(entry, name, ptr, triggerFunc, step, lowerBound, upperBound);	\
-	MenuEntry *e = entry;								\
-	m->appendEntry(e);							\
-	return e;																		\
+MenuEntry* \
+DebugMenuAdd##NAME(const char *path, const char *name, TYPE *ptr, TriggerFunc triggerFunc, TYPE step, TYPE lowerBound, TYPE upperBound) \
+{ \
+	Menu *m = findMenu(path); \
+	if(m == nil) \
+		return nil; \
+	MenuEntry_##NAME *entry = (MenuEntry_##NAME*)malloc(sizeof(MenuEntry_##NAME)); \
+	assert(entry); \
+	MenuEntry_##NAME##_Init(entry, name, ptr, triggerFunc, step, lowerBound, upperBound); \
+	Menu_appendEntry(m, &entry->var.base); \
+	return &entry->var.base; \
 }
-//- rouz edit (ChatGPT)
 FLOATTYPES
 #undef X
 
-MenuEntry*																			\
+MenuEntry*
 DebugMenuAddCmd(const char *path, const char *name, TriggerFunc triggerFunc)
 {
 	Menu *m = findMenu(path);
 	if(m == nil)
 		return nil;
-//+ rouz edit (ChatGPT)
-	// Allocate the command menu entry without invoking C++ new.
-	MenuEntry *e = DEBUGMENU_NEW(MenuEntry_Cmd, name, triggerFunc);
-//- rouz edit (ChatGPT)
-	m->appendEntry(e);
-	return e;
+	MenuEntry_Cmd *entry = (MenuEntry_Cmd*)malloc(sizeof(MenuEntry_Cmd));
+	assert(entry);
+	MenuEntry_Cmd_Init(entry, name, triggerFunc);
+	Menu_appendEntry(m, &entry->var.base);
+	return &entry->var.base;
 }
 
 void
@@ -1350,8 +1309,9 @@ DebugMenuEntrySetWrap(MenuEntry *e, bool wrap)
 void
 DebugMenuEntrySetStrings(MenuEntry *e, const char **strings)
 {
+	// Never true as in the C++ code, type is MENUVAR and vartype MENUVAR_INT
 	if(e && e->type == MENUVAR_INT)
-		((MenuEntry_Int*)e)->setStrings(strings);
+		((MenuEntry_Var*)e)->setStrings((MenuEntry_Var*)e, strings);
 }
 
 void
@@ -1361,12 +1321,43 @@ DebugMenuEntrySetAddress(MenuEntry *e, void *addr)
 		MenuEntry_Var *ev = (MenuEntry_Var*)e;
 		// HACK - we know the variable field is at the same address
 		// for all int/float classes. let's hope it stays that way.
-		if(ev->vartype = MENUVAR_INT)
+		// The assignments in the conditions are kept from the C++ code, so the first branch always runs
+		if((ev->vartype = MENUVAR_INT))
 			((MenuEntry_Int32*)e)->variable = (int32*)addr;
-		else if(ev->vartype = MENUVAR_FLOAT)
+		else if((ev->vartype = MENUVAR_FLOAT))
 			((MenuEntry_Float32*)e)->variable = (float*)addr;
 	}
 }
+
+//+ rouz edit (Claude)
+// Boolean helpers, formerly inline C++ functions in debugmenu.h
+static const char *DebugMenu_boolstr[] = { "Off", "On" };
+
+MenuEntry*
+DebugMenuAddVarBool32(const char *path, const char *name, int32 *ptr, TriggerFunc triggerFunc)
+{
+	MenuEntry *e = DebugMenuAddInt32(path, name, ptr, triggerFunc, 1, 0, 1, DebugMenu_boolstr);
+	DebugMenuEntrySetWrap(e, true);
+	return e;
+}
+
+MenuEntry*
+DebugMenuAddVarBool16(const char *path, const char *name, int16 *ptr, TriggerFunc triggerFunc)
+{
+	MenuEntry *e = DebugMenuAddInt16(path, name, ptr, triggerFunc, 1, 0, 1, DebugMenu_boolstr);
+	DebugMenuEntrySetWrap(e, true);
+	return e;
+}
+
+MenuEntry*
+DebugMenuAddVarBool8(const char *path, const char *name, int8 *ptr, TriggerFunc triggerFunc)
+{
+	MenuEntry *e = DebugMenuAddInt8(path, name, ptr, triggerFunc, 1, 0, 1, DebugMenu_boolstr);
+	DebugMenuEntrySetWrap(e, true);
+	return e;
+}
+//- rouz edit (Claude)
+//- rouz edit (Claude)
 #endif
 
 //- rouz edit (ChatGPT)

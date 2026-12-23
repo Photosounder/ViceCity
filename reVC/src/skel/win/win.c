@@ -1,3 +1,4 @@
+// C version of win.cpp, COM methods are called through lpVtbl and GUIDs are passed by pointer // rouz edit (Claude)
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
@@ -28,6 +29,13 @@
 
 #include <ddraw.h>
 #include <DShow.h>
+//+ rouz edit (Claude)
+#ifdef USE_D3D9
+#include <d3d9.h>
+#else
+#include <d3d8.h>
+#endif
+//- rouz edit (Claude)
 #pragma warning( pop )
 
 #define WM_GRAPHNOTIFY	WM_USER+13
@@ -85,7 +93,7 @@ static psGlobalType PsGlobal;
 #undef MAKEPOINTS
 #define MAKEPOINTS(l)		(*((POINTS /*FAR*/ *)&(l)))
 
-#define SAFE_RELEASE(x) { if (x) x->Release(); x = NULL; }
+#define SAFE_RELEASE(x) { if (x) (x)->lpVtbl->Release(x); x = NULL; } // rouz edit (Claude)
 #define JIF(x) if (FAILED(hr=(x))) \
 	{debug(TEXT("FAILED(hr=0x%x) in ") TEXT(#x) TEXT("\n"), hr); return;}
 
@@ -101,6 +109,7 @@ static psGlobalType PsGlobal;
 #include "PCSave.h"
 #include "AnimViewer.h"
 #include "MemoryMgr_native.h"
+#include "RwHelper_backend.h" // rouz edit (Claude)
 
 #ifdef PS2_MENU
 #include "MemoryCard.h"
@@ -118,7 +127,6 @@ IMediaSeeking *pMS = nil;
 
 DWORD dwDXVersion;
 SIZE_T _dwMemTotalPhys;
-extern "C" size_t _dwMemAvailPhys; // rouz edit (Claude)
 size_t _dwMemAvailPhys;
 SIZE_T _dwMemTotalVirtual;
 SIZE_T _dwMemAvailVirtual;
@@ -141,21 +149,16 @@ static RwBool defaultFullscreenRes = FALSE;
 static RwInt32 bestWndMode = -1;
 #endif
 
-CJoySticks::CJoySticks()
+//+ rouz edit (Claude)
+// AllValidWinJoys starts zeroed, which is what the old constructor set
+void JoySticks_ClearJoyInfo(CJoySticks *joys, int joyID)
 {
-	for (int i = 0; i < MAX_JOYSTICKS; i++)
-	{
-		ClearJoyInfo(i);
-	}
+	joys->m_aJoys[joyID].m_State = JOYPAD_UNUSED;
+	joys->m_aJoys[joyID].m_bInitialised = false;
+	joys->m_aJoys[joyID].m_bHasAxisZ = false;
+	joys->m_aJoys[joyID].m_bHasAxisR = false;
 }
-
-void CJoySticks::ClearJoyInfo(int joyID)
-{
-	m_aJoys[joyID].m_State = JOYPAD_UNUSED;
-	m_aJoys[joyID].m_bInitialised = false;
-	m_aJoys[joyID].m_bHasAxisZ = false;
-	m_aJoys[joyID].m_bHasAxisR = false;
-}
+//- rouz edit (Claude)
 
 
 
@@ -273,20 +276,7 @@ psCameraShowRaster(RwCamera *camera)
 RwImage *
 psGrabScreen(RwCamera *pCamera)
 {
-#ifndef LIBRW
-	RwRaster *pRaster = RwCameraGetRaster(pCamera);
-	if (RwImage *pImage = RwImageCreate(pRaster->width, pRaster->height, 32)) {
-		RwImageAllocatePixels(pImage);
-		RwImageSetFromRaster(pImage, pRaster);
-		return pImage;
-	}
-#else
-	rw::Image *image = RwCameraGetRaster(pCamera)->toImage();
-	image->removeMask();
-	if(image)
-		return image;
-#endif
-	return nil;
+	return (RwImage *)RwHelper_HostCameraGrabImage(pCamera); // rouz edit (Claude)
 }
 
 /*
@@ -404,7 +394,7 @@ void _GetVideoMemInfo(LPDWORD total, LPDWORD avaible)
 	HRESULT hr;
 	LPDIRECTDRAW7 pDD7;
 	
-	hr = DirectDrawCreateEx(nil, (VOID**)&pDD7, IID_IDirectDraw7, nil);
+	hr = DirectDrawCreateEx(nil, (VOID**)&pDD7, &IID_IDirectDraw7, nil);
 	
 	if ( FAILED(hr) )
 		return;
@@ -414,9 +404,9 @@ void _GetVideoMemInfo(LPDWORD total, LPDWORD avaible)
 	ZeroMemory(&caps, sizeof(DDSCAPS2));
 	caps.dwCaps = DDSCAPS_VIDEOMEMORY;
 	
-	pDD7->GetAvailableVidMem(&caps, total, avaible);
+	pDD7->lpVtbl->GetAvailableVidMem(pDD7, &caps, total, avaible);
 	
-	pDD7->Release();
+	pDD7->lpVtbl->Release(pDD7);
 }
 
 /*
@@ -475,7 +465,7 @@ DWORD GetDXVersion()
 		return dwDXVersion;
 	}
 
-	if( FAILED( DirectDrawCreateEx( nil, (VOID**)&pDD7, IID_IDirectDraw7,
+	if( FAILED( DirectDrawCreateEx( nil, (VOID**)&pDD7, &IID_IDirectDraw7,
 									nil ) ) )
 	{
 		FreeLibrary( hDDrawDLL );
@@ -485,7 +475,7 @@ DWORD GetDXVersion()
 
 	// DDraw7 was created successfully. We must be at least DX7.0
 	dwDXVersion = 0x700;
-	pDD7->Release();
+	pDD7->lpVtbl->Release(pDD7);
 
 #ifdef USE_D3D9
 	HINSTANCE hD3D9DLL = LoadLibrary("D3D9.DLL");
@@ -657,37 +647,37 @@ psInitialize(void)
 	FileMgr_Initialise();
 
 #ifdef PS2_MENU
-	CPad::Initialise();
-	CPad::GetPad(0)->Mode = 0;
+	Pad_Initialise();
+	Pad_GetPad(0)->Mode = 0;
 	
 	Game_frenchGame = false;
 	Game_germanGame = false;
 	Game_nastyGame = true;
-	CMenuManager::m_PrefsAllowNastyGame = true;
+	FrontEndMenuManager.m_PrefsAllowNastyGame = true;
 	
 	WORD lang	= PRIMARYLANGID(GetSystemDefaultLCID());
 	if ( lang  == LANG_ITALIAN )
-		CMenuManager::m_PrefsLanguage = CMenuManager::LANGUAGE_ITALIAN;
+		FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_ITALIAN;
 	else if ( lang  == LANG_SPANISH )
-		CMenuManager::m_PrefsLanguage = CMenuManager::LANGUAGE_SPANISH;
+		FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_SPANISH;
 	else if ( lang  == LANG_GERMAN )
 	{
 		Game_germanGame = true;
 		Game_nastyGame = false;
-		CMenuManager::m_PrefsAllowNastyGame = false;
-		CMenuManager::m_PrefsLanguage = CMenuManager::LANGUAGE_GERMAN;
+		FrontEndMenuManager.m_PrefsAllowNastyGame = false;
+		FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_GERMAN;
 	}
 	else if ( lang  == LANG_FRENCH )
 	{
 		Game_frenchGame = true;
 		Game_nastyGame = false;
-		CMenuManager::m_PrefsAllowNastyGame = false;
-		CMenuManager::m_PrefsLanguage = CMenuManager::LANGUAGE_FRENCH;
+		FrontEndMenuManager.m_PrefsAllowNastyGame = false;
+		FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_FRENCH;
 	}
 	else
-		CMenuManager::m_PrefsLanguage = CMenuManager::LANGUAGE_AMERICAN;
+		FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_AMERICAN;
 	
-	FrontEndMenuManager.InitialiseMenuContentsAfterLoadingGame();
+	MenuManager_InitialiseMenuContentsAfterLoadingGame();
 	
 	// Construct the memory card state the C++ global constructor used to set up
 	
@@ -695,7 +685,7 @@ psInitialize(void)
 	
 	MemoryCard_Init(&TheMemoryCard); // rouz edit (Claude)
 #else
-	C_PcSave::SetSaveDirectory(_psGetUserFilesFolder());
+	PcSave_SetSaveDirectory(_psGetUserFilesFolder());
 	
 	InitialiseLanguage();
 #endif
@@ -745,7 +735,7 @@ psInitialize(void)
 	}
 
 #ifndef PS2_MENU
-	FrontEndMenuManager.LoadSettings();
+	MenuManager_LoadSettings();
 #endif
 
 	dwDXVersion = GetDXVersion();
@@ -904,7 +894,7 @@ void _psSelectScreenVM(RwInt32 videoMode)
 {
 	RwTexDictionarySetCurrent( nil );
 	
-	FrontEndMenuManager.UnloadTextures();
+	MenuManager_UnloadTextures();
 	
 	if ( !_psSetVideoMode(RwEngineGetCurrentSubSystem(), videoMode) )
 	{
@@ -918,7 +908,7 @@ void _psSelectScreenVM(RwInt32 videoMode)
 			MB_OK);		
 	}
 	else
-		FrontEndMenuManager.LoadAllTextures();
+		MenuManager_LoadAllTextures();
 }
 
 /*
@@ -934,7 +924,7 @@ void WaitForState(FILTER_STATE State)
 	LONG   lfs;
 	do
 	{
-		hr = pMC->GetState(10, &lfs);
+		hr = pMC->lpVtbl->GetState(pMC, 10, &lfs);
 	} while (State != lfs);
 }
 
@@ -950,10 +940,10 @@ void HandleGraphEvent(void)
 	ASSERT(pME != nil);
 
 	// Process all queued events
-	while (SUCCEEDED(pME->GetEvent(&evCode, &evParam1, &evParam2, 0)))
+	while (SUCCEEDED(pME->lpVtbl->GetEvent(pME, &evCode, &evParam1, &evParam2, 0)))
 	{
 		// Free memory associated with callback, since we're not using it
-		hr = pME->FreeEventParams(evCode, evParam1, evParam2);
+		hr = pME->lpVtbl->FreeEventParams(pME, evCode, evParam1, evParam2);
 
 		// If this is the end of the clip, reset to beginning
 		if (EC_COMPLETE == evCode)
@@ -978,7 +968,7 @@ void HandleGraphEvent(void)
 				}
 			}
 
-			pME->SetNotifyWindow((OAHWND)NULL, 0, 0);
+			pME->lpVtbl->SetNotifyWindow(pME, (OAHWND)NULL, 0, 0);
 		}
 	}
 }
@@ -1312,13 +1302,13 @@ MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 					ASSERT(pMC != nil);
 					
 					LONG state;
-					pMC->GetState(10, &state);
+					pMC->lpVtbl->GetState(pMC, 10, &state);
 					
 					if ( !(BOOL)wParam ) // losing activation
 					{
 						if ( state == State_Running && pMC != nil )
 						{
-							HRESULT hr = pMC->Pause();
+							HRESULT hr = pMC->lpVtbl->Pause(pMC);
 
 							if (hr == S_FALSE)
 								OutputDebugString("Failed to pause the MPEG");
@@ -1332,7 +1322,7 @@ MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 						
 						if ( state != State_Running && pMC != nil )
 						{
-							HRESULT hr = pMC->Run();
+							HRESULT hr = pMC->lpVtbl->Run(pMC);
 
 							if ( hr == S_FALSE )
 								OutputDebugString("Failed to run the MPEG");
@@ -1356,8 +1346,8 @@ MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 				}
 			}
 			
-			CPad::GetPad(0)->Clear(false);
-			CPad::GetPad(1)->Clear(false);
+			Pad_Clear(Pad_GetPad(0), false);
+			Pad_Clear(Pad_GetPad(1), false);
 			
 			return 0L;
 		}
@@ -1412,7 +1402,7 @@ MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 							
 							while ( true )
 							{
-								FrontEndMenuManager.WaitForUserCD();
+								MenuManager_WaitForUserCD();
 								
 								if ( !FrontEndMenuManager.m_bQuitGameNoCD )
 								{
@@ -1521,9 +1511,9 @@ UINT GetBestRefreshRate(UINT width, UINT height, UINT depth)
 		format = D3DFMT_R5G6B5;
 	
 #ifdef USE_D3D9
-	UINT modeCount = d3d->GetAdapterModeCount(GcurSel, format);
+	UINT modeCount = d3d->lpVtbl->GetAdapterModeCount(d3d, GcurSel, format);
 #else
-	UINT modeCount = d3d->GetAdapterModeCount(GcurSel);
+	UINT modeCount = d3d->lpVtbl->GetAdapterModeCount(d3d, GcurSel);
 #endif
 
 	for ( UINT i = 0; i < modeCount; i++ )
@@ -1531,14 +1521,14 @@ UINT GetBestRefreshRate(UINT width, UINT height, UINT depth)
 		D3DDISPLAYMODE mode;
 		
 #ifdef USE_D3D9
-		d3d->EnumAdapterModes(GcurSel, format, i, &mode);
+		d3d->lpVtbl->EnumAdapterModes(d3d, GcurSel, format, i, &mode);
 #else
-		d3d->EnumAdapterModes(GcurSel, i, &mode);
+		d3d->lpVtbl->EnumAdapterModes(d3d, GcurSel, i, &mode);
 #endif	
 		if ( mode.Width == width && mode.Height == height && mode.Format == format )
 		{
 			if ( mode.RefreshRate == 0 ) {
-				d3d->Release();
+				d3d->lpVtbl->Release(d3d);
 				return 0;
 			}
 
@@ -1547,7 +1537,7 @@ UINT GetBestRefreshRate(UINT width, UINT height, UINT depth)
 		}
 	}
 	
-	d3d->Release();
+	d3d->lpVtbl->Release(d3d);
 	
 	if ( refreshRate == -1 )
 		return -1;
@@ -1989,27 +1979,27 @@ void InitialiseLanguage()
 	{
 		case LANG_GERMAN:
 		{
-			FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_GERMAN;
+			FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_GERMAN;
 			break;
 		}
 		case LANG_SPANISH:
 		{
-			FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_SPANISH;
+			FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_SPANISH;
 			break;
 		}
 		case LANG_FRENCH:
 		{
-			FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_FRENCH;
+			FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_FRENCH;
 			break;
 		}
 		case LANG_ITALIAN:
 		{
-			FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_ITALIAN;
+			FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_ITALIAN;
 			break;
 		}
 		default:
 		{
-			FrontEndMenuManager.m_PrefsLanguage = CMenuManager::LANGUAGE_AMERICAN;
+			FrontEndMenuManager.m_PrefsLanguage = TEXT_LANGUAGE_AMERICAN;
 			break;
 		}
 	}
@@ -2030,9 +2020,9 @@ void CenterVideo(void)
 	
 	GetClientRect(PSGLOBAL(window), &rect);
 
-	JIF(pVW->SetWindowPosition(rect.left, rect.top, rect.right, rect.bottom));
+	JIF(pVW->lpVtbl->SetWindowPosition(pVW, rect.left, rect.top, rect.right, rect.bottom));
 
-	JIF(pVW->put_MessageDrain((OAHWND) PSGLOBAL(window)));
+	JIF(pVW->lpVtbl->put_MessageDrain(pVW, (OAHWND) PSGLOBAL(window)));
 
 	SetFocus(PSGLOBAL(window));
 }
@@ -2059,32 +2049,32 @@ void PlayMovieInWindow(int cmdShow, const char* szFile)
 #endif
 
 	// Get the interface for DirectShow's GraphBuilder
-	JIF(CoCreateInstance(CLSID_FilterGraph, nil, CLSCTX_INPROC, 
-						 IID_IGraphBuilder, (void **)&pGB));
+	JIF(CoCreateInstance(&CLSID_FilterGraph, nil, CLSCTX_INPROC, 
+						 &IID_IGraphBuilder, (void **)&pGB));
 
 	if(SUCCEEDED(hr))
 	{
 		// Have the graph builder construct its the appropriate graph automatically
-		JIF(pGB->RenderFile(&wFileName[0], nil));
+		JIF(pGB->lpVtbl->RenderFile(pGB, &wFileName[0], nil));
 
 		// QueryInterface for DirectShow interfaces
-		JIF(pGB->QueryInterface(IID_IMediaControl, (void **)&pMC));
-		JIF(pGB->QueryInterface(IID_IMediaEventEx, (void **)&pME));
-		JIF(pGB->QueryInterface(IID_IMediaSeeking, (void **)&pMS));
+		JIF(pGB->lpVtbl->QueryInterface(pGB, &IID_IMediaControl, (void **)&pMC));
+		JIF(pGB->lpVtbl->QueryInterface(pGB, &IID_IMediaEventEx, (void **)&pME));
+		JIF(pGB->lpVtbl->QueryInterface(pGB, &IID_IMediaSeeking, (void **)&pMS));
 
 		// Query for video interfaces, which may not be relevant for audio files
-		JIF(pGB->QueryInterface(IID_IVideoWindow, (void **)&pVW));
+		JIF(pGB->lpVtbl->QueryInterface(pGB, &IID_IVideoWindow, (void **)&pVW));
 
-		JIF(pVW->put_Owner((OAHWND) PSGLOBAL(window)));
-		JIF(pVW->put_WindowStyle(WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN));
+		JIF(pVW->lpVtbl->put_Owner(pVW, (OAHWND) PSGLOBAL(window)));
+		JIF(pVW->lpVtbl->put_WindowStyle(pVW, WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN));
 
 		// Have the graph signal event via window callbacks for performance
-		JIF(pME->SetNotifyWindow((OAHWND)PSGLOBAL(window), WM_GRAPHNOTIFY, 0));
+		JIF(pME->lpVtbl->SetNotifyWindow(pME, (OAHWND)PSGLOBAL(window), WM_GRAPHNOTIFY, 0));
 
 		CenterVideo();
 
 		// Run the graph to play the media file
-		JIF(pMC->Run());
+		JIF(pMC->lpVtbl->Run(pMC));
 
 		SetFocus(PSGLOBAL(window));
 	}
@@ -2120,7 +2110,7 @@ void CloseClip(void)
 
 	// Stop playback
 	if(pMC)
-		hr = pMC->Stop();
+		hr = pMC->lpVtbl->Stop(pMC);
 
 	// Free DirectShow interfaces
 	CloseInterfaces();
@@ -2226,8 +2216,8 @@ WinMain(HINSTANCE instance,
 
 	PSGLOBAL(instance) = instance;
 	
-	ControlsManager.MakeControllerActionsBlank();
-	ControlsManager.InitDefaultControlConfiguration();
+	ControllerConfig_MakeControllerActionsBlank(&ControlsManager);
+	ControllerConfig_InitDefaultControlConfiguration(&ControlsManager);
 	
 	if ( _InputInitialise() == S_OK )
 	{
@@ -2235,7 +2225,13 @@ WinMain(HINSTANCE instance,
 		_InputInitialiseJoys();
 	}
 	
-	ControlsManager.InitDefaultControlConfigMouse(MousePointerState_GetMouseSetUp(&MousePointerStateHelper));
+	//+ rouz edit (Claude)
+	// Set up the mouse controls from the buttons the mouse has
+	{
+		CMouseControllerState mouseSetUp = MousePointerState_GetMouseSetUp(&MousePointerStateHelper);
+		ControllerConfig_InitDefaultControlConfigMouse(&ControlsManager, &mouseSetUp);
+	}
+	//- rouz edit (Claude)
 
 #ifndef IMPROVED_VIDEOMODE
 	SetWindowLong(PSGLOBAL(window), GWL_STYLE, WS_POPUP);
@@ -2316,7 +2312,7 @@ WinMain(HINSTANCE instance,
 
 		if ( gta3set )
 		{
-			ControlsManager.LoadSettings(gta3set);
+			ControllerConfig_LoadSettings(&ControlsManager, gta3set);
 			FileMgr_CloseFile(gta3set);
 		}
 		
@@ -2325,7 +2321,7 @@ WinMain(HINSTANCE instance,
 #ifdef LOAD_INI_SETTINGS
 		LoadINIControllerSettings();
 		if (connectedPadButtons != 0)
-			ControlsManager.InitDefaultControlConfigJoyPad(connectedPadButtons); // add (connected-saved) amount of new button assignments on top of ours
+			ControllerConfig_InitDefaultControlConfigJoyPad(&ControlsManager, connectedPadButtons); // add (connected-saved) amount of new button assignments on top of ours
 
 		// these have 2 purposes: creating .ini at the start, and adding newly introduced settings to old .ini at the start
 		SaveINISettings();
@@ -2348,7 +2344,7 @@ WinMain(HINSTANCE instance,
 		
 		Font_Initialise();
 		
-		FrontEndMenuManager.DrawMemoryCardStartUpMenus();
+		MenuManager_DrawMemoryCardStartUpMenus();
 	}
 #endif
 
@@ -2439,11 +2435,11 @@ WinMain(HINSTANCE instance,
 					
 					case GS_LOGO_MPEG:
 					{
-						CPad::UpdatePads();
+						Pad_UpdatePads();
 
-						if ( startupDeactivate || ControlsManager.GetJoyButtonJustDown() != 0 )
+						if ( startupDeactivate || ControllerConfig_GetJoyButtonJustDown(&ControlsManager) != 0 )
 							++gGameState;
-						else if ( ControllerState_CheckForInput(&CPad::GetPad(0)->NewState) )
+						else if ( ControllerState_CheckForInput(&Pad_GetPad(0)->NewState) )
 							++gGameState;
 						else if ( Input_GetLeftMouseJustDown() ) // rouz edit (ChatGPT)
 							++gGameState;
@@ -2481,11 +2477,11 @@ WinMain(HINSTANCE instance,
 					
 					case GS_INTRO_MPEG:
 					{
-						CPad::UpdatePads();
+						Pad_UpdatePads();
 
-						if ( startupDeactivate || ControlsManager.GetJoyButtonJustDown() != 0 )
+						if ( startupDeactivate || ControllerConfig_GetJoyButtonJustDown(&ControlsManager) != 0 )
 							++gGameState;
-						else if ( ControllerState_CheckForInput(&CPad::GetPad(0)->NewState) )
+						else if ( ControllerState_CheckForInput(&Pad_GetPad(0)->NewState) )
 							++gGameState;
 						else if ( Input_GetLeftMouseJustDown() ) // rouz edit (ChatGPT)
 							++gGameState;
@@ -2609,9 +2605,9 @@ WinMain(HINSTANCE instance,
 							strcpy(TheMemoryCard.LoadFileName, TheMemoryCard.MostRecentFile);
 							TheMemoryCard.b_FoundRecentSavedGameWantToLoad = true;
 					
-							if (CMenuManager::m_PrefsLanguage != MemoryCard_GetLanguageToLoad(&TheMemoryCard)) // rouz edit (Claude)
+							if (FrontEndMenuManager.m_PrefsLanguage != MemoryCard_GetLanguageToLoad(&TheMemoryCard)) // rouz edit (Claude)
 							{
-								CMenuManager::m_PrefsLanguage = MemoryCard_GetLanguageToLoad(&TheMemoryCard); // rouz edit (Claude)
+								FrontEndMenuManager.m_PrefsLanguage = MemoryCard_GetLanguageToLoad(&TheMemoryCard); // rouz edit (Claude)
 								Text_Unload(&TheText);
 								Text_Load(&TheText);
 							}
@@ -2659,7 +2655,7 @@ WinMain(HINSTANCE instance,
 		*/
 		RwInitialised = FALSE;
 		
-		FrontEndMenuManager.UnloadTextures();
+		MenuManager_UnloadTextures();
 #ifdef PS2_MENU	
 		if ( !(FrontEndMenuManager.m_bWantToRestart || TheMemoryCard.b_FoundRecentSavedGameWantToLoad))
 			break;
@@ -2668,8 +2664,8 @@ WinMain(HINSTANCE instance,
 			break;
 #endif
 		
-		CPad::ResetCheats();
-		CPad::StopPadsShaking();
+		Pad_ResetCheats();
+		Pad_StopPadsShaking();
 		
 		DMAudio_ChangeMusicMode(MUSICMODE_DISABLE);
 		
@@ -2796,7 +2792,7 @@ HRESULT _InputInitialise()
 
 	// Create a DInput object
 	if( FAILED( hr = DirectInput8Create( GetModuleHandle(nil), DIRECTINPUT_VERSION, 
-										IID_IDirectInput8, (VOID**)&PSGLOBAL(dinterface), nil ) ) )
+										&IID_IDirectInput8, (VOID**)&PSGLOBAL(dinterface), nil ) ) )
 		return hr;
 		
 	return S_OK;
@@ -2807,7 +2803,7 @@ HRESULT _InputInitialiseMouse(bool exclusive)
 	HRESULT hr;
 
 	// Obtain an interface to the system mouse device.
-	if( FAILED( hr = PSGLOBAL(dinterface)->CreateDevice( GUID_SysMouse, &PSGLOBAL(mouse), nil ) ) )
+	if( FAILED( hr = PSGLOBAL(dinterface)->lpVtbl->CreateDevice(PSGLOBAL(dinterface), &GUID_SysMouse, &PSGLOBAL(mouse), nil ) ) )
 		return hr;
 	
 	// Set the data format to "mouse format" - a predefined data format 
@@ -2817,14 +2813,14 @@ HRESULT _InputInitialiseMouse(bool exclusive)
 	//
 	// This tells DirectInput that we will be passing a
 	// DIMOUSESTATE2 structure to IDirectInputDevice::GetDeviceState.
-	if( FAILED( hr = PSGLOBAL(mouse)->SetDataFormat( &c_dfDIMouse2 ) ) )
+	if( FAILED( hr = PSGLOBAL(mouse)->lpVtbl->SetDataFormat(PSGLOBAL(mouse), &c_dfDIMouse2 ) ) )
 		return hr;
 	
-	if( FAILED( hr = PSGLOBAL(mouse)->SetCooperativeLevel( PSGLOBAL(window), (exclusive ? DISCL_EXCLUSIVE : DISCL_NONEXCLUSIVE) | DISCL_FOREGROUND ) ) )
+	if( FAILED( hr = PSGLOBAL(mouse)->lpVtbl->SetCooperativeLevel(PSGLOBAL(mouse), PSGLOBAL(window), (exclusive ? DISCL_EXCLUSIVE : DISCL_NONEXCLUSIVE) | DISCL_FOREGROUND ) ) )
 		return hr;
 	
 	// Acquire the newly created device
-	PSGLOBAL(mouse)->Acquire();
+	PSGLOBAL(mouse)->lpVtbl->Acquire(PSGLOBAL(mouse));
 	
 	return S_OK;
 }
@@ -2849,7 +2845,7 @@ HRESULT CapturePad(RwInt32 padID)
 		return S_OK;
 	
 	// Poll the device to read the current state
-	hr = (*pPad)->Poll();
+	hr = (*pPad)->lpVtbl->Poll((*pPad));
 	
 	if( FAILED(hr) )
 	{
@@ -2857,9 +2853,9 @@ HRESULT CapturePad(RwInt32 padID)
 		// interrupted. We aren't tracking any state between polls, so
 		// we don't have any special reset that needs to be done. We
 		// just re-acquire and try again.
-		hr = (*pPad)->Acquire();
+		hr = (*pPad)->lpVtbl->Acquire((*pPad));
 		while( hr == DIERR_INPUTLOST ) 
-			hr = (*pPad)->Acquire();
+			hr = (*pPad)->lpVtbl->Acquire((*pPad));
 
 		// hr may be DIERR_OTHERAPPHASPRIO or other errors.	 This
 		// may occur when the app is minimized or in the process of 
@@ -2868,13 +2864,13 @@ HRESULT CapturePad(RwInt32 padID)
 		if( FAILED(hr) )
 			return hr; 
 		
-		hr = (*pPad)->Poll();
+		hr = (*pPad)->lpVtbl->Poll((*pPad));
 		if( FAILED(hr) )
 			return hr; 
 	}
 	
 	// Get the input's device state
-	if( FAILED( hr = (*pPad)->GetDeviceState( sizeof(DIJOYSTATE2), &js ) ) )
+	if( FAILED( hr = (*pPad)->lpVtbl->GetDeviceState((*pPad), sizeof(DIJOYSTATE2), &js ) ) )
 		return hr; // The device should have been acquired during the Poll()
 	
 	if ( ControlsManager.m_bFirstCapture == true )
@@ -2929,7 +2925,7 @@ HRESULT CapturePad(RwInt32 padID)
 		if (Input_mapPadOneToPadTwo) // rouz edit (ChatGPT)
 			bs.padID = 1;
 		
-		CPad *pad = CPad::GetPad(bs.padID);
+		CPad *pad = Pad_GetPad(bs.padID);
 
 		if ( Abs(leftStickPos.x)  > 0.3f )
 			pad->PCTempJoyState.LeftStickX	= (int32)(leftStickPos.x  * 128.0f);
@@ -2953,31 +2949,31 @@ void _InputInitialiseJoys()
 	DIDEVCAPS devCaps;
 
 	for ( int32 i = 0; i < _TODOCONST(2); i++ )
-		AllValidWinJoys.ClearJoyInfo(i);
+		JoySticks_ClearJoyInfo(&AllValidWinJoys, i); // rouz edit (Claude)
 	
 	_InputAddJoys();
 	
 	if ( PSGLOBAL(joy1) != nil )
 	{
 		devCaps.dwSize = sizeof(DIDEVCAPS);
-		PSGLOBAL(joy1)->GetCapabilities(&devCaps);
+		PSGLOBAL(joy1)->lpVtbl->GetCapabilities(PSGLOBAL(joy1), &devCaps);
 
 		prop.diph.dwSize = sizeof(DIPROPDWORD);
 		prop.diph.dwHeaderSize = sizeof(DIPROPHEADER);
 		prop.diph.dwObj = 0;
 		prop.diph.dwHow = 0;
 		
-		PSGLOBAL(joy1)->GetProperty(DIPROP_VIDPID, (LPDIPROPHEADER)&prop);
+		PSGLOBAL(joy1)->lpVtbl->GetProperty(PSGLOBAL(joy1), DIPROP_VIDPID, (LPDIPROPHEADER)&prop);
 		AllValidWinJoys.m_aJoys[0].m_nVendorID = LOWORD(prop.dwData);
 		AllValidWinJoys.m_aJoys[0].m_nProductID = HIWORD(prop.dwData);
 		AllValidWinJoys.m_aJoys[0].m_bInitialised = true;
 		
-		ControlsManager.InitDefaultControlConfigJoyPad(devCaps.dwButtons);
+		ControllerConfig_InitDefaultControlConfigJoyPad(&ControlsManager, devCaps.dwButtons);
 	}
 		
 	if ( PSGLOBAL(joy2) != nil )
 	{
-		PSGLOBAL(joy2)->GetProperty(DIPROP_VIDPID, (LPDIPROPHEADER)&prop);
+		PSGLOBAL(joy2)->lpVtbl->GetProperty(PSGLOBAL(joy2), DIPROP_VIDPID, (LPDIPROPHEADER)&prop);
 		AllValidWinJoys.m_aJoys[1].m_nVendorID = LOWORD(prop.dwData);
 		AllValidWinJoys.m_aJoys[1].m_nProductID = HIWORD(prop.dwData);
 		AllValidWinJoys.m_aJoys[1].m_bInitialised = true;
@@ -3002,9 +2998,9 @@ void _InputAddJoyStick(LPDIRECTINPUTDEVICE8 lpDevice, INT num)
 	range.diph.dwObj = DIJOFS_X;
 	if ( lpDevice != nil )
 	{
-		if ( SUCCEEDED( lpDevice->GetObjectInfo( &objInst,	DIJOFS_X, DIPH_BYOFFSET ) ) )
+		if ( SUCCEEDED( lpDevice->lpVtbl->GetObjectInfo(lpDevice, &objInst,	DIJOFS_X, DIPH_BYOFFSET ) ) )
 		{
-			if( FAILED( lpDevice->SetProperty( DIPROP_RANGE, (LPCDIPROPHEADER)&range ) ) ) 
+			if( FAILED( lpDevice->lpVtbl->SetProperty(lpDevice, DIPROP_RANGE, (LPCDIPROPHEADER)&range ) ) ) 
 				return;
 			else
 				;
@@ -3014,9 +3010,9 @@ void _InputAddJoyStick(LPDIRECTINPUTDEVICE8 lpDevice, INT num)
 	range.diph.dwObj = DIJOFS_Y;
 	if ( lpDevice != nil )
 	{
-		if ( SUCCEEDED( lpDevice->GetObjectInfo( &objInst,	DIJOFS_Y, DIPH_BYOFFSET ) ) )
+		if ( SUCCEEDED( lpDevice->lpVtbl->GetObjectInfo(lpDevice, &objInst,	DIJOFS_Y, DIPH_BYOFFSET ) ) )
 		{
-			if( FAILED( lpDevice->SetProperty( DIPROP_RANGE, (LPCDIPROPHEADER)&range ) ) ) 
+			if( FAILED( lpDevice->lpVtbl->SetProperty(lpDevice, DIPROP_RANGE, (LPCDIPROPHEADER)&range ) ) ) 
 				return;
 			else
 				;
@@ -3026,9 +3022,9 @@ void _InputAddJoyStick(LPDIRECTINPUTDEVICE8 lpDevice, INT num)
 	range.diph.dwObj = DIJOFS_Z;
 	if ( lpDevice != nil )
 	{
-		if ( SUCCEEDED( lpDevice->GetObjectInfo( &objInst,	DIJOFS_Z, DIPH_BYOFFSET ) ) )
+		if ( SUCCEEDED( lpDevice->lpVtbl->GetObjectInfo(lpDevice, &objInst,	DIJOFS_Z, DIPH_BYOFFSET ) ) )
 		{
-			if( FAILED( lpDevice->SetProperty( DIPROP_RANGE, (LPCDIPROPHEADER)&range ) ) ) 
+			if( FAILED( lpDevice->lpVtbl->SetProperty(lpDevice, DIPROP_RANGE, (LPCDIPROPHEADER)&range ) ) ) 
 				return;
 			else
 				AllValidWinJoys.m_aJoys[num].m_bHasAxisZ = true; // z rightStickPos.x
@@ -3038,9 +3034,9 @@ void _InputAddJoyStick(LPDIRECTINPUTDEVICE8 lpDevice, INT num)
 	range.diph.dwObj = DIJOFS_RZ;
 	if ( lpDevice != nil )
 	{
-		if ( SUCCEEDED( lpDevice->GetObjectInfo( &objInst,	DIJOFS_RZ, DIPH_BYOFFSET ) ) )
+		if ( SUCCEEDED( lpDevice->lpVtbl->GetObjectInfo(lpDevice, &objInst,	DIJOFS_RZ, DIPH_BYOFFSET ) ) )
 		{
-			if( FAILED( lpDevice->SetProperty( DIPROP_RANGE, (LPCDIPROPHEADER)&range ) ) ) 
+			if( FAILED( lpDevice->lpVtbl->SetProperty(lpDevice, DIPROP_RANGE, (LPCDIPROPHEADER)&range ) ) ) 
 				return;
 			else
 				AllValidWinJoys.m_aJoys[num].m_bHasAxisR = true; // r rightStickPos.y
@@ -3052,7 +3048,7 @@ HRESULT _InputAddJoys()
 {
 	HRESULT hr;
 	
-	hr = PSGLOBAL(dinterface)->EnumDevices(DI8DEVCLASS_GAMECTRL,  _InputEnumDevicesCallback, nil, DIEDFL_ATTACHEDONLY );
+	hr = PSGLOBAL(dinterface)->lpVtbl->EnumDevices(PSGLOBAL(dinterface), DI8DEVCLASS_GAMECTRL,  _InputEnumDevicesCallback, nil, DIEDFL_ATTACHEDONLY );
 	 
 	if( FAILED(hr) )
 		return hr;
@@ -3080,7 +3076,7 @@ HRESULT _InputGetMouseState(DIMOUSESTATE2 *state)
 	// Get the input's device state, and put the state in dims
 	ZeroMemory( state, sizeof(DIMOUSESTATE2) );
 	
-	hr = PSGLOBAL(mouse)->GetDeviceState( sizeof(DIMOUSESTATE2), state );
+	hr = PSGLOBAL(mouse)->lpVtbl->GetDeviceState(PSGLOBAL(mouse), sizeof(DIMOUSESTATE2), state );
 
 	if( FAILED(hr) ) 
 	{
@@ -3090,12 +3086,12 @@ HRESULT _InputGetMouseState(DIMOUSESTATE2 *state)
 		// We just re-acquire and try again.
 		
 		// If input is lost then acquire and keep trying 
-		hr = PSGLOBAL(mouse)->Acquire();
+		hr = PSGLOBAL(mouse)->lpVtbl->Acquire(PSGLOBAL(mouse));
 		while( hr == DIERR_INPUTLOST ) 
-			hr = PSGLOBAL(mouse)->Acquire();
+			hr = PSGLOBAL(mouse)->lpVtbl->Acquire(PSGLOBAL(mouse));
 		
 		ZeroMemory( state, sizeof(DIMOUSESTATE2) );
-		hr = PSGLOBAL(mouse)->GetDeviceState( sizeof(DIMOUSESTATE2), state );
+		hr = PSGLOBAL(mouse)->lpVtbl->GetDeviceState(PSGLOBAL(mouse), sizeof(DIMOUSESTATE2), state );
 		
 		return hr;
 	}
@@ -3113,7 +3109,7 @@ void _InputShutdownMouse()
 	if (PSGLOBAL(mouse) == nil)
 		return;
 
-	PSGLOBAL(mouse)->Unacquire();
+	PSGLOBAL(mouse)->lpVtbl->Unacquire(PSGLOBAL(mouse));
 	SAFE_RELEASE(PSGLOBAL(mouse));
 }
 
@@ -3146,26 +3142,26 @@ BOOL CALLBACK _InputEnumDevicesCallback( const DIDEVICEINSTANCE* pdidInstance, V
 		assert("too many pads");
 	
 	// Obtain an interface to the enumerated joystick. 
-	hr = PSGLOBAL(dinterface)->CreateDevice( pdidInstance->guidInstance, pJoystick, nil );
+	hr = PSGLOBAL(dinterface)->lpVtbl->CreateDevice(PSGLOBAL(dinterface), &pdidInstance->guidInstance, pJoystick, nil );
 	
 	// If it failed, then we can't use this joystick. (Maybe the user unplugged
 	// it while we were in the middle of enumerating it.)
 	if( hr != S_OK )
 		return DIENUM_CONTINUE;
 
-	hr = (*pJoystick)->SetDataFormat( &c_dfDIJoystick2 );
+	hr = (*pJoystick)->lpVtbl->SetDataFormat((*pJoystick), &c_dfDIJoystick2 );
 	if( hr != S_OK )
 	{
-		(*pJoystick)->Release();
+		(*pJoystick)->lpVtbl->Release((*pJoystick));
 		return DIENUM_CONTINUE;
 	}
 	
 	++Count;
 
-	hr = (*pJoystick)->SetCooperativeLevel( PSGLOBAL(window), DISCL_NONEXCLUSIVE|DISCL_FOREGROUND );
+	hr = (*pJoystick)->lpVtbl->SetCooperativeLevel((*pJoystick), PSGLOBAL(window), DISCL_NONEXCLUSIVE|DISCL_FOREGROUND );
 	if( hr != S_OK )
 	{
-		(*pJoystick)->Release();
+		(*pJoystick)->lpVtbl->Release((*pJoystick));
 #ifdef FIX_BUGS
 		// BUG: enum will be called with Count == 2, which will write to a null pointer
 		// So decrement count again since we're not using this pad

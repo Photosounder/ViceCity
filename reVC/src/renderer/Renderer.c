@@ -52,6 +52,14 @@
 //+ rouz edit (ChatGPT)
 #ifdef REVC_SOFTWARE_POLYGONS
 #include "SoftwarePolygons.h"
+//+ rouz edit (Claude)
+#include "AutomobileLayout.h"
+#include "HeliLayout.h"
+#include "BoatLayout.h"
+#include "MatrixMath.h"
+#include "MotionBlurStreaks.h"
+#include "DamageManager.h"
+//- rouz edit (Claude)
 #endif
 //- rouz edit (ChatGPT)
 //+ rouz edit (Claude)
@@ -77,6 +85,18 @@
 #define VEH(e) (&((CVehicleStruct*)(e))->vehicle)
 #define PED(e) (&((CPedStruct*)(e))->ped)
 #define BIKE(e) (&((CBikeStruct*)(e))->bike)
+//+ rouz edit (Claude)
+#ifdef REVC_SOFTWARE_POLYGONS
+#define AUTO(e) (&((CAutomobileStruct*)(e))->automobile)
+#define HELI(e) (&((CHeliStruct*)(e))->heli)
+#define BOAT(e) (&((CBoatStruct*)(e))->boat)
+#define PLANE(e) ((CPlaneData*)((CVehicleStruct*)(e) + 1))
+#define OBJ(e) (&((CObjectStruct*)(e))->object)
+#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)(e) + 1))
+#define PHYS(e) (&((CPhysicalStruct*)(e))->physical)
+#define VEH_IS_REAL_HELI(e) (!!(VEH(e)->pHandling->Flags & HANDLING_IS_HELI))
+#endif
+//- rouz edit (Claude)
 
 // Small vector helpers standing in for the CVector operators
 static CVector V3(float x, float y, float z) { CVector v = { x, y, z }; return v; }
@@ -84,6 +104,9 @@ static CVector VSub(CVector a, CVector b) { return V3(a.x-b.x, a.y-b.y, a.z-b.z)
 static CVector VScale(CVector a, float s) { return V3(a.x*s, a.y*s, a.z*s); }
 static CVector VDiv(CVector a, float s) { return V3(a.x/s, a.y/s, a.z/s); }
 static float VMagSqr(CVector a) { return a.x*a.x + a.y*a.y + a.z*a.z; }
+#ifdef REVC_SOFTWARE_POLYGONS
+static CVector VAdd(CVector a, CVector b) { return V3(a.x+b.x, a.y+b.y, a.z+b.z); } // rouz edit (Claude)
+#endif
 static float VMag(CVector a) { return Sqrt(VMagSqr(a)); }
 
 // The position of an entity, as CPlaceable::GetPosition
@@ -275,7 +298,7 @@ Renderer_RenderOneNonRoad(CEntity *e)
 		// Keep pedestrians separate from transparent world geometry
 		//+ rouz edit (ChatGPT)
 #ifdef REVC_SOFTWARE_POLYGONS
-		if(!SoftwarePolygons::renderPedsStage.load(std::memory_order_relaxed))
+		if(!SoftwarePolygons_Get(SOFTPOLY_renderPedsStage)) // rouz edit (Claude)
 			return;
 #endif
 		//- rouz edit (ChatGPT)
@@ -287,7 +310,7 @@ Renderer_RenderOneNonRoad(CEntity *e)
 //+ rouz edit (ChatGPT)
 #ifdef REVC_SOFTWARE_POLYGONS
 		// Keep seated passengers in the vehicle pass instead of drawing them twice
-		if(ped->m_nPedState == PED_DRIVING || IsSoftwareVehicleOccupant(ped)) // rouz edit (ChatGPT)
+		if(PED(ped)->m_nPedState == PED_DRIVING || IsSoftwareVehicleOccupant(ped)) // rouz edit (Claude)
 #else
 		if(PED(ped)->m_nPedState == PED_DRIVING) // rouz edit (Claude)
 #endif
@@ -308,10 +331,10 @@ Renderer_RenderOneNonRoad(CEntity *e)
 #ifdef REVC_SOFTWARE_POLYGONS
 	//+ rouz edit (ChatGPT)
 	// Route alpha-sorted and first-person vehicle draws through the CPU renderer
-	if(e->IsVehicle()){
+	if(Entity_IsVehicle(ENT(e))){ // rouz edit (Claude)
 		// Keep vehicles separate from the transparent sorting option
 		//+ rouz edit (ChatGPT)
-		if(!SoftwarePolygons::renderVehiclesStage.load(std::memory_order_relaxed))
+		if(!SoftwarePolygons_Get(SOFTPOLY_renderVehiclesStage)) // rouz edit (Claude)
 			return;
 		//- rouz edit (ChatGPT)
 		RenderSoftwareVehicle((CVehicle*)e);
@@ -336,9 +359,9 @@ Renderer_RenderOneNonRoad(CEntity *e)
 //+ rouz edit (ChatGPT)
 #ifdef REVC_SOFTWARE_POLYGONS
 		// Use the software occupant path for every ped attached to a rendered seat
-		RenderSoftwareVehicleOccupant(veh->pDriver);
+		RenderSoftwareVehicleOccupant(VEH(veh)->pDriver); // rouz edit (Claude)
 		for(i = 0; i < 8; i++)
-			RenderSoftwareVehicleOccupant(veh->pPassengers[i]);
+			RenderSoftwareVehicleOccupant(VEH(veh)->pPassengers[i]); // rouz edit (Claude)
 #else
 		//+ rouz edit (Claude)
 		if(VEH(veh)->pDriver && PED(VEH(veh)->pDriver)->m_nPedState == PED_DRIVING)
@@ -354,7 +377,7 @@ Renderer_RenderOneNonRoad(CEntity *e)
 	// Route peds through the wrapper so reflection rendering does not advance render-only animation
 	//+ rouz edit (ChatGPT)
 #ifdef REVC_SOFTWARE_POLYGONS
-	if(e->IsPed())
+	if(Entity_IsPed(ENT(e))) // rouz edit (Claude)
 		RenderSoftwarePed((CPed*)e);
 	else
 #endif
@@ -529,47 +552,46 @@ static bool PutIntoSortedVehicleList(CVehicle *veh)
 
 //+ rouz edit (ChatGPT)
 #if defined(REVC_SOFTWARE_POLYGONS) && defined(EXTENDED_PIPELINES) && defined(LIBRW)
-static bool IsVisibleToSoftwareEnvMap(CEntity *entity)
+//+ rouz edit (Claude)
+static bool IsVisibleToSoftwareEnvMap(void *entity)
 {
+	float c[3];
+	CVector centre;
+
 	// Test the entity bound against the reflection camera frustum
-	if(!entity || !entity->m_rwObject || !entity->bIsVisible ||
-	   entity->bRemoveFromWorld || !CustomPipes::EnvMapCam)
+	if(!entity || !ENT(entity)->m_rwObject || !ENT(entity)->bIsVisible ||
+	   ENT(entity)->bRemoveFromWorld || !CustomPipes_GetEnvMapCam())
 		return false;
-	rw::Sphere sphere;
-	CVector centre = entity->GetBoundCentre();
-	sphere.center.x = centre.x;
-	sphere.center.y = centre.y;
-	sphere.center.z = centre.z;
-	sphere.radius = entity->GetBoundRadius();
-	return CustomPipes::EnvMapCam->frustumTestSphere(&sphere) != rw::Camera::SPHEREOUTSIDE;
+	Entity_GetBoundCentre(Entity_GetPlaceable((CEntity*)entity), ENT(entity), c);
+	centre = V3(c[0], c[1], c[2]);
+	return CustomPipes_EnvMapSphereVisible(&centre, Entity_GetBoundRadius(ENT(entity))) == 1;
 }
 
-//+ rouz edit (ChatGPT)
 static void StoreSoftwareReflectionPoleShadow(CEntity *entity)
 {
+	int modelIndex;
+
 	// Register cached shadows for reflection-visible streetlight and signal poles
 	if(!entity)
 		return;
 	// Compare model indices at runtime because model IDs are assigned while loading
-	//+ rouz edit (ChatGPT)
-	int modelIndex = entity->GetModelIndex();
+	modelIndex = ENT(entity)->m_modelIndex;
 	if(modelIndex == MI_TRAFFICLIGHTS)
-		CShadows::StoreShadowForPole(entity, 2.957f, 0.147f, 0.0f, 16.0f, 0.4f, 0);
+		Shadows_StoreShadowForPole(entity, 2.957f, 0.147f, 0.0f, 16.0f, 0.4f, 0);
 	else if(modelIndex == MI_TRAFFICLIGHTS_MIAMI)
-		CShadows::StoreShadowForPole(entity, 4.819f, 1.315f, 0.0f, 16.0f, 0.4f, 0);
+		Shadows_StoreShadowForPole(entity, 4.819f, 1.315f, 0.0f, 16.0f, 0.4f, 0);
 	else if(modelIndex == MI_TRAFFICLIGHTS_TWOVERTICAL)
-		CShadows::StoreShadowForPole(entity, 7.503f, 0.0f, 0.0f, 16.0f, 0.4f, 0);
+		Shadows_StoreShadowForPole(entity, 7.503f, 0.0f, 0.0f, 16.0f, 0.4f, 0);
 	else if(modelIndex == MI_SINGLESTREETLIGHTS1)
-		CShadows::StoreShadowForPole(entity, 0.744f, 0.0f, 0.0f, 16.0f, 0.4f, 0);
+		Shadows_StoreShadowForPole(entity, 0.744f, 0.0f, 0.0f, 16.0f, 0.4f, 0);
 	else if(modelIndex == MI_SINGLESTREETLIGHTS2)
-		CShadows::StoreShadowForPole(entity, 0.043f, 0.0f, 0.0f, 16.0f, 0.4f, 0);
+		Shadows_StoreShadowForPole(entity, 0.043f, 0.0f, 0.0f, 16.0f, 0.4f, 0);
 	else if(modelIndex == MI_SINGLESTREETLIGHTS3)
-		CShadows::StoreShadowForPole(entity, 1.143f, 0.145f, 0.0f, 16.0f, 0.4f, 0);
+		Shadows_StoreShadowForPole(entity, 1.143f, 0.145f, 0.0f, 16.0f, 0.4f, 0);
 	else if(modelIndex == MI_DOUBLESTREETLIGHTS)
-		CShadows::StoreShadowForPole(entity, 0.0f, -0.048f, 0.0f, 16.0f, 0.4f, 0);
-	//- rouz edit (ChatGPT)
+		Shadows_StoreShadowForPole(entity, 0.0f, -0.048f, 0.0f, 16.0f, 0.4f, 0);
 }
-//- rouz edit (ChatGPT)
+//- rouz edit (Claude)
 
 //+ rouz edit (ChatGPT)
 static bool IsQueuedForSoftwareUnderwaterFade(CEntity *entity)
@@ -623,38 +645,35 @@ static RwObject *GetSoftwareVehicleAtomicCB(RwObject *object, void *data)
 	return object;
 }
 
+//+ rouz edit (Claude)
+static void
+SetSoftwareNodeAtomicAlpha(CVehicle *vehicle, RwFrame *node, int alpha)
+{
+	RpAtomic *atomic = nil;
+
+	// Apply the alpha to the render-enabled atomic of one vehicle node
+	if(!node)
+		return;
+	RwFrameForAllObjects(node, GetSoftwareVehicleAtomicCB, &atomic);
+	if(atomic)
+		Vehicle_SetComponentAtomicAlpha(vehicle, atomic, alpha);
+}
+
 static void RenderSoftwareAutomobileEffects(CVehicle *vehicle)
 {
+	CAutomobileData *automobile;
+	int rotorAlpha, blurAlpha;
+
 	// Reproduce the rotor transparency normally prepared by CAutomobile::Render
-	if(!vehicle || !vehicle->IsCar() || !vehicle->IsRealHeli())
+	if(!vehicle || VEH(vehicle)->m_vehType != VEHICLE_TYPE_CAR || !VEH_IS_REAL_HELI(vehicle))
 		return;
-	CAutomobile *automobile = (CAutomobile*)vehicle;
-	const int rotorAlpha = (int)((1.5f - Min(1.7f*Max(automobile->m_aWheelSpeed[1], 0.0f)/0.22f, 1.5f))*255.0f);
-	const int blurAlpha = (int)(Max(1.5f*automobile->m_aWheelSpeed[1]/0.22f - 0.4f, 0.0f)*150.0f);
-	RpAtomic *atomic = nil;
-	if(automobile->m_aCarNodes[CAR_BONNET]){
-		RwFrameForAllObjects(automobile->m_aCarNodes[CAR_BONNET], GetSoftwareVehicleAtomicCB, &atomic);
-		if(atomic)
-			vehicle->SetComponentAtomicAlpha(atomic, Min(rotorAlpha, 255));
-	}
-	atomic = nil;
-	if(automobile->m_aCarNodes[CAR_BOOT]){
-		RwFrameForAllObjects(automobile->m_aCarNodes[CAR_BOOT], GetSoftwareVehicleAtomicCB, &atomic);
-		if(atomic)
-			vehicle->SetComponentAtomicAlpha(atomic, Min(rotorAlpha, 255));
-	}
-	atomic = nil;
-	if(automobile->m_aCarNodes[CAR_WINDSCREEN]){
-		RwFrameForAllObjects(automobile->m_aCarNodes[CAR_WINDSCREEN], GetSoftwareVehicleAtomicCB, &atomic);
-		if(atomic)
-			vehicle->SetComponentAtomicAlpha(atomic, Min(blurAlpha, 150));
-	}
-	atomic = nil;
-	if(automobile->m_aCarNodes[CAR_BUMP_REAR]){
-		RwFrameForAllObjects(automobile->m_aCarNodes[CAR_BUMP_REAR], GetSoftwareVehicleAtomicCB, &atomic);
-		if(atomic)
-			vehicle->SetComponentAtomicAlpha(atomic, Min(blurAlpha, 150));
-	}
+	automobile = AUTO(vehicle);
+	rotorAlpha = (int)((1.5f - Min(1.7f*Max(automobile->m_aWheelSpeed[1], 0.0f)/0.22f, 1.5f))*255.0f);
+	blurAlpha = (int)(Max(1.5f*automobile->m_aWheelSpeed[1]/0.22f - 0.4f, 0.0f)*150.0f);
+	SetSoftwareNodeAtomicAlpha(vehicle, (RwFrame*)automobile->m_aCarNodes[CAR_BONNET], Min(rotorAlpha, 255));
+	SetSoftwareNodeAtomicAlpha(vehicle, (RwFrame*)automobile->m_aCarNodes[CAR_BOOT], Min(rotorAlpha, 255));
+	SetSoftwareNodeAtomicAlpha(vehicle, (RwFrame*)automobile->m_aCarNodes[CAR_WINDSCREEN], Min(blurAlpha, 150));
+	SetSoftwareNodeAtomicAlpha(vehicle, (RwFrame*)automobile->m_aCarNodes[CAR_BUMP_REAR], Min(blurAlpha, 150));
 }
 
 static void RenderSoftwarePed(CPed *ped)
@@ -663,26 +682,26 @@ static void RenderSoftwarePed(CPed *ped)
 	if(!ped)
 		return;
 #if defined(EXTENDED_PIPELINES) && defined(LIBRW)
-	if(CustomPipes::bRenderingEnvMap && ped->IsPlayer()){
-		CPlayerPed *player = (CPlayerPed*)ped;
+	if(CustomPipes_IsRenderingEnvMap() && Ped_IsPlayer((CEntity*)ped)){
+		CPlayerPedData *player = PLAYER(ped);
 		const float gunSpinSpeed = player->m_fGunSpinSpeed;
 		player->m_fGunSpinSpeed = 0.0f;
-		ped->Render();
+		Entity_Render((CEntity*)ped);
 		player->m_fGunSpinSpeed = gunSpinSpeed;
 		return;
 	}
 #endif
 	// Keep ordinary software-camera rendering on the standard animation path
-	ped->Render();
+	Entity_Render((CEntity*)ped);
 }
-//+ rouz edit (ChatGPT)
+
 static bool IsSoftwareVehicleOccupant(CPed *ped)
 {
 	// Match CPed::Render's in-vehicle condition while leaving exit animations in the ped pass
-	return ped && ped->bInVehicle && ped->m_pMyVehicle &&
-		ped->m_nPedState != PED_EXIT_CAR && ped->m_nPedState != PED_DRAG_FROM_CAR;
+	return ped && PED(ped)->bInVehicle && PED(ped)->m_pMyVehicle &&
+		PED(ped)->m_nPedState != PED_EXIT_CAR && PED(ped)->m_nPedState != PED_DRAG_FROM_CAR;
 }
-//- rouz edit (ChatGPT)
+//- rouz edit (Claude)
 //- rouz edit (ChatGPT)
 #endif
 //- rouz edit (ChatGPT)
@@ -716,7 +735,7 @@ Renderer_RenderEverythingBarRoads(void)
 		//+ rouz edit (ChatGPT)
 		// Let the software reflection pass gather props from its own camera frustum
 #if defined(REVC_SOFTWARE_POLYGONS) && defined(EXTENDED_PIPELINES) && defined(LIBRW)
-		if(CustomPipes::bRenderingEnvMap && e->IsObject())
+		if(CustomPipes_IsRenderingEnvMap() && Entity_IsObject(ENT(e))) // rouz edit (Claude)
 			continue;
 #endif
 		//- rouz edit (ChatGPT)
@@ -760,7 +779,7 @@ Renderer_RenderBoats(void)
 	//+ rouz edit (ChatGPT)
 	// Gather reflection-camera boats independently from the main camera visibility list
 #if defined(REVC_SOFTWARE_POLYGONS) && defined(EXTENDED_PIPELINES) && defined(LIBRW)
-	if(CustomPipes::bRenderingEnvMap && CustomPipes::EnvMapCam){
+	if(CustomPipes_IsRenderingEnvMap() && CustomPipes_GetEnvMapCam()){ // rouz edit (Claude)
 		CVehiclePool *vehiclePool = Pools_GetVehiclePool();
 		if(vehiclePool)
 			//+ rouz edit (ChatGPT)
@@ -769,11 +788,11 @@ Renderer_RenderBoats(void)
 				// Access raw storage through the C store or pool API
 				CVehicle *vehicle = ((CVehicle*)CPool_GetSlot(vehiclePool, i));
 			//- rouz edit (ChatGPT)
-				if(vehicle && vehicle->IsBoat() && IsVisibleToSoftwareEnvMap(vehicle)){
+				if(vehicle && VEH(vehicle)->m_vehType == VEHICLE_TYPE_BOAT && IsVisibleToSoftwareEnvMap(vehicle)){ // rouz edit (Claude)
 					// Add the Skimmer's seaplane shadow to the reflection-only effect queue
 					//+ rouz edit (ChatGPT)
-					if(vehicle->GetModelIndex() == MI_SKIMMER)
-						CustomPipes::StoreVehicleShadowForEnvMap(vehicle, VEH_SHD_TYPE_SEAPLANE);
+					if(ENT(vehicle)->m_modelIndex == MI_SKIMMER) // rouz edit (Claude)
+						CustomPipes_StoreVehicleShadowForEnvMap(vehicle, VEH_SHD_TYPE_SEAPLANE); // rouz edit (Claude)
 					//- rouz edit (ChatGPT)
 					RenderSoftwareVehicle(vehicle);
 				}
@@ -832,7 +851,7 @@ Renderer_RenderBoats(void)
 	// Submit translucent boats omitted from the sorted boat list
 	for(int32 i = 0; i < Renderer_ms_nNoOfVisibleVehicles; i++){
 		CEntity *entity = Renderer_ms_aVisibleVehiclePtrs[i];
-		if(entity && entity->IsVehicle() && entity->m_rwObject && ((CVehicle*)entity)->IsBoat() &&
+		if(entity && Entity_IsVehicle(ENT(entity)) && ENT(entity)->m_rwObject && VEH(entity)->m_vehType == VEHICLE_TYPE_BOAT && // rouz edit (Claude)
 		   !PutIntoSortedVehicleList((CVehicle*)entity))
 			RenderSoftwareVehicle((CVehicle*)entity);
 	}
@@ -854,7 +873,7 @@ enum {
 	PASS_BLEND	// normal blend
 };
 
-// rouz edit (Claude): SetStencilState moved to custompipes.cpp as WorldRender_SetStencilState
+// rouz edit (Claude): SetStencilState moved to custompipes_neo.c as WorldRender_SetStencilState
 
 void
 Renderer_RenderOneBuilding(CEntity *ent, float camdist)
@@ -879,14 +898,16 @@ Renderer_RenderOneBuilding(CEntity *ent, float camdist)
 #ifdef REVC_SOFTWARE_POLYGONS
 	// Preserve the building blend mode and distance-fade LOD on the CPU path
 	//+ rouz edit (ChatGPT)
+	//+ rouz edit (Claude)
 	uint32 alpha = 255;
 	RpGeometry *originalGeometry = nil;
-	if(ent->bDistanceFade){
-		RpAtomic *lodAtomic = mi->GetAtomicFromDistance(camdist-FADE_DISTANCE);
-		float fadeFactor = (SimpleModel_LargestDistance(mi->m_lodDistances, mi->m_numAtomics, mi->m_firstDamaged, mi->m_isDamaged, TheCamera.LODDistMultiplier)-(camdist-FADE_DISTANCE))/FADE_DISTANCE; // rouz edit (ChatGPT)
+	RwUInt32 oldVertexAlpha, oldDepthWrite, oldSourceBlend, oldDestinationBlend;
+	if(ENT(ent)->bDistanceFade){
+		RpAtomic *lodAtomic = SimpleModelInfo_GetAtomicFromDistance(mi, camdist-FADE_DISTANCE);
+		float fadeFactor = (SimpleModel_LargestDistance(mi->simple.m_lodDistances, mi->simple.m_numAtomics, mi->simple.m_firstDamaged, mi->simple.m_isDamaged, Camera_GetLODDistMultiplier())-(camdist-FADE_DISTANCE))/FADE_DISTANCE;
 		// Delegate the limit to the C implementation
 		fadeFactor = General_ClampFloat(fadeFactor, 0.0f, 1.0f);
-		alpha = (uint32)(mi->m_alpha*fadeFactor);
+		alpha = (uint32)(mi->simple.m_alpha*fadeFactor);
 		if(alpha < 255 && lodAtomic){
 			RpGeometry *fadeGeometry = RpAtomicGetGeometry(lodAtomic);
 			if(fadeGeometry){
@@ -898,10 +919,10 @@ Renderer_RenderOneBuilding(CEntity *ent, float camdist)
 		}else
 			alpha = 255;
 	}
-	const rw::uint32 oldVertexAlpha = rw::GetRenderState(rw::VERTEXALPHA);
-	const rw::uint32 oldDepthWrite = rw::GetRenderState(rw::ZWRITEENABLE);
-	const rw::uint32 oldSourceBlend = rw::GetRenderState(rw::SRCBLEND);
-	const rw::uint32 oldDestinationBlend = rw::GetRenderState(rw::DESTBLEND);
+	RwRenderStateGet(rwRENDERSTATEVERTEXALPHAENABLE, &oldVertexAlpha);
+	RwRenderStateGet(rwRENDERSTATEZWRITEENABLE, &oldDepthWrite);
+	RwRenderStateGet(rwRENDERSTATESRCBLEND, &oldSourceBlend);
+	RwRenderStateGet(rwRENDERSTATEDESTBLEND, &oldDestinationBlend);
 	// Match the alpha and depth-write settings used by the corresponding blend pass
 	if(alpha < 255)
 		RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)TRUE);
@@ -910,17 +931,17 @@ Renderer_RenderOneBuilding(CEntity *ent, float camdist)
 		(void*)(pass == PASS_ADD ? rwBLENDONE : rwBLENDINVSRCALPHA));
 	if(pass == PASS_NOZ || alpha < 255)
 		RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void*)FALSE);
-	SoftwarePolygons::RenderAtomic(atomic, (int)alpha);
+	SoftwarePolygons_RenderAtomicAlpha(atomic, (int)alpha);
 	// Restore the selected LOD geometry and render states after this building
 	if(originalGeometry)
 		RpAtomicSetGeometry(atomic, originalGeometry, rpATOMICSAMEBOUNDINGSPHERE);
-	rw::SetRenderState(rw::VERTEXALPHA, oldVertexAlpha);
-	rw::SetRenderState(rw::ZWRITEENABLE, oldDepthWrite);
-	rw::SetRenderState(rw::SRCBLEND, oldSourceBlend);
-	rw::SetRenderState(rw::DESTBLEND, oldDestinationBlend);
-	//- rouz edit (ChatGPT)
-	ent->bImBeingRendered = false;
+	RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)(uintptr)oldVertexAlpha);
+	RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void*)(uintptr)oldDepthWrite);
+	RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)(uintptr)oldSourceBlend);
+	RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)(uintptr)oldDestinationBlend);
+	ENT(ent)->bImBeingRendered = false;
 	return;
+	//- rouz edit (Claude)
 #endif
 	//- rouz edit (ChatGPT)
 
@@ -949,73 +970,77 @@ Renderer_RenderOneBuilding(CEntity *ent, float camdist)
 
 //+ rouz edit (ChatGPT)
 #if defined(REVC_SOFTWARE_POLYGONS) && defined(EXTENDED_PIPELINES) && defined(LIBRW)
-//+ rouz edit (ChatGPT)
-static void RenderSoftwareReflectionBuildingPool(CPool *pool, int pass, const CVector &cameraPosition)
-//- rouz edit (ChatGPT)
+//+ rouz edit (Claude)
+static void RenderSoftwareReflectionBuildingPool(CPool *pool, int pass, CVector cameraPosition)
 {
+	int i;
+
 	// Draw loaded building atomics visible only from the reflection camera
 	if(!pool)
 		return;
-	//+ rouz edit (ChatGPT)
-	// Access raw storage through the C store or pool API
-	for(int i = 0; i < CPool_GetSize(pool); i++){
+	for(i = 0; i < CPool_GetSize(pool); i++){
 		// Access raw storage through the C store or pool API
 		CEntity *entity = ((CEntity*)CPool_GetSlot(pool, i));
-	//- rouz edit (ChatGPT)
-		if(!IsVisibleToSoftwareEnvMap(entity) || RwObjectGetType(entity->m_rwObject) != rpATOMIC)
+		SimpleModelInfoC *modelInfo;
+		RpAtomic *drawAtomic, *atomic;
+		RpGeometry *savedGeometry;
+		float distance;
+		bool roadsPass, savedDistanceFade;
+
+		if(!IsVisibleToSoftwareEnvMap(entity) || RwObjectGetType(ENT(entity)->m_rwObject) != rpATOMIC)
 			continue;
-		if(!entity->bOffscreen &&
-		   (entity->bIsBIGBuilding || entity->m_scanCode == World_GetCurrentScanCode()))
+		if(!ENT(entity)->bOffscreen &&
+		   (ENT(entity)->bIsBIGBuilding || ENT(entity)->m_scanCode == World_GetCurrentScanCode()))
 			continue;
-		if(!IsAreaVisible(entity->m_area))
+		if(!IsAreaVisible(ENT(entity)->m_area))
 			continue;
 
-		CSimpleModelInfo *modelInfo = (CSimpleModelInfo*)((CBaseModelInfo*)ModelRegistry_Get(entity->GetModelIndex())); // rouz edit (ChatGPT)
+		modelInfo = (SimpleModelInfoC*)ModelRegistry_Get(ENT(entity)->m_modelIndex);
 		if(!modelInfo)
 			continue;
-		if(modelInfo->GetModelType() == MITYPE_TIME){
-			CTimeModelInfo *timeInfo = (CTimeModelInfo*)modelInfo;
-			if(!Clock_GetIsTimeInRange(timeInfo->m_timeData.timeOn, timeInfo->m_timeData.timeOff)){ // rouz edit (ChatGPT)
-				int32 otherModel = timeInfo->m_timeData.otherTimeModelID; // rouz edit (ChatGPT)
-				if(otherModel == -1 || ((CBaseModelInfo*)ModelRegistry_Get(otherModel))->GetRwObject()) // rouz edit (ChatGPT)
+		if(modelInfo->base.m_type == MITYPE_TIME){
+			TimeModelInfoC *timeInfo = (TimeModelInfoC*)modelInfo;
+			if(!Clock_GetIsTimeInRange(timeInfo->m_timeData.timeOn, timeInfo->m_timeData.timeOff)){
+				int32 otherModel = timeInfo->m_timeData.otherTimeModelID;
+				if(otherModel == -1 || ModelInfo_GetRwObject(ModelRegistry_Get(otherModel)))
 					continue;
 			}
 		}
 
-		const float distance = (cameraPosition - entity->GetPosition()).Magnitude();
-		const bool roadsPass = entity->bIsBIGBuilding || IsRoad(entity);
+		distance = VMag(VSub(cameraPosition, EntityPos(entity)));
+		roadsPass = ENT(entity)->bIsBIGBuilding || IsRoad(entity);
 		if((pass == 0) != roadsPass)
 			continue;
-		if(entity->bIsBIGBuilding){
-			CSimpleModelInfo *nonLOD = (CSimpleModelInfo*)modelInfo->m_atomics[2]; // rouz edit (ChatGPT)
+		if(ENT(entity)->bIsBIGBuilding){
+			SimpleModelInfoC *nonLOD = (SimpleModelInfoC*)modelInfo->simple.m_atomics[2];
 			// Keep the LOD visible until the queued non-LOD has completely faded in
-			if(nonLOD && nonLOD->GetRwObject() && nonLOD->m_alpha == 255 && IsHighAltitudeStaticMapInstanceQueued(nonLOD, entity->GetPosition())) // rouz edit (Claude)
+			if(nonLOD && ModelInfo_GetRwObject(nonLOD) && nonLOD->simple.m_alpha == 255 && IsHighAltitudeStaticMapInstanceQueued(nonLOD, EntityPos(entity)))
 				continue;
-			if(distance < (modelInfo->m_lodDistances[2] * TheCamera.LODDistMultiplier) && distance < LOD_DISTANCE){ // rouz edit (ChatGPT)
-				if(nonLOD == nil || (nonLOD->GetRwObject() && nonLOD->m_alpha == 255))
+			if(distance < (modelInfo->simple.m_lodDistances[2] * Camera_GetLODDistMultiplier()) && distance < LOD_DISTANCE){
+				if(nonLOD == nil || (ModelInfo_GetRwObject(nonLOD) && nonLOD->simple.m_alpha == 255))
 					continue;
-				if(nonLOD->GetModelType() == MITYPE_TIME){
-					CTimeModelInfo *timeNonLOD = (CTimeModelInfo*)nonLOD;
-					int32 otherModel = timeNonLOD->m_timeData.otherTimeModelID; // rouz edit (ChatGPT)
-					if(otherModel != -1 && ((CBaseModelInfo*)ModelRegistry_Get(otherModel))->GetRwObject()) // rouz edit (ChatGPT)
+				if(nonLOD->base.m_type == MITYPE_TIME){
+					TimeModelInfoC *timeNonLOD = (TimeModelInfoC*)nonLOD;
+					int32 otherModel = timeNonLOD->m_timeData.otherTimeModelID;
+					if(otherModel != -1 && ModelInfo_GetRwObject(ModelRegistry_Get(otherModel)))
 						continue;
 				}
 			}
 		}
 
-		RpAtomic *drawAtomic = (SimpleModel_FirstAtomicIndex(modelInfo->m_lodDistances, distance, TheCamera.LODDistMultiplier) < 0 ? nil : modelInfo->m_atomics[0]); // rouz edit (ChatGPT)
-		if(!drawAtomic && !modelInfo->m_noFade)
-			drawAtomic = (SimpleModel_FirstAtomicIndex(modelInfo->m_lodDistances, distance - FADE_DISTANCE, TheCamera.LODDistMultiplier) < 0 ? nil : modelInfo->m_atomics[0]); // rouz edit (ChatGPT)
+		drawAtomic = SimpleModelInfo_GetAtomicFromDistance(modelInfo, distance);
+		if(!drawAtomic && !modelInfo->simple.m_noFade)
+			drawAtomic = SimpleModelInfo_GetAtomicFromDistance(modelInfo, distance - FADE_DISTANCE);
 		if(!drawAtomic)
 			continue;
-		RpAtomic *atomic = (RpAtomic*)entity->m_rwObject;
-		RpGeometry *savedGeometry = RpAtomicGetGeometry(atomic);
+		atomic = (RpAtomic*)ENT(entity)->m_rwObject;
+		savedGeometry = RpAtomicGetGeometry(atomic);
 		if(RpAtomicGetGeometry(drawAtomic) != savedGeometry)
 			RpAtomicSetGeometry(atomic, RpAtomicGetGeometry(drawAtomic), rpATOMICSAMEBOUNDINGSPHERE);
-		const bool savedDistanceFade = entity->bDistanceFade;
-		entity->bDistanceFade = false;
+		savedDistanceFade = ENT(entity)->bDistanceFade;
+		ENT(entity)->bDistanceFade = false;
 		Renderer_RenderOneBuilding(entity, distance);
-		entity->bDistanceFade = savedDistanceFade;
+		ENT(entity)->bDistanceFade = savedDistanceFade;
 		if(RpAtomicGetGeometry(atomic) != savedGeometry)
 			RpAtomicSetGeometry(atomic, savedGeometry, rpATOMICSAMEBOUNDINGSPHERE);
 	}
@@ -1023,14 +1048,15 @@ static void RenderSoftwareReflectionBuildingPool(CPool *pool, int pass, const CV
 
 static void RenderSoftwareReflectionBuildings(int pass)
 {
+	CVector cameraPosition;
+
 	// Use the auxiliary camera position to select visible static building LODs
-	if(!CustomPipes::bRenderingEnvMap || !CustomPipes::EnvMapCam ||
-	   !CustomPipes::EnvMapCam->getFrame())
+	if(!CustomPipes_GetEnvMapCamPos(&cameraPosition))
 		return;
-	const CVector cameraPosition(CustomPipes::EnvMapCam->getFrame()->getLTM()->pos);
 	RenderSoftwareReflectionBuildingPool(Pools_GetBuildingPool(), pass, cameraPosition);
 	RenderSoftwareReflectionBuildingPool(Pools_GetTreadablePool(), pass, cameraPosition);
 }
+//- rouz edit (Claude)
 #endif
 //- rouz edit (ChatGPT)
 
@@ -1137,7 +1163,7 @@ Renderer_RenderPeds(void)
 	//+ rouz edit (ChatGPT)
 	// Gather reflection-camera peds independently from the main camera visibility list
 #if defined(REVC_SOFTWARE_POLYGONS) && defined(EXTENDED_PIPELINES) && defined(LIBRW)
-	if(CustomPipes::bRenderingEnvMap && CustomPipes::EnvMapCam){
+	if(CustomPipes_IsRenderingEnvMap() && CustomPipes_GetEnvMapCam()){ // rouz edit (Claude)
 		CPedPool *pedPool = Pools_GetPedPool();
 		if(pedPool)
 			//+ rouz edit (ChatGPT)
@@ -1147,7 +1173,7 @@ Renderer_RenderPeds(void)
 				CPed *ped = ((CPed*)CPool_GetSlot(pedPool, i));
 			//- rouz edit (ChatGPT)
 				if(IsVisibleToSoftwareEnvMap(ped))
-					Renderer_RenderOneNonRoad(ped);
+					Renderer_RenderOneNonRoad((CEntity*)ped); // rouz edit (Claude)
 			}
 		POP_RENDERGROUP();
 		return;
@@ -1204,92 +1230,96 @@ Renderer_RenderVehicles(void)
 
 //+ rouz edit (ChatGPT)
 #ifdef REVC_SOFTWARE_POLYGONS
+//+ rouz edit (Claude)
 static void RenderSoftwareVehicleOccupant(CPed *ped)
 {
+	uint32 oldRenderPedInCar;
+
 	// Skip missing peds and peds that are not seated in this vehicle
-	if(!ped || (ped->m_nPedState != PED_DRIVING && !IsSoftwareVehicleOccupant(ped))) // rouz edit (ChatGPT)
+	if(!ped || (PED(ped)->m_nPedState != PED_DRIVING && !IsSoftwareVehicleOccupant(ped)))
 		return;
 	// Respect the independent pedestrian stage for seated occupants
-	if(!SoftwarePolygons::renderPedsStage.load(std::memory_order_relaxed)) // rouz edit (ChatGPT)
-		return; // rouz edit (ChatGPT)
+	if(!SoftwarePolygons_Get(SOFTPOLY_renderPedsStage))
+		return;
 	// Respect the existing debug switch for pedestrians drawn through vehicle seats
-	//+ rouz edit (ChatGPT)
 #ifndef FINAL
 	if(gbDontRenderPeds)
 		return;
 #endif
-	//- rouz edit (ChatGPT)
 	// Draw seated peds here because the ordinary pedestrian pass skips them
-	//+ rouz edit (ChatGPT)
-	const uint32 oldRenderPedInCar = ped->bRenderPedInCar;
-	ped->bRenderPedInCar = true;
-	RenderSoftwarePed(ped); // rouz edit (ChatGPT)
-	ped->bRenderPedInCar = oldRenderPedInCar;
-	//- rouz edit (ChatGPT)
+	oldRenderPedInCar = PED(ped)->bRenderPedInCar;
+	PED(ped)->bRenderPedInCar = true;
+	RenderSoftwarePed(ped);
+	PED(ped)->bRenderPedInCar = oldRenderPedInCar;
+}
+
+// The axes of SpinSoftwareFrame
+enum { SPIN_X, SPIN_Y, SPIN_Z };
+
+static void
+SpinSoftwareFrame(RwFrame *frame, int axis, float angle)
+{
+	CMatrix mat;
+	float px, py, pz;
+
+	// Rotate a frame about one axis in place, as CMatrix::SetRotateX/Y/Z followed by Translate
+	mat.m_attachment = nil;
+	mat.m_hasRwMatrix = false;
+	Matrix_Attach(&mat, RwFrameGetMatrix(frame), false);
+	px = mat.px;
+	py = mat.py;
+	pz = mat.pz;
+	if(axis == SPIN_X)
+		MatrixMath_SetRotateXOnly(mat.f, angle);
+	else if(axis == SPIN_Y)
+		MatrixMath_SetRotateYOnly(mat.f, angle);
+	else
+		MatrixMath_SetRotateZOnly(mat.f, angle);
+	mat.px = px;
+	mat.py = py;
+	mat.pz = pz;
+	Matrix_UpdateRW(&mat);
+	Matrix_Destruct(&mat);
+}
+
+static RwFrame *
+SpinSoftwareReflectionFrame(RwFrame *frame, RwMatrix *saved, int axis, float angle)
+{
+	// Save a frame's matrix and spin it for the reflection pass only
+	if(!frame)
+		return nil;
+	RwMatrixCopy(saved, RwFrameGetMatrix(frame));
+	SpinSoftwareFrame(frame, axis, angle);
+	RwFrameUpdateObjects(frame);
+	return frame;
+}
+
+static void
+RestoreSoftwareReflectionFrame(RwFrame *frame, const RwMatrix *saved)
+{
+	// Put back a frame matrix saved by SpinSoftwareReflectionFrame
+	if(!frame)
+		return;
+	RwMatrixCopy(RwFrameGetMatrix(frame), saved);
+	RwFrameUpdateObjects(frame);
+}
+
+static void
+SetSoftwareVehicleColour(int32 modelIndex, uint8 colour1, uint8 colour2)
+{
+	// Apply paint colours to a vehicle model's shared materials
+	CBaseModelInfoData *modelInfo = (CBaseModelInfoData*)ModelRegistry_Get(modelIndex);
+	if(modelInfo && modelInfo->m_type == MITYPE_VEHICLE)
+		VehicleModelInfo_SetVehicleColour((VehicleModelInfoC*)modelInfo, colour1, colour2);
 }
 
 static void RenderSoftwareVehicle(CVehicle *vehicle)
 {
-	// Skip vehicles without renderable geometry
-	if(!vehicle || !vehicle->m_rwObject)
-		return;
-	// Respect the vehicle stage in every software vehicle pass
-	if(!SoftwarePolygons::renderVehiclesStage.load(std::memory_order_relaxed)) // rouz edit (ChatGPT)
-		return; // rouz edit (ChatGPT)
-	// Respect the renderer's debug visibility switch in every software vehicle pass
-	//+ rouz edit (ChatGPT)
-#ifndef FINAL
-	if(gbDontRenderVehicles)
-		return;
-#endif
-	//- rouz edit (ChatGPT)
-	// Preserve CPlane::Render hiding planes during cutscenes
-	//+ rouz edit (ChatGPT)
-	if(vehicle->IsPlane() && Cutscene_IsRunning()) // rouz edit (ChatGPT)
-		return;
-	//- rouz edit (ChatGPT)
-	// Preserve the caller's culling state while drawing both sides of vehicle meshes
-	//+ rouz edit (ChatGPT)
-	const rw::uint32 oldCullMode = rw::GetRenderState(rw::CULLMODE);
-	rw::SetRenderState(rw::CULLMODE, rw::CULLNONE);
-	//- rouz edit (ChatGPT)
-	// Render distant atomic vehicle LODs with the regular entity lighting
-	//+ rouz edit (ChatGPT)
-	if(RwObjectGetType(vehicle->m_rwObject) == rpATOMIC){
-		const bool resetLights = vehicle->SetupLighting();
-		// Draw seated occupants before the distant vehicle body
-		//+ rouz edit (ChatGPT)
-		RenderSoftwareVehicleOccupant(vehicle->pDriver);
-		for(int passenger = 0; passenger < 8; passenger++)
-			RenderSoftwareVehicleOccupant(vehicle->pPassengers[passenger]);
-		//- rouz edit (ChatGPT)
-		// Apply the current paint colors before rasterizing the distant body
-		//+ rouz edit (ChatGPT)
-		CBaseModelInfo *modelInfo = ((CBaseModelInfo*)ModelRegistry_Get(vehicle->GetModelIndex())); // rouz edit (ChatGPT)
-		if(modelInfo && modelInfo->GetModelType() == MITYPE_VEHICLE){
-			((CVehicleModelInfo*)modelInfo)->SetVehicleColour(vehicle->m_currentColour1, vehicle->m_currentColour2);
-		}
-		//- rouz edit (ChatGPT)
-		// Preserve vehicle visibility callbacks while the installed atomic pipeline targets the CPU framebuffer
-		vehicle->Render(); // rouz edit (ChatGPT)
-		vehicle->RemoveLighting(resetLights);
-		rw::SetRenderState(rw::CULLMODE, oldCullMode);
-		return;
-	}
-	//- rouz edit (ChatGPT)
-	// Skip other RenderWare object types
-	if(RwObjectGetType(vehicle->m_rwObject) != rpCLUMP){
-		rw::SetRenderState(rw::CULLMODE, oldCullMode);
-		return;
-	}
-	// Rotate helicopter rotor frames when the software clump path bypasses CHeli::Render
-	//+ rouz edit (ChatGPT)
-	bool renderingReflection = false;
-#if defined(EXTENDED_PIPELINES) && defined(LIBRW)
-	renderingReflection = CustomPipes::bRenderingEnvMap;
-#endif
-	// Keep reflection-only rotor poses temporary so the extra camera pass cannot advance simulation state
-	//+ rouz edit (ChatGPT)
+	CVehicleData *vd;
+	RwUInt32 oldCullMode;
+	bool renderingReflection, resetLights;
+	int passenger, rotor;
+	RpClump *clump;
 	RwFrame *reflectionTopRotor = nil;
 	RwFrame *reflectionBackRotor = nil;
 	RwFrame *reflectionRhinoTurret = nil;
@@ -1306,292 +1336,209 @@ static void RenderSoftwareVehicle(CVehicle *vehicle)
 	RwMatrix savedPlaneTopRotorMatrix;
 	RwMatrix savedPlaneBackRotorMatrix;
 	RwMatrix savedRealHeliRotorMatrices[4];
-	if(vehicle->IsHeli()){
-		CHeli *heli = (CHeli*)vehicle;
-		CMatrix rotorMatrix;
-		CVector rotorPosition;
+
+	// Skip vehicles without renderable geometry
+	if(!vehicle || !ENT(vehicle)->m_rwObject)
+		return;
+	vd = VEH(vehicle);
+	// Respect the vehicle stage in every software vehicle pass
+	if(!SoftwarePolygons_Get(SOFTPOLY_renderVehiclesStage))
+		return;
+	// Respect the renderer's debug visibility switch in every software vehicle pass
+#ifndef FINAL
+	if(gbDontRenderVehicles)
+		return;
+#endif
+	// Preserve CPlane::Render hiding planes during cutscenes
+	if(vd->m_vehType == VEHICLE_TYPE_PLANE && Cutscene_IsRunning())
+		return;
+	// Preserve the caller's culling state while drawing both sides of vehicle meshes
+	RwRenderStateGet(rwRENDERSTATECULLMODE, &oldCullMode);
+	RwRenderStateSet(rwRENDERSTATECULLMODE, (void*)rwCULLMODECULLNONE);
+	// Render distant atomic vehicle LODs with the regular entity lighting
+	if(RwObjectGetType(ENT(vehicle)->m_rwObject) == rpATOMIC){
+		resetLights = Entity_SetupLighting((CEntity*)vehicle);
+		// Draw seated occupants before the distant vehicle body
+		RenderSoftwareVehicleOccupant(vd->pDriver);
+		for(passenger = 0; passenger < 8; passenger++)
+			RenderSoftwareVehicleOccupant(vd->pPassengers[passenger]);
+		// Apply the current paint colors before rasterizing the distant body
+		SetSoftwareVehicleColour(ENT(vehicle)->m_modelIndex, vd->m_currentColour1, vd->m_currentColour2);
+		// Preserve vehicle visibility callbacks while the installed atomic pipeline targets the CPU framebuffer
+		Entity_Render((CEntity*)vehicle);
+		Entity_RemoveLighting((CEntity*)vehicle, resetLights);
+		RwRenderStateSet(rwRENDERSTATECULLMODE, (void*)(uintptr)oldCullMode);
+		return;
+	}
+	// Skip other RenderWare object types
+	if(RwObjectGetType(ENT(vehicle)->m_rwObject) != rpCLUMP){
+		RwRenderStateSet(rwRENDERSTATECULLMODE, (void*)(uintptr)oldCullMode);
+		return;
+	}
+	// Rotate helicopter rotor frames when the software clump path bypasses CHeli::Render
+	renderingReflection = false;
+#if defined(EXTENDED_PIPELINES) && defined(LIBRW)
+	renderingReflection = CustomPipes_IsRenderingEnvMap();
+#endif
+	// Keep reflection-only rotor poses temporary so the extra camera pass cannot advance simulation state
+	if(vd->m_vehType == VEHICLE_TYPE_HELI){
+		CHeliData *heli = HELI(vehicle);
 		if(renderingReflection){
-			reflectionTopRotor = heli->m_aHeliNodes[HELI_TOPROTOR];
-			reflectionBackRotor = heli->m_aHeliNodes[HELI_BACKROTOR];
-			if(reflectionTopRotor){
-				RwMatrixCopy(&savedTopRotorMatrix, RwFrameGetMatrix(reflectionTopRotor));
-				rotorMatrix.Attach(RwFrameGetMatrix(reflectionTopRotor));
-				rotorPosition = rotorMatrix.GetPosition();
-				rotorMatrix.SetRotateZ(heli->m_fRotorRotation);
-				rotorMatrix.Translate(rotorPosition);
-				rotorMatrix.UpdateRW();
-				RwFrameUpdateObjects(reflectionTopRotor);
-			}
-			if(reflectionBackRotor){
-				RwMatrixCopy(&savedBackRotorMatrix, RwFrameGetMatrix(reflectionBackRotor));
-				rotorMatrix.Attach(RwFrameGetMatrix(reflectionBackRotor));
-				rotorPosition = rotorMatrix.GetPosition();
-				rotorMatrix.SetRotateX(heli->m_fRotorRotation);
-				rotorMatrix.Translate(rotorPosition);
-				rotorMatrix.UpdateRW();
-				RwFrameUpdateObjects(reflectionBackRotor);
-			}
+			reflectionTopRotor = SpinSoftwareReflectionFrame((RwFrame*)heli->m_aHeliNodes[HELI_TOPROTOR], &savedTopRotorMatrix, SPIN_Z, heli->m_fRotorRotation);
+			reflectionBackRotor = SpinSoftwareReflectionFrame((RwFrame*)heli->m_aHeliNodes[HELI_BACKROTOR], &savedBackRotorMatrix, SPIN_X, heli->m_fRotorRotation);
 		}else{
-			rotorMatrix.Attach(RwFrameGetMatrix(heli->m_aHeliNodes[HELI_TOPROTOR]));
-			rotorPosition = rotorMatrix.GetPosition();
-			rotorMatrix.SetRotateZ(heli->m_fRotorRotation);
-			rotorMatrix.Translate(rotorPosition);
-			rotorMatrix.UpdateRW();
-			rotorMatrix.Attach(RwFrameGetMatrix(heli->m_aHeliNodes[HELI_BACKROTOR]));
-			rotorPosition = rotorMatrix.GetPosition();
-			rotorMatrix.SetRotateX(heli->m_fRotorRotation);
-			rotorMatrix.Translate(rotorPosition);
-			rotorMatrix.UpdateRW();
+			SpinSoftwareFrame((RwFrame*)heli->m_aHeliNodes[HELI_TOPROTOR], SPIN_Z, heli->m_fRotorRotation);
+			SpinSoftwareFrame((RwFrame*)heli->m_aHeliNodes[HELI_BACKROTOR], SPIN_X, heli->m_fRotorRotation);
 			heli->m_fRotorRotation += 3.14f/6.5f;
 			if(heli->m_fRotorRotation > 6.28f)
 				heli->m_fRotorRotation -= 6.28f;
 		}
 	}
-	//- rouz edit (ChatGPT)
 	// Draw seated occupants with the vehicle lighting before the body
-	//+ rouz edit (ChatGPT)
-	const bool resetLights = vehicle->SetupLighting();
-	RenderSoftwareVehicleOccupant(vehicle->pDriver);
-	for(int passenger = 0; passenger < 8; passenger++)
-		RenderSoftwareVehicleOccupant(vehicle->pPassengers[passenger]);
-	//- rouz edit (ChatGPT)
+	resetLights = Entity_SetupLighting((CEntity*)vehicle);
+	RenderSoftwareVehicleOccupant(vd->pDriver);
+	for(passenger = 0; passenger < 8; passenger++)
+		RenderSoftwareVehicleOccupant(vd->pPassengers[passenger]);
 	// Apply the current paint colors before rasterizing shared vehicle materials
-	//+ rouz edit (ChatGPT)
-	CBaseModelInfo *modelInfo = ((CBaseModelInfo*)ModelRegistry_Get(vehicle->GetModelIndex())); // rouz edit (ChatGPT)
-	if(modelInfo && modelInfo->GetModelType() == MITYPE_VEHICLE){
-		((CVehicleModelInfo*)modelInfo)->SetVehicleColour(vehicle->m_currentColour1, vehicle->m_currentColour2);
-	}
-	//- rouz edit (ChatGPT)
+	SetSoftwareVehicleColour(ENT(vehicle)->m_modelIndex, vd->m_currentColour1, vd->m_currentColour2);
 	// Keep the wheels-only cheat from drawing boat hulls while retaining the patrol boat propeller
-	//+ rouz edit (ChatGPT)
-	if(CVehicle::bWheelsOnlyCheat && vehicle->IsBoat()){
-		CBoat *boat = (CBoat*)vehicle;
-		boat->m_nSetPieceExtendedRangeTime = (*Timer_GetTimeInMilliseconds()) + 3000;
-		if((boat->GetModelIndex() == MI_PREDATOR || boat->GetModelIndex() == MI_REEFER) && boat->m_aBoatNodes[BOAT_MOVING]){
+	if(Vehicle_bWheelsOnlyCheat && vd->m_vehType == VEHICLE_TYPE_BOAT){
+		CBoatData *boat = BOAT(vehicle);
+		vd->m_nSetPieceExtendedRangeTime = (*Timer_GetTimeInMilliseconds()) + 3000;
+		if((ENT(vehicle)->m_modelIndex == MI_PREDATOR || ENT(vehicle)->m_modelIndex == MI_REEFER) && boat->m_aBoatNodes[BOAT_MOVING]){
 			RpAtomic *propeller = nil;
-			RwFrameForAllObjects(boat->m_aBoatNodes[BOAT_MOVING], GetSoftwareVehicleAtomicCB, &propeller);
+			RwFrameForAllObjects((RwFrame*)boat->m_aBoatNodes[BOAT_MOVING], GetSoftwareVehicleAtomicCB, &propeller);
 			if(propeller)
-				SoftwarePolygons::RenderAtomic((rw::Atomic*)propeller);
+				SoftwarePolygons_RenderAtomic(propeller);
 		}
-		vehicle->RemoveLighting(resetLights);
-		rw::SetRenderState(rw::CULLMODE, oldCullMode);
+		Entity_RemoveLighting((CEntity*)vehicle, resetLights);
+		RwRenderStateSet(rwRENDERSTATECULLMODE, (void*)(uintptr)oldCullMode);
 		return;
 	}
-	//- rouz edit (ChatGPT)
 	// Match the automobile wheels-only cheat in the software clump path
-	//+ rouz edit (ChatGPT)
-	if(CVehicle::bWheelsOnlyCheat && vehicle->IsCar()){
-		CAutomobile *automobile = (CAutomobile*)vehicle;
-		const int wheelNodes[] = { CAR_WHEEL_RB, CAR_WHEEL_LB, CAR_WHEEL_RF, CAR_WHEEL_LF, CAR_WHEEL_RM, CAR_WHEEL_LM };
-		for(int wheel = 0; wheel < 6; wheel++){
+	if(Vehicle_bWheelsOnlyCheat && vd->m_vehType == VEHICLE_TYPE_CAR){
+		CAutomobileData *automobile = AUTO(vehicle);
+		static const int wheelNodes[] = { CAR_WHEEL_RB, CAR_WHEEL_LB, CAR_WHEEL_RF, CAR_WHEEL_LF, CAR_WHEEL_RM, CAR_WHEEL_LM };
+		int wheel;
+		for(wheel = 0; wheel < 6; wheel++){
+			RwObject *object;
 			if(!automobile->m_aCarNodes[wheelNodes[wheel]])
 				continue;
 			// Use the C helper and retain the original typed SDK result
-			RwObject *object = ((RwObject*)GetFirstObject(automobile->m_aCarNodes[wheelNodes[wheel]]));
+			object = (RwObject*)GetFirstObject(automobile->m_aCarNodes[wheelNodes[wheel]]);
 			if(object)
-				SoftwarePolygons::RenderAtomic((rw::Atomic*)object);
+				SoftwarePolygons_RenderAtomic(object);
 		}
-		vehicle->RemoveLighting(resetLights);
-		rw::SetRenderState(rw::CULLMODE, oldCullMode);
+		Entity_RemoveLighting((CEntity*)vehicle, resetLights);
+		RwRenderStateSet(rwRENDERSTATECULLMODE, (void*)(uintptr)oldCullMode);
 		return;
 	}
-	//- rouz edit (ChatGPT)
 	// Apply reflection-only vehicle part poses after wheel-cheat exits so every saved matrix is restored
-	//+ rouz edit (ChatGPT)
-	if(renderingReflection && vehicle->GetModelIndex() == MI_RHINO){
-		CAutomobile *tank = (CAutomobile*)vehicle;
-		reflectionRhinoTurret = tank->m_aCarNodes[CAR_WINDSCREEN];
-		if(reflectionRhinoTurret){
-			RwMatrixCopy(&savedRhinoTurretMatrix, RwFrameGetMatrix(reflectionRhinoTurret));
-			CMatrix turretMatrix;
-			turretMatrix.Attach(RwFrameGetMatrix(reflectionRhinoTurret));
-			CVector turretPosition = turretMatrix.GetPosition();
-			turretMatrix.SetRotateZ(tank->m_fCarGunLR);
-			turretMatrix.Translate(turretPosition);
-			turretMatrix.UpdateRW();
-			RwFrameUpdateObjects(reflectionRhinoTurret);
-		}
+	if(renderingReflection && ENT(vehicle)->m_modelIndex == MI_RHINO){
+		CAutomobileData *tank = AUTO(vehicle);
+		reflectionRhinoTurret = SpinSoftwareReflectionFrame((RwFrame*)tank->m_aCarNodes[CAR_WINDSCREEN], &savedRhinoTurretMatrix, SPIN_Z, tank->m_fCarGunLR);
 	}
-	if(renderingReflection && vehicle->GetModelIndex() == MI_DODO){
-		CAutomobile *dodo = (CAutomobile*)vehicle;
-		CMatrix partMatrix;
-		CVector partPosition;
-		reflectionDodoPropeller = dodo->m_aCarNodes[CAR_WINDSCREEN];
-		if(reflectionDodoPropeller){
-			RwMatrixCopy(&savedDodoPropellerMatrix, RwFrameGetMatrix(reflectionDodoPropeller));
-			partMatrix.Attach(RwFrameGetMatrix(reflectionDodoPropeller));
-			partPosition = partMatrix.GetPosition();
-			partMatrix.SetRotateY(dodo->m_fPropellerRotation);
-			partMatrix.Translate(partPosition);
-			partMatrix.UpdateRW();
-			RwFrameUpdateObjects(reflectionDodoPropeller);
-		}
-		reflectionDodoRudder = dodo->m_aCarNodes[CAR_BOOT];
+	if(renderingReflection && ENT(vehicle)->m_modelIndex == MI_DODO){
+		CAutomobileData *dodo = AUTO(vehicle);
+		reflectionDodoPropeller = SpinSoftwareReflectionFrame((RwFrame*)dodo->m_aCarNodes[CAR_WINDSCREEN], &savedDodoPropellerMatrix, SPIN_Y, dodo->m_fPropellerRotation);
+		reflectionDodoRudder = (RwFrame*)dodo->m_aCarNodes[CAR_BOOT];
 		if(reflectionDodoRudder && Damage_GetDoorStatus(&dodo->Damage, DOOR_BOOT) != DOOR_STATUS_MISSING){
+			CMatrix partMatrix;
+			float px, py, pz;
 			RwMatrixCopy(&savedDodoRudderMatrix, RwFrameGetMatrix(reflectionDodoRudder));
-			partMatrix.Attach(RwFrameGetMatrix(reflectionDodoRudder));
-			partPosition = partMatrix.GetPosition();
-			partMatrix.SetRotate(0.0f, 0.0f, -dodo->m_fSteerAngle);
-			partMatrix.Rotate(0.0f, Sin(dodo->m_fSteerAngle)*DEGTORAD(22.0f), 0.0f);
-			partMatrix.Translate(partPosition);
-			partMatrix.UpdateRW();
+			partMatrix.m_attachment = nil;
+			partMatrix.m_hasRwMatrix = false;
+			Matrix_Attach(&partMatrix, RwFrameGetMatrix(reflectionDodoRudder), false);
+			px = partMatrix.px;
+			py = partMatrix.py;
+			pz = partMatrix.pz;
+			MatrixMath_SetRotate(partMatrix.f, 0.0f, 0.0f, -vd->m_fSteerAngle);
+			MatrixMath_Rotate(partMatrix.f, 0.0f, Sin(vd->m_fSteerAngle)*DEGTORAD(22.0f), 0.0f);
+			partMatrix.px += px;
+			partMatrix.py += py;
+			partMatrix.pz += pz;
+			Matrix_UpdateRW(&partMatrix);
+			Matrix_Destruct(&partMatrix);
 			RwFrameUpdateObjects(reflectionDodoRudder);
 		}else
 			reflectionDodoRudder = nil;
 	}
 	// Spin the airport chopper rotors for reflection-only visibility without advancing their angle
-	//+ rouz edit (ChatGPT)
 #ifdef CPLANE_ROTORS
-	if(renderingReflection && vehicle->GetModelIndex() == MI_CHOPPER){
-		CPlane *plane = (CPlane*)vehicle;
-		CMatrix rotorMatrix;
-		CVector rotorPosition;
-		reflectionPlaneTopRotor = plane->m_aPlaneNodes[PLANE_TOPROTOR];
-		if(reflectionPlaneTopRotor){
-			RwMatrixCopy(&savedPlaneTopRotorMatrix, RwFrameGetMatrix(reflectionPlaneTopRotor));
-			rotorMatrix.Attach(RwFrameGetMatrix(reflectionPlaneTopRotor));
-			rotorPosition = rotorMatrix.GetPosition();
-			rotorMatrix.SetRotateZ(plane->m_fRotorRotation);
-			rotorMatrix.Translate(rotorPosition);
-			rotorMatrix.UpdateRW();
-			RwFrameUpdateObjects(reflectionPlaneTopRotor);
-		}
-		reflectionPlaneBackRotor = plane->m_aPlaneNodes[PLANE_BACKROTOR];
-		if(reflectionPlaneBackRotor){
-			RwMatrixCopy(&savedPlaneBackRotorMatrix, RwFrameGetMatrix(reflectionPlaneBackRotor));
-			rotorMatrix.Attach(RwFrameGetMatrix(reflectionPlaneBackRotor));
-			rotorPosition = rotorMatrix.GetPosition();
-			rotorMatrix.SetRotateX(plane->m_fRotorRotation);
-			rotorMatrix.Translate(rotorPosition);
-			rotorMatrix.UpdateRW();
-			RwFrameUpdateObjects(reflectionPlaneBackRotor);
-		}
+	if(renderingReflection && ENT(vehicle)->m_modelIndex == MI_CHOPPER){
+		CPlaneData *plane = PLANE(vehicle);
+		reflectionPlaneTopRotor = SpinSoftwareReflectionFrame(plane->m_aPlaneNodes[PLANE_TOPROTOR], &savedPlaneTopRotorMatrix, SPIN_Z, plane->m_fRotorRotation);
+		reflectionPlaneBackRotor = SpinSoftwareReflectionFrame(plane->m_aPlaneNodes[PLANE_BACKROTOR], &savedPlaneBackRotorMatrix, SPIN_X, plane->m_fRotorRotation);
 	}
 #endif
-	//- rouz edit (ChatGPT)
 	// Rotate the four rotor components on automobile-based helicopters for this reflection only
-	//+ rouz edit (ChatGPT)
-	if(renderingReflection && vehicle->IsCar() && ((CAutomobile*)vehicle)->IsRealHeli()){
-		CAutomobile *heli = (CAutomobile*)vehicle;
-		const int rotorNodes[4] = { CAR_BONNET, CAR_WINDSCREEN, CAR_BOOT, CAR_BUMP_REAR };
+	if(renderingReflection && vd->m_vehType == VEHICLE_TYPE_CAR && VEH_IS_REAL_HELI(vehicle)){
+		CAutomobileData *heli = AUTO(vehicle);
+		static const int rotorNodes[4] = { CAR_BONNET, CAR_WINDSCREEN, CAR_BOOT, CAR_BUMP_REAR };
 		const float rotorAngles[4] = {
 			heli->m_aWheelRotation[1], -heli->m_aWheelRotation[1],
 			heli->m_aWheelRotation[3], -heli->m_aWheelRotation[3]
 		};
-		for(int rotor = 0; rotor < 4; rotor++){
-			reflectionRealHeliRotors[rotor] = heli->m_aCarNodes[rotorNodes[rotor]];
-			if(!reflectionRealHeliRotors[rotor])
-				continue;
-			RwMatrixCopy(&savedRealHeliRotorMatrices[rotor], RwFrameGetMatrix(reflectionRealHeliRotors[rotor]));
-			CMatrix rotorMatrix;
-			rotorMatrix.Attach(RwFrameGetMatrix(reflectionRealHeliRotors[rotor]));
-			CVector rotorPosition = rotorMatrix.GetPosition();
-			if(rotor < 2)
-				rotorMatrix.SetRotateZ(rotorAngles[rotor]);
-			else
-				rotorMatrix.SetRotateX(rotorAngles[rotor]);
-			rotorMatrix.Translate(rotorPosition);
-			rotorMatrix.UpdateRW();
-			RwFrameUpdateObjects(reflectionRealHeliRotors[rotor]);
-		}
+		for(rotor = 0; rotor < 4; rotor++)
+			reflectionRealHeliRotors[rotor] = SpinSoftwareReflectionFrame((RwFrame*)heli->m_aCarNodes[rotorNodes[rotor]],
+				&savedRealHeliRotorMatrices[rotor], rotor < 2 ? SPIN_Z : SPIN_X, rotorAngles[rotor]);
 	}
-	//- rouz edit (ChatGPT)
-	//- rouz edit (ChatGPT)
 	// Preserve the extended range of boat and bike set pieces when bypassing their Render overrides
-	//+ rouz edit (ChatGPT)
-	if(vehicle->IsBike() || vehicle->IsBoat())
-		vehicle->m_nSetPieceExtendedRangeTime = (*Timer_GetTimeInMilliseconds()) + 3000;
-	//- rouz edit (ChatGPT)
+	if(vd->m_vehType == VEHICLE_TYPE_BIKE || vd->m_vehType == VEHICLE_TYPE_BOAT)
+		vd->m_nSetPieceExtendedRangeTime = (*Timer_GetTimeInMilliseconds()) + 3000;
 	// Restore rotor alpha before submitting the automobile clump
-	//+ rouz edit (ChatGPT)
 	RenderSoftwareAutomobileEffects(vehicle);
-	//- rouz edit (ChatGPT)
 	// Submit the clump and its deferred translucent parts to the CPU rasterizer
-	//+ rouz edit (ChatGPT)
-	RpClump *clump = (RpClump*)vehicle->m_rwObject;
-	CVisibilityPlugins::SetupVehicleVariables(clump);
-	CVisibilityPlugins::InitAlphaAtomicList();
-	SoftwarePolygons::RenderVehicleClump(clump);
-	CVisibilityPlugins::RenderAlphaAtomics();
-	//+ rouz edit (ChatGPT)
+	clump = (RpClump*)ENT(vehicle)->m_rwObject;
+	VisibilityPlugins_SetupVehicleVariables(clump);
+	VisibilityPlugins_InitAlphaAtomicList();
+	SoftwarePolygons_RenderVehicleClump(clump);
+	VisibilityPlugins_RenderAlphaAtomics();
 #ifdef NEW_RENDERER
 	// Preserve the legacy boat hull mask when the software renderer bypasses CBoat::Render
-	if(!gbNewRenderer && vehicle->IsBoat())
+	if(!gbNewRenderer && vd->m_vehType == VEHICLE_TYPE_BOAT)
 #else
 	// Preserve boat hull masking when the software renderer bypasses CBoat::Render
-	if(vehicle->IsBoat())
+	if(vd->m_vehType == VEHICLE_TYPE_BOAT)
 #endif
-		((CBoat*)vehicle)->RenderWaterOutPolys();
-	//- rouz edit (ChatGPT)
-	// Restore reflection-only helicopter rotor matrices before the main camera continues rendering
-	//+ rouz edit (ChatGPT)
-	if(reflectionTopRotor){
-		RwMatrixCopy(RwFrameGetMatrix(reflectionTopRotor), &savedTopRotorMatrix);
-		RwFrameUpdateObjects(reflectionTopRotor);
-	}
-	if(reflectionBackRotor){
-		RwMatrixCopy(RwFrameGetMatrix(reflectionBackRotor), &savedBackRotorMatrix);
-		RwFrameUpdateObjects(reflectionBackRotor);
-	}
-	// Restore the main-view turret matrix after drawing the reflection-only Rhino pose
-	//+ rouz edit (ChatGPT)
-	if(reflectionRhinoTurret){
-		RwMatrixCopy(RwFrameGetMatrix(reflectionRhinoTurret), &savedRhinoTurretMatrix);
-		RwFrameUpdateObjects(reflectionRhinoTurret);
-	}
-	if(reflectionDodoPropeller){
-		RwMatrixCopy(RwFrameGetMatrix(reflectionDodoPropeller), &savedDodoPropellerMatrix);
-		RwFrameUpdateObjects(reflectionDodoPropeller);
-	}
-	if(reflectionDodoRudder){
-		RwMatrixCopy(RwFrameGetMatrix(reflectionDodoRudder), &savedDodoRudderMatrix);
-		RwFrameUpdateObjects(reflectionDodoRudder);
-	}
-	// Restore the airport chopper's temporary reflection rotor pose
-	//+ rouz edit (ChatGPT)
-	if(reflectionPlaneTopRotor){
-		RwMatrixCopy(RwFrameGetMatrix(reflectionPlaneTopRotor), &savedPlaneTopRotorMatrix);
-		RwFrameUpdateObjects(reflectionPlaneTopRotor);
-	}
-	if(reflectionPlaneBackRotor){
-		RwMatrixCopy(RwFrameGetMatrix(reflectionPlaneBackRotor), &savedPlaneBackRotorMatrix);
-		RwFrameUpdateObjects(reflectionPlaneBackRotor);
-	}
-	//- rouz edit (ChatGPT)
-	// Restore the automobile helicopter rotor frames after the reflection draw
-	//+ rouz edit (ChatGPT)
-	for(int rotor = 0; rotor < 4; rotor++)
-		if(reflectionRealHeliRotors[rotor]){
-			RwMatrixCopy(RwFrameGetMatrix(reflectionRealHeliRotors[rotor]), &savedRealHeliRotorMatrices[rotor]);
-			RwFrameUpdateObjects(reflectionRealHeliRotors[rotor]);
-		}
-	//- rouz edit (ChatGPT)
-	//- rouz edit (ChatGPT)
-	//- rouz edit (ChatGPT)
-	vehicle->RemoveLighting(resetLights);
-	rw::SetRenderState(rw::CULLMODE, oldCullMode);
-	//- rouz edit (ChatGPT)
+		Boat_RenderWaterOutPolys(vehicle);
+	// Restore the reflection-only part matrices before the main camera continues rendering
+	RestoreSoftwareReflectionFrame(reflectionTopRotor, &savedTopRotorMatrix);
+	RestoreSoftwareReflectionFrame(reflectionBackRotor, &savedBackRotorMatrix);
+	RestoreSoftwareReflectionFrame(reflectionRhinoTurret, &savedRhinoTurretMatrix);
+	RestoreSoftwareReflectionFrame(reflectionDodoPropeller, &savedDodoPropellerMatrix);
+	RestoreSoftwareReflectionFrame(reflectionDodoRudder, &savedDodoRudderMatrix);
+	RestoreSoftwareReflectionFrame(reflectionPlaneTopRotor, &savedPlaneTopRotorMatrix);
+	RestoreSoftwareReflectionFrame(reflectionPlaneBackRotor, &savedPlaneBackRotorMatrix);
+	for(rotor = 0; rotor < 4; rotor++)
+		RestoreSoftwareReflectionFrame(reflectionRealHeliRotors[rotor], &savedRealHeliRotorMatrices[rotor]);
+	Entity_RemoveLighting((CEntity*)vehicle, resetLights);
+	RwRenderStateSet(rwRENDERSTATECULLMODE, (void*)(uintptr)oldCullMode);
 }
+//- rouz edit (Claude)
 #endif
 
 //+ rouz edit (ChatGPT)
 #ifdef REVC_SOFTWARE_POLYGONS
+//+ rouz edit (Claude)
 static void RenderSoftwareReflectionObject(CObject *object)
 {
+	CObjectState *o;
+	bool resetLights;
+
 	// Skip missing, hidden, or non-renderable reflection props
-	if(!object || !object->m_rwObject || object->bDoNotRender)
+	if(!object || !ENT(object)->m_rwObject || ENT(object)->bDoNotRender)
 		return;
+	o = OBJ(object);
 	// Preserve temporary vehicle paint without running object gameplay effects
-	if(object->m_nRefModelIndex != -1 && object->ObjectCreatedBy == TEMP_OBJECT && object->bUseVehicleColours){
-		CBaseModelInfo *modelInfo = ((CBaseModelInfo*)ModelRegistry_Get(object->m_nRefModelIndex)); // rouz edit (ChatGPT)
-		if(modelInfo && modelInfo->GetModelType() == MITYPE_VEHICLE)
-			((CVehicleModelInfo*)modelInfo)->SetVehicleColour(object->m_colour1, object->m_colour2);
-	}
+	if(o->m_nRefModelIndex != -1 && o->ObjectCreatedBy == TEMP_OBJECT && o->bUseVehicleColours)
+		SetSoftwareVehicleColour(o->m_nRefModelIndex, o->m_colour1, o->m_colour2);
 	// Draw the base entity only so this extra camera pass cannot spawn gameplay particles
-	const bool resetLights = object->SetupLighting();
-	object->CEntity::Render_Impl();
-	object->RemoveLighting(resetLights);
+	resetLights = Entity_SetupLighting((CEntity*)object);
+	Entity_RenderImpl((CEntity*)object);
+	Entity_RemoveLighting((CEntity*)object, resetLights);
 }
+//- rouz edit (Claude)
 #endif
 //- rouz edit (ChatGPT)
 
@@ -1602,7 +1549,7 @@ Renderer_RenderSoftwareVehicles(void)
 	//+ rouz edit (ChatGPT)
 	// Gather reflection-camera vehicles independently from the main camera visibility list
 #if defined(EXTENDED_PIPELINES) && defined(LIBRW)
-	if(CustomPipes::bRenderingEnvMap && CustomPipes::EnvMapCam){
+	if(CustomPipes_IsRenderingEnvMap() && CustomPipes_GetEnvMapCam()){ // rouz edit (Claude)
 		CVehiclePool *vehiclePool = Pools_GetVehiclePool();
 		if(vehiclePool)
 			//+ rouz edit (ChatGPT)
@@ -1611,7 +1558,7 @@ Renderer_RenderSoftwareVehicles(void)
 				// Access raw storage through the C store or pool API
 				CVehicle *vehicle = ((CVehicle*)CPool_GetSlot(vehiclePool, i));
 			//- rouz edit (ChatGPT)
-				if(vehicle && !vehicle->IsBoat() && IsVisibleToSoftwareEnvMap(vehicle))
+				if(vehicle && VEH(vehicle)->m_vehType != VEHICLE_TYPE_BOAT && IsVisibleToSoftwareEnvMap(vehicle)) // rouz edit (Claude)
 					RenderSoftwareVehicle(vehicle);
 			}
 		return;
@@ -1621,16 +1568,16 @@ Renderer_RenderSoftwareVehicles(void)
 	// Submit visible vehicle clumps and distant atomic LODs through the CPU path
 	for(int i = 0; i < Renderer_ms_nNoOfVisibleVehicles; i++){
 		CEntity *entity = Renderer_ms_aVisibleVehiclePtrs[i];
-		if(!entity || !entity->IsVehicle() || !entity->m_rwObject)
+		if(!entity || !Entity_IsVehicle(ENT(entity)) || !ENT(entity)->m_rwObject) // rouz edit (Claude)
 			continue;
 		// Keep sorted water-touching cars in software reflections while preserving the main-pass split
 		//+ rouz edit (ChatGPT)
 		CVehicle *vehicle = (CVehicle*)entity;
 		bool renderInReflection = false;
 #if defined(EXTENDED_PIPELINES) && defined(LIBRW)
-		renderInReflection = CustomPipes::bRenderingEnvMap;
+		renderInReflection = CustomPipes_IsRenderingEnvMap(); // rouz edit (Claude)
 #endif
-		if(vehicle->IsBoat() || (PutIntoSortedVehicleList(vehicle) && !renderInReflection))
+		if(VEH(vehicle)->m_vehType == VEHICLE_TYPE_BOAT || (PutIntoSortedVehicleList(vehicle) && !renderInReflection)) // rouz edit (Claude)
 			continue;
 		RenderSoftwareVehicle(vehicle);
 		//- rouz edit (ChatGPT)
@@ -1655,7 +1602,7 @@ static void RegisterSoftwareReflectionLightPool(CPool *pool)
 		CEntity *entity = ((CEntity*)CPool_GetSlot(pool, i));
 	//- rouz edit (ChatGPT)
 		if(IsVisibleToSoftwareEnvMap(entity))
-			CCoronas::ProcessLightsForEnvMap(entity);
+			Coronas_ProcessLightsForEnvMap(entity); // rouz edit (Claude)
 	}
 }
 #endif
@@ -1665,7 +1612,7 @@ Renderer_RegisterSoftwareReflectionLights(void)
 {
 	// Collect reflection-camera point lights before any geometry is shaded
 #if defined(REVC_SOFTWARE_POLYGONS) && defined(EXTENDED_PIPELINES) && defined(LIBRW)
-	if(!CustomPipes::bRenderingEnvMap || !CustomPipes::EnvMapCam)
+	if(!CustomPipes_IsRenderingEnvMap() || !CustomPipes_GetEnvMapCam()) // rouz edit (Claude)
 		return;
 	RegisterSoftwareReflectionLightPool(Pools_GetBuildingPool());
 	RegisterSoftwareReflectionLightPool(Pools_GetTreadablePool());
@@ -1681,132 +1628,114 @@ Renderer_RenderSoftwareReflectionEntities(void)
 	// Render reflection-camera actors and props in one back-to-front order
 	PUSH_RENDERGROUP("CRenderer::RenderSoftwareReflectionEntities");
 #if defined(REVC_SOFTWARE_POLYGONS) && defined(EXTENDED_PIPELINES) && defined(LIBRW)
-	if(CustomPipes::bRenderingEnvMap && CustomPipes::EnvMapCam && CustomPipes::EnvMapCam->getFrame()){
+	//+ rouz edit (Claude)
+	CVector cameraPosition, cameraRight;
+	if(CustomPipes_GetEnvMapCamPos(&cameraPosition) && CustomPipes_GetEnvMapCamRight(&cameraRight)){
 		static EntityInfo entities[NUMVISIBLEENTITIES];
 		int entityCount = 0;
-		const CVector cameraPosition(CustomPipes::EnvMapCam->getFrame()->getLTM()->pos);
-		const CVector cameraRight(CustomPipes::EnvMapCam->getFrame()->getLTM()->right);
 		CPedPool *pedPool = Pools_GetPedPool();
 		CVehiclePool *vehiclePool = Pools_GetVehiclePool();
 		CObjectPool *objectPool = Pools_GetObjectPool();
 		EntityInfo entityInfo;
 		MotionBlurStreak reflectionStreaks[NUMMBLURSTREAKS];
 		int reflectionStreakCount = 0;
+		CVector streakOffset = VScale(cameraRight, 0.07f);
+		int i;
 
 		// Gather reflection-visible pedestrians that are not rendered as vehicle occupants
 		if(pedPool)
-			//+ rouz edit (ChatGPT)
-			// Access raw storage through the C store or pool API
-			for(int i = 0; i < CPool_GetSize(pedPool) && entityCount < NUMVISIBLEENTITIES; i++){
+			for(i = 0; i < CPool_GetSize(pedPool) && entityCount < NUMVISIBLEENTITIES; i++){
 				// Access raw storage through the C store or pool API
 				CPed *ped = ((CPed*)CPool_GetSlot(pedPool, i));
-			//- rouz edit (ChatGPT)
-				if(!ped || ped->m_nPedState == PED_DRIVING || IsSoftwareVehicleOccupant(ped) || !IsVisibleToSoftwareEnvMap(ped)) // rouz edit (ChatGPT)
+				if(!ped || PED(ped)->m_nPedState == PED_DRIVING || IsSoftwareVehicleOccupant(ped) || !IsVisibleToSoftwareEnvMap(ped))
 					continue;
 				// Add the pedestrian's ground shadow using reflection-camera visibility
-				//+ rouz edit (ChatGPT)
-				CustomPipes::StorePedShadowForEnvMap(ped);
-				//- rouz edit (ChatGPT)
-				// Access the object payload through the C sorting record
-				//+ rouz edit (ChatGPT)
+				CustomPipes_StorePedShadowForEnvMap((CEntity*)ped);
 				entityInfo.object = ped;
-				//- rouz edit (ChatGPT)
-				entityInfo.sort = (cameraPosition - ped->GetPosition()).MagnitudeSqr();
+				entityInfo.sort = VMagSqr(VSub(cameraPosition, EntityPos(ped)));
 				entities[entityCount++] = entityInfo;
 			}
 
 		// Gather reflection-visible cars and aircraft while leaving boats to their dedicated pass
 		if(vehiclePool)
-			//+ rouz edit (ChatGPT)
-			// Access raw storage through the C store or pool API
-			for(int i = 0; i < CPool_GetSize(vehiclePool) && entityCount < NUMVISIBLEENTITIES; i++){
+			for(i = 0; i < CPool_GetSize(vehiclePool) && entityCount < NUMVISIBLEENTITIES; i++){
 				// Access raw storage through the C store or pool API
 				CVehicle *vehicle = ((CVehicle*)CPool_GetSlot(vehiclePool, i));
-			//- rouz edit (ChatGPT)
-				if(!vehicle || vehicle->IsBoat() || !IsVisibleToSoftwareEnvMap(vehicle))
+				int32 shadowType;
+				if(!vehicle || VEH(vehicle)->m_vehType == VEHICLE_TYPE_BOAT || !IsVisibleToSoftwareEnvMap(vehicle))
 					continue;
 				// Add reflection-only vehicle shadows without changing the main scene queue
-				//+ rouz edit (ChatGPT)
-				VEH_SHD_TYPE shadowType = VEH_SHD_TYPE_CAR;
-				if(vehicle->IsBike())
+				shadowType = VEH_SHD_TYPE_CAR;
+				if(VEH(vehicle)->m_vehType == VEHICLE_TYPE_BIKE)
 					shadowType = VEH_SHD_TYPE_BIKE;
-				else if(vehicle->IsHeli())
+				else if(VEH(vehicle)->m_vehType == VEHICLE_TYPE_HELI)
 					shadowType = VEH_SHD_TYPE_HELI;
-				else if(vehicle->GetModelIndex() == MI_RCBARON)
+				else if(ENT(vehicle)->m_modelIndex == MI_RCBARON)
 					shadowType = VEH_SHD_TYPE_RCPLANE;
 				// Preserve the helicopter searchlight pool when only the reflection camera sees it
-				//+ rouz edit (ChatGPT)
-				if(vehicle->IsHeli())
-					CustomPipes::StoreHeliSearchLightShadowForEnvMap((CHeli*)vehicle);
-				//- rouz edit (ChatGPT)
+				if(VEH(vehicle)->m_vehType == VEHICLE_TYPE_HELI)
+					CustomPipes_StoreHeliSearchLightShadowForEnvMap(vehicle);
 				// Register shadows for parked vehicles visible only to the reflection camera
-				CustomPipes::StoreVehicleShadowForEnvMap(vehicle, shadowType); // rouz edit (ChatGPT)
+				CustomPipes_StoreVehicleShadowForEnvMap(vehicle, shadowType);
 				// Register the RC Bandit's antenna when its normal pre-render pass missed it
-				if(vehicle->GetModelIndex() == MI_RCBANDIT){
-					CVector antennaPosition = vehicle->GetMatrix() * CVector(0.218f, -0.444f, 0.391f);
+				if(ENT(vehicle)->m_modelIndex == MI_RCBANDIT){
+					CMatrix *m = MAT(vehicle);
+					CVector up = V3(m->ux, m->uy, m->uz);
+					CVector antennaPosition = V3(
+						m->px + 0.218f*m->rx - 0.444f*m->fx + 0.391f*m->ux,
+						m->py + 0.218f*m->ry - 0.444f*m->fy + 0.391f*m->uy,
+						m->pz + 0.218f*m->rz - 0.444f*m->fz + 0.391f*m->uz);
 					// Queue the C reflection antenna with typed vector copies
-					Antennas_RegisterOneForEnvMap((uintptr)vehicle, Antennas_BackendVector(&vehicle->GetUp()), Antennas_BackendVector(&antennaPosition), 1.0f);
+					Antennas_RegisterOneForEnvMap((uintptr)vehicle, Antennas_BackendVector(&up), Antennas_BackendVector(&antennaPosition), 1.0f);
 				}
-				//- rouz edit (ChatGPT)
-				// Access the object payload through the C sorting record
-				//+ rouz edit (ChatGPT)
 				entityInfo.object = vehicle;
-				//- rouz edit (ChatGPT)
-				entityInfo.sort = (cameraPosition - vehicle->GetPosition()).MagnitudeSqr();
+				entityInfo.sort = VMagSqr(VSub(cameraPosition, EntityPos(vehicle)));
 				entities[entityCount++] = entityInfo;
 			}
 
 		// Gather reflection-visible props into the same transparency ordering
 		if(objectPool)
-			//+ rouz edit (ChatGPT)
-			// Access raw storage through the C store or pool API
-			for(int i = 0; i < CPool_GetSize(objectPool) && entityCount < NUMVISIBLEENTITIES; i++){
+			for(i = 0; i < CPool_GetSize(objectPool) && entityCount < NUMVISIBLEENTITIES; i++){
 				// Access raw storage through the C store or pool API
 				CObject *object = ((CObject*)CPool_GetSlot(objectPool, i));
-			//- rouz edit (ChatGPT)
+				int32 modelIndex;
 				// Let queued underwater objects render before transparent reflection water
-				if(IsQueuedForSoftwareUnderwaterFade(object) || !IsVisibleToSoftwareEnvMap(object))
+				if(IsQueuedForSoftwareUnderwaterFade((CEntity*)object) || !IsVisibleToSoftwareEnvMap(object))
 					continue;
+				modelIndex = ENT(object)->m_modelIndex;
 				// Rebuild throwable streaks omitted by the main-camera pre-render cull
-				if((object->GetModelIndex() == MI_GRENADE || object->GetModelIndex() == MI_MOLOTOV) &&
+				if((modelIndex == MI_GRENADE || modelIndex == MI_MOLOTOV) &&
 				   // Enter the C motion-blur streak algorithm with the original owner expressions
 				   !MotionBlurStreaks_IsRegisteredForCurrentFrame((uintptr)object) &&
 				   reflectionStreakCount < NUMMBLURSTREAKS){
-					CVector movement = object->m_vecMoveSpeed * TimeStep_timeStep;
+					PhysicalVec *moveSpeed = &PHYS(object)->m_vecMoveSpeed;
+					CVector movement = V3(moveSpeed->x*TimeStep_timeStep, moveSpeed->y*TimeStep_timeStep, moveSpeed->z*TimeStep_timeStep);
 					// Skip stationary throwables that would create a zero-area trail
-					if(movement.MagnitudeSqr() > 0.000001f){
+					if(VMagSqr(movement) > 0.000001f){
 						MotionBlurStreak *streak = &reflectionStreaks[reflectionStreakCount++];
+						CVector currentPosition = EntityPos(object);
+						CVector previousPosition = VSub(currentPosition, movement);
 						streak->m_id = (uintptr)object;
-						streak->m_red = object->GetModelIndex() == MI_MOLOTOV ? 0 : 100;
+						streak->m_red = modelIndex == MI_MOLOTOV ? 0 : 100;
 						streak->m_green = 100;
-						streak->m_blue = object->GetModelIndex() == MI_MOLOTOV ? 0 : 100;
-						CVector currentPosition = object->GetPosition();
-						// Copy the original reflection sample into its plain C vector record
-						streak->m_pos1[0] = MotionBlurStreaks_FromVector(currentPosition - 0.07f*cameraRight);
-						// Copy the original reflection sample into its plain C vector record
-						streak->m_pos2[0] = MotionBlurStreaks_FromVector(currentPosition + 0.07f*cameraRight);
-						CVector previousPosition = currentPosition - movement;
-						// Copy the original reflection sample into its plain C vector record
-						streak->m_pos1[1] = MotionBlurStreaks_FromVector(previousPosition - 0.07f*cameraRight);
-						// Copy the original reflection sample into its plain C vector record
-						streak->m_pos2[1] = MotionBlurStreaks_FromVector(previousPosition + 0.07f*cameraRight);
+						streak->m_blue = modelIndex == MI_MOLOTOV ? 0 : 100;
+						// Copy the reflection samples into their plain C vector records
+						streak->m_pos1[0] = MotionBlurStreaks_FromVector(VSub(currentPosition, streakOffset));
+						streak->m_pos2[0] = MotionBlurStreaks_FromVector(VAdd(currentPosition, streakOffset));
+						streak->m_pos1[1] = MotionBlurStreaks_FromVector(VSub(previousPosition, streakOffset));
+						streak->m_pos2[1] = MotionBlurStreaks_FromVector(VAdd(previousPosition, streakOffset));
 						streak->m_isValid[0] = true;
 						streak->m_isValid[1] = true;
 						streak->m_isValid[2] = false;
 					}
 				}
 				// Register pole shadows for objects that only the reflection camera can see
-				//+ rouz edit (ChatGPT)
-				StoreSoftwareReflectionPoleShadow(object);
+				StoreSoftwareReflectionPoleShadow((CEntity*)object);
 				// Preserve the small ground shadow normally registered for beachballs
-				if(object->GetModelIndex() == MI_BEACHBALL)
-					CustomPipes::StoreBeachBallShadowForEnvMap(object);
-				//- rouz edit (ChatGPT)
-				// Access the object payload through the C sorting record
-				//+ rouz edit (ChatGPT)
+				if(modelIndex == MI_BEACHBALL)
+					CustomPipes_StoreBeachBallShadowForEnvMap((CEntity*)object);
 				entityInfo.object = object;
-				//- rouz edit (ChatGPT)
-				entityInfo.sort = (cameraPosition - object->GetPosition()).MagnitudeSqr();
+				entityInfo.sort = VMagSqr(VSub(cameraPosition, EntityPos(object)));
 				entities[entityCount++] = entityInfo;
 			}
 
@@ -1814,14 +1743,11 @@ Renderer_RenderSoftwareReflectionEntities(void)
 		qsort(entities, entityCount, sizeof(entities[0]), CompareEntityInfoByDistance);
 
 		// Draw farthest entities first while preserving vehicle occupant handling
-		for(int i = entityCount - 1; i >= 0; i--){
-			// Access the object payload through the C sorting record
-			//+ rouz edit (ChatGPT)
+		for(i = entityCount - 1; i >= 0; i--){
 			CEntity *entity = (CEntity*)entities[i].object;
-			//- rouz edit (ChatGPT)
-			if(entity->IsVehicle())
+			if(Entity_IsVehicle(ENT(entity)))
 				RenderSoftwareVehicle((CVehicle*)entity);
-			else if(entity->IsObject())
+			else if(Entity_IsObject(ENT(entity)))
 				RenderSoftwareReflectionObject((CObject*)entity);
 			else
 				Renderer_RenderOneNonRoad(entity);
@@ -1836,7 +1762,7 @@ Renderer_RenderSoftwareReflectionEntities(void)
 			RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)rwBLENDSRCALPHA);
 			RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDINVSRCALPHA);
 			RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nil);
-			for(int i = 0; i < reflectionStreakCount; i++)
+			for(i = 0; i < reflectionStreakCount; i++)
 				// Enter the C motion-blur streak algorithm with the original owner expressions
 				MotionBlurStreak_Render(&reflectionStreaks[i]);
 			// Restore the baseline depth and fog state for following reflection effects
@@ -1845,6 +1771,7 @@ Renderer_RenderSoftwareReflectionEntities(void)
 			RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void*)FALSE);
 		}
 	}
+	//- rouz edit (Claude)
 #endif
 	POP_RENDERGROUP();
 }
@@ -1868,7 +1795,7 @@ Renderer_RenderTransparentWater(void)
 	//+ rouz edit (ChatGPT)
 	// Cut reflection water around boats visible only to the environment camera
 #if defined(REVC_SOFTWARE_POLYGONS) && defined(EXTENDED_PIPELINES) && defined(LIBRW)
-	if(CustomPipes::bRenderingEnvMap && CustomPipes::EnvMapCam){
+	if(CustomPipes_IsRenderingEnvMap() && CustomPipes_GetEnvMapCam()){ // rouz edit (Claude)
 		CVehiclePool *vehiclePool = Pools_GetVehiclePool();
 		if(vehiclePool)
 			//+ rouz edit (ChatGPT)
@@ -1877,8 +1804,8 @@ Renderer_RenderTransparentWater(void)
 				// Access raw storage through the C store or pool API
 				CVehicle *vehicle = ((CVehicle*)CPool_GetSlot(vehiclePool, poolIndex));
 			//- rouz edit (ChatGPT)
-				if(vehicle && vehicle->IsBoat() && IsVisibleToSoftwareEnvMap(vehicle))
-					((CBoat*)vehicle)->RenderWaterOutPolys();
+				if(vehicle && VEH(vehicle)->m_vehType == VEHICLE_TYPE_BOAT && IsVisibleToSoftwareEnvMap(vehicle)) // rouz edit (Claude)
+					Boat_RenderWaterOutPolys(vehicle); // rouz edit (Claude)
 			}
 	}else
 #endif

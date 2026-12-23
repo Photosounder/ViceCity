@@ -12,15 +12,9 @@ typedef struct tStreamedSample {
 	uint32_t m_nLastPosCheckTimer;
 } tStreamedSample;
 
-#ifdef __cplusplus
-class CVehicle;
-class CPed;
-class CEntity;
-#else
 typedef struct CVehicle CVehicle;
 typedef struct CPed CPed;
 typedef struct CEntity CEntity;
-#endif
 
 typedef struct cMusicManager {
 	uint8_t m_bIsInitialised;
@@ -58,15 +52,10 @@ typedef struct cMusicManager {
 	float m_nLastTrackServiceTime;
 } cMusicManager;
 
-#ifdef __cplusplus
-VALIDATE_SIZE(cMusicManager, 0x95C);
-#elif defined(CHECK_STRUCT_SIZES)
+#if defined(CHECK_STRUCT_SIZES)
 _Static_assert(sizeof(cMusicManager) == 0x95C, "cMusicManager layout");
 #endif
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 void MusicPlayback_Terminate(cMusicManager *manager);
 void MusicPlayback_PreloadCutSceneMusic(cMusicManager *manager, uint32_t track);
 void MusicPlayback_PlayPreloadedCutSceneMusic(cMusicManager *manager);
@@ -154,8 +143,5 @@ uint32_t MusicState_GetFavouriteRadioStation(const cMusicManager *manager);
 uint8_t MusicState_CheckForMusicInterruptions(const cMusicManager *manager);
 extern cMusicManager MusicManager;
 extern uint8_t g_bAnnouncementReadPosAlready; // we have a symbol of this so it was declared in .h
-#ifdef __cplusplus
-}
-#endif
 
 //- rouz edit (ChatGPT)

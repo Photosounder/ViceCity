@@ -1,9 +1,7 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPedStruct CPedStruct;
 typedef struct CPool CPool;
-#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "EntityLayout.h"
 #include "PedLogic.h"
@@ -12,9 +10,6 @@ typedef struct CPool CPool;
 #include "ObjectLogic.h"
 #include "EntityLogic.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Pool walkers of the ped population using the C views of the peds
 // Closest deletable ped to a point, walking the pool backwards, or NULL when there is none
 CPedStruct *Population_FindClosestDeletablePed(const CPool *pedPool, float cx, float cy, float cz);
@@ -57,7 +52,4 @@ float Population_MaxPedsForArea(float zoneDensitySum, float roadDensity, float d
 float Population_RaisedToGround(float z, float groundZ);
 // Spawn rate of a ped on a path link: the lower of the spawn rates of its two nodes
 unsigned char Population_NodeSpawnRate(unsigned char rate1, unsigned char rate2);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

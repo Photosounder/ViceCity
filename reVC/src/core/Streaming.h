@@ -14,11 +14,7 @@ struct CPtrList;
 
 //+ rouz edit (Claude)
 // Formerly the static class CStreaming, now C globals and functions shared with C
-#ifdef __cplusplus
-struct CDirectory; // rouz edit (Claude)
-#else
 typedef struct CDirectory CDirectory;
-#endif
 #ifdef __cplusplus
 extern "C" {
 #endif

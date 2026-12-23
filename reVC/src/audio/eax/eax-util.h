@@ -14,9 +14,6 @@
 #include <eax.h>
 //+ rouz edit (ChatGPT)
 #include <stdbool.h>
-#ifdef __cplusplus
-extern "C" {
-#endif
 //- rouz edit (ChatGPT)
 
 /***********************************************************************************************
@@ -766,12 +763,5 @@ extern EAXLISTENERPROPERTIES EAX30_MISC_PRESETS[];
 #define EAX_MATERIAL_CURTAIN               (-1200)
 #define EAX_MATERIAL_CURTAINLF             0.15f
 #define EAX_MATERIAL_CURTAINROOMRATIO      1.00f
-
-
-//+ rouz edit (ChatGPT)
-#ifdef __cplusplus
-}
-#endif
-//- rouz edit (ChatGPT)
 
 #endif // EAXUTIL_INCLUDED

@@ -38,9 +38,7 @@ enum eSurfaceType
 	SURFACE_SAND_BEACH,
 	SURFACE_CONCRETE_BEACH,
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum eSurfaceType eSurfaceType;
-#endif // rouz edit (Claude)
+typedef enum eSurfaceType eSurfaceType; // rouz edit (Claude)
 
 enum
 {

@@ -8,9 +8,6 @@ typedef struct tPoliceRadioZone {
 	uint32_t m_nSampleIndex;
 	int32_t field_12;
 } tPoliceRadioZone;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern tPoliceRadioZone ZoneSfx[NUMAUDIOZONES];
 extern uint32_t g_nMissionAudioSfx;
 extern int8_t g_nMissionAudioPlayingStatus;
@@ -19,7 +16,4 @@ extern uint32_t gMinTimeToNextReport[NUM_CRIME_TYPES];
 void AudioPolice_SetMission(uint8_t initialized, uint32_t sfx);
 int8_t AudioPolice_GetMissionStatus(void);
 void AudioPolice_InitZones(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

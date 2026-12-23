@@ -13,9 +13,6 @@ typedef struct CTexturePool {
     IDirect3DTexture8 **pTextures;
 } CTexturePool;
 typedef struct CPaletteList {int Max,Num;int *Data;} CPaletteList;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern CTexturePool aTexturePools[12];
 extern CPaletteList PaletteList;
 extern int numTexturePools,MaxPaletteIndex;
@@ -41,8 +38,5 @@ int TexturePools_FindAvailablePaletteIndex(void);
 void TexturePools_AddAvailablePaletteIndex(int index);
 void TexturePools_Initialise(void);
 void TexturePools_Shutdown(void);
-#ifdef __cplusplus
-}
-#endif
 #endif
 //- rouz edit (ChatGPT)

@@ -1,8 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CIntStack16 CIntStack16;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "IntStack.h"
@@ -40,11 +38,7 @@ typedef struct HeapBlockDesc {
     struct HeapBlockDesc *m_next,*m_prev;
 } HeapBlockDesc;
 #ifdef USE_CUSTOM_ALLOCATOR
-#ifdef __cplusplus
-static_assert(sizeof(HeapBlockDesc)==0x10,"HeapBlockDesc must have 0x10 size otherwise most of assumptions don't make sense");
-#else
 _Static_assert(sizeof(HeapBlockDesc)==0x10,"HeapBlockDesc must have 0x10 size otherwise most of assumptions don't make sense");
-#endif
 #endif
 typedef struct HeapBlockList {HeapBlockDesc m_first,m_last;} HeapBlockList;
 typedef struct CommonSize {
@@ -71,9 +65,6 @@ typedef struct CMemoryHeap {
 #define PUSH_MEMID(id)
 #define POP_MEMID()
 #define REGISTER_MEMPTR(ptr)
-#endif
-#ifdef __cplusplus
-extern "C" {
 #endif
 extern CMemoryHeap gMainHeap;
 HeapBlockDesc * HeapBlock_GetNextConsecutive(HeapBlockDesc *self);
@@ -109,7 +100,4 @@ void MemoryHeap_PopMemId(CMemoryHeap *self);
 void MemoryHeap_PushMemId(CMemoryHeap *self,int32_t id);
 void MemoryHeap_ParseHeap(CMemoryHeap *self);
 void HeapCommon_Init(CommonSize *self,uint32_t size);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

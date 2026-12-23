@@ -3,18 +3,10 @@
 #include <stdint.h>
 #include "../core/config.h"
 #include "AudioCrimes.h"
-#ifdef __cplusplus
-class CPlayerPed;
-class CVehicle;
-class CEntity;
-class CVector;
-extern "C" {
-#else
 typedef struct CPlayerPed CPlayerPed;
 typedef struct CVehicle CVehicle;
 typedef struct CEntity CEntity;
 typedef struct CVector CVector;
-#endif
 typedef struct cAudioManager cAudioManager;
 typedef struct AudioPoliceZoneView {
 	const char *name;
@@ -36,7 +28,4 @@ int32_t AudioPoliceHost_WantedLevel(const CPlayerPed *player);
 #endif
 int16_t AudioPoliceHost_FindZone(const AudioCrimePosition *position);
 void AudioPoliceHost_GetZone(int16_t id, AudioPoliceZoneView *view);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

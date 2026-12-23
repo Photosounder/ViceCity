@@ -22,9 +22,6 @@ typedef struct PedAttackAIInput {
 typedef bool (*PedHeadNotAboveFn)(void *context);
 typedef uint16_t (*PedRandomFn)(void);
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // The fight move an AI ped chooses once it has a target and a button pressure, headNotAbove tells that the head of the target is not above knee height and is only asked when it matters
 int PedFightLogic_ChooseAttackAI(const PedAttackAIInput *in, PedHeadNotAboveFn headNotAbove, void *context, PedRandomFn random);
 // Fight move of the player ped against a victim in front of it, randVal is a random number from 0 to 3 that is only used for bare hands
@@ -79,7 +76,4 @@ bool PedFightLogic_ShoveStaggers(float otherDefendWeakness, bool otherIsMissionC
 #define PEDFIGHT_CHECK_CROWD (-1)
 // Move state (eMoveState) of a ped that goes to the spot of an event it investigates, from the type of the event, the squared distance to it and the distance that counts as being there
 int PedFightLogic_InvestigateApproach(int eventType, float distSqr, float distToCountSeekDone);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

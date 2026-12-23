@@ -3,9 +3,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Vehicle models that belong to the police and military
 bool Vehicle_IsLawEnforcementModel(int modelIndex);
 // Vehicle models with a siren
@@ -20,7 +17,4 @@ int Vehicle_UpdateClumpAlpha(int clumpAlpha, bool fadeOut);
 int Vehicle_GetVehicleAppearance(uint32_t handlingFlags);
 // Turn the law enforcer flag on or off, the count of such cars follows it
 void Vehicle_ChangeLawEnforcerState(bool *isLawEnforcer, int32_t *numLawEnforcerCars, bool enable);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

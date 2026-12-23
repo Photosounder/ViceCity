@@ -13,9 +13,6 @@ static inline ShadowVectorRef Shadow_VectorRef(const ShadowVector *vector)
     // Borrow live scalar fields without treating a C record as an SDK vector object
     ShadowVectorRef value={NULL,NULL,NULL};if(vector){value.x=&vector->x;value.y=&vector->y;value.z=&vector->z;}return value;
 }
-#ifdef __cplusplus
-extern "C" {
-#endif
 void ShadowCamera_Init(ShadowCamera *self);
 void ShadowCamera_Deinit(ShadowCamera *self);
 void *ShadowCamera_Create(ShadowCamera *self,int32_t rasterSize);
@@ -35,7 +32,4 @@ void *ShadowCamera_RasterBlur(ShadowCamera *self,void *destination,int32_t passe
 void *ShadowCamera_RasterGradient(ShadowCamera *self,void *destination);
 void *ShadowCamera_DrawOutlineBorder(ShadowCamera *self,const ShadowColour *colour);
 void *ShadowCamera_GetRwCamera(const ShadowCamera *self);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

@@ -1016,7 +1016,7 @@ Automobile_ProcessControl(CVehicle *veh)
 			Physical_ApplyMoveSpeed(Entity_GetPlaceable((CEntity*)veh), PHYS(veh), (*Timer_GetTimeStep()));
 			Physical_ApplyTurnSpeed(Entity_GetPlaceable((CEntity*)veh), PHYS(veh), (*Timer_GetTimeStep()));
 			for(i = 0; Physical_CheckCollisionImpl((CEntity*)veh) && i < 5; i++){
-				(*MAT(veh)) = mat;
+				Matrix_Assign(MAT(veh), &mat); // rouz edit (Claude): keep the RW attachment
 				Physical_ApplyMoveSpeed(Entity_GetPlaceable((CEntity*)veh), PHYS(veh), (*Timer_GetTimeStep()));
 				Physical_ApplyTurnSpeed(Entity_GetPlaceable((CEntity*)veh), PHYS(veh), (*Timer_GetTimeStep()));
 			}
@@ -5577,7 +5577,7 @@ Automobile_KnockPedOutCar(CVehicle *veh, eWeaponType weapon, uint16 door, CPed *
 	Ped_SetPedState((CEntity*)ped, PED_IDLE);
 	// Use the complete C animation manager at the original call boundary
 	AnimManager_BlendAnimation(((RpClump*)ENT(ped)->m_rwObject), PED(ped)->m_animGroup, ANIM_STD_IDLE, 100.0f);
-	Ped_PedSetOutCarCB((CPed*)ped);
+	Ped_PedSetOutCarCB(nil, ped); // rouz edit (Claude)
 	Ped_SetMoveState((CEntity*)ped, PEDMOVE_STILL);
 	if(UP(veh).z < 0.0f)
 		Placeable_SetHeading(Entity_GetPlaceable((CEntity*)ped), General_LimitRadianAngle(VHeading(FWD(veh)) + PI));

@@ -6,9 +6,6 @@
 #include "AL/efx.h"
 
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 void EFXInit(void);
 void EAX3_Set(ALuint effect, const EAXLISTENERPROPERTIES *props);
 void EFX_Set(ALuint effect, const EAXLISTENERPROPERTIES *props);
@@ -49,9 +46,6 @@ extern LPALGETFILTERIV AudioEFX_alGetFilteriv;
 extern LPALGETFILTERF AudioEFX_alGetFilterf;
 extern LPALGETFILTERFV AudioEFX_alGetFilterfv;
 
-#ifdef __cplusplus
-}
-#endif
 
 #endif
 //- rouz edit (ChatGPT)

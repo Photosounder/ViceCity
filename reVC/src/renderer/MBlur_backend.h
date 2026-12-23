@@ -9,9 +9,6 @@ enum {MBLUR_STENCILALWAYS,MBLUR_STENCILEQUAL,MBLUR_STENCILKEEP,MBLUR_STENCILREPL
 enum {MBLUR_DOT,MBLUR_HEATHAZE,MBLUR_RAIN,MBLUR_DARKRAIN,MBLUR_SPLASH};
 enum {MBLUR_CAMERA_TEXTURE=1,MBLUR_DONT_ALLOCATE=2};
 typedef void (*MBlurVertexScopeCallback)(void *data,void *vertices);
-#ifdef __cplusplus
-extern "C" {
-#endif
 void * MBlur_HostCameraRaster(void *camera);
 float MBlur_HostNearClip(void *camera);
 int32_t MBlur_HostWidth(void *raster);
@@ -63,7 +60,4 @@ bool MBlur_HostCapturingWorldEffects(void);
 bool MBlur_HostBeginScreenTextureSampling(void);
 void MBlur_HostRefraction(float left,float top,float right,float bottom,int width,int height,void *raster,float u1,float v1,float u2,float v2,int strength);
 void MBlur_HostScreenTexture(float left,float top,float right,float bottom,int width,int height,void *raster,int red,int green,int blue,int alpha,bool additive);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

@@ -3,9 +3,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Fade a corona towards its target alpha, blocked is the result of the line of sight and cloud test, returns true when the corona is visible and not fading out because of that
 bool CoronaLogic_UpdateFade(uint8_t *alpha, uint8_t *fadeAlpha, bool registeredThisFrame, bool blocked, bool offScreen, bool changeBrightnessImmediately, float timeStep);
 // Length along the sun direction and width of the segment of the reflection of the sun on the water, from the number of the segment and the time in milliseconds: the width wobbles with the time
@@ -32,7 +29,4 @@ float CoronaLogic_SunReflectionIntensity(float sunZDir, float cloudCoverage, flo
 float CoronaLogic_ReflectionDrawDist(float drawDist);
 // Scale of a corona in the fog: grows with the fog up to a depth of 40
 float CoronaLogic_FogScale(float foggyness, float depth);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

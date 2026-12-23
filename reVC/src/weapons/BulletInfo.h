@@ -5,12 +5,7 @@
 #include <stdbool.h>
 #include <stdint.h> // rouz edit (ChatGPT)
 
-#ifdef __cplusplus
-class CEntity;
-extern "C" {
-#else
 typedef struct CEntity CEntity;
-#endif // rouz edit (ChatGPT)
 
 //+ rouz edit (ChatGPT)
 enum { BULLET_INFO_NUM_BULLETS = 100 };
@@ -45,6 +40,3 @@ void BulletInfo_Update(void);
 bool BulletInfo_TestForSniperBullet(float x1, float x2, float y1, float y2, float z1, float z2);
 //- rouz edit (ChatGPT)
 
-#ifdef __cplusplus
-}
-#endif // rouz edit (ChatGPT)

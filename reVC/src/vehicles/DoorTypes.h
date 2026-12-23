@@ -9,9 +9,7 @@ enum eDoorState
 	DOORST_OPEN,
 	DOORST_CLOSED
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eDoorState eDoorState;
-#endif // rouz edit (Claude)
 
 enum eDoorStatus
 {
@@ -20,9 +18,7 @@ enum eDoorStatus
 	DOOR_STATUS_SWINGING,
 	DOOR_STATUS_MISSING
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eDoorStatus eDoorStatus;
-#endif // rouz edit (Claude)
 
 enum { VEHICLE_DOOR_COUNT = 6 };
 //- rouz edit (ChatGPT)

@@ -1,19 +1,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "Ropes.h"
-#ifdef __cplusplus
-class CVector;
-class CCopPed;
-// Copy the original typed value including temporary caller expressions (rouz edit (Claude): inline, the rest is C)
-static inline RopesVector Ropes_BackendCopyVector(const CVector &vector)
-{
-	RopesVector result = {vector.x, vector.y, vector.z};
-	return result;
-}
-extern "C" {
-#else
 typedef struct CCopPed CCopPed;
-#endif
 void Ropes_BackendStoreVector(void *destination, RopesVector vector);
 bool Ropes_BackendEnvMap(void);
 bool Ropes_BackendSphereVisible(RopesVector center, float radius);
@@ -34,7 +22,4 @@ void Ropes_BackendDisableCollision(CCopPed *ped);
 void Ropes_BackendRopeSentinel(CCopPed *ped);
 void Ropes_BackendRopeID(CCopPed *ped, uint32_t id);
 void Ropes_BackendBlendSwat(CCopPed *ped);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

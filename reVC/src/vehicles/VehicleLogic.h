@@ -1,11 +1,9 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPed CPed;
 typedef struct CPhysicalData CPhysicalData;
 typedef struct CPlaceableData CPlaceableData;
 typedef struct CVehicleData CVehicleData;
-#endif // rouz edit (Claude)
 #include "VectorFwd.h" // rouz edit (Claude)
 #include <stdbool.h>
 #include <stdint.h>
@@ -13,9 +11,6 @@ typedef struct CVehicleData CVehicleData;
 #include "PhysicalData.h"
 #include "VehicleData.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Vehicle state helpers that only need the entity data
 bool VehicleLogic_CarHasRoof(const CVehicleData *vehicle);
 bool VehicleLogic_IsUpsideDown(const CPlaceableData *placeable);
@@ -210,7 +205,4 @@ bool VehicleLogic_AnySpeedAtLeast(float x, float y, float z, float limit);
 bool VehicleLogic_HeightDifferenceBelow(float zA, float zB, float limit);
 // Whether a distance is not smaller than a limit, so it is beyond it
 bool VehicleLogic_IsBeyond(float distance, float limit);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

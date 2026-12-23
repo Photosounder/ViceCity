@@ -4,9 +4,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "config.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern uint8_t Replay_mode;
 extern bool Replay_playingBackFromFile;
 extern uint32_t Replay_framesActiveLookAroundCam;
@@ -48,7 +45,4 @@ float Replay_ScaledClamp(float factor, float value, float low, float high);
 // Velocity stored in a replay packet for a vehicle: 8000 times the speed limited to -4..4
 float Replay_VehicleVelocity(float speed);
 //- rouz edit (Claude)
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

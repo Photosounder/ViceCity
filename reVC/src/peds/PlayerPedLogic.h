@@ -2,9 +2,6 @@
 #pragma once
 #include <stdbool.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Score of a candidate for the neighbouring target selection, the higher the better, angle is the limited angle between the candidate and the camera direction
 float PlayerPedLogic_NeighbourCloseness(float angleBetweenUs, bool lookToLeft);
 // Score of a candidate for the target selection from its flat distance and angle, priority targets get a bonus
@@ -33,7 +30,4 @@ float PlayerPedLogic_GunSpinDown(float spinSpeed, float timeStep);
 bool PlayerPedLogic_CanReachTarget(float angleDiff, bool zRotImportant, bool canAimWithArm, float dz, float dist2D);
 // Move speed of the player when walking to a seek position: twice the distance on the ground, limited to 2
 float PlayerPedLogic_SeekMoveSpeed(float dist2D);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

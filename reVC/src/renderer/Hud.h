@@ -14,12 +14,7 @@ enum eItems
 	ITEM_HEALTH = 4,
 	ITEM_RADAR = 8
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum eItems eItems;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum DRAW_FADE_STATE DRAW_FADE_STATE;
-#endif // rouz edit (Claude)
+typedef enum eItems eItems; // rouz edit (Claude)
 
 // Thanks for vague name, R*
 enum DRAW_FADE_STATE
@@ -29,9 +24,7 @@ enum DRAW_FADE_STATE
 	HUD_SCORE_FADING,
 	HUD_WEAPON_FADING,
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum eSprites eSprites;
-#endif // rouz edit (Claude)
+typedef enum DRAW_FADE_STATE DRAW_FADE_STATE; // rouz edit (Claude)
 
 // My name
 #include "HudFade.h"
@@ -49,6 +42,7 @@ enum eSprites
 	HUD_BLEEDER,
 	NUM_HUD_SPRITES = 69,
 };
+typedef enum eSprites eSprites; // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CHud, now C globals and functions shared with C
@@ -135,14 +129,7 @@ void Hud_Shutdown();
 float Hud_DrawFadeState(DRAW_FADE_STATE, int);
 void Hud_ResetWastedText(void);
 void Hud_SetHelpMessageEx(wchar *message, bool quick, bool displayForever); // rouz edit (Claude): Hud_SetHelpMessage with all its arguments, for C
-#ifdef __cplusplus
-}
-//+ rouz edit (Claude)
-// The default argument version for the C++ files
-static inline void Hud_SetHelpMessage(wchar *message, bool quick, bool displayForever = false) { Hud_SetHelpMessageEx(message, quick, displayForever); }
-#else
 #define Hud_SetHelpMessage Hud_SetHelpMessageEx
 //- rouz edit (Claude)
-#endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

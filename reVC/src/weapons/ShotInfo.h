@@ -4,12 +4,7 @@
 #include <stdbool.h>
 #include "config.h"
 #include "WeaponType.h"
-#ifdef __cplusplus
-class CEntity;
-extern "C" {
-#else
 typedef struct CEntity CEntity;
-#endif
 typedef struct ShotInfoVector {float x,y,z;} ShotInfoVector;
 typedef struct ShotInfo {
     enum eWeaponType m_weapon;
@@ -28,7 +23,4 @@ void ShotInfo_Initialise(void);
 bool ShotInfo_AddShot(CEntity *sourceEntity,enum eWeaponType weapon,ShotInfoVector startPos,ShotInfoVector endPos);
 void ShotInfo_Shutdown(void);
 void ShotInfo_Update(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

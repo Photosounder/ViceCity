@@ -4,9 +4,6 @@
 
 //+ rouz edit (Claude)
 // Formerly the static class CTempColModels, now C globals and functions shared with C
-#ifdef __cplusplus
-extern "C" {
-#endif
 void TempColModels_Initialise(void);
 extern CColModel TempColModels_ms_colModelPed1;
 extern CColModel TempColModels_ms_colModelPed2;
@@ -22,7 +19,4 @@ extern CColModel TempColModels_ms_colModelBoot1;
 extern CColModel TempColModels_ms_colModelDoor1;
 extern CColModel TempColModels_ms_colModelBonnet1;
 extern CColModel TempColModels_ms_colModelWeapon;
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

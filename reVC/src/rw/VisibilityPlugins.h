@@ -2,21 +2,12 @@
 
 #include "templates.h"
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CEntity;
-class CSimpleModelInfo;
-class CClumpModelInfo;
-#else // rouz edit (Claude)
 typedef struct CEntity CEntity; // rouz edit (Claude)
-#endif // rouz edit (Claude)
 
 typedef bool (*ClumpVisibilityCB)(RpClump*);
 
 //+ rouz edit (Claude)
 // Formerly the static class CVisibilityPlugins, now C globals and functions in VisibilityPlugins.c, model infos are passed as void pointers
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern CSortedLinkList VisibilityPlugins_m_alphaList;
 extern CSortedLinkList VisibilityPlugins_m_alphaBoatAtomicList;
 extern CSortedLinkList VisibilityPlugins_m_alphaEntityList;
@@ -108,72 +99,6 @@ void *VisibilityPlugins_ClumpConstructor(void *object, int32 offset, int32 len);
 void *VisibilityPlugins_ClumpDestructor(void *object, int32 offset, int32 len);
 void *VisibilityPlugins_ClumpCopyConstructor(void *dst, const void *src, int32 offset, int32 len);
 bool VisibilityPlugins_PluginAttach(void);
-#ifdef __cplusplus
-}
-
-// The former class, its functions forward to the C ones
-class CVisibilityPlugins
-{
-public:
-	static void Initialise(void) { VisibilityPlugins_Initialise(); }
-	static void Shutdown(void) { VisibilityPlugins_Shutdown(); }
-	static void InitAlphaEntityList(void) { VisibilityPlugins_InitAlphaEntityList(); }
-	static bool InsertEntityIntoSortedList(CEntity *e, float dist) { return VisibilityPlugins_InsertEntityIntoSortedList(e, dist); }
-	static void InitAlphaAtomicList(void) { VisibilityPlugins_InitAlphaAtomicList(); }
-	static bool InsertAtomicIntoSortedList(RpAtomic *a, float dist) { return VisibilityPlugins_InsertAtomicIntoSortedList(a, dist); }
-	static bool InsertAtomicIntoBoatSortedList(RpAtomic *a, float dist) { return VisibilityPlugins_InsertAtomicIntoBoatSortedList(a, dist); }
-	static void SetRenderWareCamera(RwCamera *camera) { VisibilityPlugins_SetRenderWareCamera(camera); }
-	static void SetupVehicleVariables(RpClump *vehicle) { VisibilityPlugins_SetupVehicleVariables(vehicle); }
-	static RpAtomic *RenderAlphaAtomic(RpAtomic *atomic, int alpha) { return VisibilityPlugins_RenderAlphaAtomic(atomic, alpha); }
-	static RpAtomic *RenderFadingAtomic(RpAtomic *atm, float dist) { return VisibilityPlugins_RenderFadingAtomic(atm, dist); }
-	// The render callbacks are the C functions themselves so their addresses stay the same
-	static constexpr RpAtomicCallBackRender RenderWheelAtomicCB = VisibilityPlugins_RenderWheelAtomicCB;
-	static constexpr RpAtomicCallBackRender RenderObjNormalAtomic = VisibilityPlugins_RenderObjNormalAtomic;
-	static constexpr RpAtomicCallBackRender RenderWeaponCB = VisibilityPlugins_RenderWeaponCB;
-	static constexpr RpAtomicCallBackRender RenderVehicleHiDetailCB = VisibilityPlugins_RenderVehicleHiDetailCB;
-	static constexpr RpAtomicCallBackRender RenderVehicleHiDetailAlphaCB = VisibilityPlugins_RenderVehicleHiDetailAlphaCB;
-	static constexpr RpAtomicCallBackRender RenderVehicleHiDetailCB_BigVehicle = VisibilityPlugins_RenderVehicleHiDetailCB_BigVehicle;
-	static constexpr RpAtomicCallBackRender RenderVehicleHiDetailAlphaCB_BigVehicle = VisibilityPlugins_RenderVehicleHiDetailAlphaCB_BigVehicle;
-	static constexpr RpAtomicCallBackRender RenderVehicleHiDetailCB_Boat = VisibilityPlugins_RenderVehicleHiDetailCB_Boat;
-	static constexpr RpAtomicCallBackRender RenderVehicleHiDetailAlphaCB_Boat = VisibilityPlugins_RenderVehicleHiDetailAlphaCB_Boat;
-	static constexpr RpAtomicCallBackRender RenderVehicleLoDetailCB_Boat = VisibilityPlugins_RenderVehicleLoDetailCB_Boat;
-	static constexpr RpAtomicCallBackRender RenderVehicleLowDetailCB_BigVehicle = VisibilityPlugins_RenderVehicleLowDetailCB_BigVehicle;
-	static constexpr RpAtomicCallBackRender RenderVehicleLowDetailAlphaCB_BigVehicle = VisibilityPlugins_RenderVehicleLowDetailAlphaCB_BigVehicle;
-	static constexpr RpAtomicCallBackRender RenderVehicleReallyLowDetailCB = VisibilityPlugins_RenderVehicleReallyLowDetailCB;
-	static constexpr RpAtomicCallBackRender RenderVehicleReallyLowDetailCB_BigVehicle = VisibilityPlugins_RenderVehicleReallyLowDetailCB_BigVehicle;
-	static constexpr RpAtomicCallBackRender RenderTrainHiDetailCB = VisibilityPlugins_RenderTrainHiDetailCB;
-	static constexpr RpAtomicCallBackRender RenderTrainHiDetailAlphaCB = VisibilityPlugins_RenderTrainHiDetailAlphaCB;
-	static constexpr RpAtomicCallBackRender RenderVehicleRotorAlphaCB = VisibilityPlugins_RenderVehicleRotorAlphaCB;
-	static constexpr RpAtomicCallBackRender RenderVehicleTailRotorAlphaCB = VisibilityPlugins_RenderVehicleTailRotorAlphaCB;
-	static constexpr RpAtomicCallBackRender RenderPlayerCB = VisibilityPlugins_RenderPlayerCB;
-	static constexpr RpAtomicCallBackRender RenderPedCB = VisibilityPlugins_RenderPedCB;
-	static void RenderAtomicList(CSortedLinkList *list) { VisibilityPlugins_RenderAtomicList(list); }
-	static void RenderAlphaAtomics(void) { VisibilityPlugins_RenderAlphaAtomics(); }
-	static void RenderBoatAlphaAtomics(void) { VisibilityPlugins_RenderBoatAlphaAtomics(); }
-	static void RenderFadingEntities(CSortedLinkList *list) { VisibilityPlugins_RenderFadingEntitiesList(list); }
-	static void RenderFadingEntities(void) { VisibilityPlugins_RenderFadingEntities(); }
-	static void RenderFadingUnderwaterEntities(void) { VisibilityPlugins_RenderFadingUnderwaterEntities(); }
-	static bool FrustumSphereCB(RpClump *clump) { return VisibilityPlugins_FrustumSphereCB(clump); }
-	static float GetDistanceSquaredFromCamera(RwV3d *pos) { return VisibilityPlugins_GetDistanceSquaredFromCameraPos(pos); }
-	static float GetDistanceSquaredFromCamera(RwFrame *frame) { return VisibilityPlugins_GetDistanceSquaredFromCamera(frame); }
-	static float GetDotProductWithCameraVector(RwMatrix *atomicMat, RwMatrix *clumpMat, uint32 flags) { return VisibilityPlugins_GetDotProductWithCameraVector(atomicMat, clumpMat, flags); }
-	static void SetAtomicModelInfo(RpAtomic *atomic, CSimpleModelInfo *modelInfo) { VisibilityPlugins_SetAtomicModelInfo(atomic, (void*)modelInfo); }
-	static CSimpleModelInfo *GetAtomicModelInfo(RpAtomic *atomic) { return (CSimpleModelInfo*)VisibilityPlugins_GetAtomicModelInfo(atomic); }
-	static void SetAtomicFlag(RpAtomic *atomic, int f) { VisibilityPlugins_SetAtomicFlag(atomic, f); }
-	static void ClearAtomicFlag(RpAtomic *atomic, int f) { VisibilityPlugins_ClearAtomicFlag(atomic, f); }
-	static void SetAtomicId(RpAtomic *atomic, int id) { VisibilityPlugins_SetAtomicId(atomic, id); }
-	static int GetAtomicId(RpAtomic *atomic) { return VisibilityPlugins_GetAtomicId(atomic); }
-	static void SetAtomicRenderCallback(RpAtomic *atomic, RpAtomicCallBackRender cb) { VisibilityPlugins_SetAtomicRenderCallback(atomic, cb); }
-	static void SetFrameHierarchyId(RwFrame *frame, intptr id) { VisibilityPlugins_SetFrameHierarchyId(frame, id); }
-	static intptr GetFrameHierarchyId(RwFrame *frame) { return VisibilityPlugins_GetFrameHierarchyId(frame); }
-	static void SetClumpModelInfo(RpClump *clump, CClumpModelInfo *modelInfo) { VisibilityPlugins_SetClumpModelInfo(clump, (void*)modelInfo); }
-	static CClumpModelInfo *GetClumpModelInfo(RpClump *clump) { return (CClumpModelInfo*)VisibilityPlugins_GetClumpModelInfo(clump); }
-	static void SetClumpAlpha(RpClump *clump, int alpha) { VisibilityPlugins_SetClumpAlpha(clump, alpha); }
-	static int GetClumpAlpha(RpClump *clump) { return VisibilityPlugins_GetClumpAlpha(clump); }
-	static bool IsClumpVisible(RpClump *clump) { return VisibilityPlugins_IsClumpVisible(clump); }
-	static bool PluginAttach(void) { return VisibilityPlugins_PluginAttach(); }
-};
-#endif
 //- rouz edit (Claude)
 
 RpMaterial *SetAlphaCB(RpMaterial *material, void *data);
@@ -200,14 +125,8 @@ enum {
 };
 
 // Render callbacks for C as plain pointers
-#ifdef __cplusplus
-extern "C" {
-#endif
 void *VisibilityPlugins_GetRenderPlayerCB(void);
 void *VisibilityPlugins_GetRenderWeaponCB(void);
 void *VisibilityPlugins_GetRenderPedCB(void);
 void *VisibilityPlugins_GetRenderCB(int which);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

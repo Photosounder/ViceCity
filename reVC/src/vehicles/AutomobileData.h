@@ -1,10 +1,8 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CColPoint CColPoint;
 typedef struct CDamageManager CDamageManager;
 typedef struct CDoor CDoor;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
@@ -16,19 +14,11 @@ typedef struct CDoor CDoor;
 #include "WheelState.h"
 
 // Types keep their engine form in C++ and plain data in C
-#ifdef __cplusplus
-#define AUTODATA_ENUM(type) type
-#define AUTODATA_FRAME RwFrame
-typedef CVector AutoVec;
-class CEntity;
-class CPhysical;
-#else
 #define AUTODATA_ENUM(type) int
 #define AUTODATA_FRAME void
 typedef struct AutoVec {float x,y,z;} AutoVec;
 typedef struct CEntity CEntity;
 typedef struct CPhysical CPhysical;
-#endif
 
 // The automobile state that follows CVehicle, as plain data usable from C
 typedef struct CAutomobileData {

@@ -24,7 +24,5 @@ enum PedNode {
 
 	PED_NODE_MAX
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum PedNode PedNode;
-#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

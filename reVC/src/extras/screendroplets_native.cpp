@@ -10,7 +10,6 @@
 #endif
 
 #include "main.h"
-#include "RwHelper.h"
 #include "RenderBuffer.h"
 #include "postfx.h"
 #include "screendroplets.h"
@@ -36,7 +35,8 @@ static void openim2d_uv2(void);
 static void closeim2d_uv2(void);
 static void RenderIndexedPrimitive_UV2(RwPrimitiveType primType, Im2DVertexUV2 *vertices, RwInt32 numVertices, RwImVertexIndex *indices, RwInt32 numIndices);
 
-static Im2DVertexUV2 VertexBuffer[TEMPBUFFERVERTSIZE];
+// rouz edit (Claude): The vertex buffer is ScreenDroplets_vertexBuffer, C data in screendroplets.c with this layout
+static_assert(sizeof(Im2DVertexUV2) == sizeof(ScreenDropletsVertexUV2) && offsetof(Im2DVertexUV2, u2) == offsetof(ScreenDropletsVertexUV2, u2) && offsetof(Im2DVertexUV2, v2) == offsetof(ScreenDropletsVertexUV2, v2), "ScreenDropletsVertexUV2 layout differs from Im2DVertexUV2"); // rouz edit (Claude)
 
 void
 ScreenDropletsNative_InitDraw(void)
@@ -107,36 +107,12 @@ ScreenDropletsNative_EndOverride(void)
 #endif
 }
 
-void
-ScreenDropletsNative_SetVertex(int i, float x, float y, float screenz, float z, float recipz, int r, int g, int b, int a, float u, float v, float u2, float v2)
-{
-	Im2DVertexUV2 *vert = &VertexBuffer[i];
-	RwIm2DVertexSetScreenX(vert, x);
-	RwIm2DVertexSetScreenY(vert, y);
-	RwIm2DVertexSetScreenZ(vert, screenz);
-	RwIm2DVertexSetCameraZ(vert, z);
-	RwIm2DVertexSetRecipCameraZ(vert, recipz);
-	RwIm2DVertexSetIntRGBA(vert, r, g, b, a);
-	RwIm2DVertexSetU(vert, u, recipz);
-	RwIm2DVertexSetV(vert, v, recipz);
-	vert->u2 = u2;
-	vert->v2 = v2;
-}
+// rouz edit (Claude): ScreenDropletsNative_SetVertex is now ScreenDroplets_SetVertex in screendroplets.c
 
 void
 ScreenDropletsNative_Render(int numVertices, RwImVertexIndex *indices, int numIndices)
 {
-	RenderIndexedPrimitive_UV2(rwPRIMTYPETRILIST, VertexBuffer, numVertices, indices, numIndices);
-}
-
-bool
-ScreenDropletsNative_BeginScreenTextureSampling(void)
-{
-#ifdef REVC_SOFTWARE_POLYGONS
-	return SoftwarePolygons::BeginScreenTextureSampling();
-#else
-	return true;
-#endif
+	RenderIndexedPrimitive_UV2(rwPRIMTYPETRILIST, (Im2DVertexUV2*)ScreenDroplets_vertexBuffer, numVertices, indices, numIndices); // rouz edit (Claude)
 }
 
 /*
@@ -348,14 +324,14 @@ RenderIndexedPrimitive_UV2(RwPrimitiveType primType, Im2DVertexUV2 *vertices, Rw
 	//+ rouz edit (ChatGPT)
 	// Rasterize UV2 screen effects against the software framebuffer snapshot
 #ifdef REVC_SOFTWARE_POLYGONS
-	if(SoftwarePolygons::FramePending()){
+	if(SoftwarePolygons_FramePending()){ // rouz edit (Claude)
 		// Map screen-space droplet coordinates against the active camera raster without requiring a GPU backbuffer
 		//+ rouz edit (ChatGPT)
 		// Use the complete C post-processing owner and its live shared state
 		RwRaster *sampleRaster = (RwRaster*)PostFX_pBackBuffer; // rouz edit (Claude): the C global is void*
 		if(!sampleRaster && Scene.camera)
 			sampleRaster = RwCameraGetRaster(Scene.camera);
-		if(SoftwarePolygons::CapturingWorldEffects() && sampleRaster &&
+		if(SoftwarePolygons_CapturingWorldEffects() && sampleRaster && // rouz edit (Claude)
 		   RwRasterGetWidth(sampleRaster) > 0 && RwRasterGetHeight(sampleRaster) > 0 &&
 		   numVertices > 0 && numIndices > 0){
 			std::vector<float> secondaryUVs((size_t)numVertices*2);
@@ -363,7 +339,7 @@ RenderIndexedPrimitive_UV2(RwPrimitiveType primType, Im2DVertexUV2 *vertices, Rw
 				secondaryUVs[(size_t)i*2] = vertices[i].u2;
 				secondaryUVs[(size_t)i*2+1] = vertices[i].v2;
 			}
-			SoftwarePolygons::RenderImmediate2DUV2(primType, vertices, numVertices,
+			SoftwarePolygons_RenderImmediate2DUV2(primType, vertices, numVertices, // rouz edit (Claude)
 				(const unsigned short*)indices, numIndices, secondaryUVs.data(),
 				RwRasterGetWidth(sampleRaster), RwRasterGetHeight(sampleRaster));
 		}

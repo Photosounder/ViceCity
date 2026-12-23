@@ -1,12 +1,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CVehicle CVehicle;
-#endif // rouz edit (Claude)
 #include "Rubbish.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 RubbishVector Rubbish_BackendCameraPosition(void);
 float Rubbish_BackendCameraX(void);
 float Rubbish_BackendCameraY(void);
@@ -50,7 +45,4 @@ void Rubbish_BackendRenderIndexed(int count);
 void Rubbish_BackendEnd(void);
 void Rubbish_BackendPush(const char *name);
 void Rubbish_BackendPop(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

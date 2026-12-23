@@ -4,9 +4,6 @@
 #include <stdbool.h>
 #include "VectorMath.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Water level at a point of a water block: the level of the block plus the waves, 0 and false when the water is more than 3 units above the point (unless bDontCheckZ), fX is not yet offset and x and y are the small sector of the point
 bool WaterMath_LevelWithWaves(float *level, uint32_t timeMs, float windClipped, float fX, float fY, float fZ, bool dontCheckZ, int32_t x, int32_t y);
 // Height of the waves of a small sector without a base level
@@ -47,7 +44,4 @@ bool WaterMath_NormaliseWakeDirection(float dir[2], float squaredDistance);
 int WaterLevel_MaskAlpha(int alpha, float alphaMul, float dx, float dy);
 // Whether a water particle moved by more than a limit, as the sum of its movement on the three axes
 bool WaterLevel_MovedFarther(float dx, float dy, float dz, float limit);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

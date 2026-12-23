@@ -1,9 +1,7 @@
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CImaADPCMDecoder CImaADPCMDecoder;
 typedef struct CSortStereoBuffer CSortStereoBuffer;
 typedef struct CVagDecoder CVagDecoder;
-#endif // rouz edit (Claude)
 
 //+ rouz edit (ChatGPT)
 #include <assert.h>

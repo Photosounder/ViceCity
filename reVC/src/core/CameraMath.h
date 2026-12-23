@@ -5,9 +5,6 @@
 #include <stdint.h>
 #include "VectorMath.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Frustum visibility tests, the four frustum normals are the camera ones, matrices use the float[4][4] layout of CMatrix
 bool CameraMath_IsPointVisible(const VectorMath3 normals[4], VectorMath3 center, const float mat[4][4]);
 bool CameraMath_IsSphereVisible(const VectorMath3 normals[4], VectorMath3 center, float radius, const float mat[4][4]);
@@ -267,7 +264,4 @@ void Camera_NormalisedDifference(const CVector *a, const CVector *b, CVector *ou
 void Camera_OrthonormalBasis(const CVector *frontIn, const CVector *upIn, CVector *frontOut, CVector *rightOut, CVector *upOut);
 // Camera basis for a top-down view: front normalised, right fixed at (-1, 0, 0), up the cross product of front and right normalised
 void Camera_TopDownBasis(const CVector *frontIn, CVector *frontOut, CVector *rightOut, CVector *upOut);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

@@ -1,18 +1,13 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPool CPool;
 typedef struct CVehicleStruct CVehicleStruct;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "EntityLayout.h"
 #include "VehicleLogic.h"
 #include "Pool.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Vehicle pool helpers of the traffic code, the tests that need other systems are supplied as callbacks
 typedef bool (*CarCtrlVehicleTest)(void *vehicle);
 // Closest vehicle to a point that may be removed to make room in the pool, or NULL
@@ -144,7 +139,4 @@ float CarCtrl_WeaveScanDistance(float speed2D);
 float CarCtrl_BoatProjection(float distanceToPlayer);
 // Angle of the horizontal part of a forward direction, which is normalised first like CVector2D::Normalise does (a zero vector becomes (1, 0))
 float CarCtrl_ForwardAngle(float forwardX, float forwardY);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

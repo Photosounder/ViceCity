@@ -6,9 +6,6 @@
 typedef struct ShadowVector2 {float x,y;} ShadowVector2;
 typedef struct ShadowVectorOut {float *x,*y,*z;} ShadowVectorOut;
 enum {SHADOW_MATRIX_RIGHT,SHADOW_MATRIX_UP,SHADOW_MATRIX_AT,SHADOW_MATRIX_POS};
-#ifdef __cplusplus
-extern "C" {
-#endif
 void re3_assert(const char*,const char*,unsigned int,const char*);
 void * Shadow_HostTextureCreate(void *raster);
 void Shadow_HostTextureRaster(void *texture,void *raster);
@@ -82,7 +79,4 @@ static inline RwHelperSphereRef Shadow_SphereRef(ShadowSphere *sphere)
     // Borrow actual C scalar receiver fields while leaving all SDK scratch storage inside the helper peer
     RwHelperSphereRef value={NULL,NULL,NULL,NULL};if(sphere){value.x=&sphere->center.x;value.y=&sphere->center.y;value.z=&sphere->center.z;value.radius=&sphere->radius;}return value;
 }
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

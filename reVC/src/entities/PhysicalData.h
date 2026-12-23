@@ -1,9 +1,7 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntryInfoList CEntryInfoList;
 typedef struct CPtrNode CPtrNode;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include "Lists.h"
 
@@ -12,12 +10,8 @@ enum {
 };
 
 // The vector members keep the engine CVector type in C++ and the same three floats in C
-#ifdef __cplusplus
-typedef CVector PhysicalVec;
-#else
 typedef struct PhysicalVec {float x,y,z;} PhysicalVec;
 typedef struct CEntity CEntity;
-#endif
 
 // The physical state that follows CEntity, as plain data usable from C
 typedef struct CPhysicalData {

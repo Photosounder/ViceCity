@@ -13,7 +13,5 @@ enum ModelInfoType
 	MITYPE_XTRACOMPS,	// unused but still in enum
 	MITYPE_HAND	// xbox and mobile
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum ModelInfoType ModelInfoType;
-#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

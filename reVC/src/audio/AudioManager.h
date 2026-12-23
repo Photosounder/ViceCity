@@ -1,11 +1,9 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntity CEntity;
 typedef struct CPed CPed;
 typedef struct CPlayerPed CPlayerPed;
 typedef struct CVehicle CVehicle;
-#endif // rouz edit (Claude)
 #include "../vehicles/WheelState.h"
 #include "../core/config.h"
 
@@ -13,48 +11,18 @@ typedef struct CVehicle CVehicle;
 #include "AudioCollision.h"
 #include "PolRadio.h"
 #include "AudioPoliceGame.h"
-#ifdef __cplusplus
-#include "VehicleModelInfo.h"
-#include "Vehicle.h"
-#endif
 
 #include "AudioSound.h"
 #include "AudioMath.h"
 #include "AudioGeometry.h"
 
-#ifdef __cplusplus
-VALIDATE_SIZE(tSound, 96);
-#endif
-
-#ifdef __cplusplus
-class CPhysical;
-class CAutomobile;
-#endif
-
 #include "AudioEntities.h"
 
-#ifdef __cplusplus
-VALIDATE_SIZE(tAudioEntity, 40);
-#endif
-
 #include "AudioPedComments.h"
-
-#ifdef __cplusplus
-VALIDATE_SIZE(cPedComments, 0x490);
-#endif
 
 #include "AudioMissionPosition.h"
 
 #include "AudioState.h"
-
-#ifdef __cplusplus
-class CEntity;
-class CPlane;
-#endif
-
-#ifdef __cplusplus
-VALIDATE_SIZE(cVehicleParams, 0x1C);
-#endif
 
 #include "AudioReflectionTypes.h" // rouz edit (ChatGPT)
 
@@ -129,9 +97,6 @@ typedef struct cAudioManager {
 
 } cAudioManager; // rouz edit (Claude): constructed and destroyed by AudioManager.c
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 int32_t AudioManager_CreateEntity(cAudioManager *manager, enum eAudioType type, void *entity);
 uint8_t
 AudioMission_GetLoadingStatus(cAudioManager *manager, uint8_t slot);
@@ -360,11 +325,7 @@ float AudioTrainHost_Speed(const CVehicle *vehicle);
 float AudioTrainHost_WagonPosition(const CVehicle *vehicle);
 #endif
 void AudioPed_Process(cAudioManager *manager, CPed *ped);
-#ifdef __cplusplus
-class CWeapon;
-#else
 typedef struct CWeapon CWeapon;
-#endif
 void AudioPedOneShots_Process(cAudioManager *manager, cPedParams *params);
 CEntity * AudioPedOneShotsHost_Entity(CPed *ped);
 CWeapon * AudioPedOneShotsHost_Weapon(CPed *ped);
@@ -552,9 +513,6 @@ void AudioBank_LoadIfNecessary(uint8_t bank);
 void AudioOwner_Destroy(cAudioManager *manager);
 void AudioManager_InitState(cAudioManager *manager);
 void AudioManager_GenerateRandomTable(int32_t randomTable[5]);
-#ifdef __cplusplus
-}
-#endif
 
 /*
    Manual loop points are not on PS2 so let's have these macros to avoid massive ifndefs.
@@ -589,20 +547,10 @@ void AudioManager_GenerateRandomTable(int32_t randomTable[5]);
 #endif
 
 #if defined(AUDIO_MSS) && !defined(PS2_AUDIO_CHANNELS)
-#ifdef __cplusplus
-static_assert(sizeof(cAudioManager) == 0x5558, "cAudioManager: error");
-#else
 _Static_assert(sizeof(cAudioManager) == 0x5558, "cAudioManager: error");
 #endif
-#endif
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern cAudioManager AudioManager;
-#ifdef __cplusplus
-}
-#endif
 
 enum
 {

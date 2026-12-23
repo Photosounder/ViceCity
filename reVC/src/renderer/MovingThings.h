@@ -3,11 +3,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
-#ifdef __cplusplus
-class CEntity;
-#else
 typedef struct CEntity CEntity;
-#endif
 #define NUMMOVINGTHINGS 48
 typedef struct MovingThingVector { float x,y,z; } MovingThingVector;
 typedef struct MovingThing {
@@ -16,9 +12,6 @@ typedef struct MovingThing {
     MovingThingVector m_vecPosn;
     CEntity *m_pEntity;
 } MovingThing;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern MovingThing MovingThings_StartCloseList,MovingThings_EndCloseList;
 extern MovingThing MovingThings_aMovingThings[NUMMOVINGTHINGS];
 extern int16_t MovingThings_Num;
@@ -35,7 +28,4 @@ void MovingThing_Update(MovingThing *thing);
 void MovingThing_AddToList(MovingThing *thing,MovingThing *after);
 void MovingThing_RemoveFromList(MovingThing *thing);
 int16_t MovingThing_SizeList(MovingThing *thing);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

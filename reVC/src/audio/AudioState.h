@@ -6,13 +6,8 @@
 #include "../vehicles/Transmission.h"
 #include "../core/config.h"
 
-#ifdef __cplusplus
-class CPed;
-class CVehicle;
-#else
 typedef struct CPed CPed;
 typedef struct CVehicle CVehicle;
-#endif
 
 typedef struct cAudioScriptObjectManager {
 	int32_t m_anScriptObjectEntityIndices[NUM_SCRIPT_MAX_ENTITIES];

@@ -18,9 +18,6 @@ enum {
     BRIGHTLIGHT_SIREN,
     BRIGHTLIGHT_FRONT=BRIGHTLIGHT_FRONT_LONG,BRIGHTLIGHT_REAR=BRIGHTLIGHT_REAR_LONG
 };
-#ifdef __cplusplus
-extern "C" {
-#endif
 void BrightLights_Init(void);
 void BrightLights_RegisterOne(BrightLightVector pos,BrightLightVector up,BrightLightVector side,BrightLightVector front,uint8_t type,uint8_t red,uint8_t green,uint8_t blue);
 void BrightLights_Render(bool reuseFlicker);
@@ -28,11 +25,6 @@ void BrightLights_RenderOutGeometryBuffer(void);
 //+ rouz edit (Claude)
 // C linkage, defined in C; the default colour arguments are C++ only
 BrightLightVector BrightLights_FromVector(CVector value);
-#ifdef __cplusplus
-void BrightLights_RegisterOneLegacy(CVector pos,CVector up,CVector side,CVector front,uint8_t type,uint8_t red=0,uint8_t green=0,uint8_t blue=0);
-}
-#else
 void BrightLights_RegisterOneLegacy(CVector pos,CVector up,CVector side,CVector front,uint8_t type,uint8_t red,uint8_t green,uint8_t blue);
-#endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

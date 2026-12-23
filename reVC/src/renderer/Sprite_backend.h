@@ -2,9 +2,6 @@
 #pragma once
 #include "Sprite.h"
 #include "RwHelper_backend.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 int32_t Sprite_HostScreenWidth(void);
 int32_t Sprite_HostScreenHeight(void);
 float Sprite_HostFrontX(void);
@@ -24,7 +21,4 @@ bool Sprite_HostCapturingWorldEffects(void);
 #endif
 enum {SPRITE_CONST_rwPRIMTYPETRIFAN,SPRITE_CONST_rwPRIMTYPETRILIST,SPRITE_CONST_rwRENDERSTATEZTESTENABLE};
 int32_t Sprite_HostConstant(int32_t identity);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

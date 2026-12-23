@@ -1,12 +1,10 @@
 //+ rouz edit (ChatGPT)
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CCFODynamic CCFODynamic;
 typedef struct CCFOSelect CCFOSelect;
 typedef struct CCFOSlider CCFOSlider;
 typedef struct CMenuManager CMenuManager;
-#endif // rouz edit (Claude)
 #include "TextLanguages.h"
 #ifdef PS2_MENU
 #include "Frontend_PS2.h"
@@ -128,18 +126,10 @@ enum
 	MENUALIGN_RIGHT,
 	MENUALIGN_CENTER,
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eMenuSprites eMenuSprites;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eSaveSlot eSaveSlot;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eMenuScreen eMenuScreen;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eMenuAction eMenuAction;
-#endif // rouz edit (Claude)
 
 enum eMenuSprites
 {
@@ -193,9 +183,7 @@ enum eSaveSlot
 	SAVESLOT_8,
 	SAVESLOT_LABEL = 36
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eCheckHover eCheckHover;
-#endif // rouz edit (Claude)
 
 enum eMenuScreen
 {
@@ -338,24 +326,12 @@ enum eMenuAction
 	MENUACTION_UNK114
 #endif
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct BottomBarOption BottomBarOption;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eControlMethod eControlMethod;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum ControllerSetupColumn ControllerSetupColumn;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct tSkinInfo tSkinInfo;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CMenuScreen CMenuScreen;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CCustomScreenLayout CCustomScreenLayout;
-#endif // rouz edit (Claude)
 
 enum eCheckHover
 {
@@ -401,12 +377,8 @@ enum eCheckHover
 #endif
 	HOVEROPTION_NOT_HOVERING,
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CCFO CCFO;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CMenuScreenCustom CMenuScreenCustom;
-#endif // rouz edit (Claude)
 
 enum
 {
@@ -482,67 +454,6 @@ struct CCFO
 	const char *save;
 };
 
-#ifdef __cplusplus // rouz edit (Claude)
-struct CCFOSelect : CCFO
-{
-	char** rightTexts;
-	int8 numRightTexts;
-	bool onlyApplyOnEnter;
-	int8 displayedValue; // only if onlyApplyOnEnter enabled for now
-	int8 lastSavedValue; // only if onlyApplyOnEnter enabled
-	ChangeFunc changeFunc;
-	bool disableIfGameLoaded;
-
-	CCFOSelect() {};
-	CCFOSelect(int8* value, const char* saveCat, const char* save, const char** rightTexts, int8 numRightTexts, bool onlyApplyOnEnter, ChangeFunc changeFunc = nil, bool disableIfGameLoaded = false){
-		this->value = value;
-		if (value)
-			this->lastSavedValue = this->displayedValue = *value;
-
-		this->saveCat = saveCat;
-		this->save = save;
-		this->rightTexts = (char**)rightTexts;
-		this->numRightTexts = numRightTexts;
-		this->onlyApplyOnEnter = onlyApplyOnEnter;
-		this->changeFunc = changeFunc;
-		this->disableIfGameLoaded = disableIfGameLoaded;
-	}
-};
-
-// Value is float in here
-struct CCFOSlider : CCFO
-{
-	ChangeFuncFloat changeFunc;
-	float min;
-	float max;
-
-	CCFOSlider() {};
-	CCFOSlider(float* value, const char* saveCat, const char* save, float min, float max, ChangeFuncFloat changeFunc = nil){
-		this->value = value;
-		this->saveCat = saveCat;
-		this->save = save;
-		this->changeFunc = changeFunc;
-		this->min = min;
-		this->max = max;
-	}
-};
-
-struct CCFODynamic : CCFO
-{
-	DrawFunc drawFunc;
-	ButtonPressFunc buttonPressFunc;
-
-	CCFODynamic() {};
-	CCFODynamic(int8* value, const char* saveCat, const char* save, DrawFunc drawFunc, ButtonPressFunc buttonPressFunc){
-		this->value = value;
-		this->saveCat = saveCat;
-		this->save = save;
-		this->drawFunc = drawFunc;
-		this->buttonPressFunc = buttonPressFunc;
-	}
-};
-static_assert(sizeof(CCFOSelect) == 56 && sizeof(CCFODynamic) == 40, "CFO C layouts"); // rouz edit (Claude)
-#else
 //+ rouz edit (Claude)
 // C views of the option payloads, with the base CCFO members first as in the C++ structs
 struct CCFOSelect
@@ -558,7 +469,15 @@ struct CCFOSelect
 	ChangeFunc changeFunc;
 	bool disableIfGameLoaded;
 };
-typedef struct CCFOSlider CCFOSlider;
+struct CCFOSlider
+{
+	void *value;
+	const char *saveCat;
+	const char *save;
+	ChangeFuncFloat changeFunc;
+	float min;
+	float max;
+};
 struct CCFODynamic
 {
 	void *value;
@@ -567,9 +486,8 @@ struct CCFODynamic
 	DrawFunc drawFunc;
 	ButtonPressFunc buttonPressFunc;
 };
-_Static_assert(sizeof(CCFOSelect) == 56 && sizeof(CCFODynamic) == 40, "CFO C layouts");
+_Static_assert(sizeof(CCFOSelect) == 56 && sizeof(CCFODynamic) == 40 && sizeof(CCFOSlider) == 40, "CFO C layouts");
 //- rouz edit (Claude)
-#endif // rouz edit (Claude)
 
 struct CMenuScreenCustom
 {
@@ -600,369 +518,271 @@ struct CMenuScreenCustom
 COMMON_EXTERN_C CMenuScreenCustom aScreens[MENUPAGES]; // rouz edit (Claude): C linkage, frontendoption.c fills it
 #endif
 
-#ifdef __cplusplus // rouz edit (Claude)
-struct MenuTrapezoid
-{
-	float topLeft_x;
-	float topLeft_y;
-	float topRight_x;
-	float topRight_y;
-	float bottomLeft_x;
-	float bottomLeft_y;
-	float bottomRight_x;
-	float bottomRight_y;
-	float old_topRight_x;
-	float old_topRight_y;
-	float old_topLeft_x;
-	float old_topLeft_y;
-	float old_bottomLeft_x;
-	float old_bottomLeft_y;
-	float old_bottomRight_x;
-	float old_bottomRight_y;
-	float mult_topRight_x;
-	float mult_topRight_y;
-	float mult_topLeft_x;
-	float mult_topLeft_y;
-	float mult_bottomLeft_x;
-	float mult_bottomLeft_y;
-	float mult_bottomRight_x;
-	float mult_bottomRight_y;
-
-	MenuTrapezoid(float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4) {
-		topLeft_x = x1;
-		topLeft_y = y1;
-		topRight_x = x2;
-		topRight_y = y2;
-		bottomLeft_x = x3;
-		bottomLeft_y = y3;
-		bottomRight_x = x4;
-		bottomRight_y = y4;
-	};
-
-	void SaveCurrentCoors() {
-		old_topLeft_x = topLeft_x;
-		old_topLeft_y = topLeft_y;
-		old_topRight_x = topRight_x;
-		old_topRight_y = topRight_y;
-		old_bottomLeft_x = bottomLeft_x;
-		old_bottomLeft_y = bottomLeft_y;
-		old_bottomRight_x = bottomRight_x;
-		old_bottomRight_y = bottomRight_y;
-	}
-
-	void Translate(int delta) {
-		bottomRight_x = delta * mult_bottomRight_x + old_bottomRight_x;
-		bottomRight_y = delta * mult_bottomRight_y + old_bottomRight_y;
-		bottomLeft_x = delta * mult_bottomLeft_x + old_bottomLeft_x;
-		bottomLeft_y = delta * mult_bottomLeft_y + old_bottomLeft_y;
-		topRight_x = delta * mult_topRight_x + old_topRight_x;
-		topRight_y = delta * mult_topRight_y + old_topRight_y;
-		topLeft_x = delta * mult_topLeft_x + old_topLeft_x;
-		topLeft_y = delta * mult_topLeft_y + old_topLeft_y;
-	}
-
-	void UpdateMultipliers() {
-		mult_bottomRight_x = (bottomRight_x - old_bottomRight_x) / 255.0f;
-		mult_bottomRight_y = (bottomRight_y - old_bottomRight_y) / 255.0f;
-		mult_bottomLeft_x = (bottomLeft_x - old_bottomLeft_x) / 255.0f;
-		mult_bottomLeft_y = (bottomLeft_y - old_bottomLeft_y) / 255.0f;
-		mult_topRight_x = (topRight_x - old_topRight_x) / 255.0f;
-		mult_topRight_y = (topRight_y - old_topRight_y) / 255.0f;
-		mult_topLeft_x = (topLeft_x - old_topLeft_x) / 255.0f;
-		mult_topLeft_y = (topLeft_y - old_topLeft_y) / 255.0f;
-	}
-};
-
-class CMenuManager
-{
-public:
-	int8 m_StatsScrollDirection;
-	float m_StatsScrollSpeed;
-	uint8 field_8;
-	bool m_PrefsUseVibration;
-	bool m_PrefsShowHud;
-	int32 m_PrefsRadarMode;
-	bool m_DisplayControllerOnFoot;
-	bool m_bShutDownFrontEndRequested;
-	bool m_bStartUpFrontEndRequested;
-	int32 m_KeyPressedCode;
-	int32 m_PrefsBrightness;
-	float m_PrefsLOD;
-	int8 m_PrefsShowSubtitles;
-	int8 m_PrefsShowLegends;
-	int8 m_PrefsUseWideScreen;
-	int8 m_PrefsVsync;
-	int8 m_PrefsVsyncDisp;
-	int8 m_PrefsFrameLimiter;
-	int8 m_nPrefsAudio3DProviderIndex;
-	int8 m_PrefsSpeakers;
-	int8 m_PrefsDMA;
-	int8 m_PrefsSfxVolume;
-	int8 m_PrefsMusicVolume;
-	int8 m_PrefsRadioStation;
-	uint8 m_PrefsStereoMono; // unused except restore settings
-	int32 m_nCurrOption;
-	bool m_bQuitGameNoCD;
-	bool m_bMenuMapActive;
-	bool m_AllowNavigation;
-	uint8 field_37;
-	bool m_bMenuActive;
-	bool m_bWantToRestart;
-	bool m_bFirstTime;
-	bool m_bActivateSaveMenu;
-	bool m_bWantToLoad;
-	float m_fMapSize;
-	float m_fMapCenterX;
-	float m_fMapCenterY;
-	uint32 OS_Language;
-	int32 m_PrefsLanguage;
-	int32 field_54;
-	int8 m_bLanguageLoaded;
-	uint8 m_PrefsAllowNastyGame;
-	int8 m_PrefsMP3BoostVolume;
-	int8 m_ControlMethod;
-	int32 m_nPrefsVideoMode;
-	int32 m_nDisplayVideoMode;
-	int32 m_nMouseTempPosX;
-	int32 m_nMouseTempPosY;
-	bool m_bGameNotLoaded;
-	int8 m_lastWorking3DAudioProvider;
-	bool m_bFrontEnd_ReloadObrTxtGxt;
-	int32 *pEditString;
-	uint8 field_74[4];
-	int32 *pControlEdit;
-	bool m_OnlySaveMenu;
-	int32 m_firstStartCounter;
-	Sprite2d m_aFrontEndSprites[NUM_MENU_SPRITES];
-	bool m_bSpritesLoaded;
-	int32 m_LeftMostRadioX;
-	int32 m_ScrollRadioBy;
-	int32 m_nCurrScreen;
-	int32 m_nPrevScreen;
-	int32 m_nCurrSaveSlot;
-	uint32 m_LastScreenSwitch;
-	int32 m_nMenuFadeAlpha;
-	int32 m_nOptionHighlightTransitionBlend;
-	bool bMenuChangeOngoing;
-	int32 MouseButtonJustClicked;
-	int32 JoyButtonJustClicked;
-	bool DisplayComboButtonErrMsg;
-	bool m_NoEmptyBinding;
-	bool m_ShowEmptyBindingError;
-	int32 m_nHelperTextAlpha;
-	bool m_bPressedPgUpOnList;
-	bool m_bPressedPgDnOnList;
-	bool m_bPressedUpOnList;
-	bool m_bPressedDownOnList;
-	bool m_bPressedScrollButton;
-	uint8 field_129;
-	uint8 field_12A;
-	uint8 field_12B;
-	int32 m_nMousePosX;
-	int32 m_nMousePosY;
-	int32 m_nMouseOldPosX;
-	int32 m_nMouseOldPosY;
-	int32 m_nHoverOption;
-	bool m_bShowMouse;
-	int32 m_nOptionMouseHovering;
-	bool m_bStartWaitingForKeyBind;
-	bool m_bWaitingForNewKeyBind;
-	bool m_bKeyChangeNotProcessed;
-	int32 m_CurrCntrlAction;
-	uint8 field_150;
-	uint8 field_151;
-	uint8 field_152;
-	uint8 field_153;
-	int32 m_nSelectedContSetupColumn;
-	bool m_bKeyIsOK;
-	bool field_159;
-	uint8 m_nCurrExLayer;
-	char m_PrefsSkinFile[256];
-	char m_aSkinName[256];
-	uint8 field_35B;
-	int32 m_nHelperTextMsgId;
-	tSkinInfo m_pSkinListHead;
-	tSkinInfo *m_pSelectedSkin;
-	int32 m_nFirstVisibleRowOnList;
-	float m_nScrollbarTopMargin;
-	int32 m_nTotalListRow;
-	int32 m_nSkinsTotal;
-	uint8 field_67C[4];
-	int32 m_nSelectedListRow;
-	bool m_bSkinsEnumerated;
-
+//+ rouz edit (Claude)
+// The CMenuManager fields, shared by the C struct and the C++ class
 #ifdef IMPROVED_VIDEOMODE
-	int32 m_nPrefsWidth;
-	int32 m_nPrefsHeight;
-	int32 m_nPrefsDepth;
-	int32 m_nPrefsWindowed;
-	int32 m_nPrefsSubsystem;
+#define CMENUMANAGER_FIELDS_VIDEOMODE \
+	int32 m_nPrefsWidth; \
+	int32 m_nPrefsHeight; \
+	int32 m_nPrefsDepth; \
+	int32 m_nPrefsWindowed; \
+	int32 m_nPrefsSubsystem; \
 	int32 m_nSelectedScreenMode;
+#else
+#define CMENUMANAGER_FIELDS_VIDEOMODE
 #endif
 #ifdef MULTISAMPLING
-	int8 m_nPrefsMSAALevel;
+#define CMENUMANAGER_FIELDS_MSAA \
+	int8 m_nPrefsMSAALevel; \
 	int8 m_nDisplayMSAALevel;
-#endif
-
-#ifdef MISSION_REPLAY
-	bool m_bAttemptingMissionRetry;
-#endif
-
-#ifdef GAMEPAD_MENU
-	enum
-	{
-		CONTROLLER_DUALSHOCK2 = 0,
-		CONTROLLER_DUALSHOCK3,
-		CONTROLLER_DUALSHOCK4,
-		CONTROLLER_XBOX360,
-		CONTROLLER_XBOXONE,
-		CONTROLLER_NINTENDO_SWITCH,
-	};
-
-	int8 m_PrefsControllerType;
-#endif
-	enum LANGUAGE
-	{
-		LANGUAGE_AMERICAN = TEXT_LANGUAGE_AMERICAN,
-		LANGUAGE_FRENCH = TEXT_LANGUAGE_FRENCH,
-		LANGUAGE_GERMAN = TEXT_LANGUAGE_GERMAN,
-		LANGUAGE_ITALIAN = TEXT_LANGUAGE_ITALIAN,
-		LANGUAGE_SPANISH = TEXT_LANGUAGE_SPANISH,
-#ifdef MORE_LANGUAGES
-		LANGUAGE_POLISH = TEXT_LANGUAGE_POLISH,
-		LANGUAGE_RUSSIAN = TEXT_LANGUAGE_RUSSIAN,
-		LANGUAGE_JAPANESE = TEXT_LANGUAGE_JAPANESE,
-#endif
-	};
-	bool GetIsMenuActive() {return !!m_bMenuActive;}
-
-#ifdef CUTSCENE_BORDERS_SWITCH
-	static bool m_PrefsCutsceneBorders;
-#endif
-
-#ifndef MASTER
-	static bool m_PrefsMarketing;
-	static bool m_PrefsDisableTutorials;
-#endif // !MASTER
-
-	CMenuManager(void);
-	~CMenuManager(void)
-    {
-        // Retain parent shutdown before reversing embedded C sprite lifetimes
-        UnloadTextures();Sprite2d_DeinitArray(m_aFrontEndSprites,sizeof(m_aFrontEndSprites)/sizeof(m_aFrontEndSprites[0]));
-    }
-
-#ifdef NO_ISLAND_LOADING
-	enum
-	{
-		ISLAND_LOADING_LOW = 0,
-		ISLAND_LOADING_MEDIUM,
-		ISLAND_LOADING_HIGH
-	};
-
-	int8 m_PrefsIslandLoading;
-
-	#define ISLAND_LOADING_IS(p) if (FrontEndMenuManager.m_PrefsIslandLoading == CMenuManager::ISLAND_LOADING_##p)
-	#define ISLAND_LOADING_ISNT(p) if (FrontEndMenuManager.m_PrefsIslandLoading != CMenuManager::ISLAND_LOADING_##p)
 #else
-	#define ISLAND_LOADING_IS(p)
-	#define ISLAND_LOADING_ISNT(p)
+#define CMENUMANAGER_FIELDS_MSAA
 #endif
-
-#ifdef XBOX_MESSAGE_SCREEN
-	static uint32 m_nDialogHideTimer;
-	static uint32 m_nDialogHideTimerPauseMode;
-	static bool m_bDialogOpen;
-	static wchar *m_pDialogText;
-	static bool m_bSaveWasSuccessful;
-
-	static void SetDialogText(const char*);
-	static bool DialogTextCmp(const char*);
-	static void ToggleDialog(bool);
-	static void SetDialogTimer(uint32);
-	void ProcessDialogTimer(void);
-	void DrawOverlays(void);
-	void CloseDialog(void);
+#ifdef MISSION_REPLAY
+#define CMENUMANAGER_FIELDS_REPLAY \
+	bool m_bAttemptingMissionRetry;
+#else
+#define CMENUMANAGER_FIELDS_REPLAY
 #endif
-
-	void Initialise();
-	void PrintMap();
-	void SetFrontEndRenderStates();
-	static void CentreMousePointer();
-	void CheckCodesForControls(int);
-	bool CheckHover(int x1, int x2, int y1, int y2);
-	void CheckSliderMovement(int);
-	void DisplayHelperText(char*);
-	int DisplaySlider(float, float, float, float, float, float, float);
-	void DoSettingsBeforeStartingAGame();
-	void DrawStandardMenus(bool);
-	void DrawControllerBound(int32, int32, int32, int8);
-	void DrawControllerScreenExtraText(int, int, int);
-	void DrawControllerSetupScreen();
-	void DrawQuitGameScreen();
-	void DrawFrontEnd();
-	void DrawBackground(bool transitionCall);
-	void DrawPlayerSetupScreen(bool);
-	int FadeIn(int alpha);
-	int GetStartOptionsCntrlConfigScreens();
-	void InitialiseChangedLanguageSettings();
-	void LoadAllTextures();
-	void LoadSettings();
-	void MessageScreen(const char *str, bool);
-	void SmallMessageScreen(const char *str);
-	void PrintBriefs();
-	static void PrintErrorMessage();
-	void PrintStats();
-	void Process();
-	void ProcessList(bool &optionSelected, bool &goBack);
-	void UserInput();
-	void ProcessUserInput(uint8, uint8, uint8, uint8, int8);
-	void ChangeRadioStation(int8);
-	void ProcessFileActions();
-	void ProcessOnOffMenuOptions();
-	void RequestFrontEndShutDown();
-	void RequestFrontEndStartUp();
-	void ResetHelperText();
-	void SaveSettings();
-	void SetHelperText(int text);
-	float StretchX(float);
-	float StretchY(float);
-	void SwitchMenuOnAndOff();
-	void UnloadTextures();
-	void WaitForUserCD();
-	int GetNumOptionsCntrlConfigScreens();
-	void SwitchToNewScreen(int8);
-	void AdditionalOptionInput(bool &goBack);
-	void ExportStats(void);
-	void PrintRadioSelector(void);
-
-	// New (not in function or inlined in the game)
-	void ThingsToDoBeforeLeavingPage();
-	void ScrollUpListByOne();
-	void ScrollDownListByOne();
-	void PageUpList(bool);
-	void PageDownList(bool);
-	int8 GetPreviousPageOption();
-	
-	// uint8 GetNumberOfMenuOptions();
 #ifdef GAMEPAD_MENU
-	void LoadController(int8 type);
-	void PrintController(void);
+#define CMENUMANAGER_FIELDS_PADMENU \
+	int8 m_PrefsControllerType;
+#else
+#define CMENUMANAGER_FIELDS_PADMENU
 #endif
-};
-#endif // rouz edit (Claude)
+#ifdef NO_ISLAND_LOADING
+#define CMENUMANAGER_FIELDS_ISLAND \
+	int8 m_PrefsIslandLoading;
+#else
+#define CMENUMANAGER_FIELDS_ISLAND
+#endif
+#define CMENUMANAGER_FIELDS \
+	int8 m_StatsScrollDirection; \
+	float m_StatsScrollSpeed; \
+	uint8 field_8; \
+	bool m_PrefsUseVibration; \
+	bool m_PrefsShowHud; \
+	int32 m_PrefsRadarMode; \
+	bool m_DisplayControllerOnFoot; \
+	bool m_bShutDownFrontEndRequested; \
+	bool m_bStartUpFrontEndRequested; \
+	int32 m_KeyPressedCode; \
+	int32 m_PrefsBrightness; \
+	float m_PrefsLOD; \
+	int8 m_PrefsShowSubtitles; \
+	int8 m_PrefsShowLegends; \
+	int8 m_PrefsUseWideScreen; \
+	int8 m_PrefsVsync; \
+	int8 m_PrefsVsyncDisp; \
+	int8 m_PrefsFrameLimiter; \
+	int8 m_nPrefsAudio3DProviderIndex; \
+	int8 m_PrefsSpeakers; \
+	int8 m_PrefsDMA; \
+	int8 m_PrefsSfxVolume; \
+	int8 m_PrefsMusicVolume; \
+	int8 m_PrefsRadioStation; \
+	uint8 m_PrefsStereoMono; \
+	int32 m_nCurrOption; \
+	bool m_bQuitGameNoCD; \
+	bool m_bMenuMapActive; \
+	bool m_AllowNavigation; \
+	uint8 field_37; \
+	bool m_bMenuActive; \
+	bool m_bWantToRestart; \
+	bool m_bFirstTime; \
+	bool m_bActivateSaveMenu; \
+	bool m_bWantToLoad; \
+	float m_fMapSize; \
+	float m_fMapCenterX; \
+	float m_fMapCenterY; \
+	uint32 OS_Language; \
+	int32 m_PrefsLanguage; \
+	int32 field_54; \
+	int8 m_bLanguageLoaded; \
+	uint8 m_PrefsAllowNastyGame; \
+	int8 m_PrefsMP3BoostVolume; \
+	int8 m_ControlMethod; \
+	int32 m_nPrefsVideoMode; \
+	int32 m_nDisplayVideoMode; \
+	int32 m_nMouseTempPosX; \
+	int32 m_nMouseTempPosY; \
+	bool m_bGameNotLoaded; \
+	int8 m_lastWorking3DAudioProvider; \
+	bool m_bFrontEnd_ReloadObrTxtGxt; \
+	int32 *pEditString; \
+	uint8 field_74[4]; \
+	int32 *pControlEdit; \
+	bool m_OnlySaveMenu; \
+	int32 m_firstStartCounter; \
+	Sprite2d m_aFrontEndSprites[NUM_MENU_SPRITES]; \
+	bool m_bSpritesLoaded; \
+	int32 m_LeftMostRadioX; \
+	int32 m_ScrollRadioBy; \
+	int32 m_nCurrScreen; \
+	int32 m_nPrevScreen; \
+	int32 m_nCurrSaveSlot; \
+	uint32 m_LastScreenSwitch; \
+	int32 m_nMenuFadeAlpha; \
+	int32 m_nOptionHighlightTransitionBlend; \
+	bool bMenuChangeOngoing; \
+	int32 MouseButtonJustClicked; \
+	int32 JoyButtonJustClicked; \
+	bool DisplayComboButtonErrMsg; \
+	bool m_NoEmptyBinding; \
+	bool m_ShowEmptyBindingError; \
+	int32 m_nHelperTextAlpha; \
+	bool m_bPressedPgUpOnList; \
+	bool m_bPressedPgDnOnList; \
+	bool m_bPressedUpOnList; \
+	bool m_bPressedDownOnList; \
+	bool m_bPressedScrollButton; \
+	uint8 field_129; \
+	uint8 field_12A; \
+	uint8 field_12B; \
+	int32 m_nMousePosX; \
+	int32 m_nMousePosY; \
+	int32 m_nMouseOldPosX; \
+	int32 m_nMouseOldPosY; \
+	int32 m_nHoverOption; \
+	bool m_bShowMouse; \
+	int32 m_nOptionMouseHovering; \
+	bool m_bStartWaitingForKeyBind; \
+	bool m_bWaitingForNewKeyBind; \
+	bool m_bKeyChangeNotProcessed; \
+	int32 m_CurrCntrlAction; \
+	uint8 field_150; \
+	uint8 field_151; \
+	uint8 field_152; \
+	uint8 field_153; \
+	int32 m_nSelectedContSetupColumn; \
+	bool m_bKeyIsOK; \
+	bool field_159; \
+	uint8 m_nCurrExLayer; \
+	char m_PrefsSkinFile[256]; \
+	char m_aSkinName[256]; \
+	uint8 field_35B; \
+	int32 m_nHelperTextMsgId; \
+	tSkinInfo m_pSkinListHead; \
+	tSkinInfo *m_pSelectedSkin; \
+	int32 m_nFirstVisibleRowOnList; \
+	float m_nScrollbarTopMargin; \
+	int32 m_nTotalListRow; \
+	int32 m_nSkinsTotal; \
+	uint8 field_67C[4]; \
+	int32 m_nSelectedListRow; \
+	bool m_bSkinsEnumerated; \
+	CMENUMANAGER_FIELDS_VIDEOMODE CMENUMANAGER_FIELDS_MSAA CMENUMANAGER_FIELDS_REPLAY CMENUMANAGER_FIELDS_PADMENU CMENUMANAGER_FIELDS_ISLAND
+
+// The members, run on FrontEndMenuManager, and the class statics, defined in Frontend.c
+void MenuManager_ScrollUpListByOne(void);
+void MenuManager_ScrollDownListByOne(void);
+void MenuManager_PageUpList(bool playSoundOnSuccess);
+void MenuManager_PageDownList(bool playSoundOnSuccess);
+void MenuManager_ThingsToDoBeforeLeavingPage(void);
+int8 MenuManager_GetPreviousPageOption(void);
+void MenuManager_SwitchToNewScreen(int8 screen);
+void MenuManager_Construct(void);
+void MenuManager_SetFrontEndRenderStates(void);
+void MenuManager_Initialise(void);
+void MenuManager_CentreMousePointer(void);
+void MenuManager_CheckCodesForControls(int typeOfControl);
+bool MenuManager_CheckHover(int x1, int x2, int y1, int y2);
+void MenuManager_CheckSliderMovement(int value);
+void MenuManager_DisplayHelperText(char *text);
+int MenuManager_DisplaySlider(float x, float y, float mostLeftBarSize, float mostRightBarSize, float rectSize, float progress, float spacing);
+void MenuManager_DoSettingsBeforeStartingAGame(void);
+void MenuManager_DrawStandardMenus(bool activeScreen);
+int MenuManager_GetNumOptionsCntrlConfigScreens(void);
+void MenuManager_DrawControllerBound(int32 yStart, int32 xStart, int32 unused, int8 column);
+void MenuManager_DrawControllerScreenExtraText(int yStart, int xStart, int lineHeight);
+void MenuManager_DrawControllerSetupScreen(void);
+void MenuManager_DrawFrontEnd(void);
+void MenuManager_DrawBackground(bool transitionCall);
+void MenuManager_DrawPlayerSetupScreen(bool activeScreen);
+int MenuManager_FadeIn(int alpha);
+int MenuManager_GetStartOptionsCntrlConfigScreens(void);
+void MenuManager_InitialiseChangedLanguageSettings(void);
+void MenuManager_LoadAllTextures(void);
+void MenuManager_LoadSettings(void);
+void MenuManager_SaveSettings(void);
+void MenuManager_MessageScreen(const char *text, bool blackBg);
+void MenuManager_SmallMessageScreen(const char* text);
+void MenuManager_PrintBriefs(void);
+void MenuManager_PrintStats(void);
+void MenuManager_Process(void);
+void MenuManager_AdditionalOptionInput(bool *goBack);
+void MenuManager_ExportStats(void);
+void MenuManager_PrintRadioSelector(void);
+void MenuManager_ProcessList(bool *optionSelected, bool *goBack);
+void MenuManager_UserInput(void);
+void MenuManager_ProcessUserInput(uint8 goDown, uint8 goUp, uint8 optionSelected, uint8 goBack, int8 changeAmount);
+void MenuManager_ProcessOnOffMenuOptions(void);
+void MenuManager_RequestFrontEndShutDown(void);
+void MenuManager_RequestFrontEndStartUp(void);
+void MenuManager_ResetHelperText(void);
+void MenuManager_SetHelperText(int text);
+float MenuManager_StretchX(float x);
+float MenuManager_StretchY(float y);
+#ifdef XBOX_MESSAGE_SCREEN
+void MenuManager_CloseDialog(void);
+#endif
+#ifdef XBOX_MESSAGE_SCREEN
+void MenuManager_ProcessDialogTimer(void);
+#endif
+#ifdef XBOX_MESSAGE_SCREEN
+void MenuManager_SetDialogTimer(uint32 timer);
+#endif
+#ifdef XBOX_MESSAGE_SCREEN
+void MenuManager_SetDialogText(const char* key);
+#endif
+#ifdef XBOX_MESSAGE_SCREEN
+bool MenuManager_DialogTextCmp(const char* key);
+#endif
+#ifdef XBOX_MESSAGE_SCREEN
+void MenuManager_ToggleDialog(bool toggle);
+#endif
+#ifdef XBOX_MESSAGE_SCREEN
+void MenuManager_DrawOverlays(void);
+#endif
+void MenuManager_ProcessFileActions(void);
+void MenuManager_SwitchMenuOnAndOff(void);
+void MenuManager_UnloadTextures(void);
+void MenuManager_WaitForUserCD(void);
+void MenuManager_DrawQuitGameScreen(void);
+void MenuManager_PrintMap(void);
+void MenuManager_ChangeRadioStation(int8 increaseBy);
+#ifdef GAMEPAD_MENU
+void MenuManager_PrintController(void);
+#endif
+#ifdef GAMEPAD_MENU
+void MenuManager_LoadController(int8 type);
+#endif
+#ifdef CUTSCENE_BORDERS_SWITCH
+extern bool MenuManager_m_PrefsCutsceneBorders;
+#endif
+#ifndef MASTER
+extern bool MenuManager_m_PrefsMarketing;
+extern bool MenuManager_m_PrefsDisableTutorials;
+#endif
+#ifdef XBOX_MESSAGE_SCREEN
+extern uint32 MenuManager_m_nDialogHideTimer;
+extern uint32 MenuManager_m_nDialogHideTimerPauseMode;
+extern bool MenuManager_m_bDialogOpen;
+extern wchar *MenuManager_m_pDialogText;
+extern bool MenuManager_m_bSaveWasSuccessful;
+#endif
+//- rouz edit (Claude)
+
+struct CMenuManager { CMENUMANAGER_FIELDS }; // rouz edit (Claude)
 
 #ifndef IMPROVED_VIDEOMODE
 VALIDATE_SIZE(CMenuManager, 0x688);
 #endif
 
-extern CMenuManager FrontEndMenuManager;
+COMMON_EXTERN_C CMenuManager FrontEndMenuManager; // rouz edit (Claude): defined in Frontend.c
 
 //+ rouz edit (Claude)
 // C entry points into FrontEndMenuManager
-#ifdef __cplusplus
-extern "C" {
-#endif
 int8 Frontend_GetPrefsUseWideScreen(void);
 int32 Frontend_GetPrefsLanguage(void);
 bool Frontend_GetPrefsMarketing(void);
@@ -1022,12 +842,8 @@ bool Frontend_GetPrefsCutsceneBorders(void);
 int8 Frontend_GetPrefsIslandLoading(void);
 #endif
 //- rouz edit (Claude)
-#ifdef __cplusplus
-}
-#endif
 //+ rouz edit (Claude)
 // The island loading preference tests for C, the C++ ones are in CMenuManager
-#ifndef __cplusplus
 #ifdef NO_ISLAND_LOADING
 enum { ISLAND_LOADING_LOW = 0, ISLAND_LOADING_MEDIUM, ISLAND_LOADING_HIGH };
 #define ISLAND_LOADING_IS(p) if (Frontend_GetPrefsIslandLoading() == ISLAND_LOADING_##p)
@@ -1035,7 +851,6 @@ enum { ISLAND_LOADING_LOW = 0, ISLAND_LOADING_MEDIUM, ISLAND_LOADING_HIGH };
 #else
 #define ISLAND_LOADING_IS(p)
 #define ISLAND_LOADING_ISNT(p)
-#endif
 #endif
 //- rouz edit (Claude)
 //- rouz edit (Claude)

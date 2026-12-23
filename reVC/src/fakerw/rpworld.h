@@ -118,7 +118,7 @@ RwBool RpLightValidatePlugins(const RpLight * light);
 #ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Triangle RpTriangle;
 #else // rouz edit (Claude)
-typedef struct RpTriangle RpTriangle;
+typedef struct RpTriangleFields RpTriangle; // rouz edit (Claude): librw's rw::Triangle data, from rwlayouts.h
 #endif // rouz edit (Claude)
 
 //struct RpGeometry;
@@ -129,7 +129,7 @@ typedef rw::Geometry RpGeometry;
 #ifdef __cplusplus // rouz edit (Claude)
 typedef rw::MorphTarget RpMorphTarget;
 #else // rouz edit (Claude)
-typedef struct RpMorphTarget RpMorphTarget;
+typedef struct RpMorphTargetFields RpMorphTarget; // rouz edit (Claude): librw's rw::MorphTarget data, from rwlayouts.h
 #endif // rouz edit (Claude)
 
 #ifdef __cplusplus // rouz edit (Claude)

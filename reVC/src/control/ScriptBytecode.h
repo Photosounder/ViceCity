@@ -2,9 +2,6 @@
 #pragma once
 #include <stdint.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Decoding of the arguments of script commands from the script byte code, the script space is a byte array and ip an offset into it that moves past what is read
 // Argument types in the byte code
 #define SCRIPTBC_ARG_END 0
@@ -69,7 +66,4 @@ int ScriptBC_Return(const uint32_t *stack, uint16_t *stackPointer, uint32_t *ip)
 int ScriptBC_AndOr(int32_t param, uint16_t *andOrState, int *condResult);
 // Copies the arguments after a command that starts a script, until the end of the arguments, to the local variables of the new script
 void ScriptBC_CopyArgumentsToLocals(const uint8_t *space, const int32_t *locals, int32_t *newLocals, uint32_t *ip);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

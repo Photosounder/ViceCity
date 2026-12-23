@@ -1,13 +1,7 @@
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPed CPed;
 typedef struct CVehicle CVehicle;
-#endif // rouz edit (Claude)
 #ifdef GTA_SCENE_EDIT
-#ifdef __cplusplus // rouz edit (Claude)
-class CPed;
-class CVehicle;
-#endif // rouz edit (Claude)
 
 struct CMovieCommand
 {
@@ -19,9 +13,7 @@ struct CMovieCommand
 	int16 m_nVehicleId;
 	int16 m_nModelIndex;
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CMovieCommand CMovieCommand;
-#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CSceneEdit, now C globals and functions shared with C
@@ -57,9 +49,6 @@ enum {
 		NUM_VEHICLES_IN_MOVIE = 5,
 		NUM_COMMANDS_IN_MOVIE = 20
 	};
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern int32 SceneEdit_m_bCameraFollowActor;
 extern CVector SceneEdit_m_vecCurrentPosition;
 extern CVector SceneEdit_m_vecCamHeading;
@@ -102,8 +91,5 @@ void SceneEdit_SelectActor2(void);
 void SceneEdit_SelectVehicle(void);
 bool SceneEdit_SelectWeapon(void);
 extern CMovieCommand SceneEdit_Movie[NUM_COMMANDS_IN_MOVIE]; // rouz edit (Claude)
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)
 #endif

@@ -22,17 +22,11 @@ enum CollisionSpecialResponseCase
 	COLLRESPONSE_FENCEPART,
 	COLLRESPONSE_UNKNOWN5
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum CollisionSpecialResponseCase CollisionSpecialResponseCase;
-#endif // rouz edit (Claude)
 
 // The matrix keeps its engine type in C++ and the plain data layout in C
-#ifdef __cplusplus
-#define OBJECTSTATE_MATRIX CMatrix
-#else
 #define OBJECTSTATE_MATRIX CMatrixData
 typedef struct CEntity CEntity;
-#endif
 
 // The object state that follows CPhysical, as plain data usable from C
 typedef struct CObjectState {

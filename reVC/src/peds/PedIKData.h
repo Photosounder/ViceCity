@@ -2,11 +2,7 @@
 #pragma once
 #include <stdint.h>
 
-#ifdef __cplusplus
-class CPed;
-#else
 typedef struct CPed CPed;
-#endif
 
 typedef struct LimbOrientation
 {
@@ -28,9 +24,7 @@ enum LimbMoveStatus {
 	ONE_ANGLE_COULDNT_BE_SET_EXACTLY, // because it can't be reached in a jiffy
 	ANGLES_SET_EXACTLY
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum LimbMoveStatus LimbMoveStatus;
-#endif // rouz edit (Claude)
 
 // Flag values of CPedIK::m_flags, the same as the CPedIK enum
 #define PEDIK_GUN_POINTED_SUCCESSFULLY 1

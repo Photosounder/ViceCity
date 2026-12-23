@@ -16,9 +16,7 @@ struct VuTriangle
 	int32 plane[4];
 #endif
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct VuTriangle VuTriangle;
-#endif // rouz edit (Claude)
 
 #ifndef GTA_PS2
 extern int16 vi01;
@@ -28,14 +26,8 @@ extern CVuVector vf03;
 #endif
 
 //+ rouz edit (Claude)
-#ifdef __cplusplus
-extern "C" {
-#endif
 void LineToTriangleCollision(const CVuVector *p0, const CVuVector *p1, const CVuVector *v0, const CVuVector *v1, const CVuVector *v2, const CVuVector *plane);
 void LineToTriangleCollisionCompressed(const CVuVector *p0, const CVuVector *p1, VuTriangle *tri);
 void SphereToTriangleCollision(const CVuVector *sph, const CVuVector *v0, const CVuVector *v1, const CVuVector *v2, const CVuVector *plane);
 void SphereToTriangleCollisionCompressed(const CVuVector *sph, VuTriangle *tri);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

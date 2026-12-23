@@ -4,11 +4,7 @@
 
 //+ rouz edit (Claude)
 // Formerly the static class ScreenDroplets, now C globals and functions in screendroplets.c, the librw part is in screendroplets_native.cpp
-#ifndef __cplusplus
 typedef struct CParticleObject CParticleObject;
-#else
-class CParticleObject;
-#endif
 
 enum {
 	SCREENDROPLETS_MAXDROPS = 2000,
@@ -72,31 +68,21 @@ void ScreenDroplets_ProcessMoving(void);
 void ScreenDroplets_Fade(void);
 void ScreenDrop_Fade(ScreenDrop *drop);
 
+//+ rouz edit (Claude)
+// The Im2D vertex with a second set of texture coordinates, filled in screendroplets.c and drawn by screendroplets_native.cpp
+typedef struct ScreenDropletsVertexUV2 { RwIm2DVertex vert; float u2, v2; } ScreenDropletsVertexUV2;
+extern ScreenDropletsVertexUV2 ScreenDroplets_vertexBuffer[];	// TEMPBUFFERVERTSIZE vertices
+//- rouz edit (Claude)
+
 // The librw part, in screendroplets_native.cpp
 void ScreenDropletsNative_InitDraw(void);
 void ScreenDropletsNative_Shutdown(void);
 void ScreenDropletsNative_BeginOverride(RwTexture *screenTex);
 void ScreenDropletsNative_EndOverride(void);
-void ScreenDropletsNative_SetVertex(int i, float x, float y, float screenz, float z, float recipz, int r, int g, int b, int a, float u, float v, float u2, float v2);
+// rouz edit (Claude): ScreenDropletsNative_SetVertex is now ScreenDroplets_SetVertex in screendroplets.c
 void ScreenDropletsNative_Render(int numVertices, RwImVertexIndex *indices, int numIndices);
-bool ScreenDropletsNative_BeginScreenTextureSampling(void);
 #ifdef __cplusplus
 }
-
-// The former class, its functions forward to the C ones
-class ScreenDroplets
-{
-public:
-	static void Initialise(void) { ScreenDroplets_Initialise(); }
-	static void InitDraw(void) { ScreenDroplets_InitDraw(); }
-	static void Shutdown(void) { ScreenDroplets_Shutdown(); }
-	static void Process(void) { ScreenDroplets_Process(); }
-	static void Render(void) { ScreenDroplets_Render(); }
-	static void Clear(void) { ScreenDroplets_Clear(); }
-	static void FillScreen(int n) { ScreenDroplets_FillScreen(n); }
-	static void FillScreenMoving(float amount, bool isBlood = false) { ScreenDroplets_FillScreenMoving(amount, isBlood); }
-	static void RegisterSplash(CParticleObject *pobj) { ScreenDroplets_RegisterSplash(pobj); }
-};
 #endif
 //- rouz edit (Claude)
 

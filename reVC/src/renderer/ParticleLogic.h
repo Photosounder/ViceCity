@@ -4,9 +4,6 @@
 #include <stdbool.h>
 #include "VectorMath.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Movement of one water drop on the screen for a frame, step is the movement and count the running counter shared by all drops, the result tells that the drop lives 1250 ms longer
 bool Particle_WaterDropStep(uint8_t *count, VectorMath3 *step, float cameraAverageSpeed, float posZ);
 // Index in the sine and cosine tables of an angle in degrees, the table covers a full turn
@@ -39,7 +36,4 @@ unsigned char Particle_VaryColorChannel(unsigned char channel, int variationPerc
 int Particle_LineSteps(float dist, float power);
 // Size of a stretched particle: its size plus the stretch of the texture, at least 12
 float Particle_StretchedSize(float size, float stretch);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

@@ -1,9 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "PlaneBanners.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 PlaneBannerVector PlaneBanners_BackendVector(const void *position);
 PlaneBannerVector PlaneBanners_BackendCameraPosition(void);
 bool PlaneBanners_BackendEnvMap(void);
@@ -25,7 +22,4 @@ void PlaneBanners_BackendDestBlend(void);
 bool PlaneBanners_BackendTransform(int32_t count);
 void PlaneBanners_BackendRenderIndexed(int32_t count);
 void PlaneBanners_BackendEnd(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

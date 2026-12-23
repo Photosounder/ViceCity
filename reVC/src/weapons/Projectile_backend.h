@@ -1,18 +1,13 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntity CEntity;
 typedef struct CObject CObject;
 typedef struct CPool CPool;
 typedef struct CProjectile CProjectile;
-#endif // rouz edit (Claude)
 #include "ProjectileInfo.h"
 #include "ExplosionTypes.h"
 #include "Pool.h"
 enum {PROJECTILE_COLLRESPONSE_NONE=0,PROJECTILE_COLLRESPONSE_UNKNOWN5=5,PROJECTILE_TEMP_OBJECT=3};
-#ifdef __cplusplus
-extern "C" {
-#endif
 ProjectileVector Projectile_BackendReadVector(const void *position);
 void Projectile_BackendWithMatrix(void (*operation)(void *,void *),void *context);
 int32_t Projectile_BackendModel(CEntity *entity);
@@ -68,7 +63,4 @@ uint32_t Projectile_BackendDetonatorAmmo(CEntity *entity);
 bool Projectile_BackendSameObject(CProjectile *projectile,CObject *object);
 void Projectile_BackendDebug(const char *message);
 void Projectile_BackendUndefined(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

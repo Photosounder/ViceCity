@@ -50,7 +50,5 @@ enum CameraMode
 		CAMERA_MODE_HELICANNON_1STPERSON,
 		CAMERA_MODE_CAMERA,
 	};
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum CameraMode CameraMode;
-#endif // rouz edit (Claude)
+typedef enum CameraMode CameraMode; // rouz edit (Claude)
 //- rouz edit (ChatGPT)

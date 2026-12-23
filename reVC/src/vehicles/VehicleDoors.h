@@ -18,7 +18,5 @@ enum eDoors
 	DOOR_REAR_LEFT,
 	DOOR_REAR_RIGHT
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eDoors eDoors;
-#endif // rouz edit (Claude)
 //- rouz edit (Claude)

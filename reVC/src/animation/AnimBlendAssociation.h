@@ -1,10 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CAnimBlendHierarchy CAnimBlendHierarchy;
 typedef struct CAnimBlendLink CAnimBlendLink;
 typedef struct CAnimBlendNode CAnimBlendNode;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "AnimBlendList.h"
@@ -24,9 +22,6 @@ typedef struct CAnimBlendAssociation {
     void *callbackArg;
 } CAnimBlendAssociation;
 typedef void (*AnimAssociationCallback)(CAnimBlendAssociation*,void*);
-#ifdef __cplusplus
-extern "C" {
-#endif
 void AnimAssociation_Init(CAnimBlendAssociation *self);
 void AnimAssociation_CopyConstruct(CAnimBlendAssociation *self,CAnimBlendAssociation *other);
 void AnimAssociation_Destroy(CAnimBlendAssociation *self);
@@ -55,7 +50,4 @@ void AnimAssociation_SetRun(CAnimBlendAssociation *self);
 float AnimAssociation_GetTimeLeft(CAnimBlendAssociation *self);
 float AnimAssociation_GetProgress(CAnimBlendAssociation *self);
 CAnimBlendAssociation * AnimAssociation_FromLink(CAnimBlendLink *link);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

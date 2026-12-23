@@ -1,7 +1,5 @@
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CReference CReference;
-#endif // rouz edit (Claude)
 //+ rouz edit (ChatGPT)
 
 #include "Pool.h"
@@ -19,9 +17,6 @@ typedef struct CReference CReference;
 #endif
 #endif
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CVehicle;
-#endif // rouz edit (Claude)
 struct CReference;
 
 struct CAddressInReplayBuffer
@@ -30,12 +25,8 @@ struct CAddressInReplayBuffer
 	uint8 *m_pBase;
 	uint8 m_bSlot;
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CAddressInReplayBuffer CAddressInReplayBuffer;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CStoredAnimationState CStoredAnimationState;
-#endif // rouz edit (Claude)
 
 struct CStoredAnimationState
 {
@@ -59,9 +50,7 @@ enum {
 	NUM_MAIN_ANIMS_IN_REPLAY = 3,
 	NUM_PARTIAL_ANIMS_IN_REPLAY = 6
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CStoredDetailedAnimationState CStoredDetailedAnimationState;
-#endif // rouz edit (Claude)
 
 struct CStoredDetailedAnimationState
 {
@@ -85,9 +74,6 @@ struct CStoredDetailedAnimationState
 
 //+ rouz edit (Claude)
 // C entry points into the replay system
-#ifdef __cplusplus
-extern "C" {
-#endif
 #ifdef GTA_REPLAY
 void Replay_Init(void);
 void Replay_DisableReplays(void);
@@ -110,8 +96,5 @@ static inline void Replay_Display(void) {}
 static inline void Replay_TriggerPlayback(uint8 cam_mode, float cam_x, float cam_y, float cam_z, bool load_scene) {}
 static inline void Replay_StreamAllNecessaryCarsAndPeds(void) {}
 static inline void Replay_RecordParticle(int32 type, const CVector *pos, const CVector *dir, float size, const RwRGBA *color) {}
-#endif
-#ifdef __cplusplus
-}
 #endif
 //- rouz edit (Claude)

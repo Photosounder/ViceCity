@@ -4,12 +4,7 @@
 #include <stdbool.h>
 #include "config.h"
 #include "BridgeStates.h"
-#ifdef __cplusplus
-class CEntity;
-extern "C" {
-#else
 typedef struct CEntity CEntity;
-#endif
 extern CEntity * Bridge_pLiftRoad;
 extern CEntity * Bridge_pLiftPart;
 extern CEntity * Bridge_pWeight;
@@ -25,7 +20,4 @@ void Bridge_Update(void);
 bool Bridge_ShouldLightsBeFlashing(void);
 void Bridge_FindBridgeEntities(void);
 bool Bridge_ThisIsABridgeObjectMovingUp(int32_t index);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

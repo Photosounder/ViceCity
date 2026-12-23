@@ -1,14 +1,9 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPickupData CPickupData;
-#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "PickupData.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Pickup table helpers, the table has count entries
 bool PickupLogic_TestForPickupsInBubble(const CPickupData *pickups, int count, float x, float y, float z, float range);
 bool Pickups_TryToMerge(CPickupData *pickups, int count, float x, float y, float z, uint8_t type, int16_t modelIndex, uint32_t quantity);
@@ -43,7 +38,4 @@ float Pickups_MessageScale(float spriteSize, float maxScale);
 void Pickups_SpinCosSin(float angle, float scale, float *c, float *s);
 // Whether a player on foot touches a pickup: less than 2 units apart in height and with a squared distance on the ground below 1.8
 bool Pickups_OnFootTouches(float playerX, float playerY, float playerZ, float objectX, float objectY, float objectZ);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

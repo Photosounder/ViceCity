@@ -25,9 +25,6 @@ typedef struct COnscreenTimer {
     bool m_bProcessed;
     bool m_bDisabled;
 } COnscreenTimer;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern COnscreenTimer OnscreenTimer_state;
 void OnscreenTimer_Init(COnscreenTimer *self);
 void OnscreenTimer_Process(COnscreenTimer *self);
@@ -39,7 +36,4 @@ void OnscreenTimer_AddClock(COnscreenTimer *self,uint32_t offset,char *text,bool
 void OnscreenClock_Process(COnscreenTimerEntry *self);
 void OnscreenClock_ProcessForDisplayClock(COnscreenTimerEntry *self);
 void OnscreenCounter_ProcessForDisplayCounter(COnscreenCounterEntry *self);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

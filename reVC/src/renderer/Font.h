@@ -38,9 +38,7 @@ struct CFontDetails
 	bool8 anonymous_23;
 	uint32 anonymous_25;
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CFontDetails CFontDetails;
-#endif // rouz edit (Claude)
 
 struct CFontRenderState
 {
@@ -60,9 +58,7 @@ struct CFontRenderState
 	bool8 anonymous_14;
 	int16 style;
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CFontRenderState CFontRenderState;
-#endif // rouz edit (Claude)
 
 struct Sprite2d;
 

@@ -4,9 +4,9 @@
 #include "common.h"
 #include "rpmatfx.h"
 
-struct MatFXNothing { int pad[5]; int effect; };
+typedef struct MatFXNothing { int pad[5]; int effect; } MatFXNothing; // rouz edit (Claude)
 
-struct MatFXBump
+typedef struct MatFXBump // rouz edit (Claude)
 {
 	RwFrame *bumpFrame;
 	RwTexture *bumpedTex;
@@ -14,9 +14,9 @@ struct MatFXBump
 	float negBumpCoefficient;
 	int pad;
 	int effect;
-};
+} MatFXBump; // rouz edit (Claude)
 
-struct MatFXEnv
+typedef struct MatFXEnv // rouz edit (Claude)
 {
 	RwFrame *envFrame;
 	RwTexture *envTex;
@@ -24,17 +24,17 @@ struct MatFXEnv
 	int envFBalpha;
 	int pad;
 	int effect;
-};
+} MatFXEnv; // rouz edit (Claude)
 
-struct MatFXDual
+typedef struct MatFXDual // rouz edit (Claude)
 {
 	RwTexture *dualTex;
 	RwInt32 srcBlend;
 	RwInt32 dstBlend;
-};
+} MatFXDual; // rouz edit (Claude)
 
 
-struct MatFX
+typedef struct MatFX // rouz edit (Claude)
 {
 	union {
 		MatFXNothing n;
@@ -43,9 +43,10 @@ struct MatFX
 		MatFXDual d;
 	} fx[2];
 	int effects;
-};
+} MatFX; // rouz edit (Claude)
 
-extern "C" {
+//+ rouz edit (Claude)
+// The RW MatFX internals this file hooks into
 	extern int MatFXMaterialDataOffset;
 	extern int MatFXAtomicDataOffset;
 
@@ -53,7 +54,7 @@ extern "C" {
 	void _rpMatFXD3D8AtomicMatFXRenderBlack(RxD3D8InstanceData *inst);
 	void _rpMatFXD3D8AtomicMatFXBumpMapRender(RxD3D8InstanceData *inst, int flags, RwTexture *texture, RwTexture *bumpMap, RwTexture *envMap);
 	void _rpMatFXD3D8AtomicMatFXDualPassRender(RxD3D8InstanceData *inst, int flags, RwTexture *texture, RwTexture *dualTexture);
-}
+//- rouz edit (Claude)
 
 
 #ifdef PS2_MATFX
@@ -300,7 +301,7 @@ _rwD3D8AtomicMatFXRenderCallback(RwResEntry *repEntry, void *object, RwUInt8 typ
 }
 
 void
-ReplaceMatFxCallback()
+ReplaceMatFxCallback(void) // rouz edit (Claude)
 {
 	RxD3D8AllInOneSetRenderCallBack(
 	    RxPipelineFindNodeByName(RpMatFXGetD3D8Pipeline(rpMATFXD3D8ATOMICPIPELINE), RxNodeDefinitionGetD3D8AtomicAllInOne()->name, nil, nil),

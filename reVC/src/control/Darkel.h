@@ -4,12 +4,7 @@
 #include <stdbool.h>
 #include "ModelIndices.h"
 #include "WeaponType.h"
-#ifdef __cplusplus
-class CVehicle;class CPed;
-extern "C" {
-#else
 typedef struct CVehicle CVehicle;typedef struct CPed CPed;
-#endif
 enum
 {
 	KILLFRENZY_NONE,
@@ -50,7 +45,4 @@ void Darkel_ResetOnPlayerDeath(void);
 void Darkel_StartFrenzy(enum eWeaponType weaponType,int32_t time,uint16_t kill,int32_t modelId0,uint16_t *text,int32_t modelId2,int32_t modelId3,int32_t modelId4,bool standardSound,bool needHeadShot);
 void Darkel_Update(void);
 void Darkel_DealWithWeaponChangeAtEndOfFrenzy(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

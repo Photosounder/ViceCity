@@ -34,6 +34,13 @@ void RwHelper_HostCharsetPrint(void *charset,const char *text,int32_t x,int32_t 
 void RwHelper_HostCharsetFlush(void);
 #endif
 void * RwHelper_HostAtomicGeometry(void *atomic);
+bool RwHelper_HostIsCurrentCamera(const void *camera); // rouz edit (Claude)
+//+ rouz edit (Claude)
+#if defined(RW_GL3)
+// Bit 0 is the GL3 alpha test enable, bit 1 the GL3 alpha blend enable
+uint32_t RwHelper_HostGl3AlphaFlags(void);
+#endif
+//- rouz edit (Claude)
 void * RwHelper_HostGeometrySkin(void *geometry);
 void * RwHelper_HostAtomicHierarchy(void *atomic);
 void * RwHelper_HostFrameHierarchy(void *frame);
@@ -120,6 +127,7 @@ RwHelperRectRef RwHelper_HostRect(void *rectangle);
 int32_t RwHelper_HostCurrentVideoMode(void);
 void RwHelper_HostVideoMode(RwHelperVideoMode *mode,int32_t index);
 void RwHelper_HostViewWindow(void *camera,const RwHelperVector2 *window);
+void * RwHelper_HostCameraGrabImage(void *camera); // rouz edit (Claude)
 #if !defined(FINAL) || defined(DEBUGMENU)
 void * RwHelper_HostCharsetCreate(const RwHelperColour *foreground,const RwHelperColour *background);
 #endif
@@ -161,8 +169,7 @@ void RwHelper_HostVertexRecipCameraZ(void *vertex,float value);
 void RwHelper_HostVertexU(void *vertex,float value,float reciprocal);
 void RwHelper_HostVertexV(void *vertex,float value,float reciprocal);
 void RwHelper_HostVertexIntRGBA(void *vertex,uint8_t red,uint8_t green,uint8_t blue,uint8_t alpha);
-enum {RWH_CONST_D3DCMP_GREATER,RWH_CONST_D3DCMP_GREATEREQUAL,RWH_CONST_D3DRS_ALPHAFUNC,RWH_CONST_D3DRS_ALPHAREF,RWH_CONST_LIB_ALPHAGREATEREQUAL,RWH_CONST_LIB_ALPHATESTFUNC,RWH_CONST_LIB_ALPHATESTREF,RWH_CONST_LIB_GSALPHATEST,RWH_CONST_LIB_Geometry_NATIVE,RWH_CONST_LIB_ID_MATFX,RWH_CONST_LIB_ID_SKIN,RWH_CONST_rpHANIMPOPPARENTMATRIX,RWH_CONST_rpHANIMPUSHPARENTMATRIX,RWH_CONST_rpHANIMSTDKEYFRAMETYPEID,RWH_CONST_rpMATFXEFFECTNULL,RWH_CONST_rwBLENDINVSRCALPHA,RWH_CONST_rwBLENDSRCALPHA,RWH_CONST_rwCULLMODECULLNONE,RWH_CONST_rwFILTERLINEAR,RWH_CONST_rwFOGTYPELINEAR,RWH_CONST_rwRASTERTYPECAMERA,RWH_CONST_rwRASTERTYPEZBUFFER,RWH_CONST_rwRENDERSTATEBORDERCOLOR,RWH_CONST_rwRENDERSTATECULLMODE,RWH_CONST_rwRENDERSTATEDESTBLEND,RWH_CONST_rwRENDERSTATEFOGCOLOR,RWH_CONST_rwRENDERSTATEFOGENABLE,RWH_CONST_rwRENDERSTATEFOGTYPE,RWH_CONST_rwRENDERSTATESHADEMODE,RWH_CONST_rwRENDERSTATESRCBLEND,RWH_CONST_rwRENDERSTATETEXTUREADDRESS,RWH_CONST_rwRENDERSTATETEXTUREFILTER,RWH_CONST_rwRENDERSTATETEXTUREPERSPECTIVE,RWH_CONST_rwRENDERSTATEVERTEXALPHAENABLE,RWH_CONST_rwRENDERSTATEZTESTENABLE,RWH_CONST_rwRENDERSTATEZWRITEENABLE,RWH_CONST_rwSHADEMODEGOURAUD,RWH_CONST_rwTEXTUREADDRESSWRAP,RWH_CONST_rwVIDEOMODEEXCLUSIVE};
-uint32_t RwHelper_HostConstant(int32_t identity);
+// rouz edit (Claude): the RenderWare constants C needs are in RwConstants.h
 #ifdef __cplusplus
 }
 #endif

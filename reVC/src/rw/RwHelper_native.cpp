@@ -1,116 +1,13 @@
 //+ rouz edit (ChatGPT)
+// rouz edit (Claude): the forwarders that compile as plain C are in RwHelper_host.c
 #define WITHD3D
 #include "common.h"
 #include <rpskin.h>
-#include "skeleton.h"
 #include "RwHelper_backend.h"
-#if !defined(FINAL) || defined(DEBUGMENU)
-#include "rtcharse.h"
-#endif
+#include "rwlayouts.h" // rouz edit (Claude): the C views of librw objects, checked below
 #ifdef LIBRW
 #include <rpmatfx.h>
-#include "VehicleModelInfo.h"
 #endif
-#if !defined(FINAL) || defined(DEBUGMENU)
-void RwHelper_HostCharsetOpen(void)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RtCharsetOpen();
-}
-#endif
-#if !defined(FINAL) || defined(DEBUGMENU)
-void RwHelper_HostCharsetClose(void)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RtCharsetClose();
-}
-#endif
-#if !defined(FINAL) || defined(DEBUGMENU)
-void RwHelper_HostCharsetDestroy(void *charset)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RtCharsetDestroy((RtCharset*)charset);
-}
-#endif
-#if !defined(FINAL) || defined(DEBUGMENU)
-void RwHelper_HostCharsetPrint(void *charset,const char *text,int32_t x,int32_t y,bool hide)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RtCharsetPrintBuffered((RtCharset*)charset,text,x,y,hide);
-}
-#endif
-#if !defined(FINAL) || defined(DEBUGMENU)
-void RwHelper_HostCharsetFlush(void)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RtCharsetBufferFlush();
-}
-#endif
-void * RwHelper_HostAtomicGeometry(void *atomic)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RpAtomicGetGeometry((RpAtomic*)atomic);
-}
-void * RwHelper_HostGeometrySkin(void *geometry)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RpSkinGeometryGetSkin((RpGeometry*)geometry);
-}
-void * RwHelper_HostAtomicHierarchy(void *atomic)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RpSkinAtomicGetHAnimHierarchy((RpAtomic*)atomic);
-}
-void * RwHelper_HostFrameHierarchy(void *frame)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RpHAnimFrameGetHierarchy((RwFrame*)frame);
-}
-void * RwHelper_HostClumpFrame(void *clump)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RpClumpGetFrame((RpClump*)clump);
-}
-int32_t RwHelper_HostNumBones(void *skin)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RpSkinGetNumBones((RpSkin*)skin);
-}
-const void * RwHelper_HostSkinMatrices(void *skin)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RpSkinGetSkinToBoneMatrices((RpSkin*)skin);
-}
-const void * RwHelper_HostMatrixAt(const void *matrices,int32_t index)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return &((const RwMatrix*)matrices)[index];
-}
-void * RwHelper_HostVectorAt(void *vectors,int32_t index)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return &((RwV3d*)vectors)[index];
-}
-const void * RwHelper_HostMatrixPosition(const void *matrix)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return &((const RwMatrix*)matrix)->pos;
-}
-void RwHelper_HostCopyMatrix(void *destination,const void *source)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RwMatrixCopy((RwMatrix*)destination,(const RwMatrix*)source);
-}
-void RwHelper_HostInvertMatrix(void *destination,const void *source)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RwMatrixInvert((RwMatrix*)destination,(const RwMatrix*)source);
-}
-void RwHelper_HostTransformPoints(void *destination,const void *source,int32_t count,const void *matrix)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RwV3dTransformPoints((RwV3d*)destination,(const RwV3d*)source,count,(const RwMatrix*)matrix);
-}
 uint32_t RwHelper_HostNodeFlags(void *hierarchy,int32_t index)
 {
     // Forward one original SDK operation or access its actual typed metadata
@@ -121,110 +18,15 @@ int32_t RwHelper_HostNumNodes(void *hierarchy)
     // Forward one original SDK operation or access its actual typed metadata
     return ((RpHAnimHierarchy*)hierarchy)->numNodes;
 }
-void * RwHelper_HostCreateAnimation(int32_t type,int32_t count,int32_t flags,float duration)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RpHAnimAnimationCreate(type,count,flags,duration);
-}
 void * RwHelper_HostAnimationFrame(void *animation,int32_t index)
 {
     // Forward one original SDK operation or access its actual typed metadata
     return HANIMFRAME((RpHAnimAnimation*)animation,index);
 }
-void RwHelper_HostPreviousFrame(void *frame,void *previous)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    ((RpHAnimStdKeyFrame*)frame)->prevFrame=(RpHAnimStdKeyFrame*)previous;
-}
-void * RwHelper_HostHierarchyMatrices(void *hierarchy)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RpHAnimHierarchyGetMatrixArray((RpHAnimHierarchy*)hierarchy);
-}
-void * RwHelper_HostAtomicSphere(void *atomic)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RpAtomicGetBoundingSphere((RpAtomic*)atomic);
-}
 void * RwHelper_HostAtomicClump(void *atomic)
 {
     // Forward one original SDK operation or access its actual typed metadata
     return ((RpAtomic*)atomic)->clump;
-}
-void * RwHelper_HostFrameLTM(void *frame)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RwFrameGetLTM((RwFrame*)frame);
-}
-void * RwHelper_HostFrameMatrix(void *frame)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RwFrameGetMatrix((RwFrame*)frame);
-}
-void * RwHelper_HostSphereCenter(void *sphere)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return &((RwSphere*)sphere)->center;
-}
-float * RwHelper_HostSphereRadius(void *sphere)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return &((RwSphere*)sphere)->radius;
-}
-void RwHelper_HostVectorAdd(void *destination,void *a,void *b)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RwV3dAdd((RwV3d*)destination,(RwV3d*)a,(RwV3d*)b);
-}
-void RwHelper_HostVectorSub(void *destination,void *a,void *b)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RwV3dSub((RwV3d*)destination,(RwV3d*)a,(RwV3d*)b);
-}
-void RwHelper_HostVectorScale(void *destination,void *source,float scale)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RwV3dScale((RwV3d*)destination,(RwV3d*)source,scale);
-}
-float RwHelper_HostVectorLength(void *vector)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RwV3dLength((RwV3d*)vector);
-}
-int32_t RwHelper_HostNumAtomics(void *clump)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RpClumpGetNumAtomics((RpClump*)clump);
-}
-void RwHelper_HostCopySphere(void *destination,void *source)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    *(RwSphere*)destination=*(RwSphere*)source;
-}
-void * RwHelper_HostCameraRaster(void *camera)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RwCameraGetRaster((RwCamera*)camera);
-}
-void * RwHelper_HostCameraZRaster(void *camera)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RwCameraGetZRaster((RwCamera*)camera);
-}
-int32_t RwHelper_HostRasterWidth(void *raster)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RwRasterGetWidth((RwRaster*)raster);
-}
-int32_t RwHelper_HostRasterHeight(void *raster)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RwRasterGetHeight((RwRaster*)raster);
-}
-void RwHelper_HostDestroyRaster(void *raster)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RwRasterDestroy((RwRaster*)raster);
 }
 void RwHelper_HostStoreCameraRaster(void *camera,void *raster)
 {
@@ -236,21 +38,6 @@ void RwHelper_HostStoreCameraZRaster(void *camera,void *raster)
     // Forward one original SDK operation or access its actual typed metadata
     ((RwCamera*)camera)->zBuffer=(RwRaster*)raster;
 }
-void * RwHelper_HostCreateRaster(int32_t width,int32_t height,int32_t depth,int32_t type)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RwRasterCreate(width,height,depth,type);
-}
-void RwHelper_HostSetCameraRaster(void *camera,void *raster)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RwCameraSetRaster((RwCamera*)camera,(RwRaster*)raster);
-}
-void RwHelper_HostSetCameraZRaster(void *camera,void *raster)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RwCameraSetZRaster((RwCamera*)camera,(RwRaster*)raster);
-}
 int32_t * RwHelper_HostRasterWidthSlot(void *raster)
 {
     // Forward one original SDK operation or access its actual typed metadata
@@ -260,51 +47,6 @@ int32_t * RwHelper_HostRasterHeightSlot(void *raster)
 {
     // Forward one original SDK operation or access its actual typed metadata
     return &((RwRaster*)raster)->height;
-}
-void RwHelper_HostScreenWidth(int32_t width)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RsGlobal.width=width;
-}
-void RwHelper_HostScreenHeight(int32_t height)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RsGlobal.height=height;
-}
-void * RwHelper_HostCameraFrame(void *camera)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RwCameraGetFrame((RwCamera*)camera);
-}
-void RwHelper_HostDestroyFrame(void *frame)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RwFrameDestroy((RwFrame*)frame);
-}
-void * RwHelper_HostRasterParent(void *raster)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RwRasterGetParent((RwRaster*)raster);
-}
-void RwHelper_HostDestroyCamera(void *camera)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RwCameraDestroy((RwCamera*)camera);
-}
-void * RwHelper_HostCreateCamera(void)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RwCameraCreate();
-}
-void * RwHelper_HostCreateFrame(void)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    return RwFrameCreate();
-}
-void RwHelper_HostSetCameraFrame(void *camera,void *frame)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RwCameraSetFrame((RwCamera*)camera,(RwFrame*)frame);
 }
 #ifdef LIBRW
 void * RwHelper_HostAtomicGeometryField(void *atomic)
@@ -362,16 +104,6 @@ void RwHelper_HostStorePlatform(int32_t platform)
     // Forward one original SDK operation or access its actual typed metadata
     rw::platform=platform;
 }
-void RwHelper_HostMaterialEffects(void *atomic)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RpMatFXAtomicEnableEffects((RpAtomic*)atomic);
-}
-void RwHelper_HostForMaterials(void *geometry,int32_t *effects)
-{
-    // Forward one original SDK operation or access its actual typed metadata
-    RpGeometryForAllMaterials((RpGeometry*)geometry,VehicleModelInfo_GetMatFXEffectMaterialCB,effects);
-}
 uint32_t RwHelper_HostGeometryFlags(void *geometry)
 {
     // Forward one original SDK operation or access its actual typed metadata
@@ -392,313 +124,48 @@ uint32_t RwHelper_HostLibGetState(uint32_t state)
     // Forward one original SDK operation or access its actual typed metadata
     return rw::GetRenderState((rw::RenderState)state);
 }
+//+ rouz edit (Claude)
+bool RwHelper_HostIsCurrentCamera(const void *camera)
+{
+    // Report whether the engine is running with this camera current
+    return rw::engine && rw::engine->currentCamera == camera;
+}
+#if defined(RW_GL3)
+uint32_t RwHelper_HostGl3AlphaFlags(void)
+{
+    // Pack the GL3 state cache alpha test and alpha blend enables
+    return (rw::gl3::getAlphaTest() != 0 ? 1u : 0u) | (rw::gl3::getAlphaBlend() != 0 ? 2u : 0u);
+}
 #endif
-struct RwHelperVisitContext {RwHelperVisit callback;void *data;};
-static RwFrame *RwHelper_VisitChildren(RwFrame *object,void *data)
-{
-    // Return the C callback result through the exact SDK callback signature
-    RwHelperVisitContext *scope=(RwHelperVisitContext*)data;return (RwFrame*)scope->callback(object,scope->data);
-}
-void RwHelper_HostChildren(void *parent,RwHelperVisit callback,void *data)
-{
-    // Preserve independent borrowed callback state for synchronous traversal and reentry
-    RwHelperVisitContext scope={callback,data};RwFrameForAllChildren((RwFrame*)parent,RwHelper_VisitChildren,&scope);
-}
-static RwObject *RwHelper_VisitObjects(RwObject *object,void *data)
-{
-    // Return the C callback result through the exact SDK callback signature
-    RwHelperVisitContext *scope=(RwHelperVisitContext*)data;return (RwObject*)scope->callback(object,scope->data);
-}
-void RwHelper_HostObjects(void *parent,RwHelperVisit callback,void *data)
-{
-    // Preserve independent borrowed callback state for synchronous traversal and reentry
-    RwHelperVisitContext scope={callback,data};RwFrameForAllObjects((RwFrame*)parent,RwHelper_VisitObjects,&scope);
-}
-static RpAtomic *RwHelper_VisitAtomics(RpAtomic *object,void *data)
-{
-    // Return the C callback result through the exact SDK callback signature
-    RwHelperVisitContext *scope=(RwHelperVisitContext*)data;return (RpAtomic*)scope->callback(object,scope->data);
-}
-void RwHelper_HostAtomics(void *parent,RwHelperVisit callback,void *data)
-{
-    // Preserve independent borrowed callback state for synchronous traversal and reentry
-    RwHelperVisitContext scope={callback,data};RpClumpForAllAtomics((RpClump*)parent,RwHelper_VisitAtomics,&scope);
-}
-static RwTexture *RwHelper_VisitTextures(RwTexture *object,void *data)
-{
-    // Return the C callback result through the exact SDK callback signature
-    RwHelperVisitContext *scope=(RwHelperVisitContext*)data;return (RwTexture*)scope->callback(object,scope->data);
-}
-void RwHelper_HostTextures(void *parent,RwHelperVisit callback,void *data)
-{
-    // Preserve independent borrowed callback state for synchronous traversal and reentry
-    RwHelperVisitContext scope={callback,data};RwTexDictionaryForAllTextures((RwTexDictionary*)parent,RwHelper_VisitTextures,&scope);
-}
-void RwHelper_HostBoneMatrices(RwHelperPairScope callback,void *data)
-{
-    // Borrow distinct native stack objects for the complete synchronous C operation
-    RwMatrix first;RwMatrix second;callback(data,&first,&second);
-}
-void RwHelper_HostAtomicVectors(RwHelperPairScope callback,void *data)
-{
-    // Borrow distinct native stack objects for the complete synchronous C operation
-    RwV3d first;RwV3d second;callback(data,&first,&second);
-}
-void RwHelper_HostBoundingSphere(RwHelperPairScope callback,void *data)
-{
-    // Borrow distinct native stack objects for the complete synchronous C operation
-    RwMatrix first;RwSphere second;callback(data,&first,&second);
-}
-void RwHelper_HostQuadVertices(RwHelperVertexScope callback,void *data)
-{
-    // Preserve the original four uninitialized SDK vertices and their per-invocation lifetime
-    RwIm2DVertex vertices[4];callback(data,vertices);
-}
+//- rouz edit (Claude)
+#endif
+// rouz edit (Claude): the RwHelper_Host* traversal wrappers are in RwHelper_host.c
 //- rouz edit (ChatGPT)
 
 //+ rouz edit (ChatGPT)
-float * RwHelper_HostVectorField(void *vector,int32_t index)
+//+ rouz edit (Claude)
+void * RwHelper_HostCameraGrabImage(void *camera)
 {
-    // Access the actual SDK primitive or typed record at the C-selected point
-    RwV3d *v=(RwV3d*)vector;float *fields[]={&v->x,&v->y,&v->z};return fields[index];
-}
-Debug_Vector RwHelper_HostVectorValue(const void *vector)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    const RwV3d *v=(const RwV3d*)vector;Debug_Vector value={v->x,v->y,v->z};return value;
-}
-float * RwHelper_HostKeyFrameField(void *frame,int32_t index)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    RpHAnimStdKeyFrame *f=(RpHAnimStdKeyFrame*)frame;float *fields[]={&f->q.real,&f->q.imag.x,&f->q.imag.y,&f->q.imag.z,&f->t.x,&f->t.y,&f->t.z,&f->time};return fields[index];
-}
-void RwHelper_HostStoreSphere(void *sphere,float x,float y,float z,float radius)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    RwSphere *s=(RwSphere*)sphere;s->center.x=x;s->center.y=y;s->center.z=z;s->radius=radius;
-}
-RwHelperRectRef RwHelper_HostRect(void *rectangle)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    RwRect *r=(RwRect*)rectangle;RwHelperRectRef value={NULL,NULL,NULL,NULL};if(r){value.x=&r->x;value.y=&r->y;value.w=&r->w;value.h=&r->h;}return value;
-}
-int32_t RwHelper_HostCurrentVideoMode(void)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    return RwEngineGetCurrentVideoMode();
-}
-void RwHelper_HostVideoMode(RwHelperVideoMode *mode,int32_t index)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    RwVideoMode native;RwEngineGetVideoModeInfo(&native,index);mode->width=native.width;mode->height=native.height;mode->flags=native.flags;
-}
-void RwHelper_HostViewWindow(void *camera,const RwHelperVector2 *window)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    RwV2d native={window->x,window->y};RwCameraSetViewWindow((RwCamera*)camera,&native);
-}
-#if !defined(FINAL) || defined(DEBUGMENU)
-void * RwHelper_HostCharsetCreate(const RwHelperColour *foreground,const RwHelperColour *background)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    RwRGBA fg={foreground->red,foreground->green,foreground->blue,foreground->alpha};RwRGBA bg={background->red,background->green,background->blue,background->alpha};return RtCharsetCreate(&fg,&bg);
-}
-#endif
-#if defined(RW_D3D9)
-void * RwHelper_HostWideBuffer(void)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    static_assert(sizeof(WCHAR)==sizeof(uint16_t),"Preserve original wide storage element size");static WCHAR buffer[256];return buffer;
-}
-#endif
-#if defined(RW_D3D9)
-void RwHelper_HostToWide(const char *name,void *buffer,uint32_t count)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    MultiByteToWideChar(CP_ACP,MB_PRECOMPOSED,name,-1,(WCHAR*)buffer,count);
-}
-#endif
-#if defined(RW_D3D9)
-void RwHelper_HostPerfBegin(uint32_t colour,void *buffer)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    D3DPERF_BeginEvent(colour,(WCHAR*)buffer);
-}
-#endif
-#if defined(RW_D3D9)
-void RwHelper_HostPerfEnd(void)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    D3DPERF_EndEvent();
-}
-#endif
-#if defined(RW_OPENGL)
-bool RwHelper_HostGLDebugAvailable(void)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    return GLAD_GL_KHR_debug!=0;
-}
-#endif
-#if defined(RW_OPENGL)
-void RwHelper_HostGLDebugPush(const char *name)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    glPushDebugGroup(GL_DEBUG_SOURCE_APPLICATION,0,-1,name);
-}
-#endif
-#if defined(RW_OPENGL)
-void RwHelper_HostGLDebugPop(void)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    glPopDebugGroup();
-}
-#endif
-void * RwHelper_HostVertexAt(void *vertices,int32_t index)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    return &((RwIm2DVertex*)vertices)[index];
-}
-void RwHelper_HostDrawStrip(void *vertices,int32_t count)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    RwIm2DRenderPrimitive(rwPRIMTYPETRISTRIP,(RwIm2DVertex*)vertices,count);
-}
-void RwHelper_HostRenderState(uint32_t state,void *value)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    RwRenderStateSet((RwRenderState)state,value);
-}
-#if !defined(LIBRW)
-void RwHelper_HostD3DSetState(uint32_t state,uint32_t value)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    RwD3D8SetRenderState(state,value);
-}
-#endif
-#if !defined(LIBRW)
-void RwHelper_HostD3DGetState(uint32_t state,uint32_t *value)
-{
-    // Access the actual SDK primitive or typed record at the C-selected point
-    RwD3D8GetRenderState(state,value);
-}
-#endif
-void RwHelper_HostVertexScreenX(void *vertex,float value)
-{
-    // Forward the original SDK vertex setter and its exact C arguments
-    RwIm2DVertexSetScreenX((RwIm2DVertex*)vertex,value);
-}
-void RwHelper_HostVertexScreenY(void *vertex,float value)
-{
-    // Forward the original SDK vertex setter and its exact C arguments
-    RwIm2DVertexSetScreenY((RwIm2DVertex*)vertex,value);
-}
-void RwHelper_HostVertexScreenZ(void *vertex,float value)
-{
-    // Forward the original SDK vertex setter and its exact C arguments
-    RwIm2DVertexSetScreenZ((RwIm2DVertex*)vertex,value);
-}
-void RwHelper_HostVertexCameraZ(void *vertex,float value)
-{
-    // Forward the original SDK vertex setter and its exact C arguments
-    RwIm2DVertexSetCameraZ((RwIm2DVertex*)vertex,value);
-}
-void RwHelper_HostVertexRecipCameraZ(void *vertex,float value)
-{
-    // Forward the original SDK vertex setter and its exact C arguments
-    RwIm2DVertexSetRecipCameraZ((RwIm2DVertex*)vertex,value);
-}
-void RwHelper_HostVertexU(void *vertex,float value,float reciprocal)
-{
-    // Forward the original SDK vertex setter and its exact C arguments
-    RwIm2DVertexSetU((RwIm2DVertex*)vertex,value,reciprocal);
-}
-void RwHelper_HostVertexV(void *vertex,float value,float reciprocal)
-{
-    // Forward the original SDK vertex setter and its exact C arguments
-    RwIm2DVertexSetV((RwIm2DVertex*)vertex,value,reciprocal);
-}
-void RwHelper_HostVertexIntRGBA(void *vertex,uint8_t red,uint8_t green,uint8_t blue,uint8_t alpha)
-{
-    // Forward the original SDK vertex setter and its exact C arguments
-    RwIm2DVertexSetIntRGBA((RwIm2DVertex*)vertex,red,green,blue,alpha);
-}
-uint32_t RwHelper_HostConstant(int32_t identity)
-{
-    // Translate SDK constant identities without embedding backend enum values in C policy
-    switch(identity){
-#if !defined(LIBRW)
-case RWH_CONST_D3DCMP_GREATER:return D3DCMP_GREATER;
-#endif
-#if !defined(LIBRW)
-case RWH_CONST_D3DCMP_GREATEREQUAL:return D3DCMP_GREATEREQUAL;
-#endif
-#if !defined(LIBRW)
-case RWH_CONST_D3DRS_ALPHAFUNC:return D3DRS_ALPHAFUNC;
-#endif
-#if !defined(LIBRW)
-case RWH_CONST_D3DRS_ALPHAREF:return D3DRS_ALPHAREF;
-#endif
-#if defined(LIBRW)
-case RWH_CONST_LIB_ALPHAGREATEREQUAL:return rw::ALPHAGREATEREQUAL;
-#endif
-#if defined(LIBRW)
-case RWH_CONST_LIB_ALPHATESTFUNC:return rw::ALPHATESTFUNC;
-#endif
-#if defined(LIBRW)
-case RWH_CONST_LIB_ALPHATESTREF:return rw::ALPHATESTREF;
-#endif
-#if defined(LIBRW)
-case RWH_CONST_LIB_GSALPHATEST:return rw::GSALPHATEST;
-#endif
-#if defined(LIBRW)
-case RWH_CONST_LIB_Geometry_NATIVE:return rw::Geometry::NATIVE;
-#endif
-#if defined(LIBRW)
-case RWH_CONST_LIB_ID_MATFX:return rw::ID_MATFX;
-#endif
-#if defined(LIBRW)
-case RWH_CONST_LIB_ID_SKIN:return rw::ID_SKIN;
-#endif
-case RWH_CONST_rpHANIMPOPPARENTMATRIX:return rpHANIMPOPPARENTMATRIX;
-case RWH_CONST_rpHANIMPUSHPARENTMATRIX:return rpHANIMPUSHPARENTMATRIX;
-case RWH_CONST_rpHANIMSTDKEYFRAMETYPEID:return rpHANIMSTDKEYFRAMETYPEID;
-#if defined(LIBRW)
-case RWH_CONST_rpMATFXEFFECTNULL:return rpMATFXEFFECTNULL;
-#endif
-case RWH_CONST_rwBLENDINVSRCALPHA:return rwBLENDINVSRCALPHA;
-case RWH_CONST_rwBLENDSRCALPHA:return rwBLENDSRCALPHA;
-case RWH_CONST_rwCULLMODECULLNONE:return rwCULLMODECULLNONE;
-case RWH_CONST_rwFILTERLINEAR:return rwFILTERLINEAR;
-case RWH_CONST_rwFOGTYPELINEAR:return rwFOGTYPELINEAR;
-case RWH_CONST_rwRASTERTYPECAMERA:return rwRASTERTYPECAMERA;
-case RWH_CONST_rwRASTERTYPEZBUFFER:return rwRASTERTYPEZBUFFER;
-case RWH_CONST_rwRENDERSTATEBORDERCOLOR:return rwRENDERSTATEBORDERCOLOR;
-case RWH_CONST_rwRENDERSTATECULLMODE:return rwRENDERSTATECULLMODE;
-case RWH_CONST_rwRENDERSTATEDESTBLEND:return rwRENDERSTATEDESTBLEND;
-case RWH_CONST_rwRENDERSTATEFOGCOLOR:return rwRENDERSTATEFOGCOLOR;
-case RWH_CONST_rwRENDERSTATEFOGENABLE:return rwRENDERSTATEFOGENABLE;
-case RWH_CONST_rwRENDERSTATEFOGTYPE:return rwRENDERSTATEFOGTYPE;
-case RWH_CONST_rwRENDERSTATESHADEMODE:return rwRENDERSTATESHADEMODE;
-case RWH_CONST_rwRENDERSTATESRCBLEND:return rwRENDERSTATESRCBLEND;
-case RWH_CONST_rwRENDERSTATETEXTUREADDRESS:return rwRENDERSTATETEXTUREADDRESS;
-case RWH_CONST_rwRENDERSTATETEXTUREFILTER:return rwRENDERSTATETEXTUREFILTER;
-case RWH_CONST_rwRENDERSTATETEXTUREPERSPECTIVE:return rwRENDERSTATETEXTUREPERSPECTIVE;
-case RWH_CONST_rwRENDERSTATEVERTEXALPHAENABLE:return rwRENDERSTATEVERTEXALPHAENABLE;
-case RWH_CONST_rwRENDERSTATEZTESTENABLE:return rwRENDERSTATEZTESTENABLE;
-case RWH_CONST_rwRENDERSTATEZWRITEENABLE:return rwRENDERSTATEZWRITEENABLE;
-case RWH_CONST_rwSHADEMODEGOURAUD:return rwSHADEMODEGOURAUD;
-case RWH_CONST_rwTEXTUREADDRESSWRAP:return rwTEXTUREADDRESSWRAP;
-case RWH_CONST_rwVIDEOMODEEXCLUSIVE:return rwVIDEOMODEEXCLUSIVE;
-}return 0;
-}
-#include "RwHelper.h"
 #ifdef LIBRW
-RpAtomic *ConvertPlatformAtomic(RpAtomic *atomic,void *data)
-{
-    // Enter the complete C policy through the original typed SDK iterator callback ABI
-    return (RpAtomic*)RwHelper_ConvertPlatformAtomic(atomic,data);
-}
+    // Copy the camera raster into a new image without its mask
+    rw::Image *image = RwCameraGetRaster((RwCamera*)camera)->toImage();
+    image->removeMask();
+    return image;
+#else
+    // Copy the camera raster into a new 32-bit image
+    RwRaster *raster = RwCameraGetRaster((RwCamera*)camera);
+    RwImage *image = RwImageCreate(raster->width, raster->height, 32);
+    if (image) {
+        RwImageAllocatePixels(image);
+        RwImageSetFromRaster(image, raster);
+    }
+    return image;
 #endif
+}
+//- rouz edit (Claude)
+// rouz edit (Claude): the D3D9 debug-marker helpers are at the end of RwHelper_host.c
+// rouz edit (Claude): RwHelper_HostConstant is replaced by the literal constants of RwConstants.h, asserted below
+#include "RwHelper.h"
 //- rouz edit (ChatGPT)
 
 //+ rouz edit (Claude)
@@ -718,54 +185,18 @@ extern "C" void RwHelper_SetupMatFXEnvMap(void)
 	rw::RGBA envcol = { 64, 64, 64, 255 };
 	rw::MatFX::envMapColor = envcol;
 }
+
+// Returns the address of a librw MatFX environment map flag, for the debug menu
+extern "C" int32_t *RwHelper_MatFXEnvMapFlag(int which)
+{
+	static_assert(sizeof(rw::bool32) == sizeof(int32_t), "bool32 layout");
+	switch(which){
+	case 0: return (int32_t*)&rw::MatFX::envMapApplyLight;
+	case 1: return (int32_t*)&rw::MatFX::envMapFlipU;
+	default: return (int32_t*)&rw::MatFX::envMapUseMatColor;
+	}
+}
 #endif
-//- rouz edit (Claude)
-
-//+ rouz edit (ChatGPT)
-extern "C" void RwHelper_DestroyTexture(void *texture)
-{
-    // Destroy the original RenderWare texture
-    RwTextureDestroy((RwTexture*)texture);
-}
-//- rouz edit (ChatGPT)
-
-//+ rouz edit (ChatGPT)
-extern "C" void *RwHelper_ReadTexture(const char *name,const char *mask)
-{
-    // Read the original RenderWare texture with its supplied mask
-    return RwTextureRead(name,mask);
-}
-//- rouz edit (ChatGPT)
-
-//+ rouz edit (ChatGPT)
-extern "C" void *RwHelper_TextureRaster(void *texture)
-{
-    // Return the raster from the supplied native texture
-    return RwTextureGetRaster((RwTexture*)texture);
-}
-//- rouz edit (ChatGPT)
-
-//+ rouz edit (ChatGPT)
-extern "C" void RwHelper_SetTextureRaster(void *raster)
-{
-    // Select the supplied raster in the original render state
-    RwRenderStateSet(rwRENDERSTATETEXTURERASTER,raster);
-}
-//- rouz edit (ChatGPT)
-
-//+ rouz edit (Claude)
-// RenderWare memory for C callers (RwMalloc and RwFree have C++ linkage)
-void *
-RwHelper_Malloc(size_t size)
-{
-	return RwMalloc(size);
-}
-
-void
-RwHelper_Free(void *mem)
-{
-	RwFree(mem);
-}
 //- rouz edit (Claude)
 
 //+ rouz edit (Claude)
@@ -777,10 +208,81 @@ RWCONSTANTS_LIST(RWCONSTANTS_CHECK)
 #ifdef LIBRW
 static_assert(rwSTENCILKEEP == rw::STENCILKEEP && rwSTENCILREPLACE == rw::STENCILREPLACE && rwSTENCILDEC == rw::STENCILDEC, "librw stencil operations differ from RwConstants.h"); // rouz edit (Claude)
 static_assert(rwSTENCILEQUAL == rw::STENCILEQUAL && rwSTENCILALWAYS == rw::STENCILALWAYS, "librw stencil comparisons differ from RwConstants.h"); // rouz edit (Claude)
+static_assert(rwALPHATESTFUNC == rw::ALPHATESTFUNC && rwALPHATESTREF == rw::ALPHATESTREF && rwGSALPHATEST == rw::GSALPHATEST, "librw alpha test states differ from RwConstants.h"); // rouz edit (Claude)
+static_assert(rwALPHAALWAYS == rw::ALPHAALWAYS && rwALPHAGREATEREQUAL == rw::ALPHAGREATEREQUAL, "librw alpha test functions differ from RwConstants.h"); // rouz edit (Claude)
+static_assert(rw::Matrix::IDENTITY == 0x20000 && rw::Matrix::TYPEORTHONORMAL == 3, "librw matrix flags differ from the RwMatrix functions in fake_math.c"); // rouz edit (Claude)
+static_assert(rwLIBID_SKIN == rw::ID_SKIN && rwLIBID_MATFX == rw::ID_MATFX && (uint32_t)rpGEOMETRYNATIVE == (uint32_t)rw::Geometry::NATIVE, "librw plugin ids or the native geometry flag differ from RwConstants.h"); // rouz edit (Claude)
+#else // rouz edit (Claude)
+static_assert(rwD3DRS_ALPHAREF == D3DRS_ALPHAREF && rwD3DRS_ALPHAFUNC == D3DRS_ALPHAFUNC && rwD3DCMP_GREATER == D3DCMP_GREATER && rwD3DCMP_GREATEREQUAL == D3DCMP_GREATEREQUAL, "Direct3D alpha test values differ from RwConstants.h"); // rouz edit (Claude)
 #endif
 static_assert(rpGEOMETRYMODULATEMATERIALCOLOR == 0x40, "MARKERS3D_GEOMETRY_MODULATE_MATERIAL_COLOR in Markers3D_backend.h");
 // The C view of RwMatrix in common.h has librw's layout
 static_assert(sizeof(RwIm2DVertex) == 28 && offsetof(RwIm2DVertex, u) == 20 && sizeof(RwIm3DVertex) == 24 && offsetof(RwIm3DVertex, u) == 16, "Immediate mode vertex layout differs from common.h");
+//+ rouz edit (Claude)
+// The vertex fields that the C vertex setters in fake_api.c write
+#if defined(LIBRW) && defined(RW_GL3)
+static_assert(offsetof(RwIm2DVertex, w) == 12 && offsetof(RwIm2DVertex, r) == 16 && offsetof(RwIm2DVertex, a) == 19 && offsetof(RwIm2DVertex, v) == 24 && offsetof(RwIm3DVertex, r) == 12 && offsetof(RwIm3DVertex, a) == 15 && offsetof(RwIm3DVertex, v) == 20, "GL3 immediate mode vertex fields differ from common.h");
+#elif defined(LIBRW) && defined(RW_D3D9)
+static_assert(offsetof(RwIm2DVertex, w) == 12 && offsetof(RwIm2DVertex, color) == 16 && offsetof(RwIm2DVertex, v) == 24 && offsetof(RwIm3DVertex, color) == 12 && offsetof(RwIm3DVertex, v) == 20, "D3D9 immediate mode vertex fields differ from common.h");
+#endif
+//- rouz edit (Claude)
+//+ rouz edit (Claude)
+// The C views of RwImage and RwRaster in common.h have librw's layout
+#ifdef LIBRW
+#define RWLAYOUT_ALIGNP(x) (((x) + sizeof(void *) - 1) / sizeof(void *) * sizeof(void *))
+#define RWLAYOUT_RASTERPIX RWLAYOUT_ALIGNP(36)
+#define RWLAYOUT_RASTERPARENT RWLAYOUT_ALIGNP(RWLAYOUT_RASTERPIX + 3*sizeof(void *) + 12)
+static_assert(offsetof(rw::Image, flags) == 0 && offsetof(rw::Image, width) == 4 && offsetof(rw::Image, height) == 8 && offsetof(rw::Image, depth) == 12 && offsetof(rw::Image, bpp) == 16 && offsetof(rw::Image, stride) == 20 && offsetof(rw::Image, pixels) == 24 && offsetof(rw::Image, palette) == 24 + sizeof(void *) && sizeof(rw::Image) == 24 + 2*sizeof(void *), "rw::Image layout differs from common.h");
+static_assert(offsetof(rw::Raster, platform) == 0 && offsetof(rw::Raster, type) == 4 && offsetof(rw::Raster, flags) == 8 && offsetof(rw::Raster, privateFlags) == 12 && offsetof(rw::Raster, format) == 16 && offsetof(rw::Raster, width) == 20 && offsetof(rw::Raster, height) == 24 && offsetof(rw::Raster, depth) == 28 && offsetof(rw::Raster, stride) == 32, "rw::Raster layout differs from common.h");
+static_assert(offsetof(rw::Raster, pixels) == RWLAYOUT_RASTERPIX && offsetof(rw::Raster, palette) == RWLAYOUT_RASTERPIX + sizeof(void *) && offsetof(rw::Raster, originalPixels) == RWLAYOUT_RASTERPIX + 2*sizeof(void *) && offsetof(rw::Raster, originalWidth) == RWLAYOUT_RASTERPIX + 3*sizeof(void *) && offsetof(rw::Raster, originalStride) == RWLAYOUT_RASTERPIX + 3*sizeof(void *) + 8, "rw::Raster layout differs from common.h");
+static_assert(offsetof(rw::Raster, parent) == RWLAYOUT_RASTERPARENT && offsetof(rw::Raster, offsetX) == RWLAYOUT_RASTERPARENT + sizeof(void *) && offsetof(rw::Raster, offsetY) == RWLAYOUT_RASTERPARENT + sizeof(void *) + 4 && sizeof(rw::Raster) == RWLAYOUT_ALIGNP(RWLAYOUT_RASTERPARENT + sizeof(void *) + 8), "rw::Raster layout differs from common.h");
+#endif
+// The C views of RwObject and RwCamera in rwlayouts.h have librw's layout
+#ifdef LIBRW
+#define RWLAYOUT_SAME(C, f, R, g) (offsetof(C, f) == offsetof(R, g) && sizeof(((C*)0)->f) == sizeof(((R*)0)->g)) // same offset and same width
+static_assert(sizeof(RwObjectFields) == sizeof(rw::Object) && RWLAYOUT_SAME(RwObjectFields, type, rw::Object, type) && RWLAYOUT_SAME(RwObjectFields, subType, rw::Object, subType) && RWLAYOUT_SAME(RwObjectFields, flags, rw::Object, flags) && RWLAYOUT_SAME(RwObjectFields, privateFlags, rw::Object, privateFlags) && RWLAYOUT_SAME(RwObjectFields, parent, rw::Object, parent), "rw::Object layout differs from rwlayouts.h");
+static_assert(sizeof(RwCameraFields) == sizeof(rw::Camera) && RWLAYOUT_SAME(RwCameraFields, object, rw::Camera, object.object) && RWLAYOUT_SAME(RwCameraFields, inFrame, rw::Camera, object.inFrame) && RWLAYOUT_SAME(RwCameraFields, syncCB, rw::Camera, object.syncCB) && RWLAYOUT_SAME(RwCameraFields, beginUpdateCB, rw::Camera, beginUpdateCB) && RWLAYOUT_SAME(RwCameraFields, endUpdateCB, rw::Camera, endUpdateCB), "rw::Camera layout differs from rwlayouts.h");
+static_assert(RWLAYOUT_SAME(RwCameraFields, viewWindow, rw::Camera, viewWindow) && RWLAYOUT_SAME(RwCameraFields, viewOffset, rw::Camera, viewOffset) && RWLAYOUT_SAME(RwCameraFields, nearPlane, rw::Camera, nearPlane) && RWLAYOUT_SAME(RwCameraFields, farPlane, rw::Camera, farPlane) && RWLAYOUT_SAME(RwCameraFields, fogPlane, rw::Camera, fogPlane) && RWLAYOUT_SAME(RwCameraFields, projection, rw::Camera, projection) && RWLAYOUT_SAME(RwCameraFields, viewMatrix, rw::Camera, viewMatrix) && RWLAYOUT_SAME(RwCameraFields, zScale, rw::Camera, zScale) && RWLAYOUT_SAME(RwCameraFields, zShift, rw::Camera, zShift), "rw::Camera layout differs from rwlayouts.h");
+static_assert(RWLAYOUT_SAME(RwCameraFields, frustumPlanes, rw::Camera, frustumPlanes) && sizeof(((RwCameraFields*)0)->frustumPlanes) == sizeof(((rw::Camera*)0)->frustumPlanes) && RWLAYOUT_SAME(RwCameraFields, frustumCorners, rw::Camera, frustumCorners) && RWLAYOUT_SAME(RwCameraFields, frustumBoundBox, rw::Camera, frustumBoundBox) && RWLAYOUT_SAME(RwCameraFields, frameBuffer, rw::Camera, frameBuffer) && RWLAYOUT_SAME(RwCameraFields, zBuffer, rw::Camera, zBuffer), "rw::Camera layout differs from rwlayouts.h");
+static_assert(RWLAYOUT_SAME(RwCameraFields, devView, rw::Camera, devView) && RWLAYOUT_SAME(RwCameraFields, devProj, rw::Camera, devProj) && RWLAYOUT_SAME(RwCameraFields, clump, rw::Camera, clump) && RWLAYOUT_SAME(RwCameraFields, inClump, rw::Camera, inClump) && RWLAYOUT_SAME(RwCameraFields, world, rw::Camera, world) && RWLAYOUT_SAME(RwCameraFields, originalSync, rw::Camera, originalSync) && RWLAYOUT_SAME(RwCameraFields, originalBeginUpdate, rw::Camera, originalBeginUpdate) && RWLAYOUT_SAME(RwCameraFields, originalEndUpdate, rw::Camera, originalEndUpdate), "rw::Camera layout differs from rwlayouts.h");
+static_assert(sizeof(RwFrameFields) == sizeof(rw::Frame) && RWLAYOUT_SAME(RwFrameFields, object, rw::Frame, object) && RWLAYOUT_SAME(RwFrameFields, inDirtyList, rw::Frame, inDirtyList) && sizeof(((RwFrameFields*)0)->inDirtyList) == sizeof(rw::LLLink) && RWLAYOUT_SAME(RwFrameFields, objectList, rw::Frame, objectList) && sizeof(((RwFrameFields*)0)->objectList) == sizeof(rw::LinkList) && RWLAYOUT_SAME(RwFrameFields, matrix, rw::Frame, matrix) && RWLAYOUT_SAME(RwFrameFields, ltm, rw::Frame, ltm) && RWLAYOUT_SAME(RwFrameFields, child, rw::Frame, child) && RWLAYOUT_SAME(RwFrameFields, next, rw::Frame, next) && RWLAYOUT_SAME(RwFrameFields, root, rw::Frame, root), "rw::Frame layout differs from rwlayouts.h");
+static_assert(sizeof(RpMaterialFields) == sizeof(rw::Material) && RWLAYOUT_SAME(RpMaterialFields, texture, rw::Material, texture) && RWLAYOUT_SAME(RpMaterialFields, color, rw::Material, color) && RWLAYOUT_SAME(RpMaterialFields, surfaceProps, rw::Material, surfaceProps) && RWLAYOUT_SAME(RpMaterialFields, pipeline, rw::Material, pipeline) && RWLAYOUT_SAME(RpMaterialFields, refCount, rw::Material, refCount), "rw::Material layout differs from rwlayouts.h");
+static_assert(sizeof(RpLightFields) == sizeof(rw::Light) && RWLAYOUT_SAME(RpLightFields, object, rw::Light, object.object) && RWLAYOUT_SAME(RpLightFields, inFrame, rw::Light, object.inFrame) && RWLAYOUT_SAME(RpLightFields, syncCB, rw::Light, object.syncCB) && RWLAYOUT_SAME(RpLightFields, radius, rw::Light, radius) && RWLAYOUT_SAME(RpLightFields, color, rw::Light, color) && RWLAYOUT_SAME(RpLightFields, minusCosAngle, rw::Light, minusCosAngle) && RWLAYOUT_SAME(RpLightFields, inWorld, rw::Light, inWorld) && RWLAYOUT_SAME(RpLightFields, clump, rw::Light, clump) && RWLAYOUT_SAME(RpLightFields, inClump, rw::Light, inClump) && RWLAYOUT_SAME(RpLightFields, world, rw::Light, world) && RWLAYOUT_SAME(RpLightFields, originalSync, rw::Light, originalSync), "rw::Light layout differs from rwlayouts.h");
+static_assert(sizeof(RwSurfaceProperties) == 12 && offsetof(RwSurfaceProperties, ambient) == 0 && offsetof(RwSurfaceProperties, specular) == 4 && offsetof(RwSurfaceProperties, diffuse) == 8 && sizeof(RwRGBA) == 4 && sizeof(RwRGBAReal) == 16, "librw surface properties or colours differ from their C copies");
+static_assert(sizeof(RwSphere) == 16 && offsetof(RwSphere, center) == 0 && offsetof(RwSphere, radius) == 12 && sizeof(RpTriangleFields) == sizeof(rw::Triangle) && RWLAYOUT_SAME(RpTriangleFields, v, rw::Triangle, v) && RWLAYOUT_SAME(RpTriangleFields, matId, rw::Triangle, matId), "rw::Sphere or rw::Triangle layout differs from rwlayouts.h");
+static_assert(sizeof(RpMorphTargetFields) == sizeof(rw::MorphTarget) && RWLAYOUT_SAME(RpMorphTargetFields, parent, rw::MorphTarget, parent) && RWLAYOUT_SAME(RpMorphTargetFields, boundingSphere, rw::MorphTarget, boundingSphere) && RWLAYOUT_SAME(RpMorphTargetFields, vertices, rw::MorphTarget, vertices) && RWLAYOUT_SAME(RpMorphTargetFields, normals, rw::MorphTarget, normals), "rw::MorphTarget layout differs from rwlayouts.h");
+static_assert(sizeof(RpGeometryFields) == sizeof(rw::Geometry) && RWLAYOUT_SAME(RpGeometryFields, object, rw::Geometry, object) && RWLAYOUT_SAME(RpGeometryFields, flags, rw::Geometry, flags) && RWLAYOUT_SAME(RpGeometryFields, lockedSinceInst, rw::Geometry, lockedSinceInst) && RWLAYOUT_SAME(RpGeometryFields, numTriangles, rw::Geometry, numTriangles) && RWLAYOUT_SAME(RpGeometryFields, numVertices, rw::Geometry, numVertices) && RWLAYOUT_SAME(RpGeometryFields, numMorphTargets, rw::Geometry, numMorphTargets) && RWLAYOUT_SAME(RpGeometryFields, numTexCoordSets, rw::Geometry, numTexCoordSets), "rw::Geometry layout differs from rwlayouts.h");
+static_assert(RWLAYOUT_SAME(RpGeometryFields, triangles, rw::Geometry, triangles) && RWLAYOUT_SAME(RpGeometryFields, colors, rw::Geometry, colors) && RWLAYOUT_SAME(RpGeometryFields, texCoords, rw::Geometry, texCoords) && sizeof(((RpGeometryFields*)0)->texCoords) == sizeof(((rw::Geometry*)0)->texCoords) && RWLAYOUT_SAME(RpGeometryFields, morphTargets, rw::Geometry, morphTargets) && RWLAYOUT_SAME(RpGeometryFields, matList.materials, rw::Geometry, matList.materials) && RWLAYOUT_SAME(RpGeometryFields, matList.numMaterials, rw::Geometry, matList.numMaterials) && RWLAYOUT_SAME(RpGeometryFields, matList.space, rw::Geometry, matList.space) && sizeof(((RpGeometryFields*)0)->matList) == sizeof(rw::MaterialList), "rw::Geometry layout differs from rwlayouts.h");
+static_assert(RWLAYOUT_SAME(RpGeometryFields, meshHeader, rw::Geometry, meshHeader) && RWLAYOUT_SAME(RpGeometryFields, instData, rw::Geometry, instData) && RWLAYOUT_SAME(RpGeometryFields, refCount, rw::Geometry, refCount) && rwNARWTEXTURECOORDINATEINDEX == 0 && rwTEXTURECOORDINATEINDEX0 == 1, "rw::Geometry layout differs from rwlayouts.h");
+static_assert(sizeof(RpClumpFields) == sizeof(rw::Clump) && RWLAYOUT_SAME(RpClumpFields, object, rw::Clump, object) && RWLAYOUT_SAME(RpClumpFields, atomics, rw::Clump, atomics) && RWLAYOUT_SAME(RpClumpFields, lights, rw::Clump, lights) && RWLAYOUT_SAME(RpClumpFields, cameras, rw::Clump, cameras) && RWLAYOUT_SAME(RpClumpFields, world, rw::Clump, world) && RWLAYOUT_SAME(RpClumpFields, inWorld, rw::Clump, inWorld) && sizeof(rw::LinkList) == 2*sizeof(void*), "rw::Clump layout differs from rwlayouts.h");
+static_assert(sizeof(RpAtomicFields) == sizeof(rw::Atomic) && RWLAYOUT_SAME(RpAtomicFields, object, rw::Atomic, object.object) && RWLAYOUT_SAME(RpAtomicFields, inFrame, rw::Atomic, object.inFrame) && RWLAYOUT_SAME(RpAtomicFields, syncCB, rw::Atomic, object.syncCB) && RWLAYOUT_SAME(RpAtomicFields, geometry, rw::Atomic, geometry) && RWLAYOUT_SAME(RpAtomicFields, boundingSphere, rw::Atomic, boundingSphere) && RWLAYOUT_SAME(RpAtomicFields, worldBoundingSphere, rw::Atomic, worldBoundingSphere) && RWLAYOUT_SAME(RpAtomicFields, clump, rw::Atomic, clump), "rw::Atomic layout differs from rwlayouts.h");
+static_assert(RWLAYOUT_SAME(RpAtomicFields, inClump, rw::Atomic, inClump) && RWLAYOUT_SAME(RpAtomicFields, pipeline, rw::Atomic, pipeline) && RWLAYOUT_SAME(RpAtomicFields, renderCB, rw::Atomic, renderCB) && RWLAYOUT_SAME(RpAtomicFields, world, rw::Atomic, world) && RWLAYOUT_SAME(RpAtomicFields, originalSync, rw::Atomic, originalSync), "rw::Atomic layout differs from rwlayouts.h");
+static_assert(sizeof(RpHAnimNodeInfoFields) == sizeof(rw::HAnimNodeInfo) && RWLAYOUT_SAME(RpHAnimNodeInfoFields, id, rw::HAnimNodeInfo, id) && RWLAYOUT_SAME(RpHAnimNodeInfoFields, index, rw::HAnimNodeInfo, index) && RWLAYOUT_SAME(RpHAnimNodeInfoFields, flags, rw::HAnimNodeInfo, flags) && RWLAYOUT_SAME(RpHAnimNodeInfoFields, frame, rw::HAnimNodeInfo, frame), "rw::HAnimNodeInfo layout differs from rwlayouts.h");
+static_assert(sizeof(RpHAnimHierarchyFields) == sizeof(rw::HAnimHierarchy) && RWLAYOUT_SAME(RpHAnimHierarchyFields, flags, rw::HAnimHierarchy, flags) && RWLAYOUT_SAME(RpHAnimHierarchyFields, numNodes, rw::HAnimHierarchy, numNodes) && RWLAYOUT_SAME(RpHAnimHierarchyFields, matrices, rw::HAnimHierarchy, matrices) && RWLAYOUT_SAME(RpHAnimHierarchyFields, matricesUnaligned, rw::HAnimHierarchy, matricesUnaligned) && RWLAYOUT_SAME(RpHAnimHierarchyFields, nodeInfo, rw::HAnimHierarchy, nodeInfo) && RWLAYOUT_SAME(RpHAnimHierarchyFields, parentFrame, rw::HAnimHierarchy, parentFrame) && RWLAYOUT_SAME(RpHAnimHierarchyFields, parentHierarchy, rw::HAnimHierarchy, parentHierarchy) && RWLAYOUT_SAME(RpHAnimHierarchyFields, interpolator, rw::HAnimHierarchy, interpolator), "rw::HAnimHierarchy layout differs from rwlayouts.h");
+static_assert(sizeof(RpSkinFields) == sizeof(rw::Skin) && RWLAYOUT_SAME(RpSkinFields, numBones, rw::Skin, numBones) && RWLAYOUT_SAME(RpSkinFields, numUsedBones, rw::Skin, numUsedBones) && RWLAYOUT_SAME(RpSkinFields, numWeights, rw::Skin, numWeights) && RWLAYOUT_SAME(RpSkinFields, usedBones, rw::Skin, usedBones) && RWLAYOUT_SAME(RpSkinFields, inverseMatrices, rw::Skin, inverseMatrices) && RWLAYOUT_SAME(RpSkinFields, indices, rw::Skin, indices) && RWLAYOUT_SAME(RpSkinFields, weights, rw::Skin, weights) && RWLAYOUT_SAME(RpSkinFields, boneLimit, rw::Skin, boneLimit), "rw::Skin layout differs from rwlayouts.h");
+static_assert(RWLAYOUT_SAME(RpSkinFields, numMeshes, rw::Skin, numMeshes) && RWLAYOUT_SAME(RpSkinFields, rleSize, rw::Skin, rleSize) && RWLAYOUT_SAME(RpSkinFields, remapIndices, rw::Skin, remapIndices) && RWLAYOUT_SAME(RpSkinFields, rleCount, rw::Skin, rleCount) && RWLAYOUT_SAME(RpSkinFields, rle, rw::Skin, rle) && RWLAYOUT_SAME(RpSkinFields, data, rw::Skin, data) && RWLAYOUT_SAME(RpSkinFields, platformData, rw::Skin, platformData) && RWLAYOUT_SAME(RpSkinFields, legacyType, rw::Skin, legacyType) && sizeof(rw::bool32) == 4, "rw::Skin layout differs from rwlayouts.h");
+static_assert(sizeof(RwLLLinkFields) == sizeof(rw::LLLink) && RWLAYOUT_SAME(RwLLLinkFields, next, rw::LLLink, next) && RWLAYOUT_SAME(RwLLLinkFields, prev, rw::LLLink, prev) && sizeof(rw::LinkList) == sizeof(rw::LLLink) && offsetof(rw::LinkList, link) == 0 && RWLAYOUT_SAME(RpAtomicFields, inFrame, rw::ObjectWithFrame, inFrame) && offsetof(rw::ObjectWithFrame, object) == 0, "rw::LLLink layout differs from rwlayouts.h");
+static_assert(sizeof(RwTexDictionaryFields) == sizeof(rw::TexDictionary) && RWLAYOUT_SAME(RwTexDictionaryFields, object, rw::TexDictionary, object) && RWLAYOUT_SAME(RwTexDictionaryFields, textures, rw::TexDictionary, textures) && RWLAYOUT_SAME(RwTexDictionaryFields, inGlobalList, rw::TexDictionary, inGlobalList), "rw::TexDictionary layout differs from rwlayouts.h");
+static_assert(sizeof(RpHAnimInterpolatorFields) == sizeof(rw::AnimInterpolator) && RWLAYOUT_SAME(RpHAnimInterpolatorFields, currentAnim, rw::AnimInterpolator, currentAnim) && RWLAYOUT_SAME(RpHAnimInterpolatorFields, currentTime, rw::AnimInterpolator, currentTime) && RWLAYOUT_SAME(RpHAnimInterpolatorFields, nextFrame, rw::AnimInterpolator, nextFrame) && RWLAYOUT_SAME(RpHAnimInterpolatorFields, maxInterpKeyFrameSize, rw::AnimInterpolator, maxInterpKeyFrameSize) && RWLAYOUT_SAME(RpHAnimInterpolatorFields, currentInterpKeyFrameSize, rw::AnimInterpolator, currentInterpKeyFrameSize) && RWLAYOUT_SAME(RpHAnimInterpolatorFields, currentAnimKeyFrameSize, rw::AnimInterpolator, currentAnimKeyFrameSize) && RWLAYOUT_SAME(RpHAnimInterpolatorFields, numNodes, rw::AnimInterpolator, numNodes), "rw::AnimInterpolator layout differs from rwlayouts.h");
+static_assert(RWLAYOUT_SAME(RpHAnimInterpolatorFields, applyCB, rw::AnimInterpolator, applyCB) && RWLAYOUT_SAME(RpHAnimInterpolatorFields, blendCB, rw::AnimInterpolator, blendCB) && RWLAYOUT_SAME(RpHAnimInterpolatorFields, interpCB, rw::AnimInterpolator, interpCB) && RWLAYOUT_SAME(RpHAnimInterpolatorFields, addCB, rw::AnimInterpolator, addCB), "rw::AnimInterpolator layout differs from rwlayouts.h");
+static_assert(sizeof(RpHAnimAnimationFields) == sizeof(rw::Animation) && RWLAYOUT_SAME(RpHAnimAnimationFields, interpInfo, rw::Animation, interpInfo) && RWLAYOUT_SAME(RpHAnimAnimationFields, numFrames, rw::Animation, numFrames) && RWLAYOUT_SAME(RpHAnimAnimationFields, flags, rw::Animation, flags) && RWLAYOUT_SAME(RpHAnimAnimationFields, duration, rw::Animation, duration) && RWLAYOUT_SAME(RpHAnimAnimationFields, keyframes, rw::Animation, keyframes) && RWLAYOUT_SAME(RpHAnimAnimationFields, customData, rw::Animation, customData), "rw::Animation layout differs from rwlayouts.h");
+static_assert(sizeof(RpHAnimKeyFrameHeaderFields) == sizeof(rw::KeyFrameHeader) && RWLAYOUT_SAME(RpHAnimKeyFrameHeaderFields, prev, rw::KeyFrameHeader, prev) && RWLAYOUT_SAME(RpHAnimKeyFrameHeaderFields, time, rw::KeyFrameHeader, time) && sizeof(RpHAnimInterpFrameHeaderFields) == sizeof(rw::InterpFrameHeader) && RWLAYOUT_SAME(RpHAnimInterpFrameHeaderFields, keyFrame1, rw::InterpFrameHeader, keyFrame1) && RWLAYOUT_SAME(RpHAnimInterpFrameHeaderFields, keyFrame2, rw::InterpFrameHeader, keyFrame2), "rw::KeyFrameHeader or rw::InterpFrameHeader layout differs from rwlayouts.h");
+static_assert(sizeof(RtCharsetDescFields) == sizeof(rw::Charset::Desc) && RWLAYOUT_SAME(RtCharsetDescFields, count, rw::Charset::Desc, count) && RWLAYOUT_SAME(RtCharsetDescFields, tileWidth, rw::Charset::Desc, tileWidth) && RWLAYOUT_SAME(RtCharsetDescFields, tileHeight, rw::Charset::Desc, tileHeight) && RWLAYOUT_SAME(RtCharsetDescFields, width, rw::Charset::Desc, width) && RWLAYOUT_SAME(RtCharsetDescFields, height, rw::Charset::Desc, height) && RWLAYOUT_SAME(RtCharsetDescFields, width_internal, rw::Charset::Desc, width_internal) && RWLAYOUT_SAME(RtCharsetDescFields, height_internal, rw::Charset::Desc, height_internal), "rw::Charset::Desc layout differs from rwlayouts.h");
+static_assert(sizeof(RtCharsetFields) == sizeof(rw::Charset) && RWLAYOUT_SAME(RtCharsetFields, desc, rw::Charset, desc) && RWLAYOUT_SAME(RtCharsetFields, raster, rw::Charset, raster), "rw::Charset layout differs from rwlayouts.h");
+static_assert(sizeof(RpWorldFields) == sizeof(rw::World) && RWLAYOUT_SAME(RpWorldFields, object, rw::World, object) && RWLAYOUT_SAME(RpWorldFields, localLights, rw::World, localLights) && RWLAYOUT_SAME(RpWorldFields, globalLights, rw::World, globalLights) && RWLAYOUT_SAME(RpWorldFields, clumps, rw::World, clumps), "rw::World layout differs from rwlayouts.h");
+static_assert(sizeof(RwTextureFields) == sizeof(rw::Texture) && RWLAYOUT_SAME(RwTextureFields, raster, rw::Texture, raster) && RWLAYOUT_SAME(RwTextureFields, dict, rw::Texture, dict) && RWLAYOUT_SAME(RwTextureFields, inDict, rw::Texture, inDict) && sizeof(((RwTextureFields*)0)->inDict) == sizeof(rw::LLLink) && RWLAYOUT_SAME(RwTextureFields, name, rw::Texture, name) && RWLAYOUT_SAME(RwTextureFields, mask, rw::Texture, mask) && RWLAYOUT_SAME(RwTextureFields, filterAddressing, rw::Texture, filterAddressing) && RWLAYOUT_SAME(RwTextureFields, refCount, rw::Texture, refCount) && RWLAYOUT_SAME(RwTextureFields, inGlobalList, rw::Texture, inGlobalList), "rw::Texture layout differs from rwlayouts.h");
+#ifdef RW_GL3
+static_assert(sizeof(RwGL3ShaderFields) == sizeof(rw::gl3::Shader) && RWLAYOUT_SAME(RwGL3ShaderFields, program, rw::gl3::Shader, program) && RWLAYOUT_SAME(RwGL3ShaderFields, uniformLocations, rw::gl3::Shader, uniformLocations) && RWLAYOUT_SAME(RwGL3ShaderFields, serialNums, rw::gl3::Shader, serialNums) && RWLAYOUT_SAME(RwGL3ShaderFields, numUniforms, rw::gl3::Shader, numUniforms), "rw::gl3::Shader layout differs from rwlayouts.h");
+#endif
+#endif
+//- rouz edit (Claude)
 static_assert(sizeof(RwMatrix) == 64 && offsetof(RwMatrix, flags) == 12 && offsetof(RwMatrix, up) == 16 && offsetof(RwMatrix, at) == 32 && offsetof(RwMatrix, pos) == 48, "RwMatrix layout differs from common.h");
+static_assert(sizeof(CVector) == sizeof(RwV3d) && offsetof(CVector, x) == offsetof(RwV3d, x) && offsetof(CVector, y) == offsetof(RwV3d, y) && offsetof(CVector, z) == offsetof(RwV3d, z), "CVector layout differs from RwV3d"); // rouz edit (Claude)
 static_assert(sizeof(rwFrameList) == sizeof(void *) * 2 && offsetof(rwFrameList, numFrames) == 0 && offsetof(rwFrameList, frames) == sizeof(void *), "rwFrameList layout differs from rwcore.h"); // rouz edit (Claude)
+#ifdef LIBRW
+static_assert(sizeof(RwVideoMode) == 16 && offsetof(RwVideoMode, depth) == 8 && offsetof(RwVideoMode, flags) == 12 && sizeof(RwSubSystemInfo) == 80 && rwVIDEOMODEEXCLUSIVE == 1, "RwVideoMode and RwSubSystemInfo layout differs from the C copies in rwplcore.h"); // rouz edit (Claude)
+#endif
+#if defined RW_GL3 && !defined LIBRW_SDL2
+static_assert(offsetof(rw::EngineOpenParams, window) == 0 && offsetof(rw::EngineOpenParams, width) == sizeof(void *) && offsetof(rw::EngineOpenParams, height) == sizeof(void *) + 4 && offsetof(rw::EngineOpenParams, windowtitle) == sizeof(void *) + 8 && sizeof(rw::EngineOpenParams) == sizeof(void *) * 2 + 8, "rw::EngineOpenParams layout differs from the C copy in glfw.c"); // rouz edit (Claude)
+#endif
 //- rouz edit (Claude)

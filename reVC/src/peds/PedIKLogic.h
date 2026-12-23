@@ -3,9 +3,6 @@
 #include "VectorFwd.h" // rouz edit (Claude)
 #include "PedIKData.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Move a limb one step towards a target orientation within its limits, returns a LimbMoveStatus
 int PedIK_MoveLimb(LimbOrientation *limb, float targetYaw, float targetPitch, const LimbMovementInfo *moveInfo);
 // Yaw and pitch of a frame given by the right, up and at axes
@@ -19,7 +16,4 @@ float PedIK_ArmAimPitch(float targetPitch, float targetYaw);
 float PedIK_UpperArmPitch(float maxPitch, float lowerArmYaw, float upperArmYaw, float upperArmPitch);
 // Fraction of the roll of the upper arm and the hand that is kept when the lower arm yaw reduces it: one minus the reduction, limited to one
 float PedIK_RollKept(float rollReduce);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

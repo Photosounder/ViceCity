@@ -1,19 +1,14 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CColPoint CColPoint;
 typedef struct CPhysicalData CPhysicalData;
 typedef struct CPlaceableData CPlaceableData;
-#endif // rouz edit (Claude)
 #include "VectorFwd.h" // rouz edit (Claude)
 #include "PlaceableData.h"
 #include "PhysicalData.h"
 #include "VectorMath.h"
 #include "ColPoint.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Speed of a point relative to the entity centre
 VectorMath3 Physical_GetSpeed(const CPhysicalData *self, VectorMath3 r);
 // Advance position by the move speed or stop when frozen
@@ -65,7 +60,4 @@ float Physical_AudioSpeedDiff(float turnSpeedDiff, float moveSpeedDiff);
 float Physical_ShiftDamping(float damp, float timeStep);
 // New gravity direction of a vehicle that sticks to surfaces: the previous direction blended towards the surface direction by a factor from the time step, normalised, or straight up when it ends up too short
 void Physical_BlendGravityUp(const CVector *gravityUp, const CVector *surfaceUp, float timeStep, CVector *out);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

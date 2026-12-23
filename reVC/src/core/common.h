@@ -23,7 +23,6 @@
 #define __STDC_LIMIT_MACROS // so we get UINT32_MAX etc
 #endif
 
-
 #ifdef __SWITCH__
 #include <switch.h>
 #endif
@@ -32,9 +31,6 @@
 #include <string.h>
 #include <stdlib.h> // rouz edit (ChatGPT)
 #include <math.h>
-#ifdef __cplusplus // rouz edit (Claude)
-#include <memory> // rouz edit (ChatGPT)
-#endif // rouz edit (Claude)
 
 #ifdef __MWERKS__
 #define AUDIO_MSS
@@ -93,16 +89,19 @@ typedef struct RwV3d { float x, y, z; } RwV3d;
 typedef struct RwRect { int32_t x, y, w, h; } RwRect;
 typedef struct RwRGBA { uint8_t red, green, blue, alpha; } RwRGBA;
 typedef struct RwRGBAReal { float red, green, blue, alpha; } RwRGBAReal;
-typedef struct RwObject RwObject;
-typedef struct RwFrame RwFrame;
-typedef struct RwCamera RwCamera;
-typedef struct RwRaster RwRaster;
-typedef struct RwImage RwImage;
-typedef struct RwTexture RwTexture;
-typedef struct RwTexDictionary RwTexDictionary;
+// librw's rw::Raster and rw::Image data, checked in RwHelper_native.cpp
+typedef struct RwRaster { RwInt32 platform, type, flags, privateFlags, format, width, height, depth, stride; RwUInt8 *pixels, *palette, *originalPixels; RwInt32 originalWidth, originalHeight, originalStride; struct RwRaster *parent; RwInt32 offsetX, offsetY; } RwRaster;
+typedef struct RwImage { RwInt32 flags, width, height, depth, bpp, stride; RwUInt8 *pixels, *palette; } RwImage;
+typedef struct RwTexDictionaryFields RwTexDictionary; // librw's rw::TexDictionary data, from rwlayouts.h
 typedef struct RwStream RwStream;
 typedef struct RwMatrix { RwV3d right; RwUInt32 flags; RwV3d up; RwUInt32 pad1; RwV3d at; RwUInt32 pad2; RwV3d pos; RwUInt32 pad3; } RwMatrix; // librw's rw::Matrix layout, checked in RwHelper_native.cpp
 typedef struct RwMemoryFunctions RwMemoryFunctions;
+// librw's rw::Object, rw::Frame, rw::Camera and rw::Texture data, checked in RwHelper_native.cpp
+#include "rwlayouts.h"
+typedef struct RwObjectFields RwObject;
+typedef struct RwFrameFields RwFrame;
+typedef struct RwCameraFields RwCamera;
+typedef struct RwTextureFields RwTexture;
 // Immediate mode vertices with the layout of librw's device, checked in RwHelper_native.cpp
 #ifdef RW_GL3
 typedef struct RwIm2DVertex { float x, y, z, w; uint8_t r, g, b, a; float u, v; } RwIm2DVertex;
@@ -112,13 +111,13 @@ typedef struct RwIm2DVertex { float x, y, z, w; uint32_t color; float u, v; } Rw
 typedef struct RwIm3DVertex { RwV3d position; uint32_t color; float u, v; } RwIm3DVertex;
 #endif
 typedef struct RpWorld RpWorld;
-typedef struct RpClump RpClump;
-typedef struct RpAtomic RpAtomic;
-typedef struct RpGeometry RpGeometry;
-typedef struct RpMaterial RpMaterial;
-typedef struct RpLight RpLight;
-typedef struct RpHAnimHierarchy RpHAnimHierarchy;
-typedef struct RpSkin RpSkin;
+typedef struct RpClumpFields RpClump; // librw's rw::Clump and rw::Atomic data, from rwlayouts.h
+typedef struct RpAtomicFields RpAtomic;
+typedef struct RpGeometryFields RpGeometry; // librw's rw::Geometry data, from rwlayouts.h
+typedef struct RpMaterialFields RpMaterial; // librw's rw::Material and rw::Light data, from rwlayouts.h
+typedef struct RpLightFields RpLight;
+typedef struct RpHAnimHierarchyFields RpHAnimHierarchy; // librw's rw::HAnimHierarchy and rw::Skin data, from rwlayouts.h
+typedef struct RpSkinFields RpSkin;
 //- rouz edit (Claude)
 #include "RwConstants.h" // rouz edit (Claude)
 #include <rwcore.h> // rouz edit (Claude): the RenderWare API, with C linkage
@@ -127,11 +126,7 @@ typedef struct RpSkin RpSkin;
 
 // gotta put this somewhere
 #ifdef LIBRW
-#ifdef __cplusplus // rouz edit (Claude)
-#define STREAMPOS(str) ((str)->tell())
-#else // rouz edit (Claude)
 #define STREAMPOS(str) RwStreamTell(str) // rouz edit (Claude)
-#endif // rouz edit (Claude)
 #define STREAMFILE(str) (((rw::StreamFile*)(str))->file)
 #define HIERNODEINFO(hier) ((hier)->nodeInfo)
 #define HIERNODEID(hier, i) ((hier)->nodeInfo[i].id)
@@ -199,11 +194,6 @@ typedef ptrdiff_t ssize_t;
 
 #include "config.h"
 
-#ifdef __cplusplus // rouz edit (Claude)
-#include <rphanim.h>
-#include <rpskin.h>
-#endif // rouz edit (Claude)
-
 #ifdef __GNUC__
 #define TYPEALIGN(n) __attribute__ ((aligned (n)))
 #else
@@ -249,7 +239,6 @@ static inline uint32 ldb(uint32 p, uint32 s, uint32 w)
 #define SCREEN_WIDTH  ((float)RsGlobal.width)
 #define SCREEN_HEIGHT ((float)RsGlobal.height)
 #endif
-
 
 #define SCREEN_ASPECT_RATIO (Draw_GetAspectRatio())
 #define SCREEN_VIEWWINDOW (Tan(DEGTORAD(Draw_GetScaledFOV() * 0.5f)))
@@ -307,9 +296,6 @@ COMMON_EXTERN_C wchar *AllocUnicode(const char *src); // rouz edit (ChatGPT)
 
 //+ rouz edit (Claude)
 // C++ only: in C the name sq is rouziclib's double version, so C code squares with SQR or x*x to keep float results
-#ifdef __cplusplus
-static inline float sq(float x) { return x*x; }
-#endif
 //- rouz edit (Claude)
 #define SQR(x) ((x) * (x))
 
@@ -328,7 +314,6 @@ static inline float sq(float x) { return x*x; }
 #define M_SQRT2    1.41421356237309504880   // sqrt(2)
 #define M_SQRT1_2  0.707106781186547524401  // 1/sqrt(2)
 #endif
-
 
 #ifdef USE_PS2_RAND
 #define MYRAND_MAX		65535

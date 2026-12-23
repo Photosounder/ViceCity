@@ -52,9 +52,7 @@ enum eWeaponType
 	WEAPONTYPE_ANYMELEE,
 	WEAPONTYPE_ANYWEAPON
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eWeaponType eWeaponType;
-#endif // rouz edit (Claude)
 
 enum {
 	WEAPONSLOT_UNARMED = 0,
@@ -77,9 +75,7 @@ enum eWeaponFire {
 	WEAPON_FIRE_AREA_EFFECT,
 	WEAPON_FIRE_CAMERA
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eWeaponFire eWeaponFire;
-#endif // rouz edit (Claude)
 
 // Taken from MTA SA, seems it's unchanged
 enum eWeaponState
@@ -90,6 +86,4 @@ enum eWeaponState
 	WEAPONSTATE_OUT_OF_AMMO,
 	WEAPONSTATE_MELEE_MADECONTACT
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eWeaponState eWeaponState;
-#endif // rouz edit (Claude)

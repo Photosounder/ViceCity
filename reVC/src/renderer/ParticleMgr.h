@@ -2,18 +2,8 @@
 #pragma once
 #include <stdint.h>
 #include "ParticleType.h"
-#ifdef __cplusplus
-class CParticle;
-#ifdef LIBRW
-namespace rw { struct Raster; }
-typedef rw::Raster ParticleRaster;
-#else
-typedef struct RwRaster ParticleRaster;
-#endif
-#else
 typedef struct CParticle CParticle;
 typedef struct RwRaster ParticleRaster; // rouz edit (Claude): the same type as in C++
-#endif
 typedef union ParticleSystemColor {
     uint32_t color32;
     struct { uint8_t red,green,blue,alpha; };
@@ -84,14 +74,8 @@ typedef struct tParticleSystemData
 typedef struct ParticleSystemMgr {
     tParticleSystemData m_aParticles[MAX_PARTICLES];
 } ParticleSystemMgr;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern ParticleSystemMgr mod_ParticleSystemManager;
 extern const char *ParticleFilename;
 void ParticleMgr_Initialise(void);
 void ParticleMgr_LoadParticleData(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

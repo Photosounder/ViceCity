@@ -16,9 +16,6 @@ enum {
     POINTLIGHTS_LIGHT_FOGONLY_ALWAYS, POINTLIGHTS_LIGHT_FOGONLY
 };
 enum { POINTLIGHTS_FOG_NONE, POINTLIGHTS_FOG_NORMAL, POINTLIGHTS_FOG_ALWAYS };
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern int16_t PointLights_NumLights;
 extern PointLight PointLights_aLights[NUMPOINTLIGHTS];
 extern PointLightsVector PointLights_aCachedMapReads[32];
@@ -38,7 +35,4 @@ void PointLights_RenderFogEffectForEnvMapLights(void *camera, PointLight *lights
 bool PointLights_ProcessVerticalLineUsingCache(PointLightsVector coors,float *groundZ);
 void PointLights_AddLightLegacy(uint8_t type,CVector coors,CVector dir,float radius,float red,float green,float blue,uint8_t fogType,bool castExtraShadows); // rouz edit (Claude): C linkage, defined in C
 CVector PointLights_VectorToLegacy(PointLightsVector value); // rouz edit (Claude)
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

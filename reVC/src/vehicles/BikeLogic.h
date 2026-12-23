@@ -1,15 +1,10 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CBikeData CBikeData;
 typedef struct CEntity CEntity;
-#endif // rouz edit (Claude)
 #include "BikeLayout.h"
 #include <stdint.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Small bike state helpers
 bool Bike_IsComponentPresent(const CBikeData *self, int component);
 void Bike_ResetSuspension(CBikeData *self);
@@ -111,7 +106,4 @@ float Bike_BurstWheelWobble(float rotation, float amplitude);
 float Bike_ChassisRoll(float leanAngle);
 // Direction of the front fork of a bike (x is 0), from its steer angle in degrees: y and z
 void Bike_ForkAxis(float steerAngleDegrees, float *y, float *z);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

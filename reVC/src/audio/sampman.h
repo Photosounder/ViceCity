@@ -5,7 +5,6 @@
 #include "AudioSampleConfig.h" // rouz edit (ChatGPT)
 #include "audio_enums.h"
 
-
 typedef struct tSample {
 	uint32_t nOffset;
 	uint32_t nSize;
@@ -19,7 +18,6 @@ typedef struct tSample {
 #else
 #define PS2BANK(e) e = SFX_BANK_0
 #endif // GTA_PS2
-
 
 enum
 {
@@ -128,7 +126,6 @@ enum
 
 #define MAX_STREAMS                3
 
-
 #ifdef FIX_BUGS
 #define MAX_DIGITAL_MIXER_CHANNELS (MAXCHANNELS+MAX_STREAMS*2+MAX2DCHANNELS)
 #else
@@ -136,11 +133,7 @@ enum
 #endif 
 
 //+ rouz edit (ChatGPT)
-#ifdef __cplusplus
-static_assert(NUM_CHANNELS == MAXCHANNELS + MAX2DCHANNELS, "The number of channels doesn't match with an enum");
-#else
 _Static_assert(NUM_CHANNELS == MAXCHANNELS + MAX2DCHANNELS, "The number of channels doesn't match with an enum");
-#endif
 //- rouz edit (ChatGPT)
 
 //+ rouz edit (ChatGPT)
@@ -163,12 +156,6 @@ typedef struct cSampleManager {
 	void   *m_aChannels[18];
 
 } cSampleManager;
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-	
-	
 
 #ifdef EXTERNAL_3D_SOUND
 	void SampleManager_SetSpeakerConfig(cSampleManager *manager, int32_t nConfig);
@@ -259,27 +246,16 @@ extern "C" {
 #endif
 	uint8_t SampleManager_InitialiseSampleBanks(cSampleManager *manager);
 
-	
-
 static inline uint8_t SampleManager_GetMusicVolume(const cSampleManager *manager)
 {
     // Read the current music volume through the C state interface
     return manager->m_nMusicVolume;
 }
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)
 
 //+ rouz edit (ChatGPT)
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern cSampleManager SampleManager;
 extern uint32_t BankStartOffset[MAX_SFX_BANKS];
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)
 
 #ifdef PS2_AUDIO_PATHS

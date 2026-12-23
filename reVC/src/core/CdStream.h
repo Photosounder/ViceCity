@@ -26,17 +26,10 @@ struct Queue
 	int32 tail;
 	int32 size;
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct Queue Queue;
-#endif // rouz edit (Claude)
 
 VALIDATE_SIZE(Queue, 0x10);
 
-//+ rouz edit (Claude): C linkage, PlayerSkin_native.c calls these
-#ifdef __cplusplus
-extern "C" {
-#endif
-//- rouz edit (Claude)
 void CdStreamInitThread(void);
 void CdStreamInit(int32 numChannels);
 uint32 GetGTA3ImgSize(void);
@@ -51,10 +44,5 @@ bool CdStreamAddImage(char const *path);
 char *CdStreamGetImageName(int32 cd);
 void CdStreamRemoveImages(void);
 int32 CdStreamGetNumImages(void);
-//+ rouz edit (Claude)
-#ifdef __cplusplus
-}
-#endif
-//- rouz edit (Claude)
 
 //- rouz edit (ChatGPT)

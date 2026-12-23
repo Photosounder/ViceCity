@@ -19,7 +19,6 @@ typedef struct tPedComment {
 #endif
 } tPedComment;
 
-
 typedef struct cPedComments {
 	tPedComment m_aPedCommentQueue[NUM_SOUND_QUEUES][NUM_PED_COMMENTS_SLOTS];
 	uint8_t m_aPedCommentOrderList[NUM_SOUND_QUEUES][NUM_PED_COMMENTS_SLOTS];
@@ -32,19 +31,11 @@ typedef struct cPedComments {
 
 } cPedComments;
 
-#ifdef __cplusplus
-static_assert(sizeof(tPedComment) == 28, "Ped comment layout");
-extern "C" {
-#else
 _Static_assert(sizeof(tPedComment) == 28, "Ped comment layout");
-#endif
 
 void PedComments_Init(cPedComments *comments);
 void PedComments_Add(cPedComments *comments, const tPedComment *com);
 void PedComments_Advance(cPedComments *comments);
 void PedComments_Process(cPedComments *comments);
 
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

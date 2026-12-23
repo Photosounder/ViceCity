@@ -1,9 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "ShinyTexts.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 ShinyTextVector ShinyTexts_BackendCamera(void);
 bool ShinyTexts_BackendEnvMap(void);
 void * ShinyTexts_BackendEnvCamera(void);
@@ -20,7 +17,4 @@ void ShinyTexts_BackendSetRGBA(int32_t index,uint8_t r,uint8_t g,uint8_t b,uint8
 void ShinyTexts_BackendSetPos(int32_t index,float x,float y,float z);
 void ShinyTexts_BackendSetU(int32_t index,float value);
 void ShinyTexts_BackendSetV(int32_t index,float value);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

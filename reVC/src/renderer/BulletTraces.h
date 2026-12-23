@@ -12,9 +12,6 @@ typedef struct BulletTrace {
     float m_fThickness;
     uint8_t m_fVisibility;
 } BulletTrace;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern BulletTrace BulletTraces_aTraces[NUMBULLETTRACES];
 void BulletTrace_Update(BulletTrace *trace);
 void BulletTraces_Init(void);
@@ -29,7 +26,4 @@ void BulletTraces_AddWeapon(const BulletTraceVector *start,const BulletTraceVect
 void BulletTraces_AddWeaponLegacy(const void *start,const void *end,int32_t weaponType,void *shooter);
 BulletTraceVector BulletTraces_FromVector(CVector value); // rouz edit (Claude): C linkage, defined in C
 CVector BulletTraces_ToVector(BulletTraceVector value); // rouz edit (Claude)
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

@@ -1,11 +1,9 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntityData CEntityData;
 typedef struct CPlaceableData CPlaceableData;
 typedef struct CPtrList CPtrList;
 typedef struct CSector CSector;
-#endif // rouz edit (Claude)
 #include <stdbool.h>
 #include "PlaceableData.h"
 #include "EntityData.h"
@@ -13,9 +11,6 @@ typedef struct CSector CSector;
 #include "WorldSectors.h"
 #include "VectorMath.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Set every entity flag and field to its freshly created value, the random seed is assigned by the caller
 void Entity_Init(CEntityData *self);
 // Entity type helpers
@@ -56,7 +51,4 @@ float Entity_TreeWindSway(float wind, uint16_t randomSeed, uint32_t timeMs, uint
 float Entity_BannerFlutter(uint16_t t, float strength);
 // Vertical part of the up vector of a banner that flutters by the given amount
 float Entity_BannerUpZ(float flutter);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

@@ -297,7 +297,7 @@ RsRwTerminate(void)
 	//+ rouz edit (ChatGPT)
 #ifdef REVC_SOFTWARE_POLYGONS
 	// Release the CIT backed software framebuffer before stopping RenderWare
-	SoftwarePolygons::Shutdown();
+	SoftwarePolygons_Shutdown(); // rouz edit (Claude)
 #endif
 	//- rouz edit (ChatGPT)
 
@@ -375,7 +375,7 @@ RsRwInitialize(void *displayID)
 	//+ rouz edit (ChatGPT)
 #ifdef REVC_SOFTWARE_POLYGONS
 	// Install the CPU polygon path after the RenderWare device has started
-	SoftwarePolygons::Install();
+	SoftwarePolygons_Install(); // rouz edit (Claude)
 #endif
 	//- rouz edit (ChatGPT)
 

@@ -10,9 +10,7 @@ enum eFadeOperation
 	FADING_OUT,
 	FADE_DISABLED = 5,
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum eFadeOperation eFadeOperation;
-#endif // rouz edit (Claude)
+typedef enum eFadeOperation eFadeOperation; // rouz edit (Claude)
 
 #ifdef __cplusplus
 extern "C" {

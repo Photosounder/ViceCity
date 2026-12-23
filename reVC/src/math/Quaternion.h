@@ -5,9 +5,6 @@ typedef struct QuaternionVectorRef {const float *x,*y,*z;} QuaternionVectorRef;
 typedef struct QuaternionVectorOut {float *x,*y,*z;} QuaternionVectorOut;
 typedef struct QuaternionMatrixRef {QuaternionVectorRef right,up,at;} QuaternionMatrixRef;
 typedef struct QuaternionMatrixOut {QuaternionVectorOut right,up,at;} QuaternionMatrixOut;
-#ifdef __cplusplus
-extern "C" {
-#endif
 CQuaternion Quaternion_Make(float x,float y,float z,float w);
 float Quaternion_Magnitude(const CQuaternion *self);
 float Quaternion_MagnitudeSqr(const CQuaternion *self);
@@ -32,7 +29,4 @@ void Quaternion_GetMatrix(const CQuaternion *self,QuaternionMatrixOut matrix);
 void Quaternion_SetMatrix(CQuaternion *self,QuaternionMatrixRef matrix);
 void Quaternion_GetEuler(const CQuaternion *self,float *f1,float *f2,float *f3);
 void Quaternion_SetEuler(CQuaternion *self,float f1,float f2,float f3);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

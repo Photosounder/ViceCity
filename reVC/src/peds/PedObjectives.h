@@ -64,7 +64,5 @@ enum eObjective {
 	OBJ_59
 
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eObjective eObjective;
-#endif // rouz edit (Claude)
 //- rouz edit (Claude)

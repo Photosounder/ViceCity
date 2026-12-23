@@ -1,15 +1,10 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CHeliData CHeliData;
-#endif // rouz edit (Claude)
 #include "HeliLayout.h"
 #include "HeliStatus.h"
 #include <stdbool.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Offset of the nth swat rope position relative to the helicopter, zero for an unknown index
 void Heli_FindSwatPositionRelativeToHeli(int n, float *x, float *y, float *z);
 void Heli_ClearNodes(CHeliData *self);
@@ -47,7 +42,4 @@ float Heli_NextRotorRotation(float rotation);
 float Heli_DustStrength(float timeStep);
 // Direction on the ground a helicopter searches in (-cos, -sin) from its rotation
 void Heli_SearchDirection(float rotation, float dir[2]);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

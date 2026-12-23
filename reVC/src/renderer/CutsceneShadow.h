@@ -15,9 +15,6 @@ typedef struct CutsceneShadow {
     void *m_pLight;
     ShadowSphere m_BoundingSphere,m_BaseSphere;
 } CutsceneShadow;
-#ifdef __cplusplus
-extern "C" {
-#endif
 void CutsceneShadow_Init(CutsceneShadow *self);
 void CutsceneShadow_Deinit(CutsceneShadow *self);
 ShadowSphere CutsceneShadow_GetBaseSphere(const CutsceneShadow *self);
@@ -30,7 +27,4 @@ void *CutsceneShadow_UpdateForCutscene(CutsceneShadow *self);
 ShadowCamera *CutsceneShadow_GetShadowCamera(CutsceneShadow *self,int32_t type);
 void *CutsceneShadow_GetShadowRwTexture(const CutsceneShadow *self);
 void CutsceneShadow_DrawBorderAroundTexture(CutsceneShadow *self,const ShadowColour *colour);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

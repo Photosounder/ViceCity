@@ -3,7 +3,7 @@
 #ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Charset RtCharset;
 #else // rouz edit (Claude)
-typedef struct RtCharset RtCharset;
+typedef struct RtCharsetFields RtCharset; // librw's rw::Charset data, from rwlayouts.h
 #endif // rouz edit (Claude)
 //+ rouz edit (Claude)
 // C linkage for the RenderWare API, so C files call it through these same declarations
@@ -14,7 +14,7 @@ extern "C" {
 #ifdef __cplusplus // rouz edit (Claude)
 typedef rw::Charset::Desc RtCharsetDesc;
 #else // rouz edit (Claude)
-typedef struct RtCharsetDesc RtCharsetDesc;
+typedef struct RtCharsetDescFields RtCharsetDesc; // rouz edit (Claude): librw's rw::Charset::Desc data, from rwlayouts.h, debugmenu.c reads it
 #endif // rouz edit (Claude)
 
 RwBool       RtCharsetOpen(void);

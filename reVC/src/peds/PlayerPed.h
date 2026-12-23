@@ -1,27 +1,16 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPed CPed;
 typedef struct CPlayerPed CPlayerPed;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CWanted CWanted;
-#endif // rouz edit (Claude)
 
 #include "Ped.h"
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CPad;
-class CCopPed;
-class CPlayerPed; // rouz edit (Claude)
-#endif // rouz edit (Claude)
 struct CWanted;
 
 //+ rouz edit (Claude)
 // The player ped's own members, after those of CPed
-#ifndef __cplusplus
 typedef struct CCopPed CCopPed;
-#endif
 typedef struct CPlayerPedData {
 	CWanted *m_pWanted;
 	CCopPed *m_pArrestingCop;
@@ -68,13 +57,17 @@ typedef struct CPlayerPedData {
 //- rouz edit (Claude)
 
 //+ rouz edit (Claude)
+// A whole CPlayerPed as C sees it, checked in EntityLayoutChecks.cpp
+#include "EntityLayout.h"
+typedef struct CPlayerPedStruct {
+	CPedStruct base;
+	CPlayerPedData player;
+} CPlayerPedStruct;
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
 // C implementation of the player ped, in PlayerPed.c
-#ifndef __cplusplus
 typedef struct CPad CPad;
-#endif
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern bool PlayerPed_bDontAllowWeaponChange;
 #ifndef MASTER
 extern bool PlayerPed_bDebugPlayerInfo;
@@ -131,16 +124,10 @@ int32 PlayerPed_FindMeleeAttackPoint(CPed *ped, CPed *victim, CVector *dist, uin
 void PlayerPed_SaveImpl(CPed *ped, uint8 **buf);
 void PlayerPed_LoadImpl(CPed *ped, uint8 **buf);
 #endif
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // C entry points into CPlayerPed
-#ifdef __cplusplus
-extern "C" {
-#endif
 CPed *PlayerPed_AsPed(CPlayerPed *player);
 CWanted *PlayerPed_GetWanted(CPlayerPed *player);
 void PlayerPed_SetWantedLevelNoDrop(CPlayerPed *player, int32 level);
@@ -159,53 +146,7 @@ void PlayerPed_SetInitialState(CPlayerPed *player);
 //- rouz edit (Claude)
 int8 *PlayerPed_GetSelectedWepSlotPtr(CPlayerPed *player);
 float PlayerPed_GetMoveSpeed(CPlayerPed *player); // rouz edit (Claude)
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)
-
-#ifdef __cplusplus // rouz edit (Claude)
-//+ rouz edit (Claude)
-// The C++ view of the player ped, forwarding to PlayerPed.c
-class CPlayerPed : public CPed, public CPlayerPedData
-{
-public:
-	CPlayerPed() : CPed(PEDTYPE_PLAYER1) { m_entClass = ENTCLASS_PLAYERPED; PlayerPed_Init(this); }
-	~CPlayerPed() { m_entClass = ENTCLASS_PLAYERPED; PlayerPed_Destroy(this); }
-	void SetMoveAnim_Impl() { };
-
-	void ReApplyMoveAnims(void) { PlayerPed_ReApplyMoveAnimsImpl(this); }
-	void ClearWeaponTarget(void) { PlayerPed_ClearWeaponTargetImpl(this); }
-	void SetWantedLevel(int32 level) { PlayerPed_SetWantedLevel(this, level); }
-	void SetWantedLevelNoDrop(int32 level) { PlayerPed_SetWantedLevelNoDrop(this, level); }
-	void KeepAreaAroundPlayerClear(void) { PlayerPed_KeepAreaAroundPlayerClear(this); }
-	void AnnoyPlayerPed(bool annoyed) { PlayerPed_AnnoyPlayerPed(this, annoyed); }
-	void MakeChangesForNewWeapon(int32 slot) { PlayerPed_MakeChangesForNewWeaponSlotImpl(this, slot); }
-	void MakeChangesForNewWeapon(eWeaponType weapon) { PlayerPed_MakeChangesForNewWeaponType(this, weapon); }
-	void SetInitialState(void) { PlayerPed_SetInitialStateImpl(this); }
-	void ProcessControl_Impl(void) { PlayerPed_ProcessControl(this); }
-	void ClearAdrenaline(void) { PlayerPed_ClearAdrenalineImpl(this); }
-	CPlayerInfo *GetPlayerInfoForThisPlayerPed() { return PlayerPed_GetPlayerInfo(this); }
-	void SetRealMoveAnim(void) { PlayerPed_SetRealMoveAnim(this); }
-	void DoStuffToGoOnFire(void) { PlayerPed_DoStuffToGoOnFireImpl(this); }
-	void MakeObjectTargettable(int32 handle) { PlayerPed_MakeObjectTargettableImpl(this, handle); }
-	bool DoesPlayerWantNewWeapon(eWeaponType weapon, bool onlyIfSlotIsEmpty) { return PlayerPed_DoesPlayerWantNewWeaponImpl(this, weapon, onlyIfSlotIsEmpty); }
-	void RemovePedFromMeleeList(CPed *victim) { PlayerPed_RemovePedFromMeleeList(this, victim); }
-	void GetMeleeAttackCoords(CVector &coords, int8 dir, float dist) { PlayerPed_GetMeleeAttackCoords(this, &coords, dir, dist); }
-	int32 FindMeleeAttackPoint(CPed *victim, CVector &dist, uint32 &endOfAttackOut) { return PlayerPed_FindMeleeAttackPoint(this, victim, &dist, &endOfAttackOut); }
-
-	static void SetupPlayerPed(int32 index) { PlayerPed_SetupPlayerPed(index); }
-	static void DeactivatePlayerPed(int32 index) { PlayerPed_DeactivatePlayerPed(index); }
-	static void ReactivatePlayerPed(int32 index) { PlayerPed_ReactivatePlayerPed(index); }
-
-#ifdef COMPATIBLE_SAVES
-	void Save_Impl(uint8*& buf) { PlayerPed_SaveImpl(this, &buf); }
-	void Load_Impl(uint8*& buf) { PlayerPed_LoadImpl(this, &buf); }
-#endif
-};
-//- rouz edit (Claude)
-#endif // rouz edit (Claude)
 
 //VALIDATE_SIZE(CPlayerPed, 0x5F0);
 //- rouz edit (ChatGPT)
-

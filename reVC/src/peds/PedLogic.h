@@ -1,9 +1,7 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPedData CPedData;
 typedef struct CPedStruct CPedStruct;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "VectorMath.h"
@@ -18,9 +16,6 @@ enum {
 	UNK_CHAR,
 };
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // State predicates of a ped that only need its own data
 bool PedLogic_CanUseTorsoWhenLooking(const CPedData *self);
 bool PedLogic_IsPedInControl(const CPedData *self);
@@ -664,7 +659,4 @@ float PedLogic_AdjustedTimeStep(float timeStep);
 float PedLogic_LimitedWindMult(float windMult, float anyDirectionShift);
 // Scale of the jump offset of a ped hit from below: 2 over the horizontal collision power, at most 4
 float PedLogic_JumpOffsetScale(float collPower);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

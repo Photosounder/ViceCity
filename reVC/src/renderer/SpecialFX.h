@@ -33,9 +33,7 @@ struct C3dMarker
 	float m_fCameraRange;
 
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct C3dMarker C3dMarker;
-#endif // rouz edit (Claude)
 
 
 

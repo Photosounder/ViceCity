@@ -13,9 +13,7 @@ enum eFormation
 	FORMATION_RIGHT,
 	FORMATION_FRONT
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eFormation eFormation;
-#endif // rouz edit (Claude)
 
 enum PedRouteType
 {
@@ -23,8 +21,6 @@ enum PedRouteType
 	PEDROUTE_GO_BACKWARD_WHEN_DONE,
 	PEDROUTE_GO_TO_START_WHEN_DONE
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum PedRouteType PedRouteType;
-#endif // rouz edit (Claude)
 
 //- rouz edit (Claude)

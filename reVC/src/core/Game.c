@@ -296,7 +296,7 @@ Game_InitialiseRenderWare(void)
 	CustomPipes_CustomPipeInit();	// need Scene.world for this // rouz edit (Claude)
 #endif
 #ifdef SCREEN_DROPLETS
-	ScreenDroplets::InitDraw();
+	ScreenDroplets_InitDraw(); // rouz edit (Claude)
 #endif
 
 	return (true);
@@ -305,7 +305,7 @@ Game_InitialiseRenderWare(void)
 void Game_ShutdownRenderWare(void)
 {
 #ifdef SCREEN_DROPLETS
-	ScreenDroplets::Shutdown();
+	ScreenDroplets_Shutdown(); // rouz edit (Claude)
 #endif
 #ifdef EXTENDED_PIPELINES
 	CustomPipes_CustomPipeShutdown(); // rouz edit (Claude)
@@ -533,7 +533,7 @@ bool Game_Initialise(const char* datFile)
 	PedRoutes_Initialise();
 	Events_Initialise();
 #ifdef SCREEN_DROPLETS
-	ScreenDroplets::Initialise();
+	ScreenDroplets_Initialise(); // rouz edit (Claude)
 #endif
 	LoadingScreen("Loading the Game", "Find big buildings", nil);
 	Renderer_Init();
@@ -739,7 +739,7 @@ void Game_ReInitGameObjectVariables(void)
 	Ped_Initialise(); // rouz edit (Claude)
 	Events_Initialise();
 #ifdef SCREEN_DROPLETS
-	ScreenDroplets::Initialise();
+	ScreenDroplets_Initialise(); // rouz edit (Claude)
 #endif
 	Weapon_InitialiseWeapons(); // rouz edit (Claude)
 	Population_Initialise(); // rouz edit (ChatGPT)

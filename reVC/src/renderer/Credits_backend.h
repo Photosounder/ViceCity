@@ -1,9 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "Credits.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 bool Credits_BackendMenuActive(void);
 bool Credits_BackendFrench(void);
 bool Credits_BackendItalian(void);
@@ -27,7 +24,4 @@ void Credits_BackendFontJustifyOff(void);
 void Credits_BackendFontBackgroundOff(void);
 void Credits_BackendFontCentreOn(void);
 void Credits_BackendFontPropOn(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

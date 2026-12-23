@@ -1,17 +1,9 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CFallingGlassPane CFallingGlassPane;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntity CEntity;
 typedef struct CVehicle CVehicle;
-#endif // rouz edit (Claude)
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CEntity;
-class CVehicle;
-#endif // rouz edit (Claude)
 struct CPtrList;
 
 //+ rouz edit (Claude)
@@ -40,9 +32,6 @@ enum
 
 //+ rouz edit (Claude)
 // Formerly the static class CGlass, now C globals and functions shared with C
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern uint32 Glass_NumGlassEntities;
 extern CEntity * Glass_apEntitiesToBeRendered[NUM_GLASSENTITIES];
 extern CFallingGlassPane Glass_aGlassPanes[NUM_GLASSPANES]; // rouz edit (Claude)
@@ -64,8 +53,5 @@ void Glass_WindowRespondsToExplosion(CEntity *entity, CVector point);
 void Glass_CarWindscreenShatters(CVehicle *vehicle, bool unk);
 bool Glass_HasGlassBeenShatteredAtCoors(float x, float y, float z);
 void Glass_BreakGlassPhysically(CVector pos, float radius);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

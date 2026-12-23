@@ -22,6 +22,9 @@
 #include "RenderBuffer.h"
 #include "postfx.h"
 #include "screendroplets.h"
+#ifdef REVC_SOFTWARE_POLYGONS
+#include "SoftwarePolygons.h" // rouz edit (Claude)
+#endif
 #include <math.h>
 #include <string.h>
 
@@ -34,6 +37,8 @@ static CVector PObjPos(CParticleObject *pobj) { return *(CVector*)&pobj->placeab
 // for 640
 #define MAXSIZE 15
 #define MINSIZE 4
+
+ScreenDropletsVertexUV2 ScreenDroplets_vertexBuffer[TEMPBUFFERVERTSIZE]; // rouz edit (Claude)
 
 int ScreenDroplets_ms_initialised;
 RwTexture *ScreenDroplets_ms_maskTex;
@@ -172,7 +177,7 @@ ScreenDroplets_Render(void)
 	if(!sampleRaster && Scene.camera)
 		sampleRaster = RwCameraGetRaster(Scene.camera);
 	if(ScreenDroplets_ms_numDrops <= 0 || !sampleRaster || RwRasterGetWidth(sampleRaster) <= 0 ||
-	   RwRasterGetHeight(sampleRaster) <= 0 || !ScreenDropletsNative_BeginScreenTextureSampling())
+	   RwRasterGetHeight(sampleRaster) <= 0 || !SoftwarePolygons_BeginScreenTextureSampling()) // rouz edit (Claude)
 		return;
 	//- rouz edit (ChatGPT)
 #endif
@@ -213,6 +218,25 @@ ScreenDroplets_Render(void)
 	RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nil);
 	RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
 }
+
+//+ rouz edit (Claude)
+// Moved from screendroplets_native.cpp
+static void
+ScreenDroplets_SetVertex(int i, float x, float y, float screenz, float z, float recipz, int r, int g, int b, int a, float u, float v, float u2, float v2)
+{
+	ScreenDropletsVertexUV2 *vert = &ScreenDroplets_vertexBuffer[i];
+	RwIm2DVertexSetScreenX(&vert->vert, x);
+	RwIm2DVertexSetScreenY(&vert->vert, y);
+	RwIm2DVertexSetScreenZ(&vert->vert, screenz);
+	RwIm2DVertexSetCameraZ(&vert->vert, z);
+	RwIm2DVertexSetRecipCameraZ(&vert->vert, recipz);
+	RwIm2DVertexSetIntRGBA(&vert->vert, r, g, b, a);
+	RwIm2DVertexSetU(&vert->vert, u, recipz);
+	RwIm2DVertexSetV(&vert->vert, v, recipz);
+	vert->u2 = u2;
+	vert->v2 = v2;
+}
+//- rouz edit (Claude)
 
 void
 ScreenDroplets_AddToRenderList(ScreenDrop *drop)
@@ -265,7 +289,7 @@ ScreenDroplets_AddToRenderList(ScreenDrop *drop)
 	vb = Min(vb, SCREEN_HEIGHT)/sampleHeight;
 
 	for(i = 0; i < 4; i++){
-		ScreenDropletsNative_SetVertex(first + i, drop->x + xy[i*2]*scale, drop->y + xy[i*2+1]*scale, screenz, z, recipz,
+		ScreenDroplets_SetVertex(first + i, drop->x + xy[i*2]*scale, drop->y + xy[i*2+1]*scale, screenz, z, recipz,
 			drop->color.r, drop->color.g, drop->color.b, drop->color.a, uv[i*2], uv[i*2+1],
 			i < 2 ? ul : ur, i % 3 ? vt : vb); // rouz edit (Claude)
 	}

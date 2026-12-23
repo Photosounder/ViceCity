@@ -8,9 +8,6 @@
 #ifndef EAX_H_INCLUDED
 #define EAX_H_INCLUDED
 
-#ifdef __cplusplus
-extern "C" {
-#endif // __cplusplus
 
 #ifndef AUDIO_OAL
 	#include <dsound.h>
@@ -529,8 +526,5 @@ typedef struct _EAXEXCLUSIONPROPERTIES
 
 #pragma pack(pop)
 
-#ifdef __cplusplus
-}
-#endif // __cplusplus
 
 #endif

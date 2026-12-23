@@ -26,18 +26,11 @@ enum ePickupType
 	PICKUP_PROPERTY_FORSALE,
 	PICKUP_NUMOFTYPES
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum ePickupType ePickupType;
-#endif // rouz edit (Claude)
 
 // The vector keeps the engine type in C++ and plain floats in C
-#ifdef __cplusplus
-typedef CVector PickupVec;
-class CObject;
-#else
 typedef struct PickupVec {float x,y,z;} PickupVec;
 typedef struct CObject CObject;
-#endif
 
 // The plain data of one pickup, usable from C
 typedef struct CPickupData {

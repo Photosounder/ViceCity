@@ -1,12 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "Skidmarks.h"
-#ifdef __cplusplus
-class CVector;
-// Borrow the original object without reading its fields before replay checks (rouz edit (Claude): inline, the rest is C)
-static inline const void *Skidmarks_BackendPosition(const CVector &position) { return &position; }
-extern "C" {
-#endif
 SkidmarksVector Skidmarks_BackendReadPosition(const void *position);
 void Skidmarks_BackendTxdPush(void);
 int Skidmarks_BackendTxdFind(const char *name);
@@ -27,7 +21,4 @@ void Skidmarks_BackendRenderIndexed(uint16_t *indices, int count);
 void Skidmarks_BackendEnd(void);
 void Skidmarks_BackendPush(const char *name);
 void Skidmarks_BackendPop(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

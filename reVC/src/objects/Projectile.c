@@ -1,5 +1,5 @@
 //+ rouz edit (Claude)
-// CProjectile, formerly Projectile.cpp (its placement construction is in EntityDispatch.cpp)
+// CProjectile, formerly Projectile.cpp (its placement construction is in EntityDispatch.c)
 #include "common.h"
 #include "Physical.h"
 #include "ObjectLayout.h"

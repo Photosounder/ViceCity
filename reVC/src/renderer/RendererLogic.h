@@ -7,9 +7,6 @@
 // Corner of a polygon in the sector grid, the layout of RwV2d
 typedef struct RendererV2 { float x, y; } RendererV2;
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Calls scan for every sector (x, y) a convex polygon of the sector grid touches, line by line from the top, only sectors from 0 to numSectorsX - 1 and 0 to numSectorsY - 1 are given
 void RendererLogic_ScanSectorPoly(const RendererV2 *poly, int32_t numVertices, int32_t numSectorsX, int32_t numSectorsY, void (*scan)(int32_t x, int32_t y, void *context), void *context);
 // Alpha of an object that fades in at its largest draw distance, from its alpha and how far the camera is inside the fade distance
@@ -49,7 +46,4 @@ void Occlusion_ExtendBounds(float *minX, float *maxX, float *minY, float *maxY, 
 float Occlusion_LargerSide(float a, float b);
 // Distance used for a static map entity seen from high altitude beyond its largest LOD distance: just under that distance, never negative
 float Visibility_HighAltitudeLodDistance(float largestLodDist);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

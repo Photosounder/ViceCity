@@ -1,12 +1,10 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CAutomobile CAutomobile;
 typedef struct CEntity CEntity;
 typedef struct CPhysical CPhysical;
 typedef struct CVehicle CVehicle;
 typedef struct CZoneInfo CZoneInfo;
-#endif // rouz edit (Claude)
 #include "PopulationLimits.h" // rouz edit (ChatGPT)
 #include "CarClasses.h"
 #include "PathFind.h"
@@ -19,9 +17,6 @@ typedef struct CZoneInfo CZoneInfo;
 #define TIME_COPS_WAIT_TO_EXIT_AFTER_STOPPING 2500
 
 struct CZoneInfo;
-#ifdef __cplusplus // rouz edit (Claude)
-class CAutomobile;
-#endif // rouz edit (Claude)
 
 enum{
 	MAX_CARS_TO_KEEP = 2,
@@ -34,9 +29,6 @@ enum{
 
 //+ rouz edit (Claude)
 // Formerly the static class CCarCtrl, now C globals and functions shared with C
-#ifdef __cplusplus
-extern "C" {
-#endif
 void CarCtrl_SwitchVehicleToRealPhysics(CVehicle*);
 void CarCtrl_AddToCarArray(int32 id, int32 vehclass);
 void CarCtrl_UpdateCarCount(CVehicle*, bool);
@@ -135,8 +127,5 @@ void CarCtrl_PickNextNodeToChaseCar(CVehicle*, float, float, float, CVehicle*);
 void CarCtrl_PickNextNodeToChaseCar(CVehicle*, float, float, CVehicle*);
 #endif
 extern CVehicle* apCarsToKeep[MAX_CARS_TO_KEEP]; // rouz edit (Claude)
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

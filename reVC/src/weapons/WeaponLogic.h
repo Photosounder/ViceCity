@@ -1,16 +1,11 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CWeaponData CWeaponData;
-#endif // rouz edit (Claude)
 #include "VectorFwd.h" // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "WeaponData.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Set up a weapon slot with an ammo count and load the first clip, clipSize is the ammunition of a full clip
 void Weapon_Init(CWeaponData *self, int type, int32_t ammo, int32_t clipSize);
 // Load as much of the remaining ammo as fits in a clip
@@ -74,7 +69,4 @@ float Weapon_EffectBackOff(float distance, float minimum);
 float Weapon_ThreatTargetDistance(float magnitude);
 // Distance the smoke of a bullet hitting a wall is pulled back: a tenth of the distance of the shot but at least 0.2
 float Weapon_WallSmokeBackOff(float distance);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

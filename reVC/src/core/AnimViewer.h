@@ -1,12 +1,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include <stdbool.h>
-#ifdef __cplusplus
-class CEntity;
-extern "C" {
-#else
 typedef struct CEntity CEntity;
-#endif
 enum AnimViewerButton { ANIMVIEWER_SQUARE,ANIMVIEWER_CROSS,ANIMVIEWER_CIRCLE,ANIMVIEWER_UP,ANIMVIEWER_DOWN,ANIMVIEWER_START,ANIMVIEWER_SHOULDER,ANIMVIEWER_TRIANGLE,ANIMVIEWER_LEFT,ANIMVIEWER_RIGHT };
 typedef struct AnimViewerState { int modelId,animId;bool reloadIFP; } AnimViewerState;
 extern AnimViewerState AnimViewer_state;
@@ -44,7 +39,4 @@ void AnimViewer_AllocateObject(void *pool);
 int AnimViewer_NextModelId(int modelId,int wantedChange);
 int AnimViewer_LastPedModelId(int modelId);
 int AnimViewer_FirstCarModelId(int modelId);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

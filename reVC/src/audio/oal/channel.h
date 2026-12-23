@@ -23,9 +23,6 @@ typedef struct CChannel {
 	ALint  LastProcessedOffset;
 	bool   bIs2D;
 } CChannel;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern int32_t CChannel_channelsThatNeedService;
 void CChannel_InitializeState(CChannel *channel);
 void CChannel_InitChannels(void);
@@ -52,8 +49,5 @@ void CChannel_ClearBuffer(CChannel *channel);
 void CChannel_SetReverbMix(CChannel *channel, ALuint slot, float mix);
 void CChannel_UpdateReverb(CChannel *channel, ALuint slot);
 bool CChannel_Update(CChannel *channel);
-#ifdef __cplusplus
-}
-#endif
 #endif
 //- rouz edit (ChatGPT)

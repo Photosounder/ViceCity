@@ -90,6 +90,4 @@ enum tParticleType
 	PARTICLE_FIRST = PARTICLE_SPARK,
 	PARTICLE_LAST = PARTICLE_HEATHAZE_IN_DIST
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum tParticleType tParticleType;
-#endif // rouz edit (Claude)

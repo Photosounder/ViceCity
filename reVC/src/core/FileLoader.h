@@ -2,9 +2,6 @@
 
 //+ rouz edit (Claude)
 // Formerly the static class CFileLoader, now C globals and functions shared with C
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern char FileLoader_ms_line[256];
 void FileLoader_LoadLevel(const char *filename);
 char *FileLoader_LoadLine(int fd);
@@ -45,16 +42,4 @@ void FileLoader_LoadClumpFileName(const char *filename);
 bool FileLoader_LoadClumpFileStream(RwStream *stream, uint32 id);
 int FileLoader_LoadPathHeaderP(const char *line, int *type);
 //- rouz edit (Claude)
-#ifdef __cplusplus
-}
-//+ rouz edit (Claude)
-// The overloaded and reference versions for the C++ files, calling the C implementations
-static inline void FileLoader_LoadCollisionFile(const char *filename, uint8 colSlot) { FileLoader_LoadCollisionFileName(filename, colSlot); }
-static inline bool FileLoader_LoadCollisionFile(uint8 *buffer, uint32 size, uint8 colSlot) { return FileLoader_LoadCollisionFileBuf(buffer, size, colSlot); }
-static inline void FileLoader_LoadCollisionModel(uint8 *buf, struct CColModel &model, char *name) { FileLoader_LoadCollisionModelP(buf, &model, name); }
-static inline void FileLoader_LoadClumpFile(const char *filename) { FileLoader_LoadClumpFileName(filename); }
-static inline bool FileLoader_LoadClumpFile(RwStream *stream, uint32 id) { return FileLoader_LoadClumpFileStream(stream, id); }
-static inline int FileLoader_LoadPathHeader(const char *line, int &type) { return FileLoader_LoadPathHeaderP(line, &type); }
-//- rouz edit (Claude)
-#endif
 //- rouz edit (Claude)

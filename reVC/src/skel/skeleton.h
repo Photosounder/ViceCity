@@ -2,9 +2,6 @@
 #ifndef SKELETON_H
 #define SKELETON_H
 
-#ifdef __cplusplus // rouz edit (Claude)
-#include "rwcore.h"
-#endif // rouz edit (Claude)
 #include "RsTimer.h" // rouz edit (ChatGPT)
 
 /* Default arena size depending on platform. */
@@ -156,7 +153,6 @@ enum RsPadButtons
 	rsPADDPADLEFT   = 16,
 };
 typedef enum RsPadButtons RsPadButtons;
-
 
 extern RsGlobalType RsGlobal;
 

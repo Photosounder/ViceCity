@@ -1,18 +1,13 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CObject CObject;
 typedef struct CPlaneNode CPlaneNode;
 typedef struct CPool CPool;
-#endif // rouz edit (Claude)
 #include "ScriptPaths.h"
 #include "Pool.h"
 typedef struct ScriptPathGeometry { ScriptPathVector pos1,pos2,right,up,forward; } ScriptPathGeometry;
 typedef void (*ScriptPathObjectCallback)(ScriptPath *,int32_t,ScriptPathGeometry,void *);
 enum { SCRIPT_PATH_NODE_SIZE=20 };
-#ifdef __cplusplus
-extern "C" {
-#endif
 float ScriptPaths_BackendNodeT(ScriptPath *path,int32_t index);
 float ScriptPaths_BackendNodeAxis(ScriptPath *path,int32_t index,int32_t axis);
 void ScriptPaths_BackendFreeNodes(CPlaneNode *nodes);
@@ -40,7 +35,4 @@ void ScriptPaths_BackendSetTurnSpeed(CObject *object,ScriptPathVector value);
 void ScriptPaths_BackendSetMoveFriction(CObject *object,ScriptPathVector value);
 void ScriptPaths_BackendSetTurnFriction(CObject *object,ScriptPathVector value);
 void ScriptPaths_BackendWithPrevious(ScriptPath *path,int32_t index,ScriptPathGeometry geometry,ScriptPathObjectCallback callback);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

@@ -1,10 +1,8 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPedData CPedData;
 typedef struct CPhysicalStruct CPhysicalStruct;
 typedef struct CVehicleData CVehicleData;
-#endif // rouz edit (Claude)
 #include "PhysicalLayout.h"
 #include "VehicleData.h"
 #include "PedData.h"

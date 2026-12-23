@@ -83,7 +83,7 @@ re3_sem_close(sem_t* sem, const char* format, ...)
 
 #endif
 
-struct CdReadInfo
+typedef struct CdReadInfo // rouz edit (Claude)
 {
 	uint32 nSectorOffset;
 	uint32 nSectorsToRead;
@@ -98,7 +98,7 @@ struct CdReadInfo
 #endif
 	sem_t *pDoneSemaphore; // used for CdStreamSync
 	int32 hFile;
-};
+} CdReadInfo; // rouz edit (Claude)
 
 char gCdImageNames[MAX_CDIMAGES+1][64];
 int32 gNumImages;

@@ -1,9 +1,6 @@
 //+ rouz edit (ChatGPT)
 #pragma once
 #include "Clouds_control.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 void Clouds_BackendPushTxd(void);
 int32_t Clouds_BackendFindTxd(const char *name);
 void Clouds_BackendSetTxd(int32_t slot);
@@ -67,7 +64,4 @@ CloudsViewMatrix Clouds_BackendViewMatrix(void);
 bool Clouds_BackendCapturingWorldEffects(void);
 void Clouds_BackendDrawBackgroundQuad(float x1,float y1,float x2,float y2,float x3,float y3,float x4,float y4,int32_t top,int32_t bottom);
 void Clouds_BackendDrawBackgroundRect(float left,float top,float right,float bottom,int32_t lower,int32_t upper);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

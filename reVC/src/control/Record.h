@@ -4,16 +4,9 @@
 #include <stdbool.h>
 #include "RecordGame.h"
 #include "SharedText.h"
-#ifdef __cplusplus
-class CAutomobile;
-class CVehicle;
-class CMatrix;
-extern "C" {
-#else
 typedef struct CAutomobile CAutomobile;
 typedef struct CVehicle CVehicle;
 typedef struct CMatrix CMatrix;
-#endif
 
 typedef struct RecordChaseVector { float x, y, z; } RecordChaseVector;
 typedef struct CCarStateEachFrame {
@@ -42,7 +35,4 @@ void RecordChase_CleanUpCarsForChaseScene(void);
 void RecordChase_RemoveCarFromChase(int32_t index);
 CVehicle *RecordChase_TurnChaseCarIntoScriptCar(int32_t index);
 void RemoveUnusedCollision(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

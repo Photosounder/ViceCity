@@ -1,9 +1,7 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntity CEntity;
 typedef struct CPed CPed;
-#endif // rouz edit (Claude)
 #include "EventsShared.h"
 typedef enum eEventType
 {
@@ -41,9 +39,6 @@ typedef enum eEventEntity
 	EVENT_ENTITY_OBJECT
 } eEventEntity;
 typedef struct CEvent {eEventType type;eEventEntity entityType;int32_t entityRef;CPed *criminal;EventsVector posn;uint32_t timeout;int32_t state;} CEvent;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern int32_t Events_FirstFreeSlotIndex;
 extern CEvent gaEvent[NUMEVENTS];
 void Events_Initialise(void);
@@ -54,7 +49,4 @@ bool Events_GetEvent(eEventType type,int32_t *event);
 void Events_ClearEvent(int32_t event);
 bool Events_FindClosestEvent(eEventType type,EventsVector position,int32_t *event);
 void Events_ReportCrimeForEvent(eEventType type,intptr_t crimeId,bool copsDontCare);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

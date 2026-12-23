@@ -3,9 +3,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Which crosshair the hud shows from the camera mode and the weapon of the player: drawCrossHair is the one of the aiming camera modes, drawCrossHairPC the one of the run about modes and the mouse aimed third person camera
 void Hud_CrosshairFlags(int32_t mode, int32_t weaponType, bool weaponIsMelee, bool using3rdPersonMouseCam, bool lookingBehind, bool playerIsInGarage, int32_t pedState, bool *drawCrossHair, bool *drawCrossHairPC);
 // Text of the ammo counter, out has room for 16 characters: the total for weapons with a single or endless supply, otherwise the spare ammo and the ammo in the clip, flamethrower ammo being counted in tens
@@ -42,7 +39,4 @@ void Hud_BigMessage2Step(float *alpha, float timeStepMs);
 float Hud_CrosshairPulse(uint32_t timeMs, int spriteBrightness);
 // Brightness of the weapon sprite after one more step: one more, at most 30
 int Hud_NextSpriteBrightness(int brightness);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

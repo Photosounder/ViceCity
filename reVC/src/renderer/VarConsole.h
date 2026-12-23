@@ -20,9 +20,7 @@ enum eVarConsoleEntryType
 	VCE_TYPE_BOOL32,
 	VCE_TYPE_FUNCTION,
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eVarConsoleEntryType eVarConsoleEntryType;
-#endif // rouz edit (Claude)
 
 typedef struct VarConsoleEntry
 {
@@ -57,9 +55,6 @@ typedef struct VarConsoleState {
 	int32_t m_nNumPages;
 	VarConsoleEntry m_aEntries[91];
 } VarConsoleState;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern VarConsoleState VarConsole;
 void VarConsole_Construct(VarConsoleState *console);
 void VarConsole_Initialise(VarConsoleState *console);
@@ -88,7 +83,4 @@ void VarConsole_Input(VarConsoleState *console);
 void VarConsole_Process(VarConsoleState *console);
 uint8_t VarConsole_Open(VarConsoleState *console);
 void VarConsole_Check(VarConsoleState *console);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

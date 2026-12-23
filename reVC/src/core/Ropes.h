@@ -16,9 +16,6 @@ typedef struct Rope {
 	RopesVector m_pos[32];
 	RopesVector m_speed[32];
 } Rope;
-#ifdef __cplusplus
-extern "C" {
-#endif
 void Rope_Update(Rope *rope);
 void Rope_Render(Rope *rope);
 void Ropes_Init(void);
@@ -30,7 +27,4 @@ bool Ropes_FindCoorsAlongRope(uintptr_t id, float t, RopesVector *coors);
 bool Ropes_FindCoorsAlongRopeToVector(uintptr_t id, float t, void *coors);
 bool Ropes_CreateRopeWithSwatComingDown(RopesVector pos);
 extern uint16_t RopeIndices[64];
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

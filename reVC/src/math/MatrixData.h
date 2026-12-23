@@ -3,11 +3,7 @@
 #include <stdbool.h>
 
 // Plain data of a CMatrix: right, forward, up and position rows of four floats, then the RenderWare attachment
-#ifdef __cplusplus
-#define MATRIXDATA_ATTACHMENT_TYPE RwMatrix
-#else
 #define MATRIXDATA_ATTACHMENT_TYPE void
-#endif
 
 // Fields shared by CMatrixData and the C view of CMatrix
 #define CMATRIXDATA_FIELDS \

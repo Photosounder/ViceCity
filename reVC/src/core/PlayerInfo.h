@@ -1,13 +1,11 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
+//+ rouz edit (Claude)
 typedef struct CColModel CColModel;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntity CEntity;
 typedef struct CPlayerPed CPlayerPed;
 typedef struct CVehicle CVehicle;
-#endif // rouz edit (Claude)
+//- rouz edit (Claude)
 
 #include "ColModel.h"
 
@@ -18,9 +16,7 @@ enum eWastedBustedState
 	WBSTATE_BUSTED,
 	WBSTATE_FAILED_CRITICAL_MISSION,
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum eWastedBustedState eWastedBustedState;
-#endif // rouz edit (Claude)
+typedef enum eWastedBustedState eWastedBustedState; // rouz edit (Claude)
 
 enum eBustedAudioState
 {
@@ -28,12 +24,10 @@ enum eBustedAudioState
 	BUSTEDAUDIO_LOADING,
 	BUSTEDAUDIO_DONE
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum eBustedAudioState eBustedAudioState;
-#endif // rouz edit (Claude)
+typedef enum eBustedAudioState eBustedAudioState; // rouz edit (Claude)
 
 //+ rouz edit (Claude)
-// Fields of CPlayerInfo, shared with C: C sees a struct with these fields, C++ a class that derives from CPlayerInfoData
+// Fields of CPlayerInfo
 #define CPLAYERINFO_FIELDS \
 	CPlayerPed *m_pPed; \
 	CVehicle *m_pRemoteVehicle; \
@@ -100,37 +94,23 @@ typedef enum eBustedAudioState eBustedAudioState;
 #else
 #define CPLAYERINFO_SKIN_FIELDS
 #endif
-#ifdef __cplusplus
-class CEntity;
-class CPed;
-class CVehicle;
-class CPlayerPed;
-class CCivilianPed;
-typedef struct CPlayerInfoData {
-	CPLAYERINFO_FIELDS
-	CPLAYERINFO_SKIN_FIELDS
-} CPlayerInfoData;
-#else
 typedef struct CCivilianPed CCivilianPed;
 typedef struct CPlayerInfo {
 	CPLAYERINFO_FIELDS
 	CPLAYERINFO_SKIN_FIELDS
 } CPlayerInfo;
-#endif
-// The C and C++ views must lay the fields out identically (checked by each language; 64-bit values, GTA_PC skin fields included)
-#if defined(GTA_PC) && !defined(__cplusplus)
-#include <stddef.h>
-_Static_assert(sizeof(void*) != 8 || (sizeof(CPlayerInfo) == 416 && offsetof(CPlayerInfo, m_nMoney) == 200 && offsetof(CPlayerInfo, m_pSkinTexture) == 408), "CPlayerInfo C layout");
+// The field layout (64-bit values, GTA_PC skin fields included)
+#if defined(GTA_PC)
+#include "Validate.h" // rouz edit (Claude): REVC_STATIC_ASSERT works in both C and C++
+REVC_STATIC_ASSERT(sizeof(void*) != 8 || (sizeof(CPlayerInfo) == 416 && offsetof(CPlayerInfo, m_nMoney) == 200 && offsetof(CPlayerInfo, m_pSkinTexture) == 408), "CPlayerInfo C layout");
 #endif
 //- rouz edit (Claude)
 
 //+ rouz edit (Claude)
-// CPlayerInfo's implementation, in PlayerInfo.c; the lookups returning a CVector by value or by reference stay C++ inlines over C variants
-#ifdef __cplusplus
-class CPlayerInfo;
-extern "C" {
-#else
+// CPlayerInfo's implementation, in PlayerInfo.c; the CVector lookups return through an out-parameter or a const pointer
 typedef struct CPed CPed;
+#ifdef __cplusplus
+extern "C" {
 #endif
 CPlayerPed *FindPlayerPed(void);
 CVehicle *FindPlayerVehicle(void);
@@ -170,48 +150,6 @@ void PlayerInfo_SavePlayerInfo(CPlayerInfo *player, uint8 *buf, uint32 *size);
 void PlayerInfo_FindClosestCarSectorList(CPlayerInfo *player, void *carList, CPed *ped, float unk1, float unk2, float unk3, float unk4, float *lastCloseness, CVehicle **closestCarOutput);
 #ifdef __cplusplus
 }
-#endif
-
-#ifdef __cplusplus
-class CPlayerInfo : public CPlayerInfoData
-{
-public:
-	CPlayerInfo(void) { PlayerInfo_Construct(this); }
-	~CPlayerInfo(void) { PlayerInfo_Destruct(this); }
-	CPlayerInfo &operator=(const CPlayerInfo &other) { PlayerInfo_Assign(this, &other); return *this; }
-
-	void MakePlayerSafe(bool toggle) { PlayerInfo_MakePlayerSafe(this, toggle); }
-	const CVector &GetPos() { return *PlayerInfo_GetPosP(this); }
-	void Process(void) { PlayerInfo_Process(this); }
-	void KillPlayer(void) { PlayerInfo_KillPlayer(this); }
-	void ArrestPlayer(void) { PlayerInfo_ArrestPlayer(this); }
-	bool IsPlayerInRemoteMode(void) { return PlayerInfo_IsPlayerInRemoteMode(this); }
-	void PlayerFailedCriticalMission(void) { PlayerInfo_PlayerFailedCriticalMission(this); }
-	void Clear(void) { PlayerInfo_Clear(this); }
-	void BlowUpRCBuggy(bool actually) { PlayerInfo_BlowUpRCBuggy(this, actually); }
-	void CancelPlayerEnteringCars(CVehicle *car) { PlayerInfo_CancelPlayerEnteringCars(this, car); }
-	bool IsRestartingAfterDeath(void) { return PlayerInfo_IsRestartingAfterDeath(this); }
-	bool IsRestartingAfterArrest(void) { return PlayerInfo_IsRestartingAfterArrest(this); }
-	void EvaluateCarPosition(CEntity *car, CPed *ped, float dist, float *lastCloseness, CVehicle **closest) { PlayerInfo_EvaluateCarPosition(this, car, ped, dist, lastCloseness, closest); }
-	void LoadPlayerInfo(uint8 *buf, uint32 size) { PlayerInfo_LoadPlayerInfo(this, buf, size); }
-	void SavePlayerInfo(uint8 *buf, uint32* size) { PlayerInfo_SavePlayerInfo(this, buf, size); }
-	void FindClosestCarSectorList(CPtrList &list, CPed *ped, float unk1, float unk2, float unk3, float unk4, float *lastCloseness, CVehicle **closest) { PlayerInfo_FindClosestCarSectorList(this, &list, ped, unk1, unk2, unk3, unk4, lastCloseness, closest); }
-
-#ifdef GTA_PC
-	void LoadPlayerSkin() { PlayerInfo_LoadPlayerSkin(this); }
-	void SetPlayerSkin(const char *skin) { PlayerInfo_SetPlayerSkin(this, skin); }
-	void DeletePlayerSkin() { PlayerInfo_DeletePlayerSkin(this); }
-#endif
-};
-static_assert(sizeof(CPlayerInfo) == sizeof(CPlayerInfoData), "CPlayerInfo must hold no data beyond CPlayerInfoData so C sees the same layout");
-#ifdef GTA_PC
-static_assert(sizeof(void*) != 8 || (sizeof(CPlayerInfo) == 416 && offsetof(CPlayerInfoData, m_nMoney) == 200 && offsetof(CPlayerInfoData, m_pSkinTexture) == 408), "CPlayerInfo C++ layout");
-#endif
-
-static inline CVector FindPlayerCoors(void) { CVector v; PlayerInfo_GetPlayerCoors(&v); return v; }
-static inline const CVector &FindPlayerSpeed(void) { return *PlayerInfo_FindPlayerSpeedP(); }
-static inline const CVector &FindPlayerCentreOfWorld(int32 player) { return *PlayerInfo_FindPlayerCentreOfWorldP(player); }
-static inline const CVector &FindPlayerCentreOfWorld_NoSniperShift(void) { return *PlayerInfo_FindPlayerCentreOfWorld_NoSniperShiftP(); }
 #endif
 //- rouz edit (Claude)
 //- rouz edit (ChatGPT)

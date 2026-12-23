@@ -36,9 +36,6 @@ typedef struct ALDeviceList {
     int defaultDeviceIndex;
     int filterIndex;
 } ALDeviceList;
-#ifdef __cplusplus
-extern "C" {
-#endif
 void ALDeviceList_Init(ALDeviceList *list);
 void ALDeviceList_Destroy(ALDeviceList *list);
 unsigned int ALDeviceList_GetNumDevices(ALDeviceList *list);
@@ -53,9 +50,6 @@ void ALDeviceList_FilterDevicesExtension(ALDeviceList *list, unsigned short ext)
 void ALDeviceList_ResetFilters(ALDeviceList *list);
 int ALDeviceList_GetFirstFilteredDevice(ALDeviceList *list);
 int ALDeviceList_GetNextFilteredDevice(ALDeviceList *list);
-#ifdef __cplusplus
-}
-#endif
 #endif
 //- rouz edit (ChatGPT)
 #endif

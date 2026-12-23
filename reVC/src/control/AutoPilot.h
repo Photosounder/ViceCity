@@ -4,11 +4,7 @@
 #include <stdbool.h>
 #include "config.h"
 #include "Timer.h"
-#ifdef __cplusplus
-class CVehicle;struct CPathNode;
-#else
 typedef struct CVehicle CVehicle;typedef struct CPathNode CPathNode;
-#endif
 typedef enum eCarMission
 {
 	MISSION_NONE,
@@ -101,9 +97,6 @@ typedef struct CAutoPilot {
 	CVehicle *m_pTargetCar;
 
 } CAutoPilot;
-#ifdef __cplusplus
-extern "C" {
-#endif
 void AutoPilot_Init(CAutoPilot *self);
 void AutoPilot_ModifySpeed(CAutoPilot *self,float speed);
 void AutoPilot_RemoveOnePathNode(CAutoPilot *self);
@@ -111,24 +104,5 @@ float AutoPilot_GetCruiseSpeed(const CAutoPilot *self);
 #ifdef COMPATIBLE_SAVES
 void AutoPilot_Save(CAutoPilot *self,uint8_t **buf);
 void AutoPilot_Load(CAutoPilot *self,uint8_t **buf);
-#endif
-#ifdef __cplusplus
-}
-//+ rouz edit (Claude)
-// Conversions between the plain destination record and CVector for C++ callers (formerly in AutoPilot.cpp)
-static inline AutoPilotVector AutoPilot_FromVector(CVector value)
-{
-	// Copy the original native destination components into the plain C record
-	AutoPilotVector result={value.x,value.y,value.z};return result;
-}
-static inline CVector AutoPilot_ToVector(AutoPilotVector value)
-{
-	// Copy the plain destination components at the remaining native argument boundary
-	return CVector(value.x,value.y,value.z);
-}
-//- rouz edit (Claude)
-#ifdef VALIDATE_SIZE
-VALIDATE_SIZE(CAutoPilot,0x70);
-#endif
 #endif
 //- rouz edit (ChatGPT)

@@ -4,11 +4,7 @@
 
 #define NUMAUDIOCOLLISIONS 10
 
-#ifdef __cplusplus
-class CEntity;
-#else
 typedef struct CEntity CEntity;
-#endif
 
 typedef struct AudioCollisionPosition {
 	float x, y, z;
@@ -34,14 +30,8 @@ typedef struct cAudioCollisionManager {
 	cAudioCollision m_sQueue;
 } cAudioCollisionManager;
 
-#ifdef __cplusplus
-static_assert(sizeof(void *) != 4 || sizeof(cAudioCollision) == 40, "Win32 collision layout");
-static_assert(sizeof(void *) != 4 || sizeof(cAudioCollisionManager) == 0x354, "Win32 collision manager layout");
-extern "C" {
-#else
 _Static_assert(sizeof(void *) != 4 || sizeof(cAudioCollision) == 40, "Win32 collision layout");
 _Static_assert(sizeof(void *) != 4 || sizeof(cAudioCollisionManager) == 0x354, "Win32 collision manager layout");
-#endif
 
 void AudioCollision_Reset(cAudioCollision *collision);
 void AudioCollisionManager_Init(cAudioCollisionManager *manager);
@@ -50,7 +40,4 @@ float AudioCollision_GetOneShotRatio(uint32_t surface, float intensity);
 float AudioCollision_GetLoopingRatio(uint32_t surface1, uint32_t surface2, float intensity);
 float AudioCollision_GetRatio(float intensity, float minimum, float maximum, float range);
 
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

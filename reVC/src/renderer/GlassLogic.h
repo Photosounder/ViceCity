@@ -4,9 +4,6 @@
 #include <stdbool.h>
 #include "VectorMath.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Moves a falling glass pane by one time step, car glass falls slower, the turn is applied to the three axes of the pane
 void Glass_StepFallingPane(bool carGlass, float timeStep, VectorMath3 *pos, VectorMath3 *moveSpeed, VectorMath3 *right, VectorMath3 *forward, VectorMath3 *up, VectorMath3 turn);
 // Brightness of a glass pane from its normal and the forward vector of the camera rendering it, from 20 to 255
@@ -27,7 +24,4 @@ void Glass_WindowBounds(VectorMath3 a, VectorMath3 b, VectorMath3 c, VectorMath3
 VectorMath3 Glass_ExplosionPush(VectorMath3 distToGlass, float fDistToGlass);
 // Smallest and largest of four values
 void Glass_MinMax4(float a, float b, float c, float d, float *minimum, float *maximum);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

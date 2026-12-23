@@ -4,13 +4,8 @@
 #include <stdbool.h>
 #include "config.h"
 #include "WeaponType.h"
-#ifdef __cplusplus
-class CEntity;class CObject;class CProjectile;class CVector;
-typedef CVector ProjectilePosition;
-#else
 typedef struct CEntity CEntity;typedef struct CObject CObject;typedef struct CProjectile CProjectile;
 typedef struct CVector ProjectilePosition;
-#endif
 typedef struct ProjectileVector {float x,y,z;} ProjectileVector;
 typedef struct ProjectileInfo {
     enum eWeaponType m_eWeaponType;
@@ -19,9 +14,6 @@ typedef struct ProjectileInfo {
     bool m_bInUse;
     ProjectileVector m_vecPos;
 } ProjectileInfo;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern ProjectileInfo ProjectileInfo_records[NUM_PROJECTILES];
 extern CProjectile *ProjectileInfo_projectiles[NUM_PROJECTILES];
 #ifdef SQUEEZE_PERFORMANCE
@@ -38,7 +30,4 @@ void ProjectileInfo_RemoveAllProjectiles(void);
 void ProjectileInfo_RemoveDetonatorProjectiles(void);
 void ProjectileInfo_Update(void);
 bool ProjectileInfo_IsProjectileInRange(float x1,float x2,float y1,float y2,float z1,float z2,bool remove);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

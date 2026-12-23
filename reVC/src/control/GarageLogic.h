@@ -1,15 +1,10 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CGarageData CGarageData;
-#endif // rouz edit (Claude)
 #include <stdint.h>
 #include <stdbool.h>
 #include "GarageData.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Garage geometry and door state helpers, a position is a 3D point
 bool Garage_IsPointInside(const CGarageData *garage, float x, float y, float z);
 bool Garage_IsPointInsideWithMargin(const CGarageData *garage, float x, float y, float z, float margin);
@@ -33,7 +28,4 @@ int32_t Garage_MoneyAfterPayment(int32_t money, int32_t price);
 float Garage_SavedHealth(float health);
 // Engine status of a car that is saved from blowing up: at least 275
 int Garage_SavedEngineStatus(int status);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

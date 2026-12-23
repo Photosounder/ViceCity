@@ -75,12 +75,8 @@ struct ColData
 	uint8 SurfaceType;
 	uint8 PieceType;
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct ColData ColData;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eBeachToy eBeachToy;
-#endif // rouz edit (Claude)
 
 enum eBeachToy
 {
@@ -100,27 +96,14 @@ enum eBeachToy
 
 //+ rouz edit (Claude)
 // C linkage, the water cannon C code uses the raster
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern RwRaster* gpWaterRaster;
 extern bool gbDontRenderWater;
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)
 
-#ifdef __cplusplus // rouz edit (Claude)
-class CEntity;
-#else // rouz edit (Claude)
 typedef struct CEntity CEntity; // rouz edit (Claude)
-#endif // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 // Formerly the static class CWaterLevel, now C globals and functions shared with C
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern int32 WaterLevel_ms_nNoOfWaterLevels;
 extern float WaterLevel_ms_aWaterZs[48];
 extern CRect WaterLevel_ms_aWaterRects[48];
@@ -162,10 +145,4 @@ bool WaterLevel_GetGroundLevelP(const CVector *vecPosn, float *pfOutLevel, ColDa
 CEntity *WaterLevel_CreateBeachToyP(const CVector *vec, eBeachToy beachtoy); // rouz edit (Claude): pointer version for C
 bool WaterLevel_GetWaterDepthP(const CVector *vecPosn, float *pfDepth, float *pfLevelNoWaves, float *pfGroundLevel); // rouz edit (Claude): pointer version for C
 bool WaterLevel_GetWaterLevelXYZ(float fX, float fY, float fZ, float *pfOutLevel, bool bDontCheckZ); // rouz edit (Claude): C name of the overloaded WaterLevel_GetWaterLevel
-#ifdef __cplusplus
-}
-// C++ overloads of WaterLevel_GetWaterLevel over the C function
-static inline bool WaterLevel_GetWaterLevel(float fX, float fY, float fZ, float *pfOutLevel, bool bDontCheckZ) { return WaterLevel_GetWaterLevelXYZ(fX, fY, fZ, pfOutLevel, bDontCheckZ); }
-static inline bool WaterLevel_GetWaterLevel(CVector coors, float *pfOutLevel, bool bDontCheckZ) { return WaterLevel_GetWaterLevelXYZ(coors.x, coors.y, coors.z, pfOutLevel, bDontCheckZ); }
-#endif
 //- rouz edit (Claude)

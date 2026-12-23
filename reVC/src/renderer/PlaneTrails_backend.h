@@ -3,9 +3,6 @@
 #include "PlaneTrails.h"
 typedef struct PlaneTrailsPosition { void *owner;float *x,*y,*z; } PlaneTrailsPosition;
 typedef void (*PlaneTrailsPositionCallback)(PlaneTrailsPosition position);
-#ifdef __cplusplus
-extern "C" {
-#endif
 PlaneTrailVector PlaneTrails_BackendVector(const void *position);
 void PlaneTrails_BackendWithPosition(PlaneTrailsPositionCallback callback);
 bool PlaneTrails_BackendRenderingEnvMap(void);
@@ -24,7 +21,4 @@ void PlaneTrails_BackendUpdateCorona(uint32_t id,void *position);
 float PlaneTrails_BackendFoggyness(void);
 float PlaneTrails_BackendCloudCoverage(void);
 float PlaneTrails_BackendRain(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

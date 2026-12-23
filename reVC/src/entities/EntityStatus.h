@@ -17,7 +17,5 @@ enum eEntityStatus
 	STATUS_PLAYER_DISABLED,
 	STATUS_GHOST
 };
-#ifndef __cplusplus // rouz edit (Claude)
 typedef enum eEntityStatus eEntityStatus;
-#endif // rouz edit (Claude)
 //- rouz edit (ChatGPT)

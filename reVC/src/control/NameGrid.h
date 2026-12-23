@@ -4,9 +4,6 @@
 
 // TODO: reverse mobile code
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 
 typedef struct CPlayerName {
 	float x;
@@ -46,7 +43,4 @@ void CGrid_DisplayGrid(CGrid *self);
 void CGrid_ProcessControllerInput(CGrid *self);
 void CGrid_Process(CGrid *self);
 
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

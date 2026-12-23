@@ -3,9 +3,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "config.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern uint8_t Clock_hours;
 extern uint8_t Clock_minutes;
 extern uint16_t Clock_seconds;
@@ -32,7 +29,4 @@ int16_t Clock_GetSeconds(void);
 uint8_t *Clock_GetHoursRef(void);
 uint8_t *Clock_GetMinutesRef(void);
 bool ClockHost_RightShoulder(void);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

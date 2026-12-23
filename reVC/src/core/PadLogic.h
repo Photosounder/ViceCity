@@ -3,9 +3,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
 // Edge detection of an analogue stick pushed past a threshold, old holds the previous value of the stick and is updated
 bool PadLogic_AnalogueEdge(int16_t stick, int16_t *old, bool negative);
 // Look axis of the sniper mode from the stick and the digital pad
@@ -20,7 +17,4 @@ bool Pad_XInputStick(float x, float y, int32_t *outX, int32_t *outY);
 int Pad_CheatWantedLevel(int wantedLevel);
 // Time left of the pad shake after a time step in milliseconds, never negative
 int Pad_ShakeDurationLeft(int shakeDur, int timeStepMs);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (Claude)

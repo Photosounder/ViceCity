@@ -3,9 +3,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
-#ifdef __cplusplus
-extern "C" {
-#endif
 enum {CLUMPREAD_STRUCT,CLUMPREAD_GEOMETRY,CLUMPREAD_FRAMELIST,CLUMPREAD_GEOMETRYLIST,CLUMPREAD_ATOMIC};
 #ifdef LIBRW
 typedef int32_t ClumpReadStreamPosition;
@@ -36,7 +33,4 @@ void ClumpRead_HostDestroyClump(void *clump);
 void ClumpRead_HostClumpFrame(void *clump,void *frame);
 void ClumpRead_HostAddAtomic(void *clump,void *atomic);
 void re3_assert(const char *expr,const char *filename,unsigned int lineno,const char *func);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

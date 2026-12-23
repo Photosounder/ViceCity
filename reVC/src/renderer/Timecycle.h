@@ -4,9 +4,6 @@
 #include <stdbool.h>
 #include "config.h"
 typedef struct TimeCycleVector {float x,y,z;} TimeCycleVector;
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern uint8_t TimeCycle_m_nAmbientRed[NUMHOURS][NUMWEATHERS];
 extern uint8_t TimeCycle_m_nAmbientGreen[NUMHOURS][NUMWEATHERS];
 extern uint8_t TimeCycle_m_nAmbientBlue[NUMHOURS][NUMWEATHERS];
@@ -195,14 +192,4 @@ float TimeCycle_GetShadowSideX(void);
 float TimeCycle_GetShadowSideY(void);
 float TimeCycle_GetShadowDisplacementX(void);
 float TimeCycle_GetShadowDisplacementY(void);
-#ifdef __cplusplus
-}
-//+ rouz edit (Claude)
-// Native vector for C++ callers (formerly in Timecycle.cpp)
-static inline CVector TimeCycle_ToNativeVector(TimeCycleVector value)
-{
-	return CVector(value.x, value.y, value.z);
-}
-//- rouz edit (Claude)
-#endif
 //- rouz edit (ChatGPT)

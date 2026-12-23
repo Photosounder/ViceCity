@@ -1,13 +1,8 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntity CEntity;
 typedef struct CFire CFire;
-#endif // rouz edit (Claude)
 #include "Fire.h"
-#ifdef __cplusplus
-extern "C" {
-#endif
 FireVector Fire_BackendReadVector(const void *position);
 FireVector Fire_BackendPosition(CEntity *entity);
 bool Fire_BackendIsPed(CEntity *entity);
@@ -61,7 +56,4 @@ void Fire_BackendCopEvent(CEntity *entity,CEntity *source);
 void Fire_BackendPedEvent(CEntity *entity,CEntity *source);
 void Fire_BackendVehicleEvent(CEntity *entity,CEntity *source);
 void Fire_BackendFleeOccupants(CEntity *entity);
-#ifdef __cplusplus
-}
-#endif
 //- rouz edit (ChatGPT)

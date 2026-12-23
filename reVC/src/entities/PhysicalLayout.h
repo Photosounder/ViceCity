@@ -1,10 +1,8 @@
 //+ rouz edit (Claude)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CEntityData CEntityData;
 typedef struct CPhysicalData CPhysicalData;
 typedef struct CPlaceableData CPlaceableData;
-#endif // rouz edit (Claude)
 #include "PlaceableData.h"
 #include "EntityData.h"
 #include "PhysicalData.h"

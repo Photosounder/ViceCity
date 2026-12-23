@@ -63,9 +63,7 @@ enum eFrontendSprites
 
 	NUM_FE_SPRITES
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum eFrontendSprites eFrontendSprites;
-#endif // rouz edit (Claude)
+typedef enum eFrontendSprites eFrontendSprites; // rouz edit (Claude)
 
 
 struct Sprite2d;
@@ -77,9 +75,7 @@ enum eControlMethod
 	CONTROL_STANDARD = 0,
 	CONTROL_CLASSIC,
 };
-#ifndef __cplusplus // rouz edit (Claude)
-typedef enum eControlMethod eControlMethod;
-#endif // rouz edit (Claude)
+typedef enum eControlMethod eControlMethod; // rouz edit (Claude)
 #endif
 
 #ifdef __cplusplus // rouz edit (Claude)

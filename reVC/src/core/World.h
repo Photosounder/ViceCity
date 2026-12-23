@@ -1,18 +1,11 @@
 //+ rouz edit (ChatGPT)
 #pragma once
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CPlayerInfo CPlayerInfo;
 typedef struct CStoredCollPoly CStoredCollPoly;
-#endif // rouz edit (Claude)
-#ifdef __cplusplus // rouz edit (Claude)
-class CPhysical;
-#endif // rouz edit (Claude)
-#ifndef __cplusplus // rouz edit (Claude)
 typedef struct CColPoint CColPoint;
 typedef struct CEntity CEntity;
 typedef struct CPhysical CPhysical;
 typedef struct CSector CSector;
-#endif // rouz edit (Claude)
 
 #include "Game.h"
 #include "Lists.h"
@@ -93,21 +86,6 @@ extern CColPoint World_m_aTempColPts[MAX_COLLISION_POINTS]; // rouz edit (Claude
 extern CColPoint gaTempSphereColPoints[MAX_COLLISION_POINTS]; // rouz edit (Claude)
 #ifdef __cplusplus
 }
-// Reference forms with default arguments for C++ callers, forwarding to the C pointer versions // rouz edit (Claude)
-static inline CPtrList &World_GetBigBuildingList(eLevelName i) { return World_ms_bigBuildingsList[i]; }
-static inline CPtrList &World_GetMovingEntityList(void) { return World_ms_listMovingEntityPtrs; }
-static inline void World_ClearExcitingStuffFromArea(const CVector &pos, float radius, bool bRemoveProjectilesAndTidyUpShadows) { World_ClearExcitingStuffFromAreaP(&pos, radius, bRemoveProjectilesAndTidyUpShadows); }
-static inline bool World_ProcessLineOfSight(const CVector &point1, const CVector &point2, CColPoint &point, CEntity *&entity, bool checkBuildings, bool checkVehicles, bool checkPeds, bool checkObjects, bool checkDummies, bool ignoreSeeThrough, bool ignoreSomeObjects = false, bool ignoreShootThrough = false) { return World_ProcessLineOfSightP(&point1, &point2, &point, &entity, checkBuildings, checkVehicles, checkPeds, checkObjects, checkDummies, ignoreSeeThrough, ignoreSomeObjects, ignoreShootThrough); }
-static inline bool World_ProcessVerticalLine(const CVector &point1, float z2, CColPoint &point, CEntity *&entity, bool checkBuildings, bool checkVehicles, bool checkPeds, bool checkObjects, bool checkDummies, bool ignoreSeeThrough, CStoredCollPoly *poly) { return World_ProcessVerticalLineP(&point1, z2, &point, &entity, checkBuildings, checkVehicles, checkPeds, checkObjects, checkDummies, ignoreSeeThrough, poly); }
-static inline bool World_GetIsLineOfSightClear(const CVector &point1, const CVector &point2, bool checkBuildings, bool checkVehicles, bool checkPeds, bool checkObjects, bool checkDummies, bool ignoreSeeThrough, bool ignoreSomeObjects = false) { return World_GetIsLineOfSightClearP(&point1, &point2, checkBuildings, checkVehicles, checkPeds, checkObjects, checkDummies, ignoreSeeThrough, ignoreSomeObjects); }
-static inline void World_FindObjectsInRange(Const CVector &centre, float radius, bool ignoreZ, int16 *numObjects, int16 lastObject, CEntity **objects, bool checkBuildings, bool checkVehicles, bool checkPeds, bool checkObjects, bool checkDummies) { World_FindObjectsInRangeP(&centre, radius, ignoreZ, numObjects, lastObject, objects, checkBuildings, checkVehicles, checkPeds, checkObjects, checkDummies); }
-static inline void World_FindObjectsOfTypeInRange(uint32 modelId, const CVector& position, float radius, bool bCheck2DOnly, int16* nEntitiesFound, int16 maxEntitiesToFind, CEntity** aEntities, bool bBuildings, bool bVehicles, bool bPeds, bool bObjects, bool bDummies) { World_FindObjectsOfTypeInRangeP(modelId, &position, radius, bCheck2DOnly, nEntitiesFound, maxEntitiesToFind, aEntities, bBuildings, bVehicles, bPeds, bObjects, bDummies); }
-static inline void World_FindObjectsKindaColliding(const CVector& position, float radius, bool bCheck2DOnly, int16* nCollidingEntities, int16 maxEntitiesToFind, CEntity** aEntities, bool bBuildings, bool bVehicles, bool bPeds, bool bObjects, bool bDummies) { World_FindObjectsKindaCollidingP(&position, radius, bCheck2DOnly, nCollidingEntities, maxEntitiesToFind, aEntities, bBuildings, bVehicles, bPeds, bObjects, bDummies); }
-static inline void World_FindObjectsIntersectingCube(const CVector& vecStartPos, const CVector& vecEndPos, int16* nIntersecting, int16 maxEntitiesToFind, CEntity** aEntities, bool bBuildings, bool bVehicles, bool bPeds, bool bObjects, bool bDummies) { World_FindObjectsIntersectingCubeP(&vecStartPos, &vecEndPos, nIntersecting, maxEntitiesToFind, aEntities, bBuildings, bVehicles, bPeds, bObjects, bDummies); }
-static inline void World_FindObjectsIntersectingAngledCollisionBox(const CBox &box, const CMatrix &matrix, const CVector &position, float fStartX, float fStartY, float fEndX, float fEndY, int16 *nEntitiesFound, int16 maxEntitiesToFind, CEntity **aEntities, bool bBuildings, bool bVehicles, bool bPeds, bool bObjects, bool bDummies) { World_FindObjectsIntersectingAngledCollisionBoxP(&box, &matrix, &position, fStartX, fStartY, fEndX, fEndY, nEntitiesFound, maxEntitiesToFind, aEntities, bBuildings, bVehicles, bPeds, bObjects, bDummies); }
-static inline void World_FindMissionEntitiesIntersectingCube(const CVector& vecStartPos, const CVector& vecEndPos, int16* nIntersecting, int16 maxEntitiesToFind, CEntity** aEntities, bool bVehicles, bool bPeds, bool bObjects) { World_FindMissionEntitiesIntersectingCubeP(&vecStartPos, &vecEndPos, nIntersecting, maxEntitiesToFind, aEntities, bVehicles, bPeds, bObjects); }
-static inline bool World_IsWanderPathClear(CVector const &point1, CVector const &point2, float distance, int maxSteps) { return World_IsWanderPathClearP(&point1, &point2, distance, maxSteps); }
-static inline void World_TriggerExplosion(const CVector& position, float fRadius, float fPower, CEntity* pCreator, bool bProcessVehicleBombTimer) { World_TriggerExplosionP(&position, fRadius, fPower, pCreator, bProcessVehicleBombTimer); }
 #endif
 //+ rouz edit (Claude)
 // The scan code helpers, shared with C
