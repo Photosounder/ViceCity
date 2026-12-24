@@ -96,6 +96,7 @@
 #define SKYDIVE_PIKE_WAIST 1.0f			// radians the back bends forward at the waist for the pike, sloping down at about 50 degrees
 #define SKYDIVE_PIKE_HIPS 1.55f			// radians the legs swing down at the hips for the pike, ending up straight down
 #define SKYDIVE_PIKE_ARMS 1.0f			// radians the stretched out arms come down for the pike, hanging straight down in front of the feet
+#define SKYDIVE_PIKE_HEAD 0.8f			// radians the head tucks in towards the chest for the pike, from looking ahead to well past the line of the back
 #define SKYDIVE_ENTRY_UPRIGHT 1.5f		// pitch of the head first and feet first entries, just short of vertical so that the heading stays defined
 #define SKYDIVE_DIVE_ARMS_TIME 0.75f	// time in the underwater stroke when the arms are stretched out together past the head
 
@@ -464,6 +465,9 @@ PrepareEntryPoses(CPed *ped)
 	// Bring the arms down from the shoulders towards the water
 	FoldBone(BoneIndex(ped, 21), neck, -SKYDIVE_PIKE_ARMS, gPikeRot, gHasPikeRot);
 	FoldBone(BoneIndex(ped, 31), neck, -SKYDIVE_PIKE_ARMS, gPikeRot, gHasPikeRot);
+
+	// Tuck the head in towards the chest
+	FoldBone(BoneIndex(ped, 5), neck, -SKYDIVE_PIKE_HEAD, gPikeRot, gHasPikeRot);
 }
 
 static void
