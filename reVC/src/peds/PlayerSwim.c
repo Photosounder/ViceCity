@@ -574,6 +574,7 @@ static void
 LeaveSkydive(CPed *ped, bool fall)
 {
 	CPedData *pd = PED(ped);
+	bool lowDive = gSkyLowDive;
 	gSkydiving = false;
 	gSkydivePed = nil;
 	gSkyLowDive = false;
@@ -584,9 +585,10 @@ LeaveSkydive(CPed *ped, bool fall)
 	gSkyPitch = 0.0f;
 	Placeable_SetHeading(PLACE(ped), pd->m_fRotationCur);
 
-	// Go back to the on foot anims under whatever comes next
+	// Go back to the on foot anims under whatever comes next, at once for a low dive
+	// since its flat free fall body was only upright through the pitch that just went
 	if (PedCanUseModes(ped) && pd->m_nPedState <= PED_STATES_NO_AI)
-		AnimManager_BlendAnimation(GetClump(ped), pd->m_animGroup, ANIM_STD_IDLE, 4.0f);
+		AnimManager_BlendAnimation(GetClump(ped), pd->m_animGroup, ANIM_STD_IDLE, lowDive ? 1000.0f : 4.0f);
 
 	// Carry on with the normal fall, the landing does the usual fall damage
 	if (fall && PedCanUseModes(ped) && Ped_IsPedInControl((CEntity*)ped) && !pd->bIsStanding) {
@@ -659,8 +661,8 @@ StartSkydive(CPed *ped, bool lowDive)
 
 	// A low dive starts out upright from the jump and turns into the entry pose on the way down
 	gSkyLowDive = lowDive;
-	gSkyPitch = lowDive ? SKYDIVE_ENTRY_UPRIGHT : 0.0f;
-	gEntryPitch = gSkyPitch;
+	gSkyPitch = 0.0f;
+	gEntryPitch = 0.0f;
 
 	ClearPlayerActions(ped);
 	Ped_SetPedState((CEntity*)ped, PED_IDLE);
@@ -781,7 +783,11 @@ ProcessSkydive(CPed *ped, CPad *pad)
 	}
 
 	// Tilt the body head down while diving, back by half as much while pulling back, flat otherwise, a low dive stays upright outside of its entry pose
-	if (!gSkyLowDive) {
+	if (gSkyLowDive) {
+		// The flat free fall body only needs standing up as far as it has replaced the upright jump or fall anim,
+		// or the jump would be tipped onto its back while it blends out
+		gSkyPitch = SKYDIVE_ENTRY_UPRIGHT * Clampf(AnimBlendOf(ped, ANIM_SKYDIVE_ACCEL), 0.0f, 1.0f);
+	} else {
 		float targetPitch = SKYDIVE_DIVE_PITCH * dive - SKYDIVE_DIVE_PITCH * SKYDIVE_FLAT_PITCH_RATIO * flat;
 		gSkyPitch += (targetPitch - gSkyPitch) * (1.0f - powf(SKYDIVE_PITCH_RATE, ts));
 	}
