@@ -100,6 +100,13 @@
 #define SKYDIVE_ENTRY_UPRIGHT 1.5f		// pitch of the head first and feet first entries, just short of vertical so that the heading stays defined
 #define SKYDIVE_DIVE_ARMS_TIME 0.75f	// time in the underwater stroke when the arms are stretched out together past the head
 
+// Low dives, from a jump or a fall off a ledge into water that's not far enough below for a free fall
+#define DIVE_MIN_TIME 0.3f				// seconds of flight left before reaching the water needed to start a low dive
+#define DIVE_MIN_DEPTH 2.0f				// water needed under the surface to dive into it
+#define DIVE_PREDICT_TIME 2.5f			// seconds of flight followed ahead to find where it ends
+#define DIVE_PREDICT_STEP 5.0f			// steps between the points of the predicted flight that get checked for obstacles
+#define DIVE_POSE_LEAD 3.0f				// steps before reaching the water that the low dive's pose is complete
+
 // Ways of going into the water at the end of a free fall
 enum {
 	ENTRY_DIVE,		// head and hands first, arms stretched past the head
@@ -140,6 +147,9 @@ static bool gSwimEntry;							// the swimming still holds the pose the ped went 
 static int gEntryType = ENTRY_PIKE;
 static float gEntryWeight[NUM_ENTRIES];			// how much of each entry pose the body has taken
 static float gEntryPitch;						// body pitch that goes with the entry poses
+static bool gSkyLowDive;						// the free fall is a low dive, flying freely from a jump into water not far below
+static bool gNoLowDive;							// a low dive that was called off doesn't start again before landing somewhere
+static float gDiveStepsLeft;					// steps of flight left before reaching the water in a low dive
 static CQuaternion gDiveRot[ENTRY_MAX_BONES], gPikeRot[ENTRY_MAX_BONES];
 static bool gHasDiveRot[ENTRY_MAX_BONES], gHasPikeRot[ENTRY_MAX_BONES];
 
@@ -524,6 +534,40 @@ WaterBelowWithin(CPed *ped, float height, float *waterZ)
 	return !GroundBelow(pos, *waterZ - 0.5f, true, &groundZ);
 }
 
+// Follows a free flight to where it reaches the water, false when it hits something solid on the way,
+// ends in water too shallow to dive into or goes on for too long
+static bool
+PredictWaterLanding(CVector pos, CVector vel, float *steps, float *drop)
+{
+	CVector from = pos;
+	float t = 0.0f, waterZ, groundZ;
+
+	while (t < DIVE_PREDICT_TIME * 50.0f) {
+		float t1 = t + DIVE_PREDICT_STEP;
+		CVector to = V3(pos.x + vel.x * t1, pos.y + vel.y * t1, pos.z + vel.z * t1 - 0.5f * GRAVITY * t1 * t1);
+
+		// Reaching the water along this stretch, with nothing in the way down to it and deep water under it
+		if (WaterAt(to, &waterZ) && to.z <= waterZ) {
+			float f = from.z > waterZ ? Clampf((from.z - waterZ) / (from.z - to.z), 0.0f, 1.0f) : 0.0f;
+			CVector hit = V3(Lerpf(from.x, to.x, f), Lerpf(from.y, to.y, f), waterZ);
+			if (f > 0.0f && !World_GetIsLineOfSightClearP(&from, &hit, true, true, false, true, false, false, false))
+				return false;
+			if (GroundBelow(V3(hit.x, hit.y, waterZ + 0.1f), waterZ - DIVE_MIN_DEPTH, true, &groundZ))
+				return false;
+			*steps = t + DIVE_PREDICT_STEP * f;
+			*drop = pos.z - waterZ;
+			return true;
+		}
+
+		// Landing on something else
+		if (!World_GetIsLineOfSightClearP(&from, &to, true, true, false, true, false, false, false))
+			return false;
+		from = to;
+		t = t1;
+	}
+	return false;
+}
+
 // ---- Free fall ----
 
 static void
@@ -532,6 +576,7 @@ LeaveSkydive(CPed *ped, bool fall)
 	CPedData *pd = PED(ped);
 	gSkydiving = false;
 	gSkydivePed = nil;
+	gSkyLowDive = false;
 	gSwimAnim = -1;
 	ClearEntry();
 
@@ -581,23 +626,48 @@ CanStartSkydive(CPed *ped)
 	return DropIsClear(ped, SKYDIVE_START_HEIGHT);
 }
 
+// A jump or a fall off a ledge that ends in deep water not far below, higher up the free fall takes over
+static bool
+CanStartLowDive(CPed *ped)
+{
+	CPedData *pd = PED(ped);
+	CPhysicalData *ph = PHYS(ped);
+	int32 state = pd->m_nPedState;
+	float steps, drop;
+
+	if (gNoLowDive || !PlayerSwim_CanSwim(ped) || !GroupLoaded(ASSOCGRP_SKYDIVE) || !PedCanUseModes(ped))
+		return false;
+	if (pd->bIsStanding || ph->bIsInWater)
+		return false;
+
+	// Only flying from a jump or after walking off a ledge, not from being knocked over
+	if (!pd->bIsInTheAir || (state > PED_STATES_NO_AI && state != PED_JUMP))
+		return false;
+	if (!PredictWaterLanding(POS(ped), PVEC(ph->m_vecMoveSpeed), &steps, &drop))
+		return false;
+	return drop < SKYDIVE_START_HEIGHT && steps >= DIVE_MIN_TIME * 50.0f;
+}
+
 static void
-StartSkydive(CPed *ped)
+StartSkydive(CPed *ped, bool lowDive)
 {
 	CPedData *pd = PED(ped);
 	gSkydiving = true;
 	gSkydivePed = ped;
 	gSkyVel = PVEC(PHYS(ped)->m_vecMoveSpeed);
-	gSkyPitch = 0.0f;
-	gEntryPitch = 0.0f;
 	ClearEntry();
+
+	// A low dive starts out upright from the jump and turns into the entry pose on the way down
+	gSkyLowDive = lowDive;
+	gSkyPitch = lowDive ? SKYDIVE_ENTRY_UPRIGHT : 0.0f;
+	gEntryPitch = gSkyPitch;
 
 	ClearPlayerActions(ped);
 	Ped_SetPedState((CEntity*)ped, PED_IDLE);
 	pd->m_fRotationDest = pd->m_fRotationCur;
 	FadeOutPedAnims(ped);
 	gSwimAnim = -1;
-	SetModeAnim(ped, ASSOCGRP_SKYDIVE, ANIM_SKYDIVE, 4.0f);
+	SetModeAnim(ped, ASSOCGRP_SKYDIVE, lowDive ? ANIM_SKYDIVE_ACCEL : ANIM_SKYDIVE, lowDive ? 8.0f : 4.0f);
 	Ped_RemoveWeaponModel(ped, -1);
 }
 
@@ -607,7 +677,7 @@ ProcessSkydive(CPed *ped, CPad *pad)
 	CPedData *pd = PED(ped);
 	CPhysicalData *ph = PHYS(ped);
 	float ts = *Timer_GetTimeStep();
-	float leftRight = 0.0f, upDown = 0.0f, waterZ;
+	float leftRight = 0.0f, upDown = 0.0f, waterZ, drop;
 	int i;
 
 	// Something else took the ped over (damage, a script, a vehicle)
@@ -622,9 +692,18 @@ ProcessSkydive(CPed *ped, CPad *pad)
 		return false;
 	}
 
-	// Get ready to go into open water a little before reaching it
+	// A low dive goes on as long as its flight still ends in the water, a free fall gets ready to go into open water a little before reaching it
 	bool wasEntry = gSkyEntry;
-	gSkyEntry = PlayerSwim_CanSwim(ped) && WaterBelowWithin(ped, Max(4.0f, -gSkyVel.z * SKYDIVE_ENTRY_TIME * 50.0f), &waterZ);
+	if (gSkyLowDive) {
+		if (!PredictWaterLanding(POS(ped), gSkyVel, &gDiveStepsLeft, &drop)) {
+			gNoLowDive = true;
+			LeaveSkydive(ped, true);
+			return false;
+		}
+		gSkyEntry = true;
+	} else {
+		gSkyEntry = PlayerSwim_CanSwim(ped) && WaterBelowWithin(ped, Max(4.0f, -gSkyVel.z * SKYDIVE_ENTRY_TIME * 50.0f), &waterZ);
+	}
 	if (gSkyEntry && !wasEntry)
 		PrepareEntryPoses(ped);
 
@@ -639,8 +718,10 @@ ProcessSkydive(CPed *ped, CPad *pad)
 		upDown = Pad_GetPedWalkUpDown(pad) / 128.0f;
 	}
 
-	// Turn with the stick, right turns clockwise
-	float heading = General_LimitRadianAngle(pd->m_fRotationCur - leftRight * SKYDIVE_TURN_RATE * ts);
+	// Turn with the stick, right turns clockwise, a low dive is too short for it and would only spin
+	float heading = pd->m_fRotationCur;
+	if (!gSkyLowDive)
+		heading = General_LimitRadianAngle(heading - leftRight * SKYDIVE_TURN_RATE * ts);
 	pd->m_fRotationCur = heading;
 	pd->m_fRotationDest = heading;
 
@@ -670,8 +751,11 @@ ProcessSkydive(CPed *ped, CPad *pad)
 		targetFwd = 0.0f;
 	}
 
-	// Take the chosen entry pose, or give the poses back up when the water is no longer below
+	// Take the chosen entry pose, or give the poses back up when the water is no longer below,
+	// a low dive spreads it over the flight so that it's complete just before reaching the water
 	float entryRate = 1.0f - powf(SKYDIVE_ENTRY_RATE, ts);
+	if (gSkyLowDive)
+		entryRate = Min(1.0f, ts / Max(gDiveStepsLeft - DIVE_POSE_LEAD, ts));
 	float entryTotal = 0.0f;
 	for (i = 0; i < NUM_ENTRIES; i++) {
 		float target = gSkyEntry && i == gEntryType ? 1.0f : 0.0f;
@@ -679,21 +763,28 @@ ProcessSkydive(CPed *ped, CPad *pad)
 		entryTotal += gEntryWeight[i];
 	}
 
-	// Accelerate with gravity up to the target speed, then settle on it
-	if (gSkyVel.z > targetVz)
-		gSkyVel.z = Max(targetVz, gSkyVel.z - GRAVITY * ts);
-	else
-		gSkyVel.z = targetVz + (gSkyVel.z - targetVz) * powf(0.97f, ts);
+	if (gSkyLowDive) {
+		// A low dive flies freely, too slow for the air to matter
+		gSkyVel.z -= GRAVITY * ts;
+	} else {
+		// Accelerate with gravity up to the target speed, then settle on it
+		if (gSkyVel.z > targetVz)
+			gSkyVel.z = Max(targetVz, gSkyVel.z - GRAVITY * ts);
+		else
+			gSkyVel.z = targetVz + (gSkyVel.z - targetVz) * powf(0.97f, ts);
 
-	// Glide forward along the heading, the gliding stops sooner when getting ready for the water
-	float k = powf(gSkyEntry ? 0.95f : 0.98f, ts);
-	float fwdX = -sinf(heading), fwdY = cosf(heading);
-	gSkyVel.x = fwdX * targetFwd + (gSkyVel.x - fwdX * targetFwd) * k;
-	gSkyVel.y = fwdY * targetFwd + (gSkyVel.y - fwdY * targetFwd) * k;
+		// Glide forward along the heading, the gliding stops sooner when getting ready for the water
+		float k = powf(gSkyEntry ? 0.95f : 0.98f, ts);
+		float fwdX = -sinf(heading), fwdY = cosf(heading);
+		gSkyVel.x = fwdX * targetFwd + (gSkyVel.x - fwdX * targetFwd) * k;
+		gSkyVel.y = fwdY * targetFwd + (gSkyVel.y - fwdY * targetFwd) * k;
+	}
 
-	// Tilt the body head down while diving, back by half as much while pulling back, flat otherwise
-	float targetPitch = SKYDIVE_DIVE_PITCH * dive - SKYDIVE_DIVE_PITCH * SKYDIVE_FLAT_PITCH_RATIO * flat;
-	gSkyPitch += (targetPitch - gSkyPitch) * (1.0f - powf(SKYDIVE_PITCH_RATE, ts));
+	// Tilt the body head down while diving, back by half as much while pulling back, flat otherwise, a low dive stays upright outside of its entry pose
+	if (!gSkyLowDive) {
+		float targetPitch = SKYDIVE_DIVE_PITCH * dive - SKYDIVE_DIVE_PITCH * SKYDIVE_FLAT_PITCH_RATIO * flat;
+		gSkyPitch += (targetPitch - gSkyPitch) * (1.0f - powf(SKYDIVE_PITCH_RATE, ts));
+	}
 
 	// The entry poses turn the body head down, upright or slightly head down for the pike
 	gEntryPitch = Clampf(1.0f - entryTotal, 0.0f, 1.0f) * gSkyPitch
@@ -809,6 +900,7 @@ StartSwim(CPed *ped, bool plunge)
 	if (entry) {
 		gSkydiving = false;
 		gSkydivePed = nil;
+		gSkyLowDive = false;
 		gSkyEntry = false;
 		gSkyPitch = 0.0f;
 	} else {
@@ -1342,9 +1434,17 @@ PlayerSwim_ProcessPlayer(CPed *ped, CPad *pad)
 	if (gSkydiving)
 		return ProcessSkydive(ped, pad);
 
-	// Start the free fall when dropping from high up
+	// A called off low dive can only start again after landing
+	if (PED(ped)->bIsStanding || PHYS(ped)->bIsInWater)
+		gNoLowDive = false;
+
+	// Start the free fall when dropping from high up, or a low dive when a jump or a fall ends in water not far below
 	if (CanStartSkydive(ped)) {
-		StartSkydive(ped);
+		StartSkydive(ped, false);
+		return ProcessSkydive(ped, pad);
+	}
+	if (CanStartLowDive(ped)) {
+		StartSkydive(ped, true);
 		return ProcessSkydive(ped, pad);
 	}
 	return false;
