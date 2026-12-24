@@ -44,7 +44,7 @@ enum Config {
 	NUMCUTSCENEOBJECTS = 50,	// not a pool in VC
 
 	NUMANIMBLOCKS = 35,
-	NUMANIMATIONS = 450,
+	NUMANIMATIONS = 512,	// rouz edit (Claude): room for the San Andreas swim and skydive anims
 
 	NUMTEMPOBJECTS = 40,
 

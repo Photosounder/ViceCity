@@ -279,6 +279,26 @@ AnimAssocDesc aStripAnimDescs[] = {
 	{ ANIM_STRIP_F, ASSOC_REPEAT | ASSOC_FADEOUTWHENDONE | ASSOC_PARTIAL },
 	{ ANIM_STRIP_G, ASSOC_FADEOUTWHENDONE | ASSOC_PARTIAL },
 };
+//+ rouz edit (Claude)
+// The San Andreas swimming anims, those with root motion have it extracted
+AnimAssocDesc aSwimAnimDescs[] = {
+	{ ANIM_SWIM_BREAST, ASSOC_REPEAT | ASSOC_HAS_TRANSLATION },
+	{ ANIM_SWIM_CRAWL, ASSOC_REPEAT | ASSOC_HAS_TRANSLATION },
+	{ ANIM_SWIM_DIVE_UNDER, 0 },
+	{ ANIM_SWIM_GLIDE, ASSOC_REPEAT },
+	{ ANIM_SWIM_JUMPOUT, 0 },
+	{ ANIM_SWIM_TREAD, ASSOC_REPEAT },
+	{ ANIM_SWIM_UNDER, ASSOC_REPEAT | ASSOC_HAS_TRANSLATION },
+};
+// The San Andreas free fall anims
+AnimAssocDesc aSkydiveAnimDescs[] = {
+	{ ANIM_SKYDIVE, ASSOC_REPEAT },
+	{ ANIM_SKYDIVE_ACCEL, ASSOC_REPEAT },
+	{ ANIM_SKYDIVE_DIE, 0 },
+	{ ANIM_SKYDIVE_L, ASSOC_REPEAT },
+	{ ANIM_SKYDIVE_R, ASSOC_REPEAT },
+};
+//- rouz edit (Claude)
 #ifdef PC_PLAYER_CONTROLS
 AnimAssocDesc aStdAnimDescsSide[] = {
 	{ ANIM_STD_WALK, ASSOC_REPEAT | ASSOC_MOVEMENT | ASSOC_HAS_TRANSLATION | ASSOC_HAS_X_TRANSLATION | ASSOC_WALK },
@@ -686,6 +706,24 @@ char const* aStripAnimations[] = {
 	"strip_F",
 	"strip_G",
 };
+//+ rouz edit (Claude)
+char const* aSwimAnimations[] = {
+	"Swim_Breast",
+	"SWIM_crawl",
+	"Swim_Dive_Under",
+	"Swim_Glide",
+	"Swim_jumpout",
+	"Swim_Tread",
+	"Swim_Under",
+};
+char const* aSkydiveAnimations[] = {
+	"FALL_skyDive",
+	"FALL_SkyDive_Accel",
+	"FALL_skyDive_DIE",
+	"FALL_SkyDive_L",
+	"FALL_SkyDive_R",
+};
+//- rouz edit (Claude)
 char const* aLanceAnimations[] = {
 	"lance",
 };
@@ -958,6 +996,10 @@ static const AnimAssocDefinition ms_aAnimAssocDefinitions[NUM_ANIM_ASSOC_GROUPS]
 	{ "csawleft", "ped", MI_COP, awc(aChainsawStrafeLeftAnimations), aStdAnimDescsSide },
 	{ "csawright", "ped", MI_COP, awc(aChainsawStrafeRightAnimations), aStdAnimDescsSide },
 #endif
+//+ rouz edit (Claude)
+	{ "swim", "swim", MI_COP, awc(aSwimAnimations), aSwimAnimDescs },
+	{ "skydive", "parachute", MI_COP, awc(aSkydiveAnimations), aSkydiveAnimDescs },
+//- rouz edit (Claude)
 };
 #undef awc
 
@@ -1295,10 +1337,119 @@ CAnimBlendAssociation * AnimManager_BlendAnimation(void *clump,int32_t groupId,i
 	AnimManager_UncompressAnimation(found->hierarchy);
 	return found;
 }
+//+ rouz edit (Claude)
+// Load a San Andreas ANP3 animation file (int16 keyframes, kept uncompressed in memory)
+static void AnimManager_LoadAnimStreamANP3(void *stream)
+{
+	char blockName[24], buf[24];
+	uint32_t numAnims, animInfo[3], objInfo[3];
+	int16_t frame[8];
+	int j, k, l;
+
+	AnimManager_HostReadStream(stream, blockName, 24);
+	AnimManager_HostReadStream(stream, &numAnims, 4);
+	blockName[23] = '\0';
+
+	// Find or register the block like the ANPK reader does
+	CAnimBlock *animBlock = AnimManager_GetAnimationBlockByName(blockName);
+	if(animBlock){
+		if(animBlock->numAnims == 0){
+			animBlock->numAnims = numAnims;
+			animBlock->firstIndex = ms_numAnimations;
+		}
+	}else{
+		AnimManager_Assert(ms_numAnimBlocks < NUMANIMBLOCKS);
+		animBlock = &ms_aAnimBlocks[ms_numAnimBlocks++];
+		strncpy(animBlock->name, blockName, MAX_ANIMBLOCK_NAME);
+		animBlock->numAnims = numAnims;
+		animBlock->firstIndex = ms_numAnimations;
+	}
+	AnimManager_Debug("Loading ANP3 ANIMS %s\n", animBlock->name);
+	animBlock->isLoaded = true;
+
+	int animIndex = animBlock->firstIndex;
+	for(j = 0; j < animBlock->numAnims; j++){
+		AnimManager_Assert(animIndex < ARRAY_SIZE(ms_aAnimations));
+		CAnimBlendHierarchy *hier = &ms_aAnimations[animIndex++];
+
+		// Animation name followed by object count, frame data size and an unknown field
+		AnimManager_HostReadStream(stream, buf, 24);
+		buf[23] = '\0';
+		AnimHierarchy_SetName(hier, buf);
+		AnimManager_HostReadStream(stream, animInfo, sizeof(animInfo));
+		hier->compressed = false;
+		hier->keepCompressed = false;
+		hier->numSequences = animInfo[0];
+		hier->sequences = (CAnimBlendSequence*)malloc(sizeof(CAnimBlendSequence)*hier->numSequences);
+		for(k = 0; k < hier->numSequences; k++)
+			AnimSequence_Init(&hier->sequences[k]);
+
+		CAnimBlendSequence *seq = hier->sequences;
+		for(k = 0; k < hier->numSequences; k++, seq++){
+			// Object name (with leading spaces) then frame type, frame count and bone ID
+			AnimManager_HostReadStream(stream, buf, 24);
+			AnimManager_HostReadStream(stream, objInfo, sizeof(objInfo));
+			buf[23] = '\0';
+			char *seqName = buf;
+			while(*seqName == ' ')
+				seqName++;
+			AnimSequence_SetName(seq, seqName);
+			AnimSequence_SetBoneTag(seq, objInfo[2]);
+			AnimManager_Assert(objInfo[0] == 3 || objInfo[0] == 4);
+			bool hasTranslation = objInfo[0] == 4;
+			int numFrames = objInfo[1];
+			if(numFrames == 0)
+				continue;
+			AnimSequence_SetNumFrames(seq, numFrames, hasTranslation, false);
+
+			// Rotations are stored already inverted in VC terms, times in 1/60 s
+			for(l = 0; l < numFrames; l++){
+				AnimManager_HostReadStream(stream, frame, hasTranslation ? 16 : 10);
+				CQuaternion rot = Quaternion_Make(frame[0]/4096.0f, frame[1]/4096.0f, frame[2]/4096.0f, frame[3]/4096.0f);
+				float time = frame[4]/60.0f;
+				if(hasTranslation){
+					KeyFrameTrans *kf = (KeyFrameTrans*)AnimSequence_GetKeyFrame(seq, l);
+					kf->base.rotation = rot;
+					kf->translation.x = frame[5]/1024.0f;
+					kf->translation.y = frame[6]/1024.0f;
+					kf->translation.z = frame[7]/1024.0f;
+					kf->base.deltaTime = time;	// absolute time here
+				}else{
+					KeyFrame *kf = AnimSequence_GetKeyFrame(seq, l);
+					kf->rotation = rot;
+					kf->deltaTime = time;	// absolute time here
+				}
+			}
+		}
+
+		AnimHierarchy_RemoveQuaternionFlips(hier);
+		AnimHierarchy_CalcTotalTime(hier);
+	}
+	if(animIndex > ms_numAnimations)
+		ms_numAnimations = animIndex;
+}
+
+// Load an animation file only if it exists
+static void AnimManager_LoadOptionalAnimFile(const char *filename)
+{
+	void *stream = AnimManager_HostOpenStream(filename);
+	if(stream == NULL){
+		AnimManager_Debug("Optional anim file %s not found\n", filename);
+		return;
+	}
+	AnimManager_LoadAnimStream(stream, false, NULL);
+	AnimManager_HostCloseStream(stream);
+}
+//- rouz edit (Claude)
 void AnimManager_LoadAnimFiles(void)
 {
     // Preserve the original manager operation and its live field access order
 	AnimManager_LoadAnimFileByName("ANIM\\PED.IFP");
+//+ rouz edit (Claude)
+	// Load the optional San Andreas swim and skydive animations if they're present
+	AnimManager_LoadOptionalAnimFile("ANIM\\SWIM.IFP");
+	AnimManager_LoadOptionalAnimFile("ANIM\\PARACHUTE.IFP");
+//- rouz edit (Claude)
 //+ rouz edit (ChatGPT)
 	// Allocate and construct association groups without invoking C++ array new.
 	ms_aAnimAssocGroups = (CAnimBlendAssocGroup*)malloc(sizeof(CAnimBlendAssocGroup)*NUM_ANIM_ASSOC_GROUPS);
@@ -1332,6 +1483,13 @@ void AnimManager_LoadAnimStream(void *stream,bool compress,char (*uncompressedAn
 
 	// block name
 	AnimManager_HostReadStream(stream, &anpk, sizeof(IfpHeader));
+//+ rouz edit (Claude)
+	// Hand San Andreas ANP3 files to their own reader
+	if(strncmp(anpk.ident, "ANP3", 4) == 0){
+		AnimManager_LoadAnimStreamANP3(stream);
+		return;
+	}
+//- rouz edit (Claude)
 	ROUNDSIZE(anpk.size);
 	AnimManager_HostReadStream(stream, &info, sizeof(IfpHeader));
 	ROUNDSIZE(info.size);

@@ -145,4 +145,6 @@ bool WaterLevel_GetGroundLevelP(const CVector *vecPosn, float *pfOutLevel, ColDa
 CEntity *WaterLevel_CreateBeachToyP(const CVector *vec, eBeachToy beachtoy); // rouz edit (Claude): pointer version for C
 bool WaterLevel_GetWaterDepthP(const CVector *vecPosn, float *pfDepth, float *pfLevelNoWaves, float *pfGroundLevel); // rouz edit (Claude): pointer version for C
 bool WaterLevel_GetWaterLevelXYZ(float fX, float fY, float fZ, float *pfOutLevel, bool bDontCheckZ); // rouz edit (Claude): C name of the overloaded WaterLevel_GetWaterLevel
+void WaterLevel_GetWavyGridIndex(float fX, float fY, int32 *gx, int32 *gy);
+bool WaterLevel_GetWavyVertex(int32 gx, int32 gy, CVector *pos);
 //- rouz edit (Claude)

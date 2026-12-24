@@ -66,6 +66,10 @@ enum AssocGroupId
 	ASSOCGRP_CHAINSAWLEFT,
 	ASSOCGRP_CHAINSAWRIGHT,
 #endif
+//+ rouz edit (Claude)
+	ASSOCGRP_SWIM,
+	ASSOCGRP_SKYDIVE,
+//- rouz edit (Claude)
 
 	NUM_ANIM_ASSOC_GROUPS
 };

@@ -13,6 +13,7 @@
 #include "Automobile.h"
 #include "Ped.h"
 #include "PlayerPed.h"
+#include "PlayerSwim.h" // rouz edit (Claude)
 #include "Wanted.h"
 #include "Pad.h"
 #include "ControllerConfig.h"
@@ -720,6 +721,7 @@ Camera_Process(void)
 	{
 		RwFrame *frame = RwCameraGetFrame(TheCamera.m_pRwCamera);
 		TheCamera.m_vecGameCamPos = CAMPOS;
+		PlayerSwim_ProcessCameraFilter(CAMPOS.x, CAMPOS.y, CAMPOS.z); // rouz edit (Claude): underwater tint while swimming
 		*RwMatrixGetPos(RwFrameGetMatrix(frame)) = *(RwV3d*)&CAMPOS;
 		*RwMatrixGetAt(RwFrameGetMatrix(frame)) = *(RwV3d*)&CAMFWD;
 		*RwMatrixGetUp(RwFrameGetMatrix(frame)) = *(RwV3d*)&CAMUP;

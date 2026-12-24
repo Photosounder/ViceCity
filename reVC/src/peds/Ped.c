@@ -53,6 +53,7 @@
 #include "AnimBlendAssociation.h"
 #include "Ped.h"
 #include "PlayerPed.h"
+#include "PlayerSwim.h" // rouz edit (Claude)
 #include "PlayerInfo.h"
 #include "Object.h"
 #include "ObjectLogic.h"
@@ -2146,9 +2147,14 @@ Ped_ProcessBuoyancy(CPed *ped)
 		color.b = (0.5f * TimeCycle_GetDirectionalGreen() + TimeCycle_GetAmbientGreen()) * 127.5f;
 		color.a = General_GetRandomNumberInRangeFloat(48.0f, 96.0f);
 		ph->bIsInWater = true;
+		//+ rouz edit (Claude)
+		// The swimming player moves through the water by itself, also after falling in fast
+		if (PlayerSwim_HandleWaterContact(ped))
+			return;
+		//- rouz edit (Claude)
 		MoveForce(ped, buoyancyImpulse);
 		if (!PedLogic_DyingOrDead(PED(ped))) {
-			if (pd->bTryingToReachDryLand) {
+			if (pd->bTryingToReachDryLand && !PlayerSwim_CanSwim(ped)) { // rouz edit (Claude)
 				if (buoyancyImpulse.z / ph->m_fMass > GRAVITY * 0.4f * (*Timer_GetTimeStep())) {
 					pd->bTryingToReachDryLand = false;
 					CVector pos = POS(ped);
@@ -2177,8 +2183,13 @@ Ped_ProcessBuoyancy(CPed *ped)
 			PVEC(ph->m_vecMoveSpeed).y *= speedMult;
 			PVEC(ph->m_vecMoveSpeed).z *= speedMult;
 			pd->bIsStanding = false;
-			pd->bIsDrowning = true;
-			Ped_InflictDamage((CEntity*)ped, nil, WEAPONTYPE_DROWNING, (rouz.drown_mul * 3.0f * (*Timer_GetTimeStep())), PEDPIECE_TORSO, 0);
+			//+ rouz edit (Claude)
+			// The swimming player doesn't drown
+			if (!PlayerSwim_HandleSubmerged(ped)) {
+				pd->bIsDrowning = true;
+				Ped_InflictDamage((CEntity*)ped, nil, WEAPONTYPE_DROWNING, (rouz.drown_mul * 3.0f * (*Timer_GetTimeStep())), PEDPIECE_TORSO, 0);
+			}
+			//- rouz edit (Claude)
 		}
 		if (PedLogic_IsBuoyancySlowing(buoyancyImpulse.z, ph->m_fMass, (*Timer_GetTimeStep()))) {
 			if (speedMult == 0.0f) {
@@ -2978,7 +2989,7 @@ Ped_ProcessControlBase(CPed *ped)
 				Ped_CalculateNewOrientation(ped);
 			}
 			Ped_UpdatePosition(ped);
-			if (Ped_IsPedInControl((CEntity*)ped) && !pd->bIsStanding && !ph->m_pDamageEntity) {
+			if (Ped_IsPedInControl((CEntity*)ped) && !pd->bIsStanding && !ph->m_pDamageEntity && !PlayerSwim_IsActive(ped)) { // rouz edit (Claude)
 				if (pd->m_attachedTo) {
 					pd->bIsInTheAir = false;
 				} else if (Ped_CheckIfInTheAir(ped)) {
@@ -4108,6 +4119,12 @@ Ped_CanSetPedState(CEntity *pedEnt)
 bool
 Ped_CanStrafeOrMouseControl(CPed *ped)
 {
+	//+ rouz edit (Claude)
+	// Swimming and free falling steer on their own
+	if (PlayerSwim_IsActive(ped))
+		return false;
+	//- rouz edit (Claude)
+
 	// Delegate to the C implementation with the free camera state
 #ifdef FREE_CAM
 	return PedLogic_CanStrafeOrMouseControl(PED(ped), Camera_bFreeCam);

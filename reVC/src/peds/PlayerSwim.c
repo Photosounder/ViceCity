@@ -1,0 +1,1119 @@
+//+ rouz edit (Claude)
+// San Andreas style swimming and free fall for the player, in C
+#include "common.h"
+
+#include <math.h>
+#include "PlayerSwim.h"
+#include "General.h"
+#include "Pad.h"
+#include "DMAudio.h"
+#include "Camera.h"
+#include "CameraMath.h"
+#include "Timecycle.h"
+#include "Particle.h"
+#include "ParticleObject.h"
+#include "WaterLevel.h"
+#include "Coronas.h"
+#include "World.h"
+#include "ColPoint.h"
+#include "AnimManager.h"
+#include "RpAnimBlend.h"
+#include "AnimBlendAssociation.h"
+#include "AnimBlendAssocGroup.h"
+#include "Ped.h"
+#include "PedConstants.h"
+#include "PedLogic.h"
+#include "PlayerPed.h"
+#include "PlayerInfo.h"
+#include "Weapon.h"
+#include "WeaponInfo.h"
+#include "Entity.h"
+#include "EntityLayout.h"
+#include "Physical.h"
+#include "PhysicalLayout.h"
+#include "PlaceableData.h"
+#include "Timer.h"
+#include "VectorMath.h"
+
+#define ENT(e) Entity_GetData((CEntity*)(e))
+#define PLACE(e) Entity_GetPlaceable((CEntity*)(e))
+#define MAT(e) ((CMatrix*)&Entity_GetPlaceable((CEntity*)(e))->m_matrix)
+#include "EntityTypeCheck.h"
+#define PHYS(e) (&((CPhysicalStruct*)ENTCHK(e, ENTCHK_PHYS))->physical)
+#define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped)
+#define PLAYER(e) ((CPlayerPedData*)((CPedStruct*)ENTCHK(e, ENTCHK_PLAYER) + 1))
+#define PVEC(x) (*(CVector*)&(x))
+#define POS(e) (*(CVector*)&MAT(e)->px)
+
+// Swimming tuning, speeds are in units per 1/50 s step
+#define SWIM_TURN_RATE 0.06f			// surface and underwater turn rate in radians per step
+#define SWIM_DEPTH_TREAD 0.55f			// how deep the ped centre floats below the surface when treading water
+#define SWIM_DEPTH_BREAST 0.4f			// same while doing the breaststroke
+#define SWIM_DEPTH_CRAWL 0.2f			// same while doing the front crawl
+#define SWIM_STAND_DEPTH 1.3f			// water shallower than this makes the ped stand up
+#define SWIM_AIR_MAX 20000.0f			// breath in milliseconds
+#define SWIM_DIVE_PITCH -0.7f			// pitch held right after diving under
+#define SWIM_DIVE_HOLD 0.8f				// seconds the dive pitch is held
+#define SWIM_FLOAT_UP_SPEED 0.02f		// rising speed when gliding underwater
+#define SWIM_CLIMB_MAX_HEIGHT 1.5f		// highest ledge above the water that can be climbed onto
+
+// Water entry, the drag is the usual F = 1/2 rho Cd A v^2 of a body going in lengthwise, which works out to
+// an exponential speed loss over depth with k = rho Cd A / 2m, about 0.43 per metre for a 70 kg ped
+#define SWIM_WATER_DENSITY 1000.0f		// kg/m^3
+#define SWIM_DRAG_CD 0.75f				// drag coefficient of a submerged body moving lengthwise with the arms along it
+#define SWIM_DRAG_AREA 0.08f			// m^2, cross-section of a body seen from above
+#define SWIM_DRAG_FULL_DEPTH 1.0f		// depth the feet reach when the whole cross-section is in the water
+#define SWIM_BODY_HEIGHT 1.8f			// height used for the submerged fraction that the buoyancy acts on
+#define SWIM_BODY_DENSITY 0.985f		// body density relative to water with the lungs full of air
+#define SWIM_PLUNGE_MIN_SPEED -0.05f	// falling faster than this into the water carries the ped on under it
+#define SWIM_PLUNGE_END_SPEED 0.03f		// speed at which the plunge is over and the swimming takes over
+#define SWIM_PLUNGE_HURT_SPEED -0.25f	// hitting the bottom faster than this hurts like a fall
+
+// Free fall tuning
+#define SKYDIVE_START_HEIGHT 20.0f		// clear drop needed below the ped to start the free fall
+#define SKYDIVE_START_SPEED -0.25f		// falling speed needed to start the free fall
+#define SKYDIVE_TURN_RATE 0.035f		// turn rate in radians per step
+#define SKYDIVE_FALL_SPEED -0.7f		// falling speed with the stick centred
+#define SKYDIVE_DIVE_SPEED -1.0f		// falling speed when diving head first
+#define SKYDIVE_FLAT_SPEED -0.5f		// falling speed when tilted back
+#define SKYDIVE_GLIDE_SPEED 0.2f		// forward speed with the stick centred
+#define SKYDIVE_DIVE_GLIDE 0.45f		// forward speed when diving head first
+#define SKYDIVE_FLAT_GLIDE -0.12f		// forward speed when tilted back, negative slides backwards
+#define SKYDIVE_DIVE_PITCH -0.6f		// body pitch in radians when diving head first, negative points the head down
+#define SKYDIVE_FLAT_PITCH_RATIO 0.5f	// backward tilt when pulling back, as a fraction of the dive pitch
+#define SKYDIVE_PITCH_RATE 0.92f		// how slowly the pitch follows the stick, closer to 1 is slower
+
+enum {
+	SWIM_NONE,
+	SWIM_SURFACE,
+	SWIM_DIVE,
+	SWIM_UNDER,
+	SWIM_CLIMB,
+	SWIM_PLUNGE
+};
+
+static int gSwimState = SWIM_NONE;
+static CPed *gSwimPed;
+static CVector gSwimVel;
+static float gSwimPitch;
+static float gSwimAirLeft = SWIM_AIR_MAX;
+static float gDiveHold;
+static int32 gSwimAnim = -1;
+static uint32 gRippleTime;
+static CVector gClimbFrom, gClimbTo;
+static float gClimbTime, gClimbDuration;
+
+static bool gSkydiving;
+static CPed *gSkydivePed;
+static CVector gSkyVel;
+static float gSkyPitch;
+
+static CVector V3(float x, float y, float z) { CVector v = { x, y, z }; return v; }
+static float Clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
+static float SmoothStep(float t) { t = Clampf(t, 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); }
+static float Lerpf(float a, float b, float t) { return a + (b - a) * t; }
+static float VLen(CVector v) { return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z); }
+
+static RpClump *
+GetClump(CPed *ped)
+{
+	return (RpClump*)ENT(ped)->m_rwObject;
+}
+
+static CWeaponData *
+GetWeapon(CPed *ped)
+{
+	return &PED(ped)->m_weapons[PED(ped)->m_currentWeapon];
+}
+
+static bool
+GroupLoaded(int32 group)
+{
+	return AnimManager_GetAnimAssocGroups()[group].assocList != nil;
+}
+
+static bool
+WaterAt(CVector pos, float *level)
+{
+	// Don't check the height so that deep water is found too
+	return WaterLevel_GetWaterLevelXYZ(pos.x, pos.y, pos.z, level, true);
+}
+
+static bool
+GroundBelow(CVector from, float toZ, bool vehicles, float *groundZ)
+{
+	CColPoint point;
+	CEntity *entity = nil;
+	if (!World_ProcessVerticalLineP(&from, toZ, &point, &entity, true, vehicles, false, true, false, false, nil))
+		return false;
+	*groundZ = point.point.z;
+	return true;
+}
+
+static float
+AnimBlendOf(CPed *ped, int32 animId)
+{
+	CAnimBlendAssociation *assoc = RpAnimBlendClumpGetAssociation(GetClump(ped), animId);
+	return assoc ? assoc->blendAmount : 0.0f;
+}
+
+// Fades out what the ped was doing so that the swim or free fall anims take over
+static void
+FadeOutPedAnims(CPed *ped)
+{
+	CAnimBlendAssociation *assoc;
+	for (assoc = RpAnimBlendClumpGetFirstAssociation(GetClump(ped)); assoc; assoc = RpAnimBlendGetNextAssociation(assoc)) {
+		// Keep the finish callbacks of the old states (jump, fall, get up) from running later
+		if (assoc->callbackType == ANIM_ASSOC_CB_FINISH) {
+			assoc->callbackType = ANIM_ASSOC_CB_NONE;
+			assoc->callback = nil;
+			assoc->callbackArg = nil;
+		}
+
+		// Fade the partial anims, the non-partial ones get faded by the next blend
+		if (assoc->flags & ASSOC_PARTIAL) {
+			assoc->flags |= ASSOC_DELETEFADEDOUT;
+			if (assoc->blendDelta > -4.0f)
+				assoc->blendDelta = -4.0f;
+		}
+	}
+}
+
+// Blends in a swim or free fall anim unless it's already the current one
+static CAnimBlendAssociation *
+SetModeAnim(CPed *ped, int32 group, int32 animId, float delta)
+{
+	CAnimBlendAssociation *assoc = RpAnimBlendClumpGetAssociation(GetClump(ped), animId);
+	if (assoc && animId == gSwimAnim && assoc->blendDelta >= 0.0f)
+		return assoc;
+	gSwimAnim = animId;
+	return AnimManager_BlendAnimation(GetClump(ped), group, animId, delta);
+}
+
+// Stops whatever the player was doing with weapons, fighting, ducking or looking
+static void
+ClearPlayerActions(CPed *ped)
+{
+	CPedData *pd = PED(ped);
+	if (pd->m_nPedState == PED_FIGHT)
+		Ped_EndFight(ped, ENDFIGHT_FAST);
+	Ped_ClearAttack(ped);
+	PlayerPed_ClearWeaponTargetImpl(ped);
+	if (pd->bIsDucking)
+		Ped_ClearDuck(ped);
+	Ped_ClearLookFlag(ped);
+	PLAYER(ped)->m_fMoveSpeed = 0.0f;
+	pd->m_nMoveState = PEDMOVE_STILL;
+	pd->bIsInTheAir = false;
+	pd->bIsLanding = false;
+	pd->bKnockedUpIntoAir = false;
+
+	// Jumping out of a moving car or falling stops the turning until an anim callback gives it back,
+	// and FadeOutPedAnims drops those callbacks, so give it back now or the ped could never turn again
+	Ped_RestoreHeadingRate(ped);
+}
+
+static void
+RestoreWeaponModel(CPed *ped)
+{
+	CPedData *pd = PED(ped);
+	int32 state = pd->m_nPedState;
+
+	// Only give the weapon back to a ped on foot that isn't getting into a vehicle
+	if (PedLogic_DyingOrDead(pd) || pd->bInVehicle || pd->m_pWeaponModel)
+		return;
+	if (state > PED_STATES_NO_AI && state != PED_JUMP && state != PED_FALL && state != PED_GETUP)
+		return;
+
+	int32 modelId = WeaponInfo_GetWeaponInfo(GetWeapon(ped)->m_eWeaponType)->m_nModelId;
+	if (modelId != -1)
+		Ped_AddWeaponModel(ped, modelId);
+}
+
+static bool
+PedCanUseModes(CPed *ped)
+{
+	CPedData *pd = PED(ped);
+	return !PedLogic_DyingOrDead(pd) && !pd->bInVehicle && !pd->m_attachedTo && ENT(ped)->bUsesCollision;
+}
+
+bool
+PlayerSwim_IsSwimming(CPed *ped)
+{
+	return gSwimState != SWIM_NONE && gSwimPed == ped;
+}
+
+bool
+PlayerSwim_IsSkydiving(CPed *ped)
+{
+	return gSkydiving && gSkydivePed == ped;
+}
+
+bool
+PlayerSwim_IsActive(CPed *ped)
+{
+	return PlayerSwim_IsSwimming(ped) || PlayerSwim_IsSkydiving(ped);
+}
+
+bool
+PlayerSwim_CanSwim(CPed *ped)
+{
+	return rouz.sa_swimming && (void*)ped == (void*)FindPlayerPed() && GroupLoaded(ASSOCGRP_SWIM);
+}
+
+// ---- Free fall ----
+
+static void
+LeaveSkydive(CPed *ped, bool fall)
+{
+	CPedData *pd = PED(ped);
+	gSkydiving = false;
+	gSkydivePed = nil;
+	gSwimAnim = -1;
+
+	// Take the pitch off the ped
+	gSkyPitch = 0.0f;
+	Placeable_SetHeading(PLACE(ped), pd->m_fRotationCur);
+
+	// Go back to the on foot anims under whatever comes next
+	if (PedCanUseModes(ped) && pd->m_nPedState <= PED_STATES_NO_AI)
+		AnimManager_BlendAnimation(GetClump(ped), pd->m_animGroup, ANIM_STD_IDLE, 4.0f);
+
+	// Carry on with the normal fall, the landing does the usual fall damage
+	if (fall && PedCanUseModes(ped) && Ped_IsPedInControl((CEntity*)ped) && !pd->bIsStanding) {
+		PVEC(PHYS(ped)->m_vecMoveSpeed) = gSkyVel;
+		Ped_SetInTheAir(ped);
+	}
+	RestoreWeaponModel(ped);
+}
+
+static bool
+DropIsClear(CPed *ped, float height)
+{
+	CVector pos = POS(ped);
+	float groundZ, waterZ;
+	if (GroundBelow(pos, pos.z - height, true, &groundZ))
+		return false;
+	if (WaterAt(pos, &waterZ) && waterZ > pos.z - height)
+		return false;
+	return true;
+}
+
+static bool
+CanStartSkydive(CPed *ped)
+{
+	CPedData *pd = PED(ped);
+	CPhysicalData *ph = PHYS(ped);
+	int32 state = pd->m_nPedState;
+
+	if (!rouz.sa_skydiving || !GroupLoaded(ASSOCGRP_SKYDIVE) || !PedCanUseModes(ped))
+		return false;
+	if (pd->bIsStanding || ph->bIsInWater || PVEC(ph->m_vecMoveSpeed).z > SKYDIVE_START_SPEED)
+		return false;
+	if (!pd->bIsInTheAir && state != PED_JUMP && state != PED_FALL)
+		return false;
+	if (state > PED_STATES_NO_AI && state != PED_JUMP && state != PED_FALL)
+		return false;
+	return DropIsClear(ped, SKYDIVE_START_HEIGHT);
+}
+
+static void
+StartSkydive(CPed *ped)
+{
+	CPedData *pd = PED(ped);
+	gSkydiving = true;
+	gSkydivePed = ped;
+	gSkyVel = PVEC(PHYS(ped)->m_vecMoveSpeed);
+	gSkyPitch = 0.0f;
+
+	ClearPlayerActions(ped);
+	Ped_SetPedState((CEntity*)ped, PED_IDLE);
+	pd->m_fRotationDest = pd->m_fRotationCur;
+	FadeOutPedAnims(ped);
+	gSwimAnim = -1;
+	SetModeAnim(ped, ASSOCGRP_SKYDIVE, ANIM_SKYDIVE, 4.0f);
+	Ped_RemoveWeaponModel(ped, -1);
+}
+
+static bool
+ProcessSkydive(CPed *ped, CPad *pad)
+{
+	CPedData *pd = PED(ped);
+	CPhysicalData *ph = PHYS(ped);
+	float ts = *Timer_GetTimeStep();
+	float leftRight = 0.0f, upDown = 0.0f;
+
+	// Something else took the ped over (damage, a script, a vehicle)
+	if (!PedCanUseModes(ped) || pd->m_nPedState > PED_STATES_NO_AI || pd->bIsInTheAir) {
+		LeaveSkydive(ped, false);
+		return false;
+	}
+
+	// Landed on something or reached the water
+	if (pd->bIsStanding || ph->bIsInWater) {
+		LeaveSkydive(ped, !pd->bIsStanding);
+		return false;
+	}
+
+	// Hand over to the normal fall a bit before hitting the ground or the water
+	if (!DropIsClear(ped, 4.0f - gSkyVel.z * 8.0f)) {
+		LeaveSkydive(ped, true);
+		return false;
+	}
+
+	if (pad && !Pad_ArePlayerControlsDisabled(pad)) {
+		leftRight = Pad_GetPedWalkLeftRight(pad) / 128.0f;
+		upDown = Pad_GetPedWalkUpDown(pad) / 128.0f;
+	}
+
+	// Turn with the stick, right turns clockwise
+	float heading = General_LimitRadianAngle(pd->m_fRotationCur - leftRight * SKYDIVE_TURN_RATE * ts);
+	pd->m_fRotationCur = heading;
+	pd->m_fRotationDest = heading;
+
+	// Pick the anim from the stick
+	float dive = Clampf(-upDown, 0.0f, 1.0f);
+	float flat = Clampf(upDown, 0.0f, 1.0f);
+	if (leftRight < -0.3f)
+		SetModeAnim(ped, ASSOCGRP_SKYDIVE, ANIM_SKYDIVE_L, 4.0f);
+	else if (leftRight > 0.3f)
+		SetModeAnim(ped, ASSOCGRP_SKYDIVE, ANIM_SKYDIVE_R, 4.0f);
+	else if (dive > 0.3f)
+		SetModeAnim(ped, ASSOCGRP_SKYDIVE, ANIM_SKYDIVE_ACCEL, 4.0f);
+	else
+		SetModeAnim(ped, ASSOCGRP_SKYDIVE, ANIM_SKYDIVE, 4.0f);
+
+	// Diving speeds the fall up and moves forward, tilting back slows it down and slides backwards
+	float targetVz = SKYDIVE_FALL_SPEED + (SKYDIVE_DIVE_SPEED - SKYDIVE_FALL_SPEED) * dive + (SKYDIVE_FLAT_SPEED - SKYDIVE_FALL_SPEED) * flat;
+	float targetFwd = SKYDIVE_GLIDE_SPEED + (SKYDIVE_DIVE_GLIDE - SKYDIVE_GLIDE_SPEED) * dive + (SKYDIVE_FLAT_GLIDE - SKYDIVE_GLIDE_SPEED) * flat;
+
+	// Accelerate with gravity up to the target speed, then settle on it
+	if (gSkyVel.z > targetVz)
+		gSkyVel.z = Max(targetVz, gSkyVel.z - GRAVITY * ts);
+	else
+		gSkyVel.z = targetVz + (gSkyVel.z - targetVz) * powf(0.97f, ts);
+
+	// Glide forward along the heading
+	float k = powf(0.98f, ts);
+	float fwdX = -sinf(heading), fwdY = cosf(heading);
+	gSkyVel.x = fwdX * targetFwd + (gSkyVel.x - fwdX * targetFwd) * k;
+	gSkyVel.y = fwdY * targetFwd + (gSkyVel.y - fwdY * targetFwd) * k;
+
+	// Tilt the body head down while diving, back by half as much while pulling back, flat otherwise
+	float targetPitch = SKYDIVE_DIVE_PITCH * dive - SKYDIVE_DIVE_PITCH * SKYDIVE_FLAT_PITCH_RATIO * flat;
+	gSkyPitch += (targetPitch - gSkyPitch) * (1.0f - powf(SKYDIVE_PITCH_RATE, ts));
+
+	PVEC(ph->m_vecMoveSpeed) = gSkyVel;
+	Placeable_SetOrientation(PLACE(ped), gSkyPitch, 0.0f, heading);
+	return true;
+}
+
+// ---- Swimming ----
+
+// Water rings drawn flat on the surface, unlike the particles that always face the camera
+#define SWIM_MAX_RIPPLES 24
+#define RIPPLE_MAX_CELLS 12
+
+typedef struct {
+	float x, y;
+	uint32 start, life;
+	float size0, size1;
+	uint8 r, g, b, a;
+} SwimRipple;
+
+static SwimRipple gRipples[SWIM_MAX_RIPPLES];
+static int gNextRipple;
+
+extern RwRaster *gpRainSplashRaster[];
+
+static void
+AddRipple(float x, float y, float size0, float size1, uint32 life, uint8 alpha)
+{
+	SwimRipple *ripple = &gRipples[gNextRipple];
+	gNextRipple = (gNextRipple + 1) % SWIM_MAX_RIPPLES;
+
+	ripple->x = x;
+	ripple->y = y;
+	ripple->start = *Timer_GetTimeInMilliseconds();
+	ripple->life = life;
+	ripple->size0 = size0;
+	ripple->size1 = size1;
+
+	// Same tint as the water circles of the game
+	ripple->r = Clampf((0.5f * TimeCycle_GetDirectionalRed() + TimeCycle_GetAmbientRed()) * 255.0f, 0.0f, 255.0f);
+	ripple->g = Clampf((0.5f * TimeCycle_GetDirectionalGreen() + TimeCycle_GetAmbientGreen()) * 255.0f, 0.0f, 255.0f);
+	ripple->b = Clampf((0.5f * TimeCycle_GetDirectionalBlue() + TimeCycle_GetAmbientBlue()) * 255.0f, 0.0f, 255.0f);
+	ripple->a = alpha;
+}
+
+static void
+LeaveSwim(CPed *ped, bool stand, float groundZ)
+{
+	CPedData *pd = PED(ped);
+	CPhysicalData *ph = PHYS(ped);
+	gSwimState = SWIM_NONE;
+	gSwimPed = nil;
+	gSwimAnim = -1;
+	gSwimPitch = 0.0f;
+	ENT(ped)->bUsesCollision = true;
+
+	// Take the pitch off the ped
+	Placeable_SetHeading(PLACE(ped), pd->m_fRotationCur);
+
+	// Stand up on the ground and go back to the normal on foot anims
+	if (stand && PedCanUseModes(ped) && Ped_IsPedInControl((CEntity*)ped)) {
+		POS(ped).z = groundZ + FEET_OFFSET;
+		PVEC(ph->m_vecMoveSpeed) = V3(gSwimVel.x, gSwimVel.y, 0.0f);
+		pd->bIsStanding = true;
+		pd->m_nMoveState = PEDMOVE_STILL;
+		AnimManager_BlendAnimation(GetClump(ped), pd->m_animGroup, ANIM_STD_IDLE, 4.0f);
+	}
+	RestoreWeaponModel(ped);
+}
+
+// Splash and rings where a falling ped goes into the water
+static void
+AddEntrySplash(CPed *ped, float waterZ, float speedZ)
+{
+	CVector pos = V3(POS(ped).x, POS(ped).y, waterZ);
+	CVector up = V3(0.0f, 0.0f, 0.1f);
+	CRGBA color;
+	color.r = (0.5f * TimeCycle_GetDirectionalRed() + TimeCycle_GetAmbientRed()) * 127.5f;
+	color.g = (0.5f * TimeCycle_GetDirectionalBlue() + TimeCycle_GetAmbientBlue()) * 127.5f;
+	color.b = (0.5f * TimeCycle_GetDirectionalGreen() + TimeCycle_GetAmbientGreen()) * 127.5f;
+	color.a = General_GetRandomNumberInRangeFloat(48.0f, 96.0f);
+
+	DMAudio_PlayOneShot(PHYS(ped)->m_audioEntityId, SOUND_SPLASH, 0.0f);
+	ParticleObject_AddObjectFull(POBJECT_PED_WATER_SPLASH, &pos, &up, 0.0f, 200, &color, true);
+
+	// Spray all around and bigger rings for a fall from high up
+	if (speedZ < -0.2f) {
+		CRGBA none = { .r = 0, .g = 0, .b = 0, .a = 0 };
+		CVector zero = V3(0.0f, 0.0f, 0.0f);
+		CVector sprayPos = V3(pos.x, pos.y, pos.z + 0.25f);
+		ParticleObject_AddObjectFull(POBJECT_SPLASHES_AROUND, &sprayPos, &zero, 4.5f, 1500, &none, true);
+	}
+	float big = Clampf(-speedZ * 4.0f, 1.0f, 3.0f);
+	AddRipple(pos.x, pos.y, 0.5f, 2.0f * big, 2000, 80);
+	AddRipple(pos.x, pos.y, 0.3f, 3.2f * big, 2800, 50);
+}
+
+static void
+StartSwim(CPed *ped, bool plunge)
+{
+	CPedData *pd = PED(ped);
+	int32 state = pd->m_nPedState;
+
+	if (PlayerSwim_IsSkydiving(ped))
+		LeaveSkydive(ped, false);
+
+	gSwimState = SWIM_SURFACE;
+	gSwimPed = ped;
+	gSwimPitch = 0.0f;
+	gSwimAirLeft = SWIM_AIR_MAX;
+	gSwimVel = PVEC(PHYS(ped)->m_vecMoveSpeed);
+
+	// A fast fall keeps its speed and gets slowed down by the water, a slow one just stops at the surface
+	if (plunge) {
+		float waterZ = POS(ped).z;
+		WaterAt(POS(ped), &waterZ);
+		gSwimState = SWIM_PLUNGE;
+		AddEntrySplash(ped, waterZ, gSwimVel.z);
+	} else {
+		gSwimVel.z = Clampf(gSwimVel.z, -0.1f, 0.05f);
+	}
+
+	ClearPlayerActions(ped);
+	pd->bTryingToReachDryLand = false;
+	pd->bIsStanding = false;
+
+	// Keep getting to a boat, everything else becomes idle
+	state = pd->m_nPedState;
+	if (state != PED_SEEK_CAR && state != PED_SEEK_IN_BOAT && state != PED_ANSWER_MOBILE)
+		Ped_SetPedState((CEntity*)ped, PED_IDLE);
+	pd->m_fRotationDest = pd->m_fRotationCur;
+
+	FadeOutPedAnims(ped);
+	gSwimAnim = -1;
+	SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_TREAD, 4.0f);
+	Ped_RemoveWeaponModel(ped, -1);
+}
+
+static bool
+CanStartSwim(CPed *ped)
+{
+	int32 state = PED(ped)->m_nPedState;
+	if (!PlayerSwim_CanSwim(ped) || !PedCanUseModes(ped))
+		return false;
+	return state <= PED_STATES_NO_AI || state == PED_JUMP || state == PED_FALL || state == PED_GETUP;
+}
+
+bool
+PlayerSwim_HandleSubmerged(CPed *ped)
+{
+	if (PlayerSwim_IsSwimming(ped))
+		return true;
+	if (!CanStartSwim(ped))
+		return false;
+
+	StartSwim(ped, false);
+	return true;
+}
+
+bool
+PlayerSwim_HandleWaterContact(CPed *ped)
+{
+	// The swimming moves the ped itself, the buoyancy and the damping of the game would only get in the way
+	if (PlayerSwim_IsSwimming(ped))
+		return true;
+
+	// Falling in fast goes on under the water instead of stopping dead at the surface
+	if (PVEC(PHYS(ped)->m_vecMoveSpeed).z < SWIM_PLUNGE_MIN_SPEED && !PED(ped)->bIsStanding && CanStartSwim(ped)) {
+		StartSwim(ped, true);
+		return true;
+	}
+	return false;
+}
+
+// Looks for a ledge in front of the ped that can be climbed onto
+static bool
+FindClimbTarget(CPed *ped, float waterZ, CVector *target)
+{
+	static const float dists[] = { 0.7f, 1.0f, 1.3f };
+	CVector pos = POS(ped);
+	float heading = PED(ped)->m_fRotationCur;
+	float fwdX = -sinf(heading), fwdY = cosf(heading);
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(dists); i++) {
+		CVector probe = V3(pos.x + fwdX * dists[i], pos.y + fwdY * dists[i], waterZ + SWIM_CLIMB_MAX_HEIGHT + 0.5f);
+		float groundZ;
+
+		// The top of the ledge must be around the water level
+		if (!GroundBelow(probe, waterZ - 0.5f, true, &groundZ))
+			continue;
+		if (groundZ < waterZ - 0.3f || groundZ > waterZ + SWIM_CLIMB_MAX_HEIGHT)
+			continue;
+
+		// There must be room to stand on it
+		if (World_TestSphereAgainstWorld(V3(probe.x, probe.y, groundZ + 0.7f), 0.3f, (CEntity*)ped, true, true, false, true, false, false))
+			continue;
+		if (World_TestSphereAgainstWorld(V3(probe.x, probe.y, groundZ + 1.4f), 0.3f, (CEntity*)ped, true, true, false, true, false, false))
+			continue;
+
+		// And nothing in the way of getting over the edge
+		CVector from = V3(pos.x, pos.y, groundZ + 1.2f);
+		CVector to = V3(probe.x, probe.y, groundZ + 1.2f);
+		if (!World_GetIsLineOfSightClearP(&from, &to, true, true, false, true, false, false, false))
+			continue;
+
+		*target = V3(probe.x, probe.y, groundZ + FEET_OFFSET);
+		return true;
+	}
+	return false;
+}
+
+static void
+StartClimb(CPed *ped, CVector target)
+{
+	gSwimState = SWIM_CLIMB;
+	gClimbFrom = POS(ped);
+	gClimbTo = target;
+	gClimbTime = 0.0f;
+	gClimbDuration = 0.6f + 0.25f * Max(0.0f, target.z - gClimbFrom.z);
+	gSwimVel = V3(0.0f, 0.0f, 0.0f);
+	ENT(ped)->bUsesCollision = false;
+
+	CAnimBlendAssociation *assoc = SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_JUMPOUT, 8.0f);
+	if (assoc) {
+		AnimAssociation_Start(assoc, 0.0f);
+		// Stretch the jump out over the lifting part of the climb
+		assoc->speed = Clampf(assoc->hierarchy->totalLength / (gClimbDuration * 0.6f), 0.2f, 1.0f);
+	}
+}
+
+static bool
+ProcessClimb(CPed *ped)
+{
+	CPedData *pd = PED(ped);
+	gClimbTime += Timer_GetTimeStepInSeconds();
+	float t = gClimbTime / gClimbDuration;
+
+	// Lift the ped up a bit above the ledge first, then over the edge and down onto it
+	CVector pos;
+	float lift = SmoothStep(t / 0.6f) * (gClimbTo.z + 0.15f - gClimbFrom.z) - SmoothStep((t - 0.6f) / 0.4f) * 0.15f;
+	float across = SmoothStep((t - 0.35f) / 0.65f);
+	pos.x = Lerpf(gClimbFrom.x, gClimbTo.x, across);
+	pos.y = Lerpf(gClimbFrom.y, gClimbTo.y, across);
+	pos.z = gClimbFrom.z + lift;
+	POS(ped) = pos;
+	PVEC(PHYS(ped)->m_vecMoveSpeed) = V3(0.0f, 0.0f, 0.0f);
+	pd->bIsStanding = false;
+	Placeable_SetHeading(PLACE(ped), pd->m_fRotationCur);
+
+	if (t >= 1.0f) {
+		POS(ped) = gClimbTo;
+		LeaveSwim(ped, true, gClimbTo.z - FEET_OFFSET);
+		return false;
+	}
+	return true;
+}
+
+// Small water rings around the ped while it swims at the surface
+static void
+AddSwimRipples(CPed *ped, float waterZ, bool moving)
+{
+	uint32 now = *Timer_GetTimeInMilliseconds();
+	if (now < gRippleTime)
+		return;
+	gRippleTime = now + (moving ? 250 : 700);
+
+	float x = POS(ped).x + General_GetRandomNumberInRangeFloat(-0.3f, 0.3f);
+	float y = POS(ped).y + General_GetRandomNumberInRangeFloat(-0.3f, 0.3f);
+	AddRipple(x, y, 0.4f, General_GetRandomNumberInRangeFloat(1.6f, 2.1f), moving ? 1500 : 2400, General_GetRandomNumberInRangeFloat(40.0f, 55.0f));
+}
+
+static bool
+ProcessSwim(CPed *ped, CPad *pad)
+{
+	CPedData *pd = PED(ped);
+	CPhysicalData *ph = PHYS(ped);
+	float ts = Max(*Timer_GetTimeStep(), 0.01f);
+	float waterZ = 0.0f, groundZ = 0.0f;
+	int32 state = pd->m_nPedState;
+	CVector pos = POS(ped);
+
+	// Something else took the ped over (death, a vehicle, being knocked over), the climb turns the collision off itself
+	if (PedLogic_DyingOrDead(pd) || pd->bInVehicle || pd->m_attachedTo || state > PED_STATES_NO_AI
+		|| (!ENT(ped)->bUsesCollision && gSwimState != SWIM_CLIMB)) {
+		LeaveSwim(ped, false, 0.0f);
+		return false;
+	}
+	pd->bIsInTheAir = false;
+	pd->bIsLanding = false;
+
+	if (gSwimState == SWIM_CLIMB)
+		return ProcessClimb(ped);
+
+	// Out of the water, for instance moved by a script, a plunge starts with only the feet in
+	if (!WaterAt(pos, &waterZ) || (pos.z > waterZ + 1.0f && gSwimState != SWIM_PLUNGE)) {
+		LeaveSwim(ped, false, 0.0f);
+		if (Ped_IsPedInControl((CEntity*)ped))
+			AnimManager_BlendAnimation(GetClump(ped), pd->m_animGroup, ANIM_STD_IDLE, 4.0f);
+		return false;
+	}
+
+	// Stand up once the water gets shallow, a plunge goes down to the bottom first
+	if (gSwimState != SWIM_PLUNGE && GroundBelow(V3(pos.x, pos.y, Min(pos.z, waterZ) + 0.5f), pos.z - 3.0f, false, &groundZ) && waterZ - groundZ < SWIM_STAND_DEPTH) {
+		LeaveSwim(ped, true, groundZ);
+		return false;
+	}
+
+	// Keep heading to a boat the player wants to get into, the stick cancels it like on foot
+	bool seekingCar = state == PED_SEEK_CAR || state == PED_SEEK_IN_BOAT;
+	if (seekingCar && pad && !Pad_ArePlayerControlsDisabled(pad)) {
+		if (Pad_GetTarget(pad) || Pad_GetLeftStickXJustDown(pad) || Pad_GetLeftStickYJustDown(pad) ||
+			Pad_GetDPadUpJustDown(pad) || Pad_GetDPadDownJustDown(pad) || Pad_GetDPadLeftJustDown(pad) || Pad_GetDPadRightJustDown(pad)) {
+			Ped_RestorePreviousState(ped);
+			if (pd->m_objective == OBJECTIVE_ENTER_CAR_AS_PASSENGER || pd->m_objective == OBJECTIVE_ENTER_CAR_AS_DRIVER)
+				Ped_RestorePreviousObjective(ped);
+			state = pd->m_nPedState;
+			seekingCar = state == PED_SEEK_CAR || state == PED_SEEK_IN_BOAT;
+		}
+	}
+
+	// States the swimming doesn't support become idle
+	if (!seekingCar && state != PED_NONE && state != PED_IDLE && state != PED_ANSWER_MOBILE)
+		Ped_SetPedState((CEntity*)ped, PED_IDLE);
+
+	// Read the controls
+	float leftRight = 0.0f, upDown = 0.0f;
+	bool sprint = false, jump = false;
+	if (pad && !Pad_ArePlayerControlsDisabled(pad)) {
+		leftRight = Pad_GetPedWalkLeftRight(pad);
+		upDown = Pad_GetPedWalkUpDown(pad);
+		sprint = Pad_GetSprint(pad);
+		jump = Pad_JumpJustDown(pad);
+	}
+
+	// Work out where to swim, relative to the camera like on foot
+	bool moving;
+	float destHeading = pd->m_fRotationCur;
+	if (seekingCar) {
+		CVector seekPos = PVEC(pd->m_vecSeekPos);
+		float dx = seekPos.x - pos.x, dy = seekPos.y - pos.y;
+		moving = dx * dx + dy * dy > 0.3f * 0.3f;
+		destHeading = pd->m_fRotationDest;
+	} else {
+		moving = leftRight != 0.0f || upDown != 0.0f;
+		if (moving)
+			destHeading = General_LimitRadianAngle(General_GetRadianAngleBetweenPoints(0.0f, 0.0f, -leftRight, upDown) - Camera_GetOrientation());
+	}
+	float heading = PedLogic_TurnTowardsDest(pd->m_fRotationCur, destHeading, SWIM_TURN_RATE * ts);
+	heading = General_LimitRadianAngle(heading);
+	pd->m_fRotationCur = heading;
+	pd->m_fRotationDest = heading;
+	PLAYER(ped)->m_fMoveSpeed = 0.0f;
+	pd->bIsStanding = false;
+	if (pd->m_pWeaponModel)
+		Ped_RemoveWeaponModel(ped, -1);
+
+	float fwdX = -sinf(heading), fwdY = cosf(heading);
+	float animSpeed = pd->m_vecAnimMoveDelta.y / ts;
+	float k = powf(0.9f, ts);
+	uint32 stepMs = Timer_GetTimeStepInMilliseconds();
+
+	switch (gSwimState) {
+		case SWIM_PLUNGE: {
+			// Gravity and buoyancy on the part of the body that is under, with a body slightly lighter than water
+			float feetDepth = waterZ - (pos.z - FEET_OFFSET);
+			float submerged = Clampf(feetDepth / SWIM_BODY_HEIGHT, 0.0f, 1.0f);
+			gSwimVel.z += GRAVITY * (submerged / SWIM_BODY_DENSITY - 1.0f) * ts;
+
+			// Quadratic drag dv/dt = -k v^2, integrated exactly over the step as v / (1 + k v t), growing as the body goes in
+			float mass = Max(ph->m_fMass, 30.0f);
+			float dragK = SWIM_WATER_DENSITY * SWIM_DRAG_CD * SWIM_DRAG_AREA / (2.0f * mass) * Clampf(feetDepth / SWIM_DRAG_FULL_DEPTH, 0.0f, 1.0f);
+			float speed = VLen(gSwimVel);
+			if (speed > 0.0f) {
+				float scale = 1.0f / (1.0f + dragK * speed * ts);
+				gSwimVel.x *= scale;
+				gSwimVel.y *= scale;
+				gSwimVel.z *= scale;
+			}
+
+			// Stop on the bottom of shallow water, hitting it hard hurts like a fall
+			bool onBottom = false;
+			float bottomZ;
+			if (gSwimVel.z < 0.0f && GroundBelow(pos, pos.z - FEET_OFFSET + gSwimVel.z * ts - 0.05f, true, &bottomZ)) {
+				if (gSwimVel.z < SWIM_PLUNGE_HURT_SPEED) {
+					float damage2;
+					float damage = PedLogic_LandingDamage(0.0f, gSwimVel.z, &damage2);
+					Ped_InflictDamage((CEntity*)ped, nil, WEAPONTYPE_FALL, damage, PEDPIECE_TORSO, 0);
+				}
+				gSwimVel.z = Min(0.0f, (bottomZ + FEET_OFFSET - pos.z) / ts);
+				onBottom = true;
+			}
+
+			SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_TREAD, 2.0f);
+			Placeable_SetHeading(PLACE(ped), heading);
+			gSwimAirLeft -= stepMs;
+
+			// Swim again once the fall into the water is over, under the water if it went deep
+			float topZ = waterZ - SWIM_DEPTH_TREAD;
+			if (onBottom || VLen(gSwimVel) < SWIM_PLUNGE_END_SPEED || (gSwimVel.z > 0.0f && pos.z > topZ)) {
+				if (pos.z < topZ - 0.3f) {
+					gSwimState = SWIM_UNDER;
+					gSwimPitch = 0.0f;
+					gDiveHold = 0.0f;
+					SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_GLIDE, 2.0f);
+				} else {
+					gSwimState = SWIM_SURFACE;
+				}
+			}
+			break;
+		}
+		case SWIM_SURFACE: {
+			// Tread water, breaststroke or front crawl with sprint
+			if (moving)
+				SetModeAnim(ped, ASSOCGRP_SWIM, sprint ? ANIM_SWIM_CRAWL : ANIM_SWIM_BREAST, 4.0f);
+			else
+				SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_TREAD, 4.0f);
+
+			// Float lower while treading and higher while swimming fast
+			float breast = AnimBlendOf(ped, ANIM_SWIM_BREAST), crawl = AnimBlendOf(ped, ANIM_SWIM_CRAWL);
+			float tread = Clampf(1.0f - breast - crawl, 0.0f, 1.0f);
+			float targetZ = waterZ - (SWIM_DEPTH_TREAD * tread + SWIM_DEPTH_BREAST * breast + SWIM_DEPTH_CRAWL * crawl);
+
+			// The strokes push the ped along its heading
+			gSwimVel.x = gSwimVel.x * k + fwdX * animSpeed * (1.0f - k);
+			gSwimVel.y = gSwimVel.y * k + fwdY * animSpeed * (1.0f - k);
+			float desiredVz = Clampf((targetZ - pos.z) * 0.1f, -0.03f, 0.03f);
+			gSwimVel.z = desiredVz + (gSwimVel.z - desiredVz) * powf(0.85f, ts);
+
+			Placeable_SetHeading(PLACE(ped), heading);
+			gSwimAirLeft = Min(SWIM_AIR_MAX, gSwimAirLeft + 3.0f * stepMs);
+			AddSwimRipples(ped, waterZ, moving);
+
+			// Jump climbs onto a ledge in front or dives under
+			if (jump && !seekingCar) {
+				CVector target;
+				if (FindClimbTarget(ped, waterZ, &target)) {
+					StartClimb(ped, target);
+				} else {
+					gSwimState = SWIM_DIVE;
+					CAnimBlendAssociation *assoc = SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_DIVE_UNDER, 8.0f);
+					if (assoc)
+						AnimAssociation_Start(assoc, 0.0f);
+					DMAudio_PlayOneShot(ph->m_audioEntityId, SOUND_SPLASH, 0.0f);
+				}
+			}
+			break;
+		}
+		case SWIM_DIVE: {
+			// Head down under the water as the dive anim plays
+			CAnimBlendAssociation *assoc = RpAnimBlendClumpGetAssociation(GetClump(ped), ANIM_SWIM_DIVE_UNDER);
+			float progress = assoc ? AnimAssociation_GetProgress(assoc) : 1.0f;
+			gSwimVel.x = gSwimVel.x * powf(0.95f, ts) + fwdX * 0.02f * (1.0f - k);
+			gSwimVel.y = gSwimVel.y * powf(0.95f, ts) + fwdY * 0.02f * (1.0f - k);
+			gSwimVel.z = -0.09f * progress;
+			Placeable_SetHeading(PLACE(ped), heading);
+			gSwimAirLeft -= stepMs;
+
+			if (progress >= 0.99f) {
+				gSwimState = SWIM_UNDER;
+				gSwimPitch = 0.0f;
+				gDiveHold = SWIM_DIVE_HOLD;
+				SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_GLIDE, 4.0f);
+			}
+			break;
+		}
+		case SWIM_UNDER: {
+			// Swim strokes when the stick is held, faster with sprint, glide otherwise
+			if (moving) {
+				CAnimBlendAssociation *assoc = SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_UNDER, 4.0f);
+				if (assoc)
+					assoc->speed = sprint ? 1.5f : 1.0f;
+			} else {
+				SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_GLIDE, 4.0f);
+			}
+
+			// Pitch follows the camera when swimming away from it, right after the dive it keeps going down
+			float targetPitch = 0.0f;
+			gDiveHold -= Timer_GetTimeStepInSeconds();
+			if (gDiveHold > 0.0f) {
+				targetPitch = SWIM_DIVE_PITCH;
+			} else if (moving) {
+				CVector camFront = *Camera_GetActiveCamFrontPtr();
+				float camPitch = asinf(Clampf(camFront.z, -1.0f, 1.0f));
+				float camHeading = atan2f(-camFront.x, camFront.y);
+				float facing = Max(0.0f, cosf(General_LimitRadianAngle(heading - camHeading)));
+				targetPitch = Clampf((camPitch + 0.1f) * facing, -1.2f, 1.2f);
+			}
+			gSwimPitch += (targetPitch - gSwimPitch) * (1.0f - powf(0.93f, ts));
+
+			// Move along the pitched heading, drift up when gliding
+			float cp = cosf(gSwimPitch), sp = sinf(gSwimPitch);
+			CVector target = V3(fwdX * cp * animSpeed, fwdY * cp * animSpeed, sp * animSpeed);
+			if (!moving)
+				target.z += SWIM_FLOAT_UP_SPEED;
+			gSwimVel.x = gSwimVel.x * k + target.x * (1.0f - k);
+			gSwimVel.y = gSwimVel.y * k + target.y * (1.0f - k);
+			gSwimVel.z = gSwimVel.z * k + target.z * (1.0f - k);
+
+			// Don't break through the surface from below
+			float topZ = waterZ - SWIM_DEPTH_TREAD;
+			if (pos.z + gSwimVel.z * ts > topZ)
+				gSwimVel.z = (topZ - pos.z) / ts;
+
+			Placeable_SetOrientation(PLACE(ped), gSwimPitch, 0.0f, heading);
+
+			// Back to the surface once there and not heading down
+			if (pos.z > topZ - 0.15f && gDiveHold <= 0.0f && (gSwimPitch > -0.1f || !moving)) {
+				gSwimState = SWIM_SURFACE;
+				gSwimPitch = 0.0f;
+				Placeable_SetHeading(PLACE(ped), heading);
+				SetModeAnim(ped, ASSOCGRP_SWIM, moving ? ANIM_SWIM_BREAST : ANIM_SWIM_TREAD, 4.0f);
+			}
+
+			// Running out of breath hurts
+			gSwimAirLeft -= stepMs;
+			if (gSwimAirLeft <= 0.0f) {
+				gSwimAirLeft = 0.0f;
+				Ped_InflictDamage((CEntity*)ped, nil, WEAPONTYPE_DROWNING, rouz.drown_mul * 1.0f * ts, PEDPIECE_TORSO, 0);
+			}
+			break;
+		}
+	}
+
+	if (gSwimState != SWIM_CLIMB)
+		PVEC(ph->m_vecMoveSpeed) = gSwimVel;
+	return true;
+}
+
+// Temporary report of entities leaving the world, for the debugging of the sector range crash
+static FILE *gBadEntityFile;
+
+void
+PlayerSwim_ReportBadEntity(void *entity, float left, float top, float right, float bottom)
+{
+	static int reports;
+	FILE *file;
+	CEntityData *ed = ENT(entity);
+	CMatrix *m = MAT(entity);
+	CPed *player = (CPed*)FindPlayerPed();
+
+	// Describe the entity, and the player in case it's related to the swimming or the free fall
+	if (reports++ > 50)
+		return;
+	if (!gBadEntityFile)
+		gBadEntityFile = fopen("bad_entity.log", "w");
+	file = gBadEntityFile;
+	if (!file)
+		return;
+	fprintf(file, "BAD ENTITY %p type=%d model=%d status=%d col=%d bounds=%.2f,%.2f,%.2f,%.2f pos=%.3f,%.3f,%.3f right=%.3f,%.3f,%.3f fwd=%.3f,%.3f,%.3f up=%.3f,%.3f,%.3f speed=%.3f,%.3f,%.3f turn=%.3f,%.3f,%.3f\n",
+		entity, ed->m_type, ed->m_modelIndex, ed->m_status, ed->bUsesCollision, left, top, right, bottom, m->px, m->py, m->pz,
+		m->rx, m->ry, m->rz, m->fx, m->fy, m->fz, m->ux, m->uy, m->uz,
+		PHYS(entity)->m_vecMoveSpeed.x, PHYS(entity)->m_vecMoveSpeed.y, PHYS(entity)->m_vecMoveSpeed.z,
+		PHYS(entity)->m_vecTurnSpeed.x, PHYS(entity)->m_vecTurnSpeed.y, PHYS(entity)->m_vecTurnSpeed.z);
+	if (player)
+		fprintf(file, "    isPlayer=%d isPlayerSurface=%d isPlayerCurSurface=%d swim=%d sky=%d playerPos=%.2f,%.2f,%.2f playerState=%d\n",
+			entity == (void*)player, entity == (void*)PED(player)->m_pCurrentPhysSurface, entity == (void*)PED(player)->m_pCurSurface,
+			gSwimState, gSkydiving, POS(player).x, POS(player).y, POS(player).z, PED(player)->m_nPedState);
+	fflush(file);
+}
+
+bool
+PlayerSwim_ProcessPlayer(CPed *ped, CPad *pad)
+{
+	// Forget the modes of a player ped that went away
+	if (gSwimState != SWIM_NONE && gSwimPed != ped)
+		gSwimState = SWIM_NONE;
+	if (gSkydiving && gSkydivePed != ped)
+		gSkydiving = false;
+
+	if (gSwimState != SWIM_NONE)
+		return ProcessSwim(ped, pad);
+	if (gSkydiving)
+		return ProcessSkydive(ped, pad);
+
+	// Start the free fall when dropping from high up
+	if (CanStartSkydive(ped)) {
+		StartSkydive(ped);
+		return ProcessSkydive(ped, pad);
+	}
+	return false;
+}
+
+void
+PlayerSwim_ProcessCameraFilter(float camX, float camY, float camZ)
+{
+	CPed *player = (CPed*)FindPlayerPed();
+	float waterZ;
+
+	// Tint the view like the underwater boat camera when the camera is under water
+	if (!player || !PlayerSwim_IsSwimming(player))
+		return;
+	if (!WaterAt(V3(camX, camY, camZ), &waterZ) || camZ >= waterZ)
+		return;
+
+	float r = TimeCycle_GetWaterRed(), g = TimeCycle_GetWaterGreen(), b = TimeCycle_GetWaterBlue();
+	float lum = Camera_WaterLuminance(r, g, b);
+	float f = lum > 10.0f ? 10.0f / lum : 1.0f;
+	Camera_SetMotionBlur(r * f, g * f, b * f, 48, MOTION_BLUR_LIGHT_SCENE);
+}
+
+void
+PlayerSwim_RenderRipples(void)
+{
+	static RwIm3DVertex verts[(RIPPLE_MAX_CELLS + 1) * (RIPPLE_MAX_CELLS + 1)];
+	static RwImVertexIndex indices[RIPPLE_MAX_CELLS * RIPPLE_MAX_CELLS * 6];
+	uint32 now = *Timer_GetTimeInMilliseconds();
+	bool statesSet = false;
+	RwUInt32 oldVertexAlpha = 0, oldDepthWrite = 0, oldFogColor = 0, oldSrcBlend = 0, oldDestBlend = 0, oldAddress = 0;
+	CVector camPos;
+	float camWaterZ;
+	int i, gx, gy;
+
+	// Rings seen from under the water would look like decals stuck to the surface
+	Camera_GetPosition(&camPos);
+	bool camUnder = WaterAt(camPos, &camWaterZ) && camPos.z < camWaterZ;
+
+	// The round corona ring like the San Andreas water rings, the rain splash frames are drawn squashed for camera facing sprites
+	RwRaster *ringRaster = gpCoronaTexture[CORONA_TYPE_RING] ? RwTextureGetRaster(gpCoronaTexture[CORONA_TYPE_RING]) : gpRainSplashRaster[4];
+
+	// Near the camera a sparkle layer is drawn 5 cm above the wavy water, stay just above that
+	float lift = 0.05f + 0.03f;
+
+	for (i = 0; i < SWIM_MAX_RIPPLES; i++) {
+		SwimRipple *ripple = &gRipples[i];
+		if (ripple->life == 0)
+			continue;
+		if (now < ripple->start || now >= ripple->start + ripple->life) {
+			ripple->life = 0;
+			continue;
+		}
+		if (camUnder)
+			continue;
+
+		// Grow fast at first and fade out while slowing down
+		float t = (float)(now - ripple->start) / ripple->life;
+		float size = Lerpf(ripple->size0, ripple->size1, 1.0f - (1.0f - t) * (1.0f - t));
+		uint8 alpha = ripple->a * (1.0f - t);
+		if (alpha == 0)
+			continue;
+
+		// Additive like the San Andreas water rings since the texture has a black background,
+		// with the fog going to black so that far away rings fade out instead of turning into fog coloured squares
+		if (!statesSet) {
+			RwRenderStateGet(rwRENDERSTATEVERTEXALPHAENABLE, &oldVertexAlpha);
+			RwRenderStateGet(rwRENDERSTATEZWRITEENABLE, &oldDepthWrite);
+			RwRenderStateGet(rwRENDERSTATEFOGCOLOR, &oldFogColor);
+			RwRenderStateGet(rwRENDERSTATESRCBLEND, &oldSrcBlend);
+			RwRenderStateGet(rwRENDERSTATEDESTBLEND, &oldDestBlend);
+			RwRenderStateGet(rwRENDERSTATETEXTUREADDRESS, &oldAddress);
+			RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void*)FALSE);
+			RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void*)TRUE);
+			RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)TRUE);
+			RwRenderStateSet(rwRENDERSTATEFOGCOLOR, (void*)(uintptr)0);
+			RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)rwBLENDSRCALPHA);
+			RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDONE);
+			RwRenderStateSet(rwRENDERSTATETEXTURERASTER, ringRaster);
+			RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void*)rwTEXTUREADDRESSCLAMP);
+			statesSet = true;
+		}
+
+		// The drawn water's own vertices under the ring so that it lies on both of its waves everywhere,
+		// the texture is clamped to its black edge outside of the ring's square
+		int32 gx0, gy0, gx1, gy1;
+		WaterLevel_GetWavyGridIndex(ripple->x - size, ripple->y - size, &gx0, &gy0);
+		WaterLevel_GetWavyGridIndex(ripple->x + size, ripple->y + size, &gx1, &gy1);
+		int cellsX = Min(gx1 + 1 - gx0, RIPPLE_MAX_CELLS), cellsY = Min(gy1 + 1 - gy0, RIPPLE_MAX_CELLS);
+		int n = 0;
+		bool wavy = true;
+		for (gy = 0; gy <= cellsY && wavy; gy++) {
+			for (gx = 0; gx <= cellsX; gx++) {
+				CVector p;
+				if (!WaterLevel_GetWavyVertex(gx0 + gx, gy0 + gy, &p)) {
+					wavy = false;
+					break;
+				}
+				RwIm3DVertexSetPos(&verts[n], p.x, p.y, p.z + lift);
+				RwIm3DVertexSetU(&verts[n], (p.x - (ripple->x - size)) / (2.0f * size));
+				RwIm3DVertexSetV(&verts[n], (p.y - (ripple->y - size)) / (2.0f * size));
+				RwIm3DVertexSetRGBA(&verts[n], ripple->r, ripple->g, ripple->b, alpha);
+				n++;
+			}
+		}
+
+		// No ring over the flat water drawn far away, it would float above it
+		if (!wavy)
+			continue;
+
+		// The same two triangles per cell as the water
+		int m = 0;
+		for (gy = 0; gy < cellsY; gy++) {
+			for (gx = 0; gx < cellsX; gx++) {
+				RwImVertexIndex a = gy * (cellsX + 1) + gx;
+				RwImVertexIndex b = a + 1, c = a + cellsX + 1, d = c + 1;
+				indices[m++] = a; indices[m++] = b; indices[m++] = d;
+				indices[m++] = a; indices[m++] = d; indices[m++] = c;
+			}
+		}
+
+		if (RwIm3DTransform(verts, n, nil, rwIM3D_VERTEXUV)) {
+			RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST, indices, m);
+			RwIm3DEnd();
+		}
+	}
+
+	// Restore the render states as they were
+	if (statesSet) {
+		RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void*)(uintptr)oldDepthWrite);
+		RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)(uintptr)oldVertexAlpha);
+		RwRenderStateSet(rwRENDERSTATEFOGCOLOR, (void*)(uintptr)oldFogColor);
+		RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)(uintptr)oldSrcBlend);
+		RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)(uintptr)oldDestBlend);
+		RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void*)(uintptr)oldAddress);
+	}
+}
+//- rouz edit (Claude)

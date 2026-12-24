@@ -13,6 +13,7 @@
 #include "Bones.h"
 #include "Ped.h"
 #include "PlayerPed.h"
+#include "PlayerSwim.h" // rouz edit (Claude)
 #include "CopPed.h"
 #include "RpAnimBlend.h"
 #include "ControllerConfig.h"
@@ -1079,7 +1080,7 @@ Cam_IsTargetInWater(CCam *cam, const CVector *CamCoors)
 		WaterLevelAt(EntityPos(cam->CamTargetEntity), &WaterZ, false);
 		// Delegate the test to the C implementation
 		if((ENT(cam->CamTargetEntity)->m_type == ENTITY_TYPE_PED)){
-			if(CameraMath_IsTargetUnderWater(PED(cam->CamTargetEntity)->bIsDrowning, PHYS(cam->CamTargetEntity)->bIsInWater, EntityPos(cam->CamTargetEntity).z, WaterZ))
+			if(!PlayerSwim_IsSwimming((CPed*)cam->CamTargetEntity) && CameraMath_IsTargetUnderWater(PED(cam->CamTargetEntity)->bIsDrowning, PHYS(cam->CamTargetEntity)->bIsInWater, EntityPos(cam->CamTargetEntity).z, WaterZ)) // rouz edit (Claude): the swimming player keeps the normal camera
 				return true;
 		}else{
 			assert((ENT(cam->CamTargetEntity)->m_type == ENTITY_TYPE_VEHICLE));

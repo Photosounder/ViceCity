@@ -4,6 +4,7 @@
 
 #include "RwHelper.h"
 #include "PlayerPed.h"
+#include "PlayerSwim.h" // rouz edit (Claude)
 #include "PlayerPedLogic.h"
 #include "PlayerInfo.h"
 #include "Wanted.h"
@@ -1969,6 +1970,15 @@ PlayerPed_ProcessControl(CPed *ped)
 	padUsed = GetPadFromPlayer((CPlayerPed*)ped);
 	Wanted_Update(pl->m_pWanted);
 	References_PruneReferences((CEntity*)ped);
+
+	//+ rouz edit (Claude)
+	// Swimming and free falling replace the rest of the player control
+	if (PlayerSwim_ProcessPlayer(ped, padUsed)) {
+		if (!ENT(ped)->bIsVisible)
+			Entity_UpdateRpHAnim((CEntity*)ped);
+		return;
+	}
+	//- rouz edit (Claude)
 
 	if (GetWeapon(ped)->m_eWeaponType == WEAPONTYPE_MINIGUN) {
 		CWeaponInfo *weaponInfo = WeaponInfo_GetWeaponInfo(GetWeapon(ped)->m_eWeaponType);

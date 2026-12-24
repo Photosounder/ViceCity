@@ -1,11 +1,42 @@
 """Generate the production Visual Studio solution, including distinct C/C++ object names."""
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+import re
 import subprocess
-import sys
 
 root = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(root / 'utils/tests'))
-from object_names_migration import project
+
+CLCOMPILE_PATTERN = r'<ClCompile Include="([^"]+)"\s*(?:/>|>([\s\S]*?)</ClCompile>)'
+
+
+def distinct_object_names(source):
+    """Keep C algorithms and same-name C++ bridges in distinct MSVC objects."""
+    # Leave a project that doesn't look like a premake one untouched
+    anchor = '  <Import Project="$(VCTargetsPath)\\Microsoft.Cpp.targets" />'
+    if anchor not in source:
+        return source
+
+    # Find the source names that exist both as .c and .cpp
+    groups = {}
+    for entry in re.finditer(CLCOMPILE_PATTERN, source):
+        path = PureWindowsPath(entry[1])
+        groups.setdefault(path.stem.lower(), set()).add(path.suffix.lower())
+    paired = {name for name, extensions in groups.items() if {'.c', '.cpp'} <= extensions}
+
+    def rename(entry):
+        # Give each paired compilation unit an explicit extension-bearing object name
+        path = PureWindowsPath(entry[1])
+        if path.stem.lower() not in paired:
+            return entry[0]
+        metadata = '<ObjectFileName>$(IntDir)' + path.name + '.obj</ObjectFileName>'
+        body = entry[2] or '\n    '
+        if '<ObjectFileName>' in body:
+            body = re.sub(r'<ObjectFileName>[^<]*</ObjectFileName>', lambda _: metadata, body)
+        else:
+            body = body.rstrip() + '\n      ' + metadata + '\n    '
+        return '<ClCompile Include="' + entry[1] + '">' + body + '</ClCompile>'
+
+    return re.sub(CLCOMPILE_PATTERN, rename, source)
+
 
 build = root / 'build'
 build.mkdir(exist_ok=True)
@@ -29,5 +60,7 @@ project "reVC"
 subprocess.run([str(root / 'premake5.exe'), '--file=' + str(wrapper), 'vs2019',
                 '--with-librw', '--no-git-hash'], cwd=root, check=True)
 path = build / 'reVC.vcxproj'
-path.write_text(project(path.read_text()), newline='\n')
+path.write_text(distinct_object_names(path.read_text()), newline='\n')
+filters = build / 'reVC.vcxproj.filters'
+filters.write_text(filters.read_text(), newline='\n')
 print('Open ' + str(build / 'reVC.sln'))

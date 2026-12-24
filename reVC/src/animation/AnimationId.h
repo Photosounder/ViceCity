@@ -284,5 +284,23 @@ enum AnimationId
 	ANIM_STRIP_E,
 	ANIM_STRIP_F,
 	ANIM_STRIP_G,
+
+//+ rouz edit (Claude)
+	// San Andreas swimming, from anim/swim.ifp
+	ANIM_SWIM_BREAST,
+	ANIM_SWIM_CRAWL,
+	ANIM_SWIM_DIVE_UNDER,
+	ANIM_SWIM_GLIDE,
+	ANIM_SWIM_JUMPOUT,
+	ANIM_SWIM_TREAD,
+	ANIM_SWIM_UNDER,
+
+	// San Andreas free fall, from anim/parachute.ifp
+	ANIM_SKYDIVE,
+	ANIM_SKYDIVE_ACCEL,
+	ANIM_SKYDIVE_DIE,
+	ANIM_SKYDIVE_L,
+	ANIM_SKYDIVE_R,
+//- rouz edit (Claude)
 };
 typedef enum AnimationId AnimationId;

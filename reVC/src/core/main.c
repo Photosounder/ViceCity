@@ -37,6 +37,7 @@
 #include "SpecialFX.h"
 #include "Shadows.h"
 #include "Skidmarks.h"
+#include "PlayerSwim.h" // rouz edit (Claude)
 #include "Antennas.h"
 #include "Rubbish.h"
 #include "Particle.h"
@@ -1516,6 +1517,7 @@ if(gbRenderFadingInEntities)
 	Shadows_RenderStoredShadows();
 	// Enter the C skidmark algorithm with the original owner expressions
 	Skidmarks_Render();
+	PlayerSwim_RenderRipples(); // rouz edit (Claude)
 	// Enter the C rubbish algorithm with the original owner expressions
 	Rubbish_Render();
 
@@ -1678,6 +1680,7 @@ static void RenderSoftwareWorldEffects(void)
 		Shadows_RenderStoredShadows();
 	// Enter the C skidmark algorithm with the original owner expressions
 	Skidmarks_Render();
+	PlayerSwim_RenderRipples(); // rouz edit (Claude)
 	// Enter the C rubbish algorithm with the original owner expressions
 	Rubbish_Render();
 	Glass_Render();
@@ -1858,6 +1861,7 @@ RenderEffects(void)
 	Shadows_RenderStoredShadows();
 	// Enter the C skidmark algorithm with the original owner expressions
 	Skidmarks_Render();
+	PlayerSwim_RenderRipples(); // rouz edit (Claude)
 	// Render the C antenna pool
 	Antennas_Render();
 	// Enter the C rubbish algorithm with the original owner expressions
@@ -3740,6 +3744,8 @@ void rouz_init()
 	rouz.clean_bike_backflips = 0;		// allows backflipping in midair without upright stabilisation
 	rouz.cant_fall_off_bike = 0;		// prevents falling off of bike
 	rouz.drown_mul = 0.f;			// prevent drowing damage
+	rouz.sa_swimming = 1;			// rouz edit (Claude): swim like in San Andreas instead of drowning
+	rouz.sa_skydiving = 1;			// rouz edit (Claude): free fall like in San Andreas when dropping from high up
 	rouz.lod_dist_scale = 1.f;		// scale object render distances
 	rouz.car_first_person = 1;		// nicer first person car camera
 	rouz.thrust_power = 0.004;		// thrust power

@@ -3518,6 +3518,42 @@ WaterLevel_GetWaterLevelXYZ(float fX, float fY, float fZ, float *pfOutLevel, boo
 //- rouz edit (Claude)
 
 //+ rouz edit (Claude)
+// Cell of the 2 m grid of the wavy water vertices that holds a point, counted from the water area's corner
+void
+WaterLevel_GetWavyGridIndex(float fX, float fY, int32 *gx, int32 *gy)
+{
+	*gx = (int32)Floor(WATER_UNSIGN_X(fX + WATER_X_OFFSET) / 2.0f);
+	*gy = (int32)Floor(WATER_UNSIGN_Y(fY) / 2.0f);
+}
+
+// A vertex of the wavy water as drawn this frame, false where it was drawn flat or not at all,
+// all wavy sectors draw the same 17x17 mesh whose last row is the first one of the next sector
+bool
+WaterLevel_GetWavyVertex(int32 gx, int32 gy, CVector *pos)
+{
+	if (!WaterLevel_WavesCalculatedThisFrame || WaterLevel_ms_pWavyAtomic == nil || gx < 0 || gy < 0)
+		return false;
+
+	int32 sx = gx / 16, sy = gy / 16;
+	if (sx >= MAX_SMALL_SECTORS || sy >= MAX_SMALL_SECTORS || WaterLevel_aWaterFineBlockList[sx][sy] == NO_WATER)
+		return false;
+
+	// Only the sectors near the camera are wavy, as RenderTransparentWater picks them
+	float fSectorX = WATER_FROM_SMALL_SECTOR_X(sx) - WATER_X_OFFSET;
+	float fSectorY = WATER_FROM_SMALL_SECTOR_Y(sy);
+	CVector camPos = GetWaterRenderCameraPosition();
+	if (V2MagSqr(V2(camPos.x - (fSectorX + SMALL_SECTOR_SIZE/2), camPos.y - (fSectorY + SMALL_SECTOR_SIZE/2))) >= SQR(_GetWavyDrawDist()))
+		return false;
+
+	// The mesh vertices are moved about a little, their heights hold both waves
+	RwV3d *verts = RpMorphTargetGetVertices(RpGeometryGetMorphTarget(RpAtomicGetGeometry(WaterLevel_ms_pWavyAtomic), 0));
+	RwV3d *v = &verts[(gx % 16) * 17 + (gy % 16)];
+	*pos = V3(fSectorX + v->x, fSectorY + v->y, WaterLevel_ms_aWaterZs[WaterLevel_aWaterFineBlockList[sx][sy]] + v->z);
+	return true;
+}
+//- rouz edit (Claude)
+
+//+ rouz edit (Claude)
 bool WaterLevel_GetGroundLevelP(const CVector *vecPosn, float *pfOutLevel, ColData *pData, float fDistance) { return WaterLevel_GetGroundLevel(*vecPosn, pfOutLevel, pData, fDistance); }
 CEntity *WaterLevel_CreateBeachToyP(const CVector *vec, eBeachToy beachtoy) { return WaterLevel_CreateBeachToy(*vec, beachtoy); }
 //- rouz edit (Claude)
