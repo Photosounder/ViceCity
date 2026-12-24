@@ -20,6 +20,10 @@
 #include "RpAnimBlend.h"
 #include "AnimBlendAssociation.h"
 #include "AnimBlendAssocGroup.h"
+#include "AnimBlendClumpData.h"
+#include "AnimBlendFrameData_native.h"
+#include "AnimBlendHierarchy.h"
+#include "AnimBlendSequence.h"
 #include "Ped.h"
 #include "PedConstants.h"
 #include "PedLogic.h"
@@ -54,6 +58,7 @@
 #define SWIM_AIR_MAX 20000.0f			// breath in milliseconds
 #define SWIM_DIVE_PITCH -0.7f			// pitch held right after diving under
 #define SWIM_DIVE_HOLD 0.8f				// seconds the dive pitch is held
+#define SWIM_RISE_PITCH 1.4f			// pitch held by a stroke straight up to the surface
 #define SWIM_FLOAT_UP_SPEED 0.02f		// rising speed when gliding underwater
 #define SWIM_CLIMB_MAX_HEIGHT 1.5f		// highest ledge above the water that can be climbed onto
 
@@ -68,6 +73,9 @@
 #define SWIM_PLUNGE_MIN_SPEED -0.05f	// falling faster than this into the water carries the ped on under it
 #define SWIM_PLUNGE_END_SPEED 0.03f		// speed at which the plunge is over and the swimming takes over
 #define SWIM_PLUNGE_HURT_SPEED -0.25f	// hitting the bottom faster than this hurts like a fall
+#define SWIM_PIKE_DRAG_CD 0.9f			// drag coefficient of a body going in folded at the waist
+#define SWIM_PIKE_DRAG_AREA 0.18f		// m^2, cross-section of a body going in folded at the waist, k about 1.16 per metre
+#define SWIM_ENTRY_FADE_RATE 0.9f		// how slowly the water entry pose gives way to the swimming anims, closer to 1 is slower
 
 // Free fall tuning
 #define SKYDIVE_START_HEIGHT 20.0f		// clear drop needed below the ped to start the free fall
@@ -82,6 +90,23 @@
 #define SKYDIVE_DIVE_PITCH -0.6f		// body pitch in radians when diving head first, negative points the head down
 #define SKYDIVE_FLAT_PITCH_RATIO 0.5f	// backward tilt when pulling back, as a fraction of the dive pitch
 #define SKYDIVE_PITCH_RATE 0.92f		// how slowly the pitch follows the stick, closer to 1 is slower
+#define SKYDIVE_ENTRY_TIME 0.6f			// seconds before reaching the water that the body gets ready to go in
+#define SKYDIVE_ENTRY_RATE 0.88f		// how slowly the body takes the entry pose, closer to 1 is slower
+#define SKYDIVE_PIKE_PITCH 0.0f		// tilt of the pike pose, the fingers and the toes already reach the water together
+#define SKYDIVE_PIKE_WAIST 1.0f			// radians the back bends forward at the waist for the pike, sloping down at about 50 degrees
+#define SKYDIVE_PIKE_HIPS 1.55f			// radians the legs swing down at the hips for the pike, ending up straight down
+#define SKYDIVE_PIKE_ARMS 1.0f			// radians the stretched out arms come down for the pike, hanging straight down in front of the feet
+#define SKYDIVE_ENTRY_UPRIGHT 1.5f		// pitch of the head first and feet first entries, just short of vertical so that the heading stays defined
+#define SKYDIVE_DIVE_ARMS_TIME 0.75f	// time in the underwater stroke when the arms are stretched out together past the head
+
+// Ways of going into the water at the end of a free fall
+enum {
+	ENTRY_DIVE,		// head and hands first, arms stretched past the head
+	ENTRY_PENCIL,	// feet first, upright with the arms along the body
+	ENTRY_PIKE,		// Classic Dods (Norwegian death diving), folded at the waist so that the hands and the feet break the surface together
+	NUM_ENTRIES
+};
+#define ENTRY_MAX_BONES 64
 
 enum {
 	SWIM_NONE,
@@ -98,6 +123,7 @@ static CVector gSwimVel;
 static float gSwimPitch;
 static float gSwimAirLeft = SWIM_AIR_MAX;
 static float gDiveHold;
+static int gStrokeDir;				// stroke from a button press under water, -1 down, 1 up
 static int32 gSwimAnim = -1;
 static uint32 gRippleTime;
 static CVector gClimbFrom, gClimbTo;
@@ -107,6 +133,14 @@ static bool gSkydiving;
 static CPed *gSkydivePed;
 static CVector gSkyVel;
 static float gSkyPitch;
+
+static bool gSkyEntry;							// the free fall is getting ready to go into the water
+static bool gSwimEntry;							// the swimming still holds the pose the ped went into the water with
+static int gEntryType = ENTRY_PIKE;
+static float gEntryWeight[NUM_ENTRIES];			// how much of each entry pose the body has taken
+static float gEntryPitch;						// body pitch that goes with the entry poses
+static CQuaternion gDiveRot[ENTRY_MAX_BONES], gPikeRot[ENTRY_MAX_BONES];
+static bool gHasDiveRot[ENTRY_MAX_BONES], gHasPikeRot[ENTRY_MAX_BONES];
 
 static CVector V3(float x, float y, float z) { CVector v = { x, y, z }; return v; }
 static float Clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -261,6 +295,231 @@ PlayerSwim_CanSwim(CPed *ped)
 	return rouz.sa_swimming && (void*)ped == (void*)FindPlayerPed() && GroupLoaded(ASSOCGRP_SWIM);
 }
 
+// ---- Water entry poses ----
+
+static CQuaternion
+QuatNormalise(CQuaternion q)
+{
+	float len = sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+	if (len < 0.0001f) {
+		CQuaternion none = { 0.0f, 0.0f, 0.0f, 1.0f };
+		return none;
+	}
+	q.x /= len;
+	q.y /= len;
+	q.z /= len;
+	q.w /= len;
+	return q;
+}
+
+// Normalised blend of two rotations that goes the short way round
+static CQuaternion
+QuatBlend(CQuaternion a, CQuaternion b, float t)
+{
+	float dot = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+	float tb = dot < 0.0f ? -t : t;
+	CQuaternion q = { a.x * (1.0f - t) + b.x * tb, a.y * (1.0f - t) + b.y * tb, a.z * (1.0f - t) + b.z * tb, a.w * (1.0f - t) + b.w * tb };
+	if (q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w < 1e-8f)
+		return QuatNormalise(b);
+	return QuatNormalise(q);
+}
+
+// Rotation b followed by rotation a, as a bone's rotation followed by its parent's
+static CQuaternion
+QuatMul(CQuaternion a, CQuaternion b)
+{
+	CQuaternion q = {
+		a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+		a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+		a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+		a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z };
+	return q;
+}
+
+static CQuaternion
+QuatConj(CQuaternion q)
+{
+	CQuaternion c = { -q.x, -q.y, -q.z, q.w };
+	return c;
+}
+
+// Clavicles down to the fingers of both arms
+static bool
+IsArmBone(int32 tag)
+{
+	return (tag >= 21 && tag <= 25) || (tag >= 31 && tag <= 35);
+}
+
+// Rotations of the ped's bones at one time of an anim, indexed like the clump's frames
+static void
+SampleAnimPose(CPed *ped, int32 group, int32 animId, float time, bool armsOnly, CQuaternion *rots, bool *has)
+{
+	RpClump *clump = GetClump(ped);
+	CAnimBlendClumpData *data = clump ? *RPANIMBLENDCLUMPDATA(clump) : nil;
+	int i, k;
+
+	for (i = 0; i < ENTRY_MAX_BONES; i++)
+		has[i] = false;
+	if (data == nil || !GroupLoaded(group))
+		return;
+	CAnimBlendAssociation *base = AnimManager_GetAnimAssociationById(group, animId);
+	if (base == nil || base->hierarchy == nil)
+		return;
+
+	CAnimBlendHierarchy *hier = base->hierarchy;
+	for (i = 0; i < hier->numSequences; i++) {
+		CAnimBlendSequence *seq = &hier->sequences[i];
+		if (seq->numFrames <= 0 || seq->keyFrames == nil)
+			continue;
+
+		// Find the bone the same way as when the anim plays
+		AnimBlendFrameData *frame = seq->boneTag == -1 ? RpAnimBlendClumpFindFrame(clump, seq->name) : RpAnimBlendClumpFindBone(clump, seq->boneTag);
+		if (frame == nil)
+			continue;
+		int index = (int)(frame - data->frames);
+		if (index < 0 || index >= ENTRY_MAX_BONES || (armsOnly && !IsArmBone(frame->nodeID)))
+			continue;
+
+		// The key frames hold the time since the previous one, blend the two around the time
+		KeyFrame *prev = AnimSequence_GetKeyFrame(seq, 0);
+		float t = prev->deltaTime;
+		CQuaternion rot = prev->rotation;
+		for (k = 1; k < seq->numFrames; k++) {
+			KeyFrame *next = AnimSequence_GetKeyFrame(seq, k);
+			if (t + next->deltaTime >= time) {
+				float f = next->deltaTime > 0.0f ? Clampf((time - t) / next->deltaTime, 0.0f, 1.0f) : 1.0f;
+				rot = QuatBlend(prev->rotation, next->rotation, f);
+				break;
+			}
+			t += next->deltaTime;
+			prev = next;
+			rot = next->rotation;
+		}
+		rots[index] = QuatNormalise(rot);
+		has[index] = true;
+	}
+}
+
+// Clump frame index of a bone, -1 when it's missing or out of the poses' reach
+static int
+BoneIndex(CPed *ped, int32 tag)
+{
+	RpClump *clump = GetClump(ped);
+	CAnimBlendClumpData *data = clump ? *RPANIMBLENDCLUMPDATA(clump) : nil;
+	AnimBlendFrameData *frame = data ? RpAnimBlendClumpFindBone(clump, tag) : nil;
+	int index = frame ? (int)(frame - data->frames) : -1;
+	return index >= 0 && index < ENTRY_MAX_BONES ? index : -1;
+}
+
+// Ped space rotation of a bone of the spine, the root, pelvis, spine, upper spine and neck each hang off the one before
+static CQuaternion
+SpineRotation(const int *spine, int upTo, const CQuaternion *rots, const bool *has)
+{
+	CQuaternion q = { 0.0f, 0.0f, 0.0f, 1.0f };
+	int i;
+	for (i = 0; i <= upTo; i++)
+		if (spine[i] >= 0 && has[spine[i]])
+			q = QuatMul(q, rots[spine[i]]);
+	return q;
+}
+
+// Turns a bone and all that hangs off it about the ped's sideways axis, given the ped space rotation of its parent
+static void
+FoldBone(int index, CQuaternion parent, float angle, CQuaternion *rots, const bool *has)
+{
+	if (index < 0 || !has[index])
+		return;
+	CQuaternion turn = { sinf(angle * 0.5f), 0.0f, 0.0f, cosf(angle * 0.5f) };
+	rots[index] = QuatNormalise(QuatMul(QuatMul(QuatMul(QuatConj(parent), turn), parent), rots[index]));
+}
+
+// The arms of the underwater stroke stretched out past the head for the dive, and for the pike the same on the
+// straight free fall body, bent at the waist and the hips so that it goes in head and feet down with the hips on top
+static void
+PrepareEntryPoses(CPed *ped)
+{
+	int spine[5], i;
+
+	SampleAnimPose(ped, ASSOCGRP_SWIM, ANIM_SWIM_UNDER, SKYDIVE_DIVE_ARMS_TIME, true, gDiveRot, gHasDiveRot);
+	SampleAnimPose(ped, ASSOCGRP_SKYDIVE, ANIM_SKYDIVE_ACCEL, 0.0f, false, gPikeRot, gHasPikeRot);
+
+	// The pike's arms are the dive's
+	for (i = 0; i < ENTRY_MAX_BONES; i++) {
+		if (gHasDiveRot[i] && gHasPikeRot[i])
+			gPikeRot[i] = gDiveRot[i];
+	}
+
+	// Rotations of the spine bones in ped space from before the folding, the free fall body lies flat with the head forward
+	for (i = 0; i < 5; i++)
+		spine[i] = BoneIndex(ped, i);
+	CQuaternion pelvis = SpineRotation(spine, 1, gPikeRot, gHasPikeRot);
+	CQuaternion back = SpineRotation(spine, 2, gPikeRot, gHasPikeRot);
+	CQuaternion neck = SpineRotation(spine, 4, gPikeRot, gHasPikeRot);
+
+	// Bend the back down at the waist, the thighs hang off the spine so they get swung back down past where they were
+	FoldBone(spine[2], pelvis, -SKYDIVE_PIKE_WAIST, gPikeRot, gHasPikeRot);
+	FoldBone(BoneIndex(ped, 41), back, SKYDIVE_PIKE_WAIST + SKYDIVE_PIKE_HIPS, gPikeRot, gHasPikeRot);
+	FoldBone(BoneIndex(ped, 51), back, SKYDIVE_PIKE_WAIST + SKYDIVE_PIKE_HIPS, gPikeRot, gHasPikeRot);
+
+	// Bring the arms down from the shoulders towards the water
+	FoldBone(BoneIndex(ped, 21), neck, -SKYDIVE_PIKE_ARMS, gPikeRot, gHasPikeRot);
+	FoldBone(BoneIndex(ped, 31), neck, -SKYDIVE_PIKE_ARMS, gPikeRot, gHasPikeRot);
+}
+
+static void
+ClearEntry(void)
+{
+	int i;
+	gSkyEntry = false;
+	gSwimEntry = false;
+	for (i = 0; i < NUM_ENTRIES; i++)
+		gEntryWeight[i] = 0.0f;
+}
+
+// Lays the entry poses over the anims that played this frame, the feet first entry is only a pitch
+static void
+ApplyEntryPoses(CPed *ped)
+{
+	RpClump *clump = GetClump(ped);
+	CAnimBlendClumpData *data = clump ? *RPANIMBLENDCLUMPDATA(clump) : nil;
+	float wDive = gEntryWeight[ENTRY_DIVE], wPike = gEntryWeight[ENTRY_PIKE];
+	int i;
+
+	if (data == nil || data->frames == nil || (wDive < 0.001f && wPike < 0.001f))
+		return;
+
+	int n = Min(data->numFrames, ENTRY_MAX_BONES);
+	for (i = 0; i < n; i++) {
+		RpHAnimStdInterpFrame *hanim = AnimBlendFrame_GetHAnim(&data->frames[i]);
+		if (hanim == nil)
+			continue;
+		CQuaternion rot = { hanim->q.imag.x, hanim->q.imag.y, hanim->q.imag.z, hanim->q.real };
+		float wD = gHasDiveRot[i] ? wDive : 0.0f;
+
+		// Blend in the pike first, scaled so that the dive blended after it ends up with its own share
+		if (gHasPikeRot[i] && wPike > 0.001f)
+			rot = QuatBlend(rot, gPikeRot[i], Min(1.0f, wPike / Max(1.0f - wD, 0.001f)));
+		if (wD > 0.001f)
+			rot = QuatBlend(rot, gDiveRot[i], wD);
+
+		hanim->q.imag.x = rot.x;
+		hanim->q.imag.y = rot.y;
+		hanim->q.imag.z = rot.z;
+		hanim->q.real = rot.w;
+	}
+}
+
+// Open water within a drop below the ped, with nothing solid on the way down or just under its surface
+static bool
+WaterBelowWithin(CPed *ped, float height, float *waterZ)
+{
+	CVector pos = POS(ped);
+	float groundZ;
+	if (!WaterAt(pos, waterZ) || *waterZ > pos.z || *waterZ < pos.z - height)
+		return false;
+	return !GroundBelow(pos, *waterZ - 0.5f, true, &groundZ);
+}
+
 // ---- Free fall ----
 
 static void
@@ -270,6 +529,7 @@ LeaveSkydive(CPed *ped, bool fall)
 	gSkydiving = false;
 	gSkydivePed = nil;
 	gSwimAnim = -1;
+	ClearEntry();
 
 	// Take the pitch off the ped
 	gSkyPitch = 0.0f;
@@ -325,6 +585,8 @@ StartSkydive(CPed *ped)
 	gSkydivePed = ped;
 	gSkyVel = PVEC(PHYS(ped)->m_vecMoveSpeed);
 	gSkyPitch = 0.0f;
+	gEntryPitch = 0.0f;
+	ClearEntry();
 
 	ClearPlayerActions(ped);
 	Ped_SetPedState((CEntity*)ped, PED_IDLE);
@@ -341,7 +603,8 @@ ProcessSkydive(CPed *ped, CPad *pad)
 	CPedData *pd = PED(ped);
 	CPhysicalData *ph = PHYS(ped);
 	float ts = *Timer_GetTimeStep();
-	float leftRight = 0.0f, upDown = 0.0f;
+	float leftRight = 0.0f, upDown = 0.0f, waterZ;
+	int i;
 
 	// Something else took the ped over (damage, a script, a vehicle)
 	if (!PedCanUseModes(ped) || pd->m_nPedState > PED_STATES_NO_AI || pd->bIsInTheAir) {
@@ -355,8 +618,14 @@ ProcessSkydive(CPed *ped, CPad *pad)
 		return false;
 	}
 
-	// Hand over to the normal fall a bit before hitting the ground or the water
-	if (!DropIsClear(ped, 4.0f - gSkyVel.z * 8.0f)) {
+	// Get ready to go into open water a little before reaching it
+	bool wasEntry = gSkyEntry;
+	gSkyEntry = PlayerSwim_CanSwim(ped) && WaterBelowWithin(ped, Max(4.0f, -gSkyVel.z * SKYDIVE_ENTRY_TIME * 50.0f), &waterZ);
+	if (gSkyEntry && !wasEntry)
+		PrepareEntryPoses(ped);
+
+	// Hand over to the normal fall a bit before hitting the ground or water that can't be swum in
+	if (!gSkyEntry && !DropIsClear(ped, 4.0f - gSkyVel.z * 8.0f)) {
 		LeaveSkydive(ped, true);
 		return false;
 	}
@@ -374,7 +643,9 @@ ProcessSkydive(CPed *ped, CPad *pad)
 	// Pick the anim from the stick
 	float dive = Clampf(-upDown, 0.0f, 1.0f);
 	float flat = Clampf(upDown, 0.0f, 1.0f);
-	if (leftRight < -0.3f)
+	if (gSkyEntry)
+		SetModeAnim(ped, ASSOCGRP_SKYDIVE, ANIM_SKYDIVE_ACCEL, 4.0f);
+	else if (leftRight < -0.3f)
 		SetModeAnim(ped, ASSOCGRP_SKYDIVE, ANIM_SKYDIVE_L, 4.0f);
 	else if (leftRight > 0.3f)
 		SetModeAnim(ped, ASSOCGRP_SKYDIVE, ANIM_SKYDIVE_R, 4.0f);
@@ -387,14 +658,31 @@ ProcessSkydive(CPed *ped, CPad *pad)
 	float targetVz = SKYDIVE_FALL_SPEED + (SKYDIVE_DIVE_SPEED - SKYDIVE_FALL_SPEED) * dive + (SKYDIVE_FLAT_SPEED - SKYDIVE_FALL_SPEED) * flat;
 	float targetFwd = SKYDIVE_GLIDE_SPEED + (SKYDIVE_DIVE_GLIDE - SKYDIVE_GLIDE_SPEED) * dive + (SKYDIVE_FLAT_GLIDE - SKYDIVE_GLIDE_SPEED) * flat;
 
+	// Going into the water head first when diving, feet first when pulling back and folded at the waist otherwise,
+	// the straight entries fall faster and all of them stop gliding
+	if (gSkyEntry) {
+		gEntryType = dive > 0.3f ? ENTRY_DIVE : (flat > 0.3f ? ENTRY_PENCIL : ENTRY_PIKE);
+		targetVz = gEntryType == ENTRY_PIKE ? SKYDIVE_FALL_SPEED : SKYDIVE_DIVE_SPEED;
+		targetFwd = 0.0f;
+	}
+
+	// Take the chosen entry pose, or give the poses back up when the water is no longer below
+	float entryRate = 1.0f - powf(SKYDIVE_ENTRY_RATE, ts);
+	float entryTotal = 0.0f;
+	for (i = 0; i < NUM_ENTRIES; i++) {
+		float target = gSkyEntry && i == gEntryType ? 1.0f : 0.0f;
+		gEntryWeight[i] += (target - gEntryWeight[i]) * entryRate;
+		entryTotal += gEntryWeight[i];
+	}
+
 	// Accelerate with gravity up to the target speed, then settle on it
 	if (gSkyVel.z > targetVz)
 		gSkyVel.z = Max(targetVz, gSkyVel.z - GRAVITY * ts);
 	else
 		gSkyVel.z = targetVz + (gSkyVel.z - targetVz) * powf(0.97f, ts);
 
-	// Glide forward along the heading
-	float k = powf(0.98f, ts);
+	// Glide forward along the heading, the gliding stops sooner when getting ready for the water
+	float k = powf(gSkyEntry ? 0.95f : 0.98f, ts);
 	float fwdX = -sinf(heading), fwdY = cosf(heading);
 	gSkyVel.x = fwdX * targetFwd + (gSkyVel.x - fwdX * targetFwd) * k;
 	gSkyVel.y = fwdY * targetFwd + (gSkyVel.y - fwdY * targetFwd) * k;
@@ -403,8 +691,15 @@ ProcessSkydive(CPed *ped, CPad *pad)
 	float targetPitch = SKYDIVE_DIVE_PITCH * dive - SKYDIVE_DIVE_PITCH * SKYDIVE_FLAT_PITCH_RATIO * flat;
 	gSkyPitch += (targetPitch - gSkyPitch) * (1.0f - powf(SKYDIVE_PITCH_RATE, ts));
 
+	// The entry poses turn the body head down, upright or slightly head down for the pike
+	gEntryPitch = Clampf(1.0f - entryTotal, 0.0f, 1.0f) * gSkyPitch
+		- gEntryWeight[ENTRY_DIVE] * SKYDIVE_ENTRY_UPRIGHT
+		+ gEntryWeight[ENTRY_PENCIL] * SKYDIVE_ENTRY_UPRIGHT
+		+ gEntryWeight[ENTRY_PIKE] * SKYDIVE_PIKE_PITCH;
+
 	PVEC(ph->m_vecMoveSpeed) = gSkyVel;
-	Placeable_SetOrientation(PLACE(ped), gSkyPitch, 0.0f, heading);
+	Placeable_SetOrientation(PLACE(ped), gEntryPitch, 0.0f, heading);
+	ApplyEntryPoses(ped);
 	return true;
 }
 
@@ -455,6 +750,7 @@ LeaveSwim(CPed *ped, bool stand, float groundZ)
 	gSwimPed = nil;
 	gSwimAnim = -1;
 	gSwimPitch = 0.0f;
+	ClearEntry();
 	ENT(ped)->bUsesCollision = true;
 
 	// Take the pitch off the ped
@@ -504,13 +800,26 @@ StartSwim(CPed *ped, bool plunge)
 	CPedData *pd = PED(ped);
 	int32 state = pd->m_nPedState;
 
-	if (PlayerSwim_IsSkydiving(ped))
-		LeaveSkydive(ped, false);
+	// A free fall that got ready for the water goes in with its pose, its pitch and its anim
+	bool entry = plunge && PlayerSwim_IsSkydiving(ped) && gSkyEntry;
+	if (entry) {
+		gSkydiving = false;
+		gSkydivePed = nil;
+		gSkyEntry = false;
+		gSkyPitch = 0.0f;
+	} else {
+		if (PlayerSwim_IsSkydiving(ped))
+			LeaveSkydive(ped, false);
+		ClearEntry();
+	}
+	gSwimEntry = entry;
 
 	gSwimState = SWIM_SURFACE;
 	gSwimPed = ped;
-	gSwimPitch = 0.0f;
+	gSwimPitch = entry ? gEntryPitch : 0.0f;
 	gSwimAirLeft = SWIM_AIR_MAX;
+	gDiveHold = 0.0f;
+	gStrokeDir = 0;
 	gSwimVel = PVEC(PHYS(ped)->m_vecMoveSpeed);
 
 	// A fast fall keeps its speed and gets slowed down by the water, a slow one just stops at the surface
@@ -535,7 +844,8 @@ StartSwim(CPed *ped, bool plunge)
 
 	FadeOutPedAnims(ped);
 	gSwimAnim = -1;
-	SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_TREAD, 4.0f);
+	if (!entry)
+		SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_TREAD, 4.0f);
 	Ped_RemoveWeaponModel(ped, -1);
 }
 
@@ -575,18 +885,19 @@ PlayerSwim_HandleWaterContact(CPed *ped)
 	return false;
 }
 
-// Looks for a ledge in front of the ped that can be climbed onto
+// Looks for a ledge in front of the ped that can be climbed onto, straight ahead first then a bit to the sides
 static bool
 FindClimbTarget(CPed *ped, float waterZ, CVector *target)
 {
 	static const float dists[] = { 0.7f, 1.0f, 1.3f };
+	static const float angles[] = { 0.0f, 0.45f, -0.45f };
 	CVector pos = POS(ped);
-	float heading = PED(ped)->m_fRotationCur;
-	float fwdX = -sinf(heading), fwdY = cosf(heading);
 	int i;
 
-	for (i = 0; i < ARRAY_SIZE(dists); i++) {
-		CVector probe = V3(pos.x + fwdX * dists[i], pos.y + fwdY * dists[i], waterZ + SWIM_CLIMB_MAX_HEIGHT + 0.5f);
+	for (i = 0; i < ARRAY_SIZE(dists) * ARRAY_SIZE(angles); i++) {
+		float heading = PED(ped)->m_fRotationCur + angles[i / ARRAY_SIZE(dists)];
+		float dist = dists[i % ARRAY_SIZE(dists)];
+		CVector probe = V3(pos.x - sinf(heading) * dist, pos.y + cosf(heading) * dist, waterZ + SWIM_CLIMB_MAX_HEIGHT + 0.5f);
 		float groundZ;
 
 		// The top of the ledge must be around the water level
@@ -616,6 +927,7 @@ FindClimbTarget(CPed *ped, float waterZ, CVector *target)
 static void
 StartClimb(CPed *ped, CVector target)
 {
+	CPedData *pd = PED(ped);
 	gSwimState = SWIM_CLIMB;
 	gClimbFrom = POS(ped);
 	gClimbTo = target;
@@ -623,6 +935,10 @@ StartClimb(CPed *ped, CVector target)
 	gClimbDuration = 0.6f + 0.25f * Max(0.0f, target.z - gClimbFrom.z);
 	gSwimVel = V3(0.0f, 0.0f, 0.0f);
 	ENT(ped)->bUsesCollision = false;
+
+	// Face the ledge, it may be a bit to the side
+	pd->m_fRotationCur = atan2f(-(target.x - gClimbFrom.x), target.y - gClimbFrom.y);
+	pd->m_fRotationDest = pd->m_fRotationCur;
 
 	CAnimBlendAssociation *assoc = SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_JUMPOUT, 8.0f);
 	if (assoc) {
@@ -695,8 +1011,8 @@ ProcessSwim(CPed *ped, CPad *pad)
 	if (gSwimState == SWIM_CLIMB)
 		return ProcessClimb(ped);
 
-	// Out of the water, for instance moved by a script, a plunge starts with only the feet in
-	if (!WaterAt(pos, &waterZ) || (pos.z > waterZ + 1.0f && gSwimState != SWIM_PLUNGE)) {
+	// Out of the water, for instance moved by a script or a teleport, a plunge starts with only the feet in so it gets more room
+	if (!WaterAt(pos, &waterZ) || pos.z > waterZ + (gSwimState == SWIM_PLUNGE ? FEET_OFFSET + 1.0f : 1.0f)) {
 		LeaveSwim(ped, false, 0.0f);
 		if (Ped_IsPedInControl((CEntity*)ped))
 			AnimManager_BlendAnimation(GetClump(ped), pd->m_animGroup, ANIM_STD_IDLE, 4.0f);
@@ -728,12 +1044,13 @@ ProcessSwim(CPed *ped, CPad *pad)
 
 	// Read the controls
 	float leftRight = 0.0f, upDown = 0.0f;
-	bool sprint = false, jump = false;
+	bool sprint = false, jump = false, duck = false;
 	if (pad && !Pad_ArePlayerControlsDisabled(pad)) {
 		leftRight = Pad_GetPedWalkLeftRight(pad);
 		upDown = Pad_GetPedWalkUpDown(pad);
 		sprint = Pad_GetSprint(pad);
 		jump = Pad_JumpJustDown(pad);
+		duck = Pad_DuckJustDown(pad);
 	}
 
 	// Work out where to swim, relative to the camera like on foot
@@ -744,6 +1061,9 @@ ProcessSwim(CPed *ped, CPad *pad)
 		float dx = seekPos.x - pos.x, dy = seekPos.y - pos.y;
 		moving = dx * dx + dy * dy > 0.3f * 0.3f;
 		destHeading = pd->m_fRotationDest;
+	} else if (gSwimState == SWIM_PLUNGE && gSwimEntry) {
+		// Keep the heading of the dive, the stick held back for the feet first entry would turn the ped around
+		moving = false;
 	} else {
 		moving = leftRight != 0.0f || upDown != 0.0f;
 		if (moving)
@@ -770,9 +1090,12 @@ ProcessSwim(CPed *ped, CPad *pad)
 			float submerged = Clampf(feetDepth / SWIM_BODY_HEIGHT, 0.0f, 1.0f);
 			gSwimVel.z += GRAVITY * (submerged / SWIM_BODY_DENSITY - 1.0f) * ts;
 
-			// Quadratic drag dv/dt = -k v^2, integrated exactly over the step as v / (1 + k v t), growing as the body goes in
+			// Quadratic drag dv/dt = -k v^2, integrated exactly over the step as v / (1 + k v t), growing as the body goes in,
+			// a body folded at the waist pushes more water than a straight one
 			float mass = Max(ph->m_fMass, 30.0f);
-			float dragK = SWIM_WATER_DENSITY * SWIM_DRAG_CD * SWIM_DRAG_AREA / (2.0f * mass) * Clampf(feetDepth / SWIM_DRAG_FULL_DEPTH, 0.0f, 1.0f);
+			float pike = gSwimEntry ? gEntryWeight[ENTRY_PIKE] : 0.0f;
+			float dragCdA = Lerpf(SWIM_DRAG_CD * SWIM_DRAG_AREA, SWIM_PIKE_DRAG_CD * SWIM_PIKE_DRAG_AREA, pike);
+			float dragK = SWIM_WATER_DENSITY * dragCdA / (2.0f * mass) * Clampf(feetDepth / SWIM_DRAG_FULL_DEPTH, 0.0f, 1.0f);
 			float speed = VLen(gSwimVel);
 			if (speed > 0.0f) {
 				float scale = 1.0f / (1.0f + dragK * speed * ts);
@@ -794,17 +1117,24 @@ ProcessSwim(CPed *ped, CPad *pad)
 				onBottom = true;
 			}
 
-			SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_TREAD, 2.0f);
-			Placeable_SetHeading(PLACE(ped), heading);
+			// A dive from a free fall holds its pose and pitch on the way down, a plain fall treads water
+			if (gSwimEntry) {
+				Placeable_SetOrientation(PLACE(ped), gSwimPitch, 0.0f, heading);
+			} else {
+				SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_TREAD, 2.0f);
+				Placeable_SetHeading(PLACE(ped), heading);
+			}
 			gSwimAirLeft -= stepMs;
 
-			// Swim again once the fall into the water is over, under the water if it went deep
+			// Swim again once the fall into the water is over, under the water if it went deep or the body is still tilted from the dive
 			float topZ = waterZ - SWIM_DEPTH_TREAD;
 			if (onBottom || VLen(gSwimVel) < SWIM_PLUNGE_END_SPEED || (gSwimVel.z > 0.0f && pos.z > topZ)) {
-				if (pos.z < topZ - 0.3f) {
+				if (pos.z < topZ - 0.3f || gSwimEntry) {
 					gSwimState = SWIM_UNDER;
-					gSwimPitch = 0.0f;
+					if (!gSwimEntry)
+						gSwimPitch = 0.0f;
 					gDiveHold = 0.0f;
+					gStrokeDir = 0;
 					SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_GLIDE, 2.0f);
 				} else {
 					gSwimState = SWIM_SURFACE;
@@ -834,18 +1164,18 @@ ProcessSwim(CPed *ped, CPad *pad)
 			gSwimAirLeft = Min(SWIM_AIR_MAX, gSwimAirLeft + 3.0f * stepMs);
 			AddSwimRipples(ped, waterZ, moving);
 
-			// Jump climbs onto a ledge in front or dives under
-			if (jump && !seekingCar) {
-				CVector target;
-				if (FindClimbTarget(ped, waterZ, &target)) {
-					StartClimb(ped, target);
-				} else {
-					gSwimState = SWIM_DIVE;
-					CAnimBlendAssociation *assoc = SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_DIVE_UNDER, 8.0f);
-					if (assoc)
-						AnimAssociation_Start(assoc, 0.0f);
-					DMAudio_PlayOneShot(ph->m_audioEntityId, SOUND_SPLASH, 0.0f);
-				}
+			// Jump climbs out onto a ledge within reach and does nothing when there's none
+			CVector climbTarget;
+			if (jump && !seekingCar && FindClimbTarget(ped, waterZ, &climbTarget)) {
+				StartClimb(ped, climbTarget);
+			}
+			// Crouch dives under
+			else if (duck && !seekingCar) {
+				gSwimState = SWIM_DIVE;
+				CAnimBlendAssociation *assoc = SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_DIVE_UNDER, 8.0f);
+				if (assoc)
+					AnimAssociation_Start(assoc, 0.0f);
+				DMAudio_PlayOneShot(ph->m_audioEntityId, SOUND_SPLASH, 0.0f);
 			}
 			break;
 		}
@@ -863,13 +1193,26 @@ ProcessSwim(CPed *ped, CPad *pad)
 				gSwimState = SWIM_UNDER;
 				gSwimPitch = 0.0f;
 				gDiveHold = SWIM_DIVE_HOLD;
+				gStrokeDir = 0;
 				SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_GLIDE, 4.0f);
 			}
 			break;
 		}
 		case SWIM_UNDER: {
+			// Crouch strokes on down head first and jump straight up, again with each press
+			if (duck && !seekingCar) {
+				gDiveHold = SWIM_DIVE_HOLD;
+				gStrokeDir = -1;
+			} else if (jump && !seekingCar) {
+				gDiveHold = SWIM_DIVE_HOLD;
+				gStrokeDir = 1;
+			}
+			if (gDiveHold <= 0.0f)
+				gStrokeDir = 0;
+			bool stroking = moving || gStrokeDir != 0;
+
 			// Swim strokes when the stick is held, faster with sprint, glide otherwise
-			if (moving) {
+			if (stroking) {
 				CAnimBlendAssociation *assoc = SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_UNDER, 4.0f);
 				if (assoc)
 					assoc->speed = sprint ? 1.5f : 1.0f;
@@ -877,11 +1220,11 @@ ProcessSwim(CPed *ped, CPad *pad)
 				SetModeAnim(ped, ASSOCGRP_SWIM, ANIM_SWIM_GLIDE, 4.0f);
 			}
 
-			// Pitch follows the camera when swimming away from it, right after the dive it keeps going down
+			// Pitch follows the camera when swimming away from it, right after the dive or a stroke it keeps going down or up
 			float targetPitch = 0.0f;
 			gDiveHold -= Timer_GetTimeStepInSeconds();
 			if (gDiveHold > 0.0f) {
-				targetPitch = SWIM_DIVE_PITCH;
+				targetPitch = gStrokeDir > 0 ? SWIM_RISE_PITCH : SWIM_DIVE_PITCH;
 			} else if (moving) {
 				CVector camFront = *Camera_GetActiveCamFrontPtr();
 				float camPitch = asinf(Clampf(camFront.z, -1.0f, 1.0f));
@@ -894,7 +1237,7 @@ ProcessSwim(CPed *ped, CPad *pad)
 			// Move along the pitched heading, drift up when gliding
 			float cp = cosf(gSwimPitch), sp = sinf(gSwimPitch);
 			CVector target = V3(fwdX * cp * animSpeed, fwdY * cp * animSpeed, sp * animSpeed);
-			if (!moving)
+			if (!stroking)
 				target.z += SWIM_FLOAT_UP_SPEED;
 			gSwimVel.x = gSwimVel.x * k + target.x * (1.0f - k);
 			gSwimVel.y = gSwimVel.y * k + target.y * (1.0f - k);
@@ -907,10 +1250,14 @@ ProcessSwim(CPed *ped, CPad *pad)
 
 			Placeable_SetOrientation(PLACE(ped), gSwimPitch, 0.0f, heading);
 
-			// Back to the surface once there and not heading down
-			if (pos.z > topZ - 0.15f && gDiveHold <= 0.0f && (gSwimPitch > -0.1f || !moving)) {
+			// Back to the surface once there and not heading down, a stroke up gets there before it's over,
+			// the body tilted from a dive levels out first so that it doesn't snap flat
+			if (pos.z > topZ - 0.15f && (gDiveHold <= 0.0f || gStrokeDir > 0) && (gSwimPitch > -0.1f || !stroking)
+				&& (!gSwimEntry || fabsf(gSwimPitch) < 0.5f)) {
 				gSwimState = SWIM_SURFACE;
 				gSwimPitch = 0.0f;
+				gDiveHold = 0.0f;
+				gStrokeDir = 0;
 				Placeable_SetHeading(PLACE(ped), heading);
 				SetModeAnim(ped, ASSOCGRP_SWIM, moving ? ANIM_SWIM_BREAST : ANIM_SWIM_TREAD, 4.0f);
 			}
@@ -923,6 +1270,21 @@ ProcessSwim(CPed *ped, CPad *pad)
 			}
 			break;
 		}
+	}
+
+	// The pose the ped went into the water with gives way to the swimming anims once the plunge is over
+	if (gSwimEntry) {
+		if (gSwimState != SWIM_PLUNGE) {
+			float fade = powf(SWIM_ENTRY_FADE_RATE, ts), total = 0.0f;
+			int i;
+			for (i = 0; i < NUM_ENTRIES; i++) {
+				gEntryWeight[i] *= fade;
+				total += gEntryWeight[i];
+			}
+			if (total < 0.01f)
+				ClearEntry();
+		}
+		ApplyEntryPoses(ped);
 	}
 
 	if (gSwimState != SWIM_CLIMB)
