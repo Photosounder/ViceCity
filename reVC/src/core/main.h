@@ -91,6 +91,7 @@ extern void rouz_update();
 extern float get_airflow_angle_of_attack(void *p_ptr, void *normal_vec_ptr);
 extern float get_horizon_angle_of_attack(void *p_ptr);
 extern int rouz_acceleration_cheats(void *ptr);
+extern void rouz_gravity_at(void *ptr, const void *pos_ptr, void *acc_ptr); // rouz edit (Claude)
 
 //+ rouz edit (Claude)
 #ifdef __cplusplus

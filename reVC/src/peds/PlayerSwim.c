@@ -38,6 +38,7 @@
 #include "PlaceableData.h"
 #include "Timer.h"
 #include "VectorMath.h"
+#include "main.h"
 
 #define ENT(e) Entity_GetData((CEntity*)(e))
 #define PLACE(e) Entity_GetPlaceable((CEntity*)(e))
@@ -158,6 +159,10 @@ static float Clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi 
 static float SmoothStep(float t) { t = Clampf(t, 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); }
 static float Lerpf(float a, float b, float t) { return a + (b - a) * t; }
 static float VLen(CVector v) { return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z); }
+static CVector VAdd(CVector a, CVector b) { return V3(a.x + b.x, a.y + b.y, a.z + b.z); }
+static CVector VScale(CVector a, float s) { return V3(a.x * s, a.y * s, a.z * s); }
+static CVector VSub(CVector a, CVector b) { return V3(a.x - b.x, a.y - b.y, a.z - b.z); }
+static float VDot(CVector a, CVector b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 static RpClump *
 GetClump(CPed *ped)
@@ -193,6 +198,15 @@ GroundBelow(CVector from, float toZ, bool vehicles, float *groundZ)
 		return false;
 	*groundZ = point.point.z;
 	return true;
+}
+
+// Acceleration per step squared that gravity gives the ped at a position, the gravity cheats included
+static CVector
+GravityAt(CPed *ped, CVector pos)
+{
+	CVector acc;
+	rouz_gravity_at(ped, &pos, &acc);
+	return acc;
 }
 
 static float
@@ -535,16 +549,21 @@ WaterBelowWithin(CPed *ped, float height, float *waterZ)
 }
 
 // Follows a free flight to where it reaches the water, false when it hits something solid on the way,
-// ends in water too shallow to dive into or goes on for too long
+// ends in water too shallow to dive into or goes on for too long, the velocity already has this step's gravity in it
 static bool
-PredictWaterLanding(CVector pos, CVector vel, float *steps, float *drop)
+PredictWaterLanding(CPed *ped, CVector pos, CVector vel, float *steps, float *drop)
 {
-	CVector from = pos;
-	float t = 0.0f, waterZ, groundZ;
+	CVector from = pos, to = pos;
+	float t = 0.0f, s, waterZ, groundZ;
 
 	while (t < DIVE_PREDICT_TIME * 50.0f) {
 		float t1 = t + DIVE_PREDICT_STEP;
-		CVector to = V3(pos.x + vel.x * t1, pos.y + vel.y * t1, pos.z + vel.z * t1 - 0.5f * GRAVITY * t1 * t1);
+
+		// Fly along this stretch a step at a time like the physics does, pulled by whatever gravity there is along the way
+		for (s = t; s < t1; s += 1.0f) {
+			to = VAdd(to, vel);
+			vel = VAdd(vel, GravityAt(ped, to));
+		}
 
 		// Reaching the water along this stretch, with nothing in the way down to it and deep water under it
 		if (WaterAt(to, &waterZ) && to.z <= waterZ) {
@@ -645,7 +664,7 @@ CanStartLowDive(CPed *ped)
 	// Only flying from a jump or after walking off a ledge, not from being knocked over
 	if (!pd->bIsInTheAir || (state > PED_STATES_NO_AI && state != PED_JUMP))
 		return false;
-	if (!PredictWaterLanding(POS(ped), PVEC(ph->m_vecMoveSpeed), &steps, &drop))
+	if (!PredictWaterLanding(ped, POS(ped), PVEC(ph->m_vecMoveSpeed), &steps, &drop))
 		return false;
 	return drop < SKYDIVE_START_HEIGHT && steps >= DIVE_MIN_TIME * 50.0f;
 }
@@ -697,7 +716,10 @@ ProcessSkydive(CPed *ped, CPad *pad)
 	// A low dive goes on as long as its flight still ends in the water, a free fall gets ready to go into open water a little before reaching it
 	bool wasEntry = gSkyEntry;
 	if (gSkyLowDive) {
-		if (!PredictWaterLanding(POS(ped), gSkyVel, &gDiveStepsLeft, &drop)) {
+		// A low dive flies freely under whatever gravity pulls on it, too slow for the air to matter
+		gSkyVel = VAdd(gSkyVel, VScale(GravityAt(ped, POS(ped)), ts));
+
+		if (!PredictWaterLanding(ped, POS(ped), gSkyVel, &gDiveStepsLeft, &drop)) {
 			gNoLowDive = true;
 			LeaveSkydive(ped, true);
 			return false;
@@ -710,7 +732,7 @@ ProcessSkydive(CPed *ped, CPad *pad)
 		PrepareEntryPoses(ped);
 
 	// Hand over to the normal fall a bit before hitting the ground or water that can't be swum in
-	if (!gSkyEntry && !DropIsClear(ped, 4.0f - gSkyVel.z * 8.0f)) {
+	if (!gSkyEntry && !DropIsClear(ped, 4.0f + Max(-gSkyVel.z, 0.0f) * 8.0f)) {
 		LeaveSkydive(ped, true);
 		return false;
 	}
@@ -765,21 +787,31 @@ ProcessSkydive(CPed *ped, CPad *pad)
 		entryTotal += gEntryWeight[i];
 	}
 
-	if (gSkyLowDive) {
-		// A low dive flies freely, too slow for the air to matter
-		gSkyVel.z -= GRAVITY * ts;
-	} else {
-		// Accelerate with gravity up to the target speed, then settle on it
-		if (gSkyVel.z > targetVz)
-			gSkyVel.z = Max(targetVz, gSkyVel.z - GRAVITY * ts);
-		else
-			gSkyVel.z = targetVz + (gSkyVel.z - targetVz) * powf(0.97f, ts);
+	if (!gSkyLowDive) {
+		// Fall along whichever way gravity pulls, the speeds go with the root of its strength since the drag that holds them grows with their square
+		CVector g = GravityAt(ped, POS(ped));
+		float pull = VLen(g);
+		CVector down = pull > 1e-6f ? VScale(g, 1.0f / pull) : V3(0.0f, 0.0f, -1.0f);
+		float speedScale = sqrtf(pull / GRAVITY);
+		float fallTarget = -targetVz * speedScale;
+		float fall = VDot(gSkyVel, down);
+		CVector across = VSub(gSkyVel, VScale(down, fall));
 
-		// Glide forward along the heading, the gliding stops sooner when getting ready for the water
+		// Accelerate with gravity up to the target speed, then settle on it
+		if (fall < fallTarget)
+			fall = Min(fallTarget, fall + pull * ts);
+		else
+			fall = fallTarget + (fall - fallTarget) * powf(0.97f, ts);
+
+		// Glide forward along the heading across the fall, the gliding stops sooner when getting ready for the water
 		float k = powf(gSkyEntry ? 0.95f : 0.98f, ts);
-		float fwdX = -sinf(heading), fwdY = cosf(heading);
-		gSkyVel.x = fwdX * targetFwd + (gSkyVel.x - fwdX * targetFwd) * k;
-		gSkyVel.y = fwdY * targetFwd + (gSkyVel.y - fwdY * targetFwd) * k;
+		CVector fwd = V3(-sinf(heading), cosf(heading), 0.0f);
+		fwd = VSub(fwd, VScale(down, VDot(fwd, down)));
+		float fwdLen = VLen(fwd);
+		CVector glide = fwdLen > 0.001f ? VScale(fwd, targetFwd * speedScale / fwdLen) : V3(0.0f, 0.0f, 0.0f);
+		across = VAdd(glide, VScale(VSub(across, glide), k));
+
+		gSkyVel = VAdd(VScale(down, fall), across);
 	}
 
 	// Tilt the body head down while diving, back by half as much while pulling back, flat otherwise, a low dive stays upright outside of its entry pose

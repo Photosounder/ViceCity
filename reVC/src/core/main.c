@@ -3992,6 +3992,75 @@ void update_kb_flag(int *state, int input)
 static bool VehIsCar(void *p) { return VEH(p)->m_vehType == VEHICLE_TYPE_CAR; }
 static bool VehIsBoat(void *p) { return VEH(p)->m_vehType == VEHICLE_TYPE_BOAT; }
 static bool VehIsBike(void *p) { return VEH(p)->m_vehType == VEHICLE_TYPE_BIKE; }
+
+#define BUILDING_ATTRACTOR V3(-764.f, 360.f, 120.f)		//attractor(117.f, -352.f, 80.f);
+#define BUILDING_ATTRACTOR_MASS (5.9736e24f * 6.67428e-11f * 1e-9f)
+
+// Acceleration per step squared that gravity gives an entity at a position, the gravity cheats replace the regular gravity
+void rouz_gravity_at(void *ptr, const void *pos_ptr, void *acc_ptr)
+{
+	void *p = ptr;
+	CVector pos = *(const CVector*)pos_ptr, total = V3(0.f, 0.f, 0.f);
+
+	// Regular GTA gravity
+	if (rouz.screwy_gravity == 0)
+	{
+		*(CVector*)acc_ptr = V3(0.f, 0.f, -GRAVITY);
+		return;
+	}
+
+	// Building attraction
+	if (rouz.screwy_gravity & 1)
+	{
+		CVector acc, attractor = BUILDING_ATTRACTOR;
+		float dbb2, dbb, fmag, mass = BUILDING_ATTRACTOR_MASS;
+
+		dbb2 = VMagSqr(VSub(attractor, pos));
+		dbb = sqrtf(dbb2);
+		fmag = mass / dbb2;
+		fmag = Min(fmag, 9.8f * 1.f);
+		acc = VScale(VSub(attractor, pos), fmag / dbb);
+		acc = VScale(acc, GRAVITY / 9.8);					// Newtons to retarded GTA units
+		total = VAdd(total, acc);
+	}
+
+	// Vehicle antigravity, pushing everything but the player's vehicle away from it
+	if (rouz.screwy_gravity & 2)
+	{
+		CVector acc, attractor;
+		float dbb2, dbb, fmag, mass = 5.9736e24f * 6.67428e-11f * -2e-11f;
+
+		CVehicle *player_veh = FindPlayerVehicle();
+		if (player_veh && p != player_veh)
+		{
+			attractor = Position(player_veh);
+			dbb2 = VMagSqr(VSub(attractor, pos));
+			dbb = sqrtf(dbb2);
+			fmag = mass / dbb2;
+			acc = VScale(VSub(attractor, pos), fmag / dbb);
+			acc = VScale(acc, GRAVITY / 9.8);					// Newtons to retarded GTA units
+			total = VAdd(total, acc);
+		}
+
+		total.z -= GRAVITY;		// add regular GTA gravity
+	}
+
+	// Falling upwards attraction
+	if (rouz.screwy_gravity & 4)
+	{
+		CVector acc, attractor = V3(0.f, 0.f, -6374121.f);	// Earth depth at Miami sea level
+		float dbb2, dbb, fmag, mass = 5.9736e24f * 6.67428e-11f * 0.7f;
+
+		dbb2 = VMagSqr(VSub(attractor, pos));
+		dbb = sqrtf(dbb2);
+		fmag = mass / dbb2;
+		acc = VScale(VSub(attractor, pos), fmag / dbb);
+		acc = VScale(acc, GRAVITY / 9.8);						// Newtons to retarded GTA units
+		total = VAdd(total, acc);
+	}
+
+	*(CVector*)acc_ptr = total;
+}
 //- rouz edit (Claude)
 
 int rouz_acceleration_cheats(void *ptr)
@@ -4183,60 +4252,27 @@ int rouz_acceleration_cheats(void *ptr)
 			AddMoveSpeed(p, VScale(Forward(p), 0.2)); // rouz edit (Claude)
 	}
 
-	// Building attraction
-	if (rouz.screwy_gravity & 1)
+	//+ rouz edit (Claude)
+	// Gravity cheats, worked out by rouz_gravity_at so that whatever predicts a flight feels the same gravity
+	if (rouz.screwy_gravity)
 	{
-		CVector acc, attractor = V3(-764.f, 360.f, 120.f); // rouz edit (Claude)
-		//attractor(117.f, -352.f, 80.f);
-		float dbb2, dbb, fmag, mass = 5.9736e24f * 6.67428e-11f * 1e-9f;
+		CVector pos = Position(p), acc;
 
-		dbb2 = VMagSqr(VSub(attractor, Position(p))); // rouz edit (Claude)
-		dbb = sqrtf(dbb2);
-		fmag = mass / dbb2;
-		if (p == FindPlayerVehicle() && print_counter==0)
-			debug("fmag = %.3f N, dbb = %.4f m\n", fmag, dbb);
-		print_counter++;
-		fmag = Min(fmag, 9.8f * 1.f);
-		acc = VScale(VSub(attractor, Position(p)), fmag / dbb); // rouz edit (Claude)
-		acc = VScale(acc, GRAVITY / 9.8); // rouz edit (Claude)					// Newtons to retarded GTA units
-		AddMoveSpeed(p, VScale(acc, (*Timer_GetTimeStep()))); // rouz edit (Claude)
-	}
-
-	// Vehicle antigravity
-	if (rouz.screwy_gravity & 2)
-	{
-		CVector acc, attractor;
-		float dbb2, dbb, fmag, mass = 5.9736e24f * 6.67428e-11f * -2e-11f;
-
-		CVehicle *player_veh = FindPlayerVehicle();
-		if (player_veh)
+		// Report the building attraction on the player's vehicle now and then
+		if (rouz.screwy_gravity & 1)
 		{
-			attractor = Position(player_veh); // rouz edit (Claude)
-			dbb2 = VMagSqr(VSub(attractor, Position(p))); // rouz edit (Claude)
-			dbb = sqrtf(dbb2);
-			fmag = mass / dbb2;
-			acc = VScale(VSub(attractor, Position(p)), fmag / dbb); // rouz edit (Claude)
-			acc = VScale(acc, GRAVITY / 9.8); // rouz edit (Claude)					// Newtons to retarded GTA units
-			if (p != FindPlayerVehicle())
-				AddMoveSpeed(p, VScale(acc, (*Timer_GetTimeStep()))); // rouz edit (Claude)
+			if (p == FindPlayerVehicle() && print_counter==0)
+			{
+				float dbb2 = VMagSqr(VSub(BUILDING_ATTRACTOR, pos));
+				debug("fmag = %.3f N, dbb = %.4f m\n", BUILDING_ATTRACTOR_MASS / dbb2, sqrtf(dbb2));
+			}
+			print_counter++;
 		}
 
-		MOVESPEED(p).z -= GRAVITY * (*Timer_GetTimeStep()); // rouz edit (Claude)		// add regular GTA gravity
+		rouz_gravity_at(p, &pos, &acc);
+		AddMoveSpeed(p, VScale(acc, (*Timer_GetTimeStep())));
 	}
-
-	// Falling upwards attraction
-	if (rouz.screwy_gravity & 4)
-	{
-		CVector acc, attractor = V3(0.f, 0.f, -6374121.f); // rouz edit (Claude)	// Earth depth at Miami sea level
-		float dbb2, dbb, fmag, mass = 5.9736e24f * 6.67428e-11f * 0.7f;
-
-		dbb2 = VMagSqr(VSub(attractor, Position(p))); // rouz edit (Claude)
-		dbb = sqrtf(dbb2);
-		fmag = mass / dbb2;
-		acc = VScale(VSub(attractor, Position(p)), fmag / dbb); // rouz edit (Claude)
-		acc = VScale(acc, GRAVITY / 9.8); // rouz edit (Claude)						// Newtons to retarded GTA units
-		AddMoveSpeed(p, VScale(acc, (*Timer_GetTimeStep()))); // rouz edit (Claude)
-	}
+	//- rouz edit (Claude)
 
 	print_counter &= 31;
 
