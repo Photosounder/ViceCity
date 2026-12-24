@@ -82,12 +82,9 @@
 #define SKYDIVE_START_HEIGHT 20.0f		// clear drop needed below the ped to start the free fall
 #define SKYDIVE_START_SPEED -0.25f		// falling speed needed to start the free fall
 #define SKYDIVE_TURN_RATE 0.035f		// turn rate in radians per step
-#define SKYDIVE_FALL_SPEED -0.7f		// falling speed with the stick centred
-#define SKYDIVE_DIVE_SPEED -1.0f		// falling speed when diving head first
-#define SKYDIVE_FLAT_SPEED -0.5f		// falling speed when tilted back
-#define SKYDIVE_GLIDE_SPEED 0.2f		// forward speed with the stick centred
-#define SKYDIVE_DIVE_GLIDE 0.45f		// forward speed when diving head first
-#define SKYDIVE_FLAT_GLIDE -0.12f		// forward speed when tilted back, negative slides backwards
+#define SKYDIVE_AIR_DENSITY 1.225f		// kg/m^3 at sea level
+#define SKYDIVE_AIR_SCALE_HEIGHT 10400.0f	// m, the air gets thinner by a factor e over this height
+#define SKYDIVE_REAL_GRAVITY (9.81f / 2500.0f)	// real gravity per step squared, the game's is about twice as strong so the drag is too, so that the speeds are the real ones
 #define SKYDIVE_DIVE_PITCH -0.6f		// body pitch in radians when diving head first, negative points the head down
 #define SKYDIVE_FLAT_PITCH_RATIO 0.5f	// backward tilt when pulling back, as a fraction of the dive pitch
 #define SKYDIVE_PITCH_RATE 0.92f		// how slowly the pitch follows the stick, closer to 1 is slower
@@ -100,6 +97,13 @@
 #define SKYDIVE_PIKE_HEAD 0.8f			// radians the head tucks in towards the chest for the pike, from looking ahead to well past the line of the back
 #define SKYDIVE_ENTRY_UPRIGHT 1.5f		// pitch of the head first and feet first entries, just short of vertical so that the heading stays defined
 #define SKYDIVE_DIVE_ARMS_TIME 0.75f	// time in the underwater stroke when the arms are stretched out together past the head
+
+// Air drag areas, drag coefficient times cross section in m^2, of the planes the free fall body is made of,
+// facing sideways, lengthwise and belly down, for a 70 kg body at sea level
+#define SKYDIVE_BOX_DRAG { 0.30f, 0.22f, 0.37f }	// spread out belly down, falls at 200 km/h
+#define SKYDIVE_ACCEL_DRAG { 0.28f, 0.16f, 0.30f }	// arms at the sides and legs together, 245 km/h and gliding at 77 km/h tilted for the dive, 300 km/h straight down
+#define SKYDIVE_DIVE_DRAG { 0.28f, 0.18f, 0.30f }	// arms stretched out past the head, 285 km/h head first
+#define SKYDIVE_PIKE_DRAG { 0.30f, 0.35f, 0.20f }	// folded at the waist, 270 km/h
 
 // Low dives, from a jump or a fall off a ledge into water that's not far enough below for a free fall
 #define DIVE_MIN_TIME 0.3f				// seconds of flight left before reaching the water needed to start a low dive
@@ -161,7 +165,6 @@ static float Lerpf(float a, float b, float t) { return a + (b - a) * t; }
 static float VLen(CVector v) { return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z); }
 static CVector VAdd(CVector a, CVector b) { return V3(a.x + b.x, a.y + b.y, a.z + b.z); }
 static CVector VScale(CVector a, float s) { return V3(a.x * s, a.y * s, a.z * s); }
-static CVector VSub(CVector a, CVector b) { return V3(a.x - b.x, a.y - b.y, a.z - b.z); }
 static float VDot(CVector a, CVector b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 
 static RpClump *
@@ -214,6 +217,45 @@ AnimBlendOf(CPed *ped, int32 animId)
 {
 	CAnimBlendAssociation *assoc = RpAnimBlendClumpGetAssociation(GetClump(ped), animId);
 	return assoc ? assoc->blendAmount : 0.0f;
+}
+
+// Air drag areas of the body's side, lengthwise and belly planes for the pose it's in
+static CVector
+BodyDragAreas(CPed *ped)
+{
+	static const CVector box = SKYDIVE_BOX_DRAG, accel = SKYDIVE_ACCEL_DRAG, dive = SKYDIVE_DIVE_DRAG, pike = SKYDIVE_PIKE_DRAG;
+
+	// The spread out and the arms along body free fall anims, going by how far each has blended in
+	float wBox = AnimBlendOf(ped, ANIM_SKYDIVE) + AnimBlendOf(ped, ANIM_SKYDIVE_L) + AnimBlendOf(ped, ANIM_SKYDIVE_R);
+	float wAccel = AnimBlendOf(ped, ANIM_SKYDIVE_ACCEL);
+	float t = wBox + wAccel > 0.001f ? wAccel / (wBox + wAccel) : 0.0f;
+	CVector areas = VAdd(VScale(box, 1.0f - t), VScale(accel, t));
+
+	// The head first and folded entry poses replace that shape as they come in, the feet first one keeps the arms along the body
+	float wDive = Clampf(gEntryWeight[ENTRY_DIVE], 0.0f, 1.0f);
+	float wPike = Clampf(gEntryWeight[ENTRY_PIKE], 0.0f, 1.0f - wDive);
+	return VAdd(VAdd(VScale(areas, 1.0f - wDive - wPike), VScale(dive, wDive)), VScale(pike, wPike));
+}
+
+// Acceleration per step squared from the air on the body, each of its planes turns with it and pushes back along its normal
+// with the airspeed times the part of the airflow going through it, like the vehicle flight planes, so a tilted body glides
+static CVector
+BodyDrag(CPed *ped, CVector vel)
+{
+	const CMatrix *m = MAT(ped);
+	CVector normals[3] = { V3(m->rx, m->ry, m->rz), V3(m->fx, m->fy, m->fz), V3(m->ux, m->uy, m->uz) };
+	CVector areas = BodyDragAreas(ped);
+	float cda[3] = { areas.x, areas.y, areas.z };
+	float density = SKYDIVE_AIR_DENSITY * expf(-POS(ped).z / SKYDIVE_AIR_SCALE_HEIGHT);
+	float speed = VLen(vel);
+	CVector acc = V3(0.0f, 0.0f, 0.0f);
+	int i;
+
+	// a = rho Cd A v^2 / 2m per plane, the metre and the step make the units work out as they are
+	float k = density / (2.0f * Max(PHYS(ped)->m_fMass, 30.0f)) * (GRAVITY / SKYDIVE_REAL_GRAVITY);
+	for (i = 0; i < 3; i++)
+		acc = VAdd(acc, VScale(normals[i], -k * cda[i] * speed * VDot(vel, normals[i])));
+	return acc;
 }
 
 // Fades out what the ped was doing so that the swim or free fall anims take over
@@ -763,17 +805,9 @@ ProcessSkydive(CPed *ped, CPad *pad)
 	else
 		SetModeAnim(ped, ASSOCGRP_SKYDIVE, ANIM_SKYDIVE, 4.0f);
 
-	// Diving speeds the fall up and moves forward, tilting back slows it down and slides backwards
-	float targetVz = SKYDIVE_FALL_SPEED + (SKYDIVE_DIVE_SPEED - SKYDIVE_FALL_SPEED) * dive + (SKYDIVE_FLAT_SPEED - SKYDIVE_FALL_SPEED) * flat;
-	float targetFwd = SKYDIVE_GLIDE_SPEED + (SKYDIVE_DIVE_GLIDE - SKYDIVE_GLIDE_SPEED) * dive + (SKYDIVE_FLAT_GLIDE - SKYDIVE_GLIDE_SPEED) * flat;
-
-	// Going into the water head first when diving, feet first when pulling back and folded at the waist otherwise,
-	// the straight entries fall faster and all of them stop gliding
-	if (gSkyEntry) {
+	// Going into the water head first when diving, feet first when pulling back and folded at the waist otherwise
+	if (gSkyEntry)
 		gEntryType = dive > 0.3f ? ENTRY_DIVE : (flat > 0.3f ? ENTRY_PENCIL : ENTRY_PIKE);
-		targetVz = gEntryType == ENTRY_PIKE ? SKYDIVE_FALL_SPEED : SKYDIVE_DIVE_SPEED;
-		targetFwd = 0.0f;
-	}
 
 	// Take the chosen entry pose, or give the poses back up when the water is no longer below,
 	// a low dive spreads it over the flight so that it's complete just before reaching the water
@@ -785,33 +819,6 @@ ProcessSkydive(CPed *ped, CPad *pad)
 		float target = gSkyEntry && i == gEntryType ? 1.0f : 0.0f;
 		gEntryWeight[i] += (target - gEntryWeight[i]) * entryRate;
 		entryTotal += gEntryWeight[i];
-	}
-
-	if (!gSkyLowDive) {
-		// Fall along whichever way gravity pulls, the speeds go with the root of its strength since the drag that holds them grows with their square
-		CVector g = GravityAt(ped, POS(ped));
-		float pull = VLen(g);
-		CVector down = pull > 1e-6f ? VScale(g, 1.0f / pull) : V3(0.0f, 0.0f, -1.0f);
-		float speedScale = sqrtf(pull / GRAVITY);
-		float fallTarget = -targetVz * speedScale;
-		float fall = VDot(gSkyVel, down);
-		CVector across = VSub(gSkyVel, VScale(down, fall));
-
-		// Accelerate with gravity up to the target speed, then settle on it
-		if (fall < fallTarget)
-			fall = Min(fallTarget, fall + pull * ts);
-		else
-			fall = fallTarget + (fall - fallTarget) * powf(0.97f, ts);
-
-		// Glide forward along the heading across the fall, the gliding stops sooner when getting ready for the water
-		float k = powf(gSkyEntry ? 0.95f : 0.98f, ts);
-		CVector fwd = V3(-sinf(heading), cosf(heading), 0.0f);
-		fwd = VSub(fwd, VScale(down, VDot(fwd, down)));
-		float fwdLen = VLen(fwd);
-		CVector glide = fwdLen > 0.001f ? VScale(fwd, targetFwd * speedScale / fwdLen) : V3(0.0f, 0.0f, 0.0f);
-		across = VAdd(glide, VScale(VSub(across, glide), k));
-
-		gSkyVel = VAdd(VScale(down, fall), across);
 	}
 
 	// Tilt the body head down while diving, back by half as much while pulling back, flat otherwise, a low dive stays upright outside of its entry pose
@@ -830,8 +837,16 @@ ProcessSkydive(CPed *ped, CPad *pad)
 		+ gEntryWeight[ENTRY_PENCIL] * SKYDIVE_ENTRY_UPRIGHT
 		+ gEntryWeight[ENTRY_PIKE] * SKYDIVE_PIKE_PITCH;
 
-	PVEC(ph->m_vecMoveSpeed) = gSkyVel;
 	Placeable_SetOrientation(PLACE(ped), gEntryPitch, 0.0f, heading);
+
+	// A free fall is pulled by whatever gravity there is and held back by the air on the body as it's now turned,
+	// the stick only changes the body's shape and tilt
+	if (!gSkyLowDive) {
+		CVector acc = VAdd(GravityAt(ped, POS(ped)), BodyDrag(ped, gSkyVel));
+		gSkyVel = VAdd(gSkyVel, VScale(acc, ts));
+	}
+
+	PVEC(ph->m_vecMoveSpeed) = gSkyVel;
 	ApplyEntryPoses(ped);
 	return true;
 }
