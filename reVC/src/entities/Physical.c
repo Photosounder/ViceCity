@@ -38,6 +38,14 @@
 #define PHYS(e) Physical_GetData(e)
 #define MAT(e) ((CMatrix*)&Entity_GetPlaceable(e)->m_matrix)
 #include "EntityTypeCheck.h" // rouz edit (Claude)
+
+//+ rouz edit (Claude)
+#include "HandlingFlags.h"
+
+float Physical_fGravity = GTA_GRAVITY;		// the current gravity, real in the realistic physics mode
+
+#define REALISTIC_PED_DRAG_AREA 0.45f		// drag coefficient times frontal area in m^2 of a ped flailing about in the air, falls at 180 km/h
+//- rouz edit (Claude)
 #define VEH(e) (&((CVehicleStruct*)ENTCHK(e, ENTCHK_VEH))->vehicle) // rouz edit (Claude)
 #define PED(e) (&((CPedStruct*)ENTCHK(e, ENTCHK_PED))->ped) // rouz edit (Claude)
 
@@ -398,12 +406,72 @@ Physical_ApplyGravityImpl(CEntity *e)
 	PHYS(e)->m_vecMoveSpeed.z -= GRAVITY * (*Timer_GetTimeStep());
 }
 
+//+ rouz edit (Claude)
+// Air density in kg/m^3 at a height in metres, thinning out by a factor e every 10.4 km
+float
+Physical_AirDensity(float z)
+{
+	return 1.225f * expf(-z / 10400.0f);
+}
+
+// Drag coefficient times frontal area in m^2 used by the realistic physics mode, 0 for what keeps the game's own air resistance
+// (boats, helicopters, planes and objects)
+static float
+RealisticDragArea(CEntity *e)
+{
+	if (Entity_IsPed(ENT(e)))
+		return REALISTIC_PED_DRAG_AREA;
+	if (Entity_IsVehicle(ENT(e))) {
+		CVehicleData *v = VEH(e);
+		tHandlingData *h = v->pHandling;
+		float frontal = h->Dimension.x * h->Dimension.z;
+		float cd;
+
+		// The rider and the bike only fill part of their box, 0.3 to 0.5 m^2 like real ones
+		if (v->m_vehType == VEHICLE_TYPE_BIKE)
+			return 0.3f * frontal;
+		if (v->m_vehType != VEHICLE_TYPE_CAR || (h->Flags & (HANDLING_IS_HELI | HANDLING_IS_PLANE | HANDLING_IS_BOAT)))
+			return 0.0f;
+
+		// Drag coefficients of buses and lorries, vans, sports cars and ordinary cars, whose body fills about 85% of its box seen from the front
+		if (h->Flags & (HANDLING_IS_BUS | HANDLING_IS_BIG))
+			cd = 0.65f;
+		else if (h->Flags & HANDLING_IS_VAN)
+			cd = 0.45f;
+		else if (h->Flags & HANDLING_IS_LOW)
+			cd = 0.30f;
+		else
+			cd = 0.35f;
+		return cd * 0.85f * frontal;
+	}
+	return 0.0f;
+}
+//- rouz edit (Claude)
+
 void
 Physical_ApplyAirResistanceImpl(CEntity *e)
 {
 	// rouz edit, flight mode
 	if (rouz.flight && (e == (CEntity*)FindPlayerVehicle() || (void*)e == rouz.rc_veh))
 		return;
+
+	//+ rouz edit (Claude)
+	// Real air drag in the realistic physics mode on cars, bikes and peds, a = rho Cd A v^2 / 2m with the metre and the step
+	// making the units work out as they are, integrated exactly over the step as v / (1 + k v t), the spin dies down like before
+	if (rouz.realistic_physics && ENT(e)->m_status != STATUS_GHOST) {
+		float dragArea = RealisticDragArea(e);
+		if (dragArea > 0.0f) {
+			CPhysicalData *ph = PHYS(e);
+			float ts = *Timer_GetTimeStep();
+			float k = Physical_AirDensity(MAT(e)->pz) * dragArea / (2.0f * Max(ph->m_fMass, 1.0f));
+			float speed = sqrtf(ph->m_vecMoveSpeed.x*ph->m_vecMoveSpeed.x + ph->m_vecMoveSpeed.y*ph->m_vecMoveSpeed.y + ph->m_vecMoveSpeed.z*ph->m_vecMoveSpeed.z);
+			float f = 1.0f / (1.0f + k * speed * ts), t = powf(0.99f, ts);
+			ph->m_vecMoveSpeed.x *= f; ph->m_vecMoveSpeed.y *= f; ph->m_vecMoveSpeed.z *= f;
+			ph->m_vecTurnSpeed.x *= t; ph->m_vecTurnSpeed.y *= t; ph->m_vecTurnSpeed.z *= t;
+			return;
+		}
+	}
+	//- rouz edit (Claude)
 
 	// Delegate to the C implementation
 	Physical_ApplyAirResistance(PHYS(e), (*Timer_GetTimeStep()), ENT(e)->m_status == STATUS_GHOST);

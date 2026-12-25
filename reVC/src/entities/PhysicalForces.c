@@ -5,7 +5,7 @@
 #include "Vector.h" // rouz edit (Claude)
 #include "VectorMath.h"
 
-#define GRAVITY (0.008f)
+#include "PhysicalGravity.h" // rouz edit (Claude)
 
 static VectorMath3 Vec(PhysicalVec v)
 {
@@ -171,6 +171,7 @@ void Physical_ApplySpringDampening(const CPlaceableData *placeable, CPhysicalDat
 #endif
 	float step = timeStep < 3.0f ? timeStep : 3.0f;
 	float impulse = -damping * (speedA + speedB) / 2.0f * self->m_fMass * step * 0.53f;
+	impulse *= sqrtf(GRAVITY_RATIO);	// rouz edit (Claude): the springs go with the gravity, the damping with their root so that they're damped as much
 	if (self->bIsHeavy)
 		impulse *= 2.0f;
 

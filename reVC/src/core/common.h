@@ -390,6 +390,7 @@ typedef struct
 {
 	int window_focus, no_unstreaming, stream_sector_count, remote_bomb, remote_control, ped_cam_change, unlock_traffic_gen, ghost_town, screwy_gravity, status_physics, glue_on_vehs, flight, car_no_cam_move_by_keyboard, clean_bike_backflips, cant_fall_off_bike, car_first_person, tonyhawk, health_regen, no_ambulance, peds_attack_cops;
 	int sa_swimming, sa_skydiving;	// rouz edit (Claude): San Andreas style swimming and free fall
+	int realistic_physics;		// rouz edit (Claude): real gravity, tyre grip and air drag
 	double th_jump_time, th_jump_release_time;
 	int driver_ped_count, veh_locked_count, slippery;
 	void *bomb_veh, *rc_veh, *ctrl_veh, *glue_veh;

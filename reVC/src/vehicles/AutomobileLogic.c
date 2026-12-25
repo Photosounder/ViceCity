@@ -3,6 +3,7 @@
 #include "AutomobileLogic.h"
 #include "Vector.h" // rouz edit (Claude)
 #include "VectorMath.h"
+#include "PhysicalGravity.h" // rouz edit (Claude)
 #include "ModelIds.h"
 #include "DoorTypes.h"
 #include "WheelState.h"
@@ -472,7 +473,7 @@ float Automobile_HealthAfterDamage(float health, float damage, bool isPlayerVehi
 float Automobile_WaterImpulseRatio(float impulseZ, float mass, float timeStep)
 {
 	float ts = timeStep > 0.01f ? timeStep : 0.01f;
-	return impulseZ / (0.008f * mass * ts);
+	return impulseZ / (GRAVITY * mass * ts); // rouz edit (Claude)
 }
 
 float Automobile_WaterResistance(float impulseRatio, float timeStep)

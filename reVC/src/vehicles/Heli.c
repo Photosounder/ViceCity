@@ -731,7 +731,7 @@ Heli_SpawnFlyingComponent(CVehicle *veh, int32 component)
 	op->m_fTurnMass = 25.0f;
 	op->m_fAirResistance = 0.99f;
 	op->m_fElasticity = 0.1f;
-	op->m_fBuoyancy = op->m_fMass*GRAVITY/0.75f;
+	op->m_fBuoyancy = op->m_fMass*GTA_GRAVITY/0.75f; // rouz edit (Claude)
 	os->ObjectCreatedBy = TEMP_OBJECT;
 	oe->bIsStatic = false;
 	os->bIsPickup = false;

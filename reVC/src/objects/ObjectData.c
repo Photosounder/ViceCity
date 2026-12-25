@@ -15,7 +15,7 @@ void re3_assert(const char *expression,const char *file,unsigned int line,const 
 #define ObjectData_Assert(expression) (expression)
 #endif
 
-#define GRAVITY (0.008f)
+#include "PhysicalGravity.h" // rouz edit (Claude)
 
 static CObjectInfo ms_aObjectInfo[NUMOBJECTINFO];
 
@@ -40,7 +40,7 @@ ObjectData_Initialise(const char *filename)
 	ms_aObjectInfo[0].m_fTurnMass = 99999.0f;
 	ms_aObjectInfo[0].m_fAirResistance = 0.99f;
 	ms_aObjectInfo[0].m_fElasticity = 0.1f;
-	ms_aObjectInfo[0].m_fBuoyancy = GRAVITY * ms_aObjectInfo[0].m_fMass * 2.0f;
+	ms_aObjectInfo[0].m_fBuoyancy = GTA_GRAVITY * ms_aObjectInfo[0].m_fMass * 2.0f;
 	ms_aObjectInfo[0].m_fUprootLimit = 0.0f;
 	ms_aObjectInfo[0].m_fCollisionDamageMultiplier = 1.0f;
 	ms_aObjectInfo[0].m_nCollisionDamageEffect = 0;
@@ -122,7 +122,7 @@ ObjectData_Initialise(const char *filename)
 			&ms_aObjectInfo[id].m_fCollisionDamageMultiplier,
 			&damageEffect, &responseCase, &camAvoid);
 
-		ms_aObjectInfo[id].m_fBuoyancy = 100.0f/percentSubmerged * GRAVITY *ms_aObjectInfo[id].m_fMass;
+		ms_aObjectInfo[id].m_fBuoyancy = 100.0f/percentSubmerged * GTA_GRAVITY *ms_aObjectInfo[id].m_fMass;
 		ms_aObjectInfo[id].m_nCollisionDamageEffect = damageEffect;
 		ms_aObjectInfo[id].m_nSpecialCollisionResponseCases = responseCase;
 		ms_aObjectInfo[id].m_bCameraToAvoidThisObject = camAvoid;

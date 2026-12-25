@@ -70,6 +70,8 @@ typedef struct VehicleWheelInput {
 	bool useTimeStepFix;
 	float timeStepFix;
 	int wheelState;				// state of the wheel before
+	bool realistic;				// realistic physics: drive, brake and rolling drag stay within the grip
+	bool handbrake;				// the handbrake holds this wheel, it can still lock
 } VehicleWheelInput;
 // What the friction of a wheel gives
 typedef struct VehicleWheelOutput {
@@ -205,4 +207,6 @@ bool VehicleLogic_AnySpeedAtLeast(float x, float y, float z, float limit);
 bool VehicleLogic_HeightDifferenceBelow(float zA, float zB, float limit);
 // Whether a distance is not smaller than a limit, so it is beyond it
 bool VehicleLogic_IsBeyond(float distance, float limit);
+// Grip of a tyre in the realistic physics mode, friction coefficient times the load on its spring
+float VehicleLogic_RealisticAdhesion(float adhesion, float typicalAdhesion, float gravity, float springConst, float springRatio, float bias, bool heavy);
 //- rouz edit (Claude)

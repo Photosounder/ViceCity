@@ -3737,6 +3737,8 @@ void rouz_init()
 	rouz.unlock_traffic_gen = 0;		// spawn about as many vehicles as possible
 	rouz.ghost_town = 0;			// stop traffic spawning
 	rouz.screwy_gravity = 0;		// gravity cheats, makes more entities be affected by gravity
+	rouz.realistic_physics = 0;		// rouz edit (Claude): real gravity, tyre grip and air drag, toggled with G39
+	Physical_fGravity = GTA_GRAVITY;	// rouz edit (Claude)
 	rouz.ped_mul = 1.f;			// ped spawning limit multiplier
 	rouz.glue_on_vehs = 1;			// prevents sliding when standing on moving vehicle
 	rouz.car_no_cam_move_by_keyboard = 1;	// prevents camera from moving with GetCarGunLeftRight/GetCarGunUpDown

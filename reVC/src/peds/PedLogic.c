@@ -693,6 +693,7 @@ void PedLogic_LimitSurfaceVelocityChange(float *vx, float *vy, bool dieOnVehicle
 	}
 }
 
+#include "PhysicalGravity.h" // rouz edit (Claude)
 #ifndef GRAVITY
 #define GRAVITY (0.008f)
 #endif

@@ -20,7 +20,7 @@ void re3_assert(const char *expression,const char *file,unsigned int line,const 
 #define HandlingMgr_Assert(expression) (expression)
 #endif
 
-#define GRAVITY (0.008f)
+#include "PhysicalGravity.h" // rouz edit (Claude)
 #define SQR(x) ((x) * (x))
 
 static const char *HandlingFilename = "HANDLING.CFG";
@@ -371,7 +371,7 @@ HandlingMgr_ConvertDataToGameUnits(tHandlingData *handling)
 		handling->fTurnMass *= 5.0f;
 	handling->fInvMass = 1.0f/handling->fMass;
 	handling->fCollisionDamageMultiplier *= 2000.0f/handling->fMass;
-	handling->fBuoyancy = 100.0f/handling->nPercentSubmerged * GRAVITY*handling->fMass;
+	handling->fBuoyancy = 100.0f/handling->nPercentSubmerged * GTA_GRAVITY*handling->fMass; // rouz edit (Claude)
 
 	// Don't quite understand this. What seems to be going on is that
 	// we calculate a drag (air resistance) deceleration for a given velocity and

@@ -45,7 +45,8 @@ bool Physical_ApplyFrictionSurface(CEntity *physical, float adhesiveLimit, CColP
 void Physical_SetDamagedPieceRecordImpl(CEntity *physical, uint16 piece, float impulse, CEntity *entity, float nx, float ny, float nz);
 //- rouz edit (Claude)
 
-#define GRAVITY (0.008f)
+#include "PhysicalGravity.h" // rouz edit (Claude)
+float Physical_AirDensity(float z); // rouz edit (Claude): air density in kg/m^3 at a height in metres
 
 //+ rouz edit (Claude)
 // C entry point: speed of a point of a physical entity, given as its offset from the centre

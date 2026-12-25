@@ -16,7 +16,7 @@ Projectile_Init(CProjectile *projectile, int32 model)
 	ph->m_fTurnMass = 1.0f;
 	ph->m_fAirResistance = 0.99999f;
 	ph->m_fElasticity = 0.75f;
-	ph->m_fBuoyancy = GRAVITY * ph->m_fMass * 0.1f;
+	ph->m_fBuoyancy = GTA_GRAVITY * ph->m_fMass * 0.1f; // rouz edit (Claude)
 	o->base.base.entity.bExplosionProof = true;
 	Entity_SetModelIndex((CEntity*)projectile, model);
 	o->object.ObjectCreatedBy = MISSION_OBJECT;

@@ -922,6 +922,8 @@ Vehicle_ProcessWheel(CVehicle *veh, const CVector *wheelFwd, const CVector *whee
 #endif
 	wheelInput.timeStepFix = Timer_GetTimeStepFix();
 	wheelInput.wheelState = *wheelState;
+	wheelInput.realistic = rouz.realistic_physics != 0;	// rouz edit (Claude)
+	wheelInput.handbrake = v->bIsHandbrakeOn && !wheelInput.isFrontWheel;	// rouz edit (Claude)
 	VehicleWheelOutput wheelOutput;
 	VehicleLogic_ProcessWheel(&wheelInput, &bAlreadySkidding, &wheelOutput);
 	float fwd = wheelOutput.fwd;

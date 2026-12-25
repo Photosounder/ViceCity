@@ -16,6 +16,7 @@
 #include "EntityLayout.h"
 #include "CarNodes.h"
 #include "VehicleDoors.h"
+#include "PhysicalGravity.h"
 
 static float MagSqr(PhysicalVec v)
 {
@@ -391,6 +392,23 @@ void VehicleLogic_HeliStabilise(float upZ, float rightZ, float forwardZ, float f
 		*upFwd = forwardZ < 0.0f ? -formLift : formLift;
 	}
 }
+// Slip angles of a realistic tyre as tangents, it has its full grip up to 8 degrees and only its sliding grip from 25 degrees
+#define REALISTIC_TYRE_PEAK_SLIP 0.1405f
+#define REALISTIC_TYRE_SLIDE_SLIP 0.4663f
+
+// Share of its grip a realistic tyre keeps at the slip angle of its contact point, between all of it and its sliding grip
+static float RealisticSlipGrip(float contactSpeedFwd, float contactSpeedRight, float tractionLoss)
+{
+	// Tangent of the slip angle, with a floor on the rolling speed so a nearly stopped wheel counts as sliding
+	float fwd = fabsf(contactSpeedFwd);
+	float slip = fabsf(contactSpeedRight) / (fwd > 0.02f ? fwd : 0.02f);
+
+	// Fade from the full grip at the peak slip to the sliding grip
+	float x = (slip - REALISTIC_TYRE_PEAK_SLIP) / (REALISTIC_TYRE_SLIDE_SLIP - REALISTIC_TYRE_PEAK_SLIP);
+	x = x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x;
+	return 1.0f - (1.0f - tractionLoss) * x;
+}
+
 void VehicleLogic_ProcessWheel(const VehicleWheelInput *in, bool *alreadySkidding, VehicleWheelOutput *out)
 {
 	float thrust = in->thrust;
@@ -410,12 +428,13 @@ void VehicleLogic_ProcessWheel(const VehicleWheelInput *in, bool *alreadySkiddin
 		thrust = 0.0f;
 	bool bDriving = thrust != 0.0f;
 
-	if (wheelState != WHEEL_STATE_NORMAL)
+	// Realistic tyres don't go by past skids, their slip angle sets their grip below
+	if (wheelState != WHEEL_STATE_NORMAL && !in->realistic)
 		*alreadySkidding = true;
 	wheelState = WHEEL_STATE_NORMAL;
 
 	adhesion *= in->timeStep;
-	if (*alreadySkidding)
+	if (*alreadySkidding && !in->realistic)
 		adhesion *= in->tractionLoss;
 
 	if (in->slippery) {
@@ -434,6 +453,20 @@ void VehicleLogic_ProcessWheel(const VehicleWheelInput *in, bool *alreadySkiddin
 			float fwdspeed = contactSpeedFwd < in->burstSpeedMax ? contactSpeedFwd : in->burstSpeedMax;
 			right += fwdspeed * General_GetRandomNumberInRangeFloat(-in->burstTyreMod, in->burstTyreMod);
 		}
+	}
+
+	// Realistic drive and brake only use the grip the sideways force leaves, like a driver easing off the pedals
+	float spareGrip = adhesion;
+	if (in->realistic) {
+		float spareSq = adhesion * adhesion - right * right;
+		float minSq = 0.04f * adhesion * adhesion;
+		spareGrip = sqrtf(spareSq > minSq ? spareSq : minSq);
+		if (thrust > spareGrip)
+			thrust = spareGrip;
+		else if (thrust < -spareGrip)
+			thrust = -spareGrip;
+		if (bBraking && !in->handbrake && brake > spareGrip)
+			brake = spareGrip;
 	}
 
 	if (bDriving) {
@@ -462,6 +495,13 @@ void VehicleLogic_ProcessWheel(const VehicleWheelInput *in, bool *alreadySkiddin
 					brake = in->wheelFriction / in->mass;
 				if (in->useTimeStepFix)
 					brake *= in->timeStepFix;
+
+				// Realistic rolling drag is scaled like the engine and can't lock a rolling wheel
+				if (in->realistic) {
+					brake *= REAL_GRAVITY / GTA_GRAVITY;
+					if (brake > spareGrip)
+						brake = spareGrip;
+				}
 			}
 		}
 
@@ -490,6 +530,10 @@ void VehicleLogic_ProcessWheel(const VehicleWheelInput *in, bool *alreadySkiddin
 
 		float l = sqrtf(speedSq);
 		float tractionLoss = *alreadySkidding ? 1.0f : in->tractionLoss;
+
+		// Realistic tyres keep their grip up to their peak slip angle and lose it gradually, locked ones slide
+		if (in->realistic)
+			tractionLoss = wheelState == WHEEL_STATE_FIXED ? in->tractionLoss : RealisticSlipGrip(contactSpeedFwd, contactSpeedRight, in->tractionLoss);
 		right *= adhesion * tractionLoss / l;
 		fwd *= adhesion * tractionLoss / l;
 	}
@@ -1006,5 +1050,19 @@ bool VehicleLogic_HeightDifferenceBelow(float zA, float zB, float limit)
 bool VehicleLogic_IsBeyond(float distance, float limit)
 {
 	return !(distance < limit);
+}
+// Grip of a tyre in the realistic physics mode, as the most speed it can take off per step: a friction coefficient times
+// the load on its spring as an acceleration, the coefficient being the game's fixed grip relative to the grip it gives a typical tyre
+float VehicleLogic_RealisticAdhesion(float adhesion, float typicalAdhesion, float gravity, float springConst, float springRatio, float bias, bool heavy)
+{
+	float compression = 1.0f - springRatio;
+	float load;
+
+	if (compression <= 0.0f)
+		return 0.0f;
+	load = gravity * springConst * compression * bias * 2.0f;
+	if (heavy)
+		load *= 0.75f;
+	return adhesion / typicalAdhesion * load;
 }
 //- rouz edit (Claude)

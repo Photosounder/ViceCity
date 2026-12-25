@@ -198,6 +198,29 @@ static void TurnForce(void *e, CVector j, CVector p) { Physical_ApplyTurnForce(P
 static void SpringCollisionAlt(void *e, float k, CVector dir, CVector point, float ratio, float bias, CColPoint *contact) { Physical_ApplySpringCollisionAlt(PLACE(e), PHYS(e), *Timer_GetTimeStep(), k, dir, point, ratio, bias, contact); }
 static void SpringDampening(void *e, float damping, CVector dir, CVector point, CVector speed) { Physical_ApplySpringDampening(PLACE(e), PHYS(e), *Timer_GetTimeStep(), damping, dir, point, speed); }
 static FireVector FireVec(CVector v) { FireVector f = { v.x, v.y, v.z }; return f; }
+
+//+ rouz edit (Claude)
+// Grip a typical car tyre gets from the game on a dry road, rubber on road 4.5 times the traction of an average traction multiplier of 0.9,
+// in the realistic physics mode it stands for a friction coefficient of 1
+#define REALISTIC_CAR_TYPICAL_TRACTION 0.9f
+#define REALISTIC_CAR_TYPICAL_ADHESION (4.5f * 0.004f * REALISTIC_CAR_TYPICAL_TRACTION / 4.0f)
+
+// In the realistic physics mode a tyre grips with the load its spring carries, the game's fixed grip only gives its friction coefficient
+static float
+RealisticWheelAdhesion(void *veh, int wheel, float adhesion)
+{
+	CVehicleData *vd = VEH(veh);
+	float bias;
+
+	if (!rouz.realistic_physics)
+		return adhesion;
+	bias = vd->pHandling->fSuspensionBias;
+	if (wheel == CARWHEEL_REAR_LEFT || wheel == CARWHEEL_REAR_RIGHT)
+		bias = 1.0f - bias;
+	return VehicleLogic_RealisticAdhesion(adhesion, REALISTIC_CAR_TYPICAL_ADHESION, GRAVITY, vd->pHandling->fSuspensionForceLevel,
+		AUTO(veh)->m_aSuspensionSpringRatio[wheel], bias, PHYS(veh)->bIsHeavy);
+}
+//- rouz edit (Claude)
 static CVector PointSpeed(void *e, CVector r) { return Physical_GetSpeed(PHYS(e), r); }
 
 // The collision model of an entity, as CEntity::GetColModel
@@ -1126,6 +1149,11 @@ Automobile_ProcessControl(CVehicle *veh)
 			gripCheat = false;
 		float acceleration = Transmission_CalculateDriveAcceleration(&vd->pHandling->Transmission, &vd->m_fGasPedal, &vd->m_nCurrentGear, &vd->m_fChangeGearTime, &fwdSpeed, gripCheat);
 		acceleration /= ph->m_fForceMultiplier;
+		//+ rouz edit (Claude)
+		// Realistic engines push like real cars, the game's are tuned to its double gravity
+		if(rouz.realistic_physics)
+			acceleration *= REAL_GRAVITY / GTA_GRAVITY;
+		//- rouz edit (Claude)
 
 		if((!!(vd->pHandling->Flags & HANDLING_IS_HELI)) || (!!(vd->pHandling->Flags & HANDLING_IS_PLANE)))
 			acceleration = 0.0f;
@@ -1158,6 +1186,11 @@ Automobile_ProcessControl(CVehicle *veh)
 		float brakeBiasRear  = wheelBiases[1];	// looks like a bug, but it was correct in III...
 		float tractionBiasFront = wheelBiases[2];
 		float tractionBiasRear  = wheelBiases[3];
+		//+ rouz edit (Claude)
+		// Realistic grip comes from the load on each wheel, which already shares it between the axles
+		if(rouz.realistic_physics)
+			tractionBiasFront = tractionBiasRear = 1.0f;
+		//- rouz edit (Claude)
 
 		// Count how many wheels are touching the ground
 
@@ -1240,6 +1273,7 @@ Automobile_ProcessControl(CVehicle *veh)
 				// Delegate the adhesion of the wheel to the C implementation
 				float adhesion = Automobile_WheelAdhesion(SurfaceTable_GetAdhesiveLimit(&(au->m_aWheelColPoints[CARWHEEL_FRONT_LEFT])), traction, ed->m_status == STATUS_PLAYER,
 					ed->m_status == STATUS_PLAYER ? SurfaceTable_GetWetMultiplier(au->m_aWheelColPoints[CARWHEEL_FRONT_LEFT].surfaceB) : 1.0f);
+				adhesion = RealisticWheelAdhesion(veh, CARWHEEL_FRONT_LEFT, adhesion); // rouz edit (Claude)
 				WheelState[CARWHEEL_FRONT_LEFT] = au->m_aWheelState[CARWHEEL_FRONT_LEFT];
 
 				if(Damage_GetWheelStatus(&au->Damage, CARWHEEL_FRONT_LEFT) == WHEEL_STATUS_BURST)
@@ -1265,6 +1299,7 @@ Automobile_ProcessControl(CVehicle *veh)
 				// Delegate the adhesion of the wheel to the C implementation
 				float adhesion = Automobile_WheelAdhesion(SurfaceTable_GetAdhesiveLimit(&(au->m_aWheelColPoints[CARWHEEL_FRONT_RIGHT])), traction, ed->m_status == STATUS_PLAYER,
 					ed->m_status == STATUS_PLAYER ? SurfaceTable_GetWetMultiplier(au->m_aWheelColPoints[CARWHEEL_FRONT_RIGHT].surfaceB) : 1.0f);
+				adhesion = RealisticWheelAdhesion(veh, CARWHEEL_FRONT_RIGHT, adhesion); // rouz edit (Claude)
 				WheelState[CARWHEEL_FRONT_RIGHT] = au->m_aWheelState[CARWHEEL_FRONT_RIGHT];
 
 				if(Damage_GetWheelStatus(&au->Damage, CARWHEEL_FRONT_RIGHT) == WHEEL_STATUS_BURST)
@@ -1337,6 +1372,7 @@ Automobile_ProcessControl(CVehicle *veh)
 				// Delegate the adhesion of the wheel to the C implementation
 				float adhesion = Automobile_WheelAdhesion(SurfaceTable_GetAdhesiveLimit(&(au->m_aWheelColPoints[CARWHEEL_REAR_LEFT])), rearTraction, ed->m_status == STATUS_PLAYER,
 					ed->m_status == STATUS_PLAYER ? SurfaceTable_GetWetMultiplier(au->m_aWheelColPoints[CARWHEEL_REAR_LEFT].surfaceB) : 1.0f);
+				adhesion = RealisticWheelAdhesion(veh, CARWHEEL_REAR_LEFT, adhesion); // rouz edit (Claude)
 				WheelState[CARWHEEL_REAR_LEFT] = au->m_aWheelState[CARWHEEL_REAR_LEFT];
 
 				if(Damage_GetWheelStatus(&au->Damage, CARWHEEL_REAR_LEFT) == WHEEL_STATUS_BURST)
@@ -1369,6 +1405,7 @@ Automobile_ProcessControl(CVehicle *veh)
 				// Delegate the adhesion of the wheel to the C implementation
 				float adhesion = Automobile_WheelAdhesion(SurfaceTable_GetAdhesiveLimit(&(au->m_aWheelColPoints[CARWHEEL_REAR_RIGHT])), rearTraction, ed->m_status == STATUS_PLAYER,
 					ed->m_status == STATUS_PLAYER ? SurfaceTable_GetWetMultiplier(au->m_aWheelColPoints[CARWHEEL_REAR_RIGHT].surfaceB) : 1.0f);
+				adhesion = RealisticWheelAdhesion(veh, CARWHEEL_REAR_RIGHT, adhesion); // rouz edit (Claude)
 				WheelState[CARWHEEL_REAR_RIGHT] = au->m_aWheelState[CARWHEEL_REAR_RIGHT];
 
 				if(Damage_GetWheelStatus(&au->Damage, CARWHEEL_REAR_RIGHT) == WHEEL_STATUS_BURST)
@@ -1424,6 +1461,7 @@ Automobile_ProcessControl(CVehicle *veh)
 				// Delegate the adhesion of the wheel to the C implementation
 				float adhesion = Automobile_WheelAdhesion(SurfaceTable_GetAdhesiveLimit(&(au->m_aWheelColPoints[CARWHEEL_FRONT_LEFT])), traction, ed->m_status == STATUS_PLAYER,
 					ed->m_status == STATUS_PLAYER ? SurfaceTable_GetWetMultiplier(au->m_aWheelColPoints[CARWHEEL_FRONT_LEFT].surfaceB) : 1.0f);
+				adhesion = RealisticWheelAdhesion(veh, CARWHEEL_FRONT_LEFT, adhesion); // rouz edit (Claude)
 				WheelState[CARWHEEL_FRONT_LEFT] = au->m_aWheelState[CARWHEEL_FRONT_LEFT];
 
 				if(Damage_GetWheelStatus(&au->Damage, CARWHEEL_FRONT_LEFT) == WHEEL_STATUS_BURST)
@@ -1449,6 +1487,7 @@ Automobile_ProcessControl(CVehicle *veh)
 				// Delegate the adhesion of the wheel to the C implementation
 				float adhesion = Automobile_WheelAdhesion(SurfaceTable_GetAdhesiveLimit(&(au->m_aWheelColPoints[CARWHEEL_FRONT_RIGHT])), traction, ed->m_status == STATUS_PLAYER,
 					ed->m_status == STATUS_PLAYER ? SurfaceTable_GetWetMultiplier(au->m_aWheelColPoints[CARWHEEL_FRONT_RIGHT].surfaceB) : 1.0f);
+				adhesion = RealisticWheelAdhesion(veh, CARWHEEL_FRONT_RIGHT, adhesion); // rouz edit (Claude)
 				WheelState[CARWHEEL_FRONT_RIGHT] = au->m_aWheelState[CARWHEEL_FRONT_RIGHT];
 
 				if(Damage_GetWheelStatus(&au->Damage, CARWHEEL_FRONT_RIGHT) == WHEEL_STATUS_BURST)
@@ -3047,6 +3086,35 @@ static float fMouseCentreRange = 0.35f;
 static float fMouseSteerSens = -0.0035f;
 static float fMouseCentreMult = 0.975f;
 
+//+ rouz edit (Claude)
+// Slip angle of the front tyres the realistic steering allows on top of the angle that uses all the grip, near their peak grip
+#define REALISTIC_STEER_PEAK_SLIP DEGTORAD(4.0f)
+
+// In the realistic physics mode the player steers like a driver who only turns the wheels as far as the tyres can follow,
+// the angle that turns the car with all the grip of a dry road at this speed plus a few degrees of slip
+static float
+RealisticSteerAngle(CVehicle *veh, float steerAngle, float speed)
+{
+	CVehicleData *vd = VEH(veh);
+	CColModel *colModel;
+	float wheelBase, mu, maxAngle;
+
+	if (!rouz.realistic_physics)
+		return steerAngle;
+
+	// Wheelbase from the spring lines of the left wheels
+	colModel = vd->bUsingSpecialColModel ? &World_Players[World_PlayerInFocus].m_ColModel : EntityColModel(veh);
+	if (colModel == NULL || colModel->numLines < 4)
+		return steerAngle;
+	wheelBase = Abs(colModel->lines[CARWHEEL_FRONT_LEFT].p0.y - colModel->lines[CARWHEEL_REAR_LEFT].p0.y);
+
+	// Angle that turns with all the grip at this speed, tan = wheelbase * mu g / v^2
+	mu = vd->pHandling->fTractionMultiplier / REALISTIC_CAR_TYPICAL_TRACTION;
+	maxAngle = atanf(wheelBase * mu * GRAVITY / Max(speed * speed, 1e-6f)) + REALISTIC_STEER_PEAK_SLIP;
+	return Clamp(steerAngle, -maxAngle, maxAngle);
+}
+//- rouz edit (Claude)
+
 void
 Automobile_ProcessControlInputs(CVehicle *veh, uint8 pad)
 {
@@ -3093,6 +3161,7 @@ Automobile_ProcessControlInputs(CVehicle *veh, uint8 pad)
 	// Actually turn wheels
 	// Delegate the angle of the wheels to the C implementation
 	vd->m_fSteerAngle = AutomobileLogic_WheelAngle(vd->m_fSteerInput, vd->pHandling->fSteeringLock);
+	vd->m_fSteerAngle = RealisticSteerAngle(veh, vd->m_fSteerAngle, speed);	// rouz edit (Claude)
 
 	if(vd->bComedyControls){
 		// Delegate the comedy controls to the C implementation
@@ -5286,7 +5355,7 @@ Automobile_SpawnFlyingComponent(CVehicle *veh, int32 component, uint32 type)
 	PHYS(obj)->m_fTurnMass = 25.0f;
 	PHYS(obj)->m_fAirResistance = 0.97f;
 	PHYS(obj)->m_fElasticity = 0.1f;
-	PHYS(obj)->m_fBuoyancy = PHYS(obj)->m_fMass*GRAVITY/0.75f;
+	PHYS(obj)->m_fBuoyancy = PHYS(obj)->m_fMass*GTA_GRAVITY/0.75f; // rouz edit (Claude)
 	OBJ(obj)->ObjectCreatedBy = TEMP_OBJECT;
 	(ENT(obj)->bIsStatic = false);
 	OBJ(obj)->bIsPickup = false;

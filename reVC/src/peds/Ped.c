@@ -2133,7 +2133,7 @@ Ped_ProcessBuoyancy(CPed *ped)
 	if (PedLogic_DyingOrDead(PED(ped)))
 		buoyancyLevel = 1.8f;
 
-	if (Buoyancy_ProcessBuoyancy((CEntity*)ped, GRAVITY * ph->m_fMass * buoyancyLevel, &buoyancyPoint, &buoyancyImpulse)) {
+	if (Buoyancy_ProcessBuoyancy((CEntity*)ped, GTA_GRAVITY * ph->m_fMass * buoyancyLevel, &buoyancyPoint, &buoyancyImpulse)) {
 		ed->bTouchingWater = true;
 		CEntity *entity;
 		CColPoint point;
@@ -2956,7 +2956,7 @@ Ped_ProcessControlBase(CPed *ped)
 			}
 		}
 
-		if (PedLogic_InAirDrag(pd->bIsStanding, PVEC(ph->m_vecMoveSpeed).z)) {
+		if (!rouz.realistic_physics && PedLogic_InAirDrag(pd->bIsStanding, PVEC(ph->m_vecMoveSpeed).z)) { // rouz edit (Claude): the real air drag does it in the realistic physics mode
 			// Delegate the air resistance to the C implementation
 			float airResistance = PedLogic_AirResistanceFactor((*Timer_GetTimeStep()));
 
@@ -8941,10 +8941,16 @@ Ped_FinishLaunchCB(CAnimBlendAssociation *animAssoc, void *arg)
 
 	velocityFromAnim *= rouz.ped_jump_fwd;	// rouz edit
 
+	//+ rouz edit (Claude)
+	// Under a weaker gravity the jump goes as high and as far as before by leaving slower, it just takes longer
+	float jumpScale = sqrtf(GRAVITY_RATIO);
+	velocityFromAnim *= jumpScale;
+	//- rouz edit (Claude)
+
 	if (Ped_IsPlayer((CEntity*)ped) || PED(ped)->m_pedInObjective && Ped_IsPlayer((CEntity*)PED(ped)->m_pedInObjective))
-		Physical_ApplyMoveForce(PHYS(ped), 0.0f, 0.0f, rouz.ped_jump_vert*8.5f);	// rouz edit
+		Physical_ApplyMoveForce(PHYS(ped), 0.0f, 0.0f, rouz.ped_jump_vert*8.5f * jumpScale);	// rouz edit
 	else
-		Physical_ApplyMoveForce(PHYS(ped), 0.0f, 0.0f, 4.5f);
+		Physical_ApplyMoveForce(PHYS(ped), 0.0f, 0.0f, 4.5f * jumpScale); // rouz edit (Claude)
 
 	if (sq(velocityFromAnim) > VMagSqr2D(PVEC(PHYS(ped)->m_vecMoveSpeed)) || PED(ped)->m_pCurrentPhysSurface) {
 

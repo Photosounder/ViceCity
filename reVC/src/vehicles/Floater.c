@@ -195,6 +195,9 @@ Buoyancy_ProcessBuoyancy(CEntity *phys, float buoyancy, CVector *point, CVector 
 	if(!StartProcess(s, phys))
 		return false;
 
+	// The buoyancy was worked out for the game's gravity, it goes with the current one like the weight it holds up
+	buoyancy *= GRAVITY_RATIO;
+
 	PreCalcSetup(s, phys, buoyancy);
 	SimpleCalcBuoyancy(s);
 	f = CalcBuoyancyForce(s, point, impulse);
@@ -239,6 +242,10 @@ Buoyancy_ProcessBuoyancyBoat(CEntity *veh, float buoyancy, CVector *point, CVect
 
 	if(!StartProcess(s, veh))
 		return false;
+
+	// The buoyancy was worked out for the game's gravity, it goes with the current one like the weight it holds up
+	buoyancy *= GRAVITY_RATIO;
+
 	PreCalcSetup(s, veh, buoyancy);
 
 	distribution = BoatVolumeDistribution(ENT(veh)->m_modelIndex);

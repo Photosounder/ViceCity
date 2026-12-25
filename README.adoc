@@ -182,6 +182,10 @@ A sort of ollie is best achieved by a jump quickly followed by a backflip which 
 
 My new favourite cheat. Driving with normal tires is so boring, this makes tires only have 20% as much force from friction. This applies to all cars, not just yours, but currently doesn't apply to bikes (it could but I just haven't done it yet).
 
+==== G39 - Realistic physics
+
+I just found out (December 2026) that gravity in the 3D era GTA games isn't 9.8 m/s² at all, it's 20 m/s². So I asked Opus 5.5 to make a mode with realistic physics, air drag, tire drag and so on based on that. This is definitely not better and I'm not convinced that this is realistic, but it is what it is.
+
 ==== G41 - Flip vehicle
 
 Makes your vehicle horizontal while conserving its heading and stops it from spinning if in mid-air. Also applies to your remote controlled vehicle.

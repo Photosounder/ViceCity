@@ -41,7 +41,7 @@ StingerSegment_Init(CEntity *self)
 	ph->m_fTurnMass = 1.0f;
 	ph->m_fAirResistance = 0.99999f;
 	ph->m_fElasticity = 0.75f;
-	ph->m_fBuoyancy = GRAVITY * ph->m_fMass * 0.1f;
+	ph->m_fBuoyancy = GTA_GRAVITY * ph->m_fMass * 0.1f; // rouz edit (Claude)
 	ENT(self)->bExplosionProof = true;
 	Entity_SetModelIndex(self, MI_PLC_STINGER);
 	o->object.ObjectCreatedBy = CONTROLLED_SUB_OBJECT;

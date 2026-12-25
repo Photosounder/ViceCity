@@ -150,6 +150,28 @@ SpringCollisionAlt(void *e, float k, CVector dir, CVector point, float ratio, fl
 	Physical_ApplySpringCollisionAlt(Entity_GetPlaceable((CEntity*)e), PHYS(e), *Timer_GetTimeStep(), k, dir, point, ratio, bias, contact);
 }
 
+//+ rouz edit (Claude)
+// Grip a typical bike tyre gets from the game on a dry road, rubber on road 4.5 times the traction of a traction multiplier of 1.5,
+// in the realistic physics mode it stands for a friction coefficient of 1
+#define REALISTIC_BIKE_TYPICAL_ADHESION (4.5f * 0.004f * 1.5f / 4.0f)
+
+// In the realistic physics mode a wheel grips with the load carried by its two springs, the game's fixed grip only gives its friction coefficient
+static float
+RealisticBikeWheelAdhesion(CVehicle *veh, bool front, float adhesion)
+{
+	CVehicleData *v = VEH(veh);
+	CBikeData *b = BIKE(veh);
+	float bias = front ? v->pHandling->fSuspensionBias : 1.0f - v->pHandling->fSuspensionBias;
+	int line1 = front ? BIKESUSP_F1 : BIKESUSP_R1, line2 = front ? BIKESUSP_F2 : BIKESUSP_R2;
+	float k = v->pHandling->fSuspensionForceLevel;
+
+	if (!rouz.realistic_physics)
+		return adhesion;
+	return VehicleLogic_RealisticAdhesion(adhesion, REALISTIC_BIKE_TYPICAL_ADHESION, GRAVITY, k, b->m_aSuspensionSpringRatio[line1], bias, false)
+		+ VehicleLogic_RealisticAdhesion(adhesion, REALISTIC_BIKE_TYPICAL_ADHESION, GRAVITY, k, b->m_aSuspensionSpringRatio[line2], bias, false);
+}
+//- rouz edit (Claude)
+
 static void
 SpringDampening(void *e, float damping, CVector dir, CVector point, CVector speed)
 {
@@ -388,6 +410,7 @@ ProcessFrontWheel(CVehicle *veh, bool fullMatrix, int frontLine, CVector frontCo
 		SurfaceTable_GetAdhesionGroup(b->m_aWheelColPoints[frontLine].surfaceB), e->m_status == STATUS_PLAYER,
 		e->m_status == STATUS_PLAYER ? SurfaceTable_GetWetMultiplier(b->m_aWheelColPoints[frontLine].surfaceB) : 1.0f,
 		b->m_wheelStatus[BIKEWHEEL_FRONT] == WHEEL_STATUS_BURST, &adhesionDestab);
+	adhesion = RealisticBikeWheelAdhesion(veh, true, adhesion); // rouz edit (Claude)
 	WheelState[BIKEWHEEL_FRONT] = b->m_aWheelState[BIKEWHEEL_FRONT];
 	CVector contactSpeed = PointSpeed(veh, frontContact);
 	Vehicle_ProcessBikeWheel(veh, &wheelFwd, &wheelRight,
@@ -1071,6 +1094,7 @@ Bike_ProcessControl(CVehicle *veh)
 				SurfaceTable_GetAdhesionGroup(b->m_aWheelColPoints[rearLine].surfaceB), e->m_status == STATUS_PLAYER,
 				e->m_status == STATUS_PLAYER ? SurfaceTable_GetWetMultiplier(b->m_aWheelColPoints[rearLine].surfaceB) : 1.0f,
 				b->m_wheelStatus[BIKEWHEEL_REAR] == WHEEL_STATUS_BURST, &adhesionDestab);
+			adhesion = RealisticBikeWheelAdhesion(veh, false, adhesion); // rouz edit (Claude)
 			WheelState[BIKEWHEEL_REAR] = b->m_aWheelState[BIKEWHEEL_REAR];
 			CVector contactSpeed = PointSpeed(veh, rearContact);
 			Vehicle_ProcessBikeWheel(veh, &wheelFwd, &wheelRight,

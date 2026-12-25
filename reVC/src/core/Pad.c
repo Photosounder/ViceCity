@@ -50,6 +50,7 @@
 #include "CarCtrl.h"
 #include "TrafficLights.h"
 #include "Bike.h"	// rouz edit, added for fixing bikes
+#include "PhysicalGravity.h" // rouz edit (Claude)
 #include "GameLogic.h"	// rouz edit
 #include "Pools.h" // rouz edit (ChatGPT)
 #include "Messages.h"	// rouz edit
@@ -1639,6 +1640,18 @@ Pad_AddToPCCheatString(CPad *pad, char c)
 		swprintf(msg, 64, L"Slippery tires %ls", rouz.slippery ? L"on" : L"off");
 		Hud_SetHelpMessageEx((wchar *) msg, true, false);
 	}
+
+	//+ rouz edit (Claude)
+	// rouz realistic physics, real gravity with the tyre grip and the air drag that go with it
+	// "G39"
+	if (!_CHEATCMP("93G"))
+	{
+		rouz.realistic_physics ^= 1;
+		Physical_fGravity = rouz.realistic_physics ? REAL_GRAVITY : GTA_GRAVITY;
+		swprintf(msg, 64, L"Realistic physics %ls", rouz.realistic_physics ? L"on" : L"off");
+		Hud_SetHelpMessageEx((wchar *) msg, true, false);
+	}
+	//- rouz edit (Claude)
 
 	// rouz flip car
 	// "G41"
