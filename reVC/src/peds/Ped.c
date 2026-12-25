@@ -4959,7 +4959,9 @@ Ped_PreRenderImpl(CPed *ped)
 			bIsPedDrivingBikeOrOpenTopCar = true;
 	}
 
-	if (bIsWindModifierTurnedOn || bIsPedDrivingBikeOrOpenTopCar) {
+	bool bIsPedSkydiving = PlayerSwim_IsSkydiving(ped); // rouz edit (Claude)
+
+	if (bIsWindModifierTurnedOn || bIsPedDrivingBikeOrOpenTopCar || bIsPedSkydiving) { // rouz edit (Claude)
 		float fWindMult = 0.0f;
 		if (bIsPedDrivingBikeOrOpenTopCar) {
 			fWindMult = VDot(PVEC(PHYS(pd->m_pMyVehicle)->m_vecMoveSpeed), FWD(ped));
@@ -4972,6 +4974,12 @@ Ped_PreRenderImpl(CPed *ped)
 		if (bIsWindModifierTurnedOn)
 			// Delegate the limited wind to the C implementation
 			fWindMult = PedLogic_LimitedWindMult(fWindMult, fAnyDirectionShift);
+
+		//+ rouz edit (Claude)
+		// The air rushing past a free falling body flaps the clothes with the airspeed, no more than at the top speed of a bike
+		if (bIsPedSkydiving)
+			fWindMult = Max(fWindMult, Min(VMag(PVEC(ph->m_vecMoveSpeed)), 1.0f));
+		//- rouz edit (Claude)
 
 		// Use the C helper and retain the original typed SDK result
 		RpHAnimHierarchy* hier = ((RpHAnimHierarchy*)GetAnimHierarchyFromSkinClump(((RpClump*)ed->m_rwObject)));
