@@ -4,8 +4,6 @@
 #include "PhysicalSectors.h"
 #include "EntityTypes.h"
 #include "EntityStatus.h"
-#include "WorldSectors.h" // rouz edit (Claude)
-#include "PlayerSwim.h" // rouz edit (Claude)
 
 void re3_assert(const char *expression, const char *file, unsigned int line, const char *function);
 #ifndef MASTER
@@ -24,21 +22,10 @@ CRect Physical_GetBoundRect(const CPlaceableData *placeable, const CEntityData *
 	return Rect_Make(c[0] - radius, c[1] - radius, c[0] + radius, c[1] + radius);
 }
 
-//+ rouz edit (Claude)
-// Temporary report of an entity whose bounds left the world, for the debugging of the swimming
-static CRect CheckedBoundRect(CPhysicalStruct *self)
-{
-	CRect bounds = Physical_GetBoundRect(&self->base.placeable, &self->base.entity);
-	if (!(bounds.left >= WORLD_MIN_X && bounds.right < WORLD_MAX_X && bounds.top >= WORLD_MIN_Y && bounds.bottom < WORLD_MAX_Y))
-		PlayerSwim_ReportBadEntity(self, bounds.left, bounds.top, bounds.right, bounds.bottom);
-	return bounds;
-}
-//- rouz edit (Claude)
-
 void Physical_Add(CPhysicalStruct *self, CSector *sectors)
 {
 	int x, y;
-	EntitySectorRange r = Entity_ComputeSectorRange(CheckedBoundRect(self)); // rouz edit (Claude)
+	EntitySectorRange r = Entity_ComputeSectorRange(Physical_GetBoundRect(&self->base.placeable, &self->base.entity));
 
 	for (y = r.ystart; y <= r.yend; y++)
 		for (x = r.xstart; x <= r.xend; x++) {
@@ -69,7 +56,7 @@ void Physical_Remove(CPhysicalStruct *self)
 void Physical_RemoveAndAdd(CPhysicalStruct *self, CSector *sectors)
 {
 	int x, y;
-	EntitySectorRange r = Entity_ComputeSectorRange(CheckedBoundRect(self)); // rouz edit (Claude)
+	EntitySectorRange r = Entity_ComputeSectorRange(Physical_GetBoundRect(&self->base.placeable, &self->base.entity));
 	CEntryInfoNode *node;
 
 	// we'll try to recycle nodes from here

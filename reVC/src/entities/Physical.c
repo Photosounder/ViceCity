@@ -33,6 +33,7 @@
 #include "AutomobileLayout.h"
 #include "BikeLayout.h"
 #include "WorldSectors.h"
+#include "Camera.h"
 
 #define ENT(e) Entity_GetData(e)
 #define PHYS(e) Physical_GetData(e)
@@ -215,9 +216,49 @@ Physical_RemoveImpl(CEntity *e)
 	Physical_Remove((CPhysicalStruct*)e);
 }
 
+// Moves an entity sideways, its rendered frame too since some callers already synced it for this frame
+static void
+ShiftForWrap(CEntity *e, float dx, float dy)
+{
+	CMatrix *m = MAT(e);
+	m->px += dx;
+	m->py += dy;
+	Matrix_UpdateRW(m);
+	Entity_UpdateRwFrame(e);
+}
+
+// Moves a vehicle, ped or object whose centre went past an edge of the world over to the opposite edge, keeping its speed
+// and orientation, along with the people in it and the camera following it, so the world wraps around instead of ending
+static void
+Physical_WrapAtWorldEdge(CEntity *e)
+{
+	CMatrix *m = MAT(e);
+	float wrapsX = floorf((m->px - WORLD_MIN_X) / WORLD_SIZE_X);
+	float wrapsY = floorf((m->py - WORLD_MIN_Y) / WORLD_SIZE_Y);
+	float dx, dy;
+	if (!(isfinite(wrapsX) && isfinite(wrapsY)) || (wrapsX == 0.0f && wrapsY == 0.0f))
+		return;
+	dx = -wrapsX * WORLD_SIZE_X;
+	dy = -wrapsY * WORLD_SIZE_Y;
+	ShiftForWrap(e, dx, dy);
+
+	// The driver and the passengers ride along
+	if (ENT(e)->m_type == ENTITY_TYPE_VEHICLE) {
+		CVehicleData *v = VEH(e);
+		if (v->pDriver)
+			ShiftForWrap((CEntity*)v->pDriver, dx, dy);
+		for (int i = 0; i < v->m_nNumMaxPassengers; i++)
+			if (v->pPassengers[i])
+				ShiftForWrap((CEntity*)v->pPassengers[i], dx, dy);
+	}
+
+	Camera_WrapWithEntity(e, dx, dy);
+}
+
 void
 Physical_RemoveAndAddImpl(CEntity *e)
 {
+	Physical_WrapAtWorldEdge(e);
 	Physical_RemoveAndAdd((CPhysicalStruct*)e, World_GetSector(0, 0));
 }
 

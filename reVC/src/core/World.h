@@ -81,7 +81,16 @@ void World_FindObjectsOfTypeInRangeP(uint32 modelId, const CVector *position, fl
 void World_FindObjectsOfTypeInBigBuildingListP(uint32 modelId, int32 level, const CVector *position, float radius, bool bCheck2DOnly, int16 *nEntitiesFound, int16 maxEntitiesToFind, CEntity **aEntities);
 void World_FindMissionEntitiesIntersectingCubeP(const CVector *vecStartPos, const CVector *vecEndPos, int16 *nIntersecting, int16 maxEntitiesToFind, CEntity **aEntities, bool bVehicles, bool bPeds, bool bObjects);
 //- rouz edit (Claude)
-static inline CSector *World_GetSector(int x, int y) { if (x > NUMSECTORS_X - 1 || y > NUMSECTORS_Y - 1) return &World_ms_aSectors[0][0]; return &World_ms_aSectors[y][x]; } // rouz edit (Claude)
+//+ rouz edit (Claude)
+// Indices past any edge of the world give the edge sectors, the original only caught those past the far edges and sent them
+// to the first sector, so line checks and searches reaching out past the south and west edges read outside the array
+static inline CSector *World_GetSector(int x, int y)
+{
+	x = x < 0 ? 0 : x > NUMSECTORS_X - 1 ? NUMSECTORS_X - 1 : x;
+	y = y < 0 ? 0 : y > NUMSECTORS_Y - 1 ? NUMSECTORS_Y - 1 : y;
+	return &World_ms_aSectors[y][x];
+}
+//- rouz edit (Claude)
 extern CColPoint World_m_aTempColPts[MAX_COLLISION_POINTS]; // rouz edit (Claude)
 extern CColPoint gaTempSphereColPoints[MAX_COLLISION_POINTS]; // rouz edit (Claude)
 #ifdef __cplusplus

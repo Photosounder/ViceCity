@@ -1463,38 +1463,6 @@ ProcessSwim(CPed *ped, CPad *pad)
 	return true;
 }
 
-// Temporary report of entities leaving the world, for the debugging of the sector range crash
-static FILE *gBadEntityFile;
-
-void
-PlayerSwim_ReportBadEntity(void *entity, float left, float top, float right, float bottom)
-{
-	static int reports;
-	FILE *file;
-	CEntityData *ed = ENT(entity);
-	CMatrix *m = MAT(entity);
-	CPed *player = (CPed*)FindPlayerPed();
-
-	// Describe the entity, and the player in case it's related to the swimming or the free fall
-	if (reports++ > 50)
-		return;
-	if (!gBadEntityFile)
-		gBadEntityFile = fopen("bad_entity.log", "w");
-	file = gBadEntityFile;
-	if (!file)
-		return;
-	fprintf(file, "BAD ENTITY %p type=%d model=%d status=%d col=%d bounds=%.2f,%.2f,%.2f,%.2f pos=%.3f,%.3f,%.3f right=%.3f,%.3f,%.3f fwd=%.3f,%.3f,%.3f up=%.3f,%.3f,%.3f speed=%.3f,%.3f,%.3f turn=%.3f,%.3f,%.3f\n",
-		entity, ed->m_type, ed->m_modelIndex, ed->m_status, ed->bUsesCollision, left, top, right, bottom, m->px, m->py, m->pz,
-		m->rx, m->ry, m->rz, m->fx, m->fy, m->fz, m->ux, m->uy, m->uz,
-		PHYS(entity)->m_vecMoveSpeed.x, PHYS(entity)->m_vecMoveSpeed.y, PHYS(entity)->m_vecMoveSpeed.z,
-		PHYS(entity)->m_vecTurnSpeed.x, PHYS(entity)->m_vecTurnSpeed.y, PHYS(entity)->m_vecTurnSpeed.z);
-	if (player)
-		fprintf(file, "    isPlayer=%d isPlayerSurface=%d isPlayerCurSurface=%d swim=%d sky=%d playerPos=%.2f,%.2f,%.2f playerState=%d\n",
-			entity == (void*)player, entity == (void*)PED(player)->m_pCurrentPhysSurface, entity == (void*)PED(player)->m_pCurSurface,
-			gSwimState, gSkydiving, POS(player).x, POS(player).y, POS(player).z, PED(player)->m_nPedState);
-	fflush(file);
-}
-
 bool
 PlayerSwim_ProcessPlayer(CPed *ped, CPad *pad)
 {

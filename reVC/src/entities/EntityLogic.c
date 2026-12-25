@@ -197,6 +197,12 @@ CPtrList *Entity_SectorListFor(CSector *s, int type, bool middle)
 	return NULL;
 }
 
+// Index limited to the sectors of the grid
+static int SectorClamp(int i, int count)
+{
+	return i < 0 ? 0 : i >= count ? count - 1 : i;
+}
+
 EntitySectorRange Entity_ComputeSectorRange(CRect bounds)
 {
 	// Sector index range covered by the bounding rectangle and its middle
@@ -207,10 +213,14 @@ EntitySectorRange Entity_ComputeSectorRange(CRect bounds)
 	r.ystart = (int)((bounds.top - WORLD_MIN_Y) / SECTOR_SIZE_Y);
 	r.yend   = (int)((bounds.bottom - WORLD_MIN_Y) / SECTOR_SIZE_Y);
 	r.ymid   = (int)(((bounds.top + bounds.bottom) / 2.0f - WORLD_MIN_Y) / SECTOR_SIZE_Y);
-	Entity_Assert(r.xstart >= 0);
-	Entity_Assert(r.xend < NUMSECTORS_X);
-	Entity_Assert(r.ystart >= 0);
-	Entity_Assert(r.yend < NUMSECTORS_Y);
+
+	// Anything sticking out past the edges of the world goes in the edge sectors, physicals get wrapped around before they get far
+	r.xstart = SectorClamp(r.xstart, NUMSECTORS_X);
+	r.xend   = SectorClamp(r.xend, NUMSECTORS_X);
+	r.xmid   = SectorClamp(r.xmid, NUMSECTORS_X);
+	r.ystart = SectorClamp(r.ystart, NUMSECTORS_Y);
+	r.yend   = SectorClamp(r.yend, NUMSECTORS_Y);
+	r.ymid   = SectorClamp(r.ymid, NUMSECTORS_Y);
 	return r;
 }
 

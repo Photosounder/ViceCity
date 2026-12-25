@@ -4487,3 +4487,47 @@ Camera_GetInstanceSize(void)
 	return sizeof(CCamera);
 }
 //- rouz edit (Claude)
+
+//+ rouz edit (Claude)
+static void
+ShiftCamVector(CVector *v, float dx, float dy)
+{
+	v->x += dx;
+	v->y += dy;
+}
+
+// When the entity the camera follows wraps around the edges of the world, the positions the camera remembers move with it,
+// the fixed camera spots and the cutscene offset stay where they are in the world
+void
+Camera_WrapWithEntity(CEntity *entity, float dx, float dy)
+{
+	int i, j;
+	if (entity != TheCamera.pTargetEntity && entity != TheCamera.Cams[TheCamera.ActiveCam].CamTargetEntity)
+		return;
+
+	for (i = 0; i < 3; i++) {
+		CCam *cam = &TheCamera.Cams[i];
+		ShiftCamVector(&cam->m_cvecTargetCoorsForFudgeInter, dx, dy);
+		ShiftCamVector(&cam->m_vecLastAboveWaterCamPosition, dx, dy);
+		ShiftCamVector(&cam->Source, dx, dy);
+		ShiftCamVector(&cam->SourceBeforeLookBehind, dx, dy);
+		for (j = 0; j < NUMBER_OF_VECTORS_FOR_AVERAGE; j++)
+			ShiftCamVector(&cam->m_arrPreviousVectors[j], dx, dy);
+	}
+
+	// The camera's own position, its history and the ends of the switches between camera modes
+	ShiftCamVector(&TheCamera.m_PreviousCameraPosition, dx, dy);
+	ShiftCamVector(&TheCamera.m_RealPreviousCameraPosition, dx, dy);
+	ShiftCamVector(&TheCamera.m_cvecAimingTargetCoors, dx, dy);
+	ShiftCamVector(&TheCamera.m_cvecStartingSourceForInterPol, dx, dy);
+	ShiftCamVector(&TheCamera.m_cvecStartingTargetForInterPol, dx, dy);
+	ShiftCamVector(&TheCamera.m_vecSourceWhenInterPol, dx, dy);
+	ShiftCamVector(&TheCamera.m_vecTargetWhenInterPol, dx, dy);
+	ShiftCamVector(&TheCamera.m_vecGameCamPos, dx, dy);
+	ShiftCamVector(&TheCamera.SourceDuringInter, dx, dy);
+	ShiftCamVector(&TheCamera.TargetDuringInter, dx, dy);
+	ShiftCamVector(&TheCamera.m_vecOldSourceForInter, dx, dy);
+	TheCamera.m_cameraMatrix.px += dx;
+	TheCamera.m_cameraMatrix.py += dy;
+}
+//- rouz edit (Claude)

@@ -324,6 +324,22 @@ Vehicle_Destruct(CVehicle *veh)
 		CarCtrl_NumFiretrucksOnDuty--;
 		v->bIsFireTruckOnDuty = false;
 	}
+
+	//+ rouz edit (Claude)
+	// Let go of the cheats' hold on this vehicle, the next vehicle given its place in the pool would otherwise inherit the remote control and the flight
+	if (rouz.rc_veh == veh) {
+		rouz.rc_veh = NULL;
+		rouz.remote_control = 0;
+	}
+	if (rouz.bomb_veh == veh) {
+		rouz.bomb_veh = NULL;
+		rouz.remote_bomb = 0;
+	}
+	if (rouz.glue_veh == veh)
+		rouz.glue_veh = NULL;
+	if (rouz.ctrl_veh == veh)
+		rouz.ctrl_veh = NULL;
+	//- rouz edit (Claude)
 }
 
 // CVehicle's own SetModelIndex, for the subclasses

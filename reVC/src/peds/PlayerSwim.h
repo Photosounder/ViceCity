@@ -24,6 +24,4 @@ void PlayerSwim_RenderRipples(void);
 bool PlayerSwim_ProcessPlayer(CPed *ped, CPad *pad);
 // Applies the underwater colour filter when the camera following the swimming player is under water
 void PlayerSwim_ProcessCameraFilter(float camX, float camY, float camZ);
-// Temporary debugging report of a physical entity whose bounds left the world
-void PlayerSwim_ReportBadEntity(void *entity, float left, float top, float right, float bottom);
 //- rouz edit (Claude)

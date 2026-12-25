@@ -631,6 +631,7 @@ CMatrix *Camera_GetMatrixMutable(void);
 void Camera_CopyMatrixToRwFrame(void);
 void Camera_CalculateDerivedValuesAndUpdateRwFrame(void);
 void Camera_SetGameCamPos(const CVector *pos);
+void Camera_WrapWithEntity(CEntity *entity, float dx, float dy); // rouz edit (Claude): moves the camera along with the entity it follows when it wraps around the world
 uint32 Camera_GetCamShakeStart(void);
 void Camera_SetCamShakeStart(uint32 start);
 float Camera_GetCamShakeForce(void);
