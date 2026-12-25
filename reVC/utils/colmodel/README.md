@@ -17,7 +17,13 @@ Paths below assume the game is in `C:\msys\home\reVC\GTA reVC` and a scratch fol
 | `gapfind.py` | lists collision far from any visual surface and visual surfaces swallowed by the collision |
 | `colverify.py` | checks an override file (format as the game reads it, bounds, diff with the original, solidity probes) |
 | `cut_nbt_hotel05.py` | the recipe that made `model_override\nbt_hotel05.col` (open rooftop level of the North Beach hotel) |
-| `colfmt.py`, `dff.py`, `geom.py`, `meshes.py` | COL1 read/write (exact round trip), DFF reader, geometry helpers, loaders |
+| `survey.py` | checks every tall building of the map in world space (visual against the collision of it and its neighbours), writes `survey.csv` and one image per building |
+| `report.py` | HTML page of a survey with the images and an optional verdict per building |
+| `colpatch.py` | rebuilds a height slab of a collision model from the visual model, or adds the visual parts the collision misses |
+| `colfix.py` | applies the steps of `fixes.txt` to models taken straight from the game files and writes the override files |
+| `fixes.txt`, `verdicts.csv` | the fixes made from the survey, and the verdict on every building the survey flagged |
+| `gamedata.py` | reads `data\gta_vc.dat`, the IDE/IPL files, `gta3.img` and every collision archive; instance transforms as the game does them |
+| `colfmt.py`, `dff.py`, `geom.py`, `meshes.py`, `raster.py` | COL1 read/write (exact round trip), DFF reader, geometry helpers, loaders, depth rasteriser and PNG writer |
 | `harness/run.sh` | builds `ColOverride.c` with stubs and tests it on the game's folder and on broken files |
 
 ## Workflow
@@ -61,3 +67,31 @@ python -I seethrough.py work\nbt_hotel05.dff work\nbt_hotel05.col --out work\new
 
 The instance is at (330.318, 713.810, 12.711) without rotation, so the open level spans world z
 92.5 to 101.4.
+
+## Whole-map review
+
+1. **Survey:** `python -I survey.py "<game>" work\survey` (about 3 minutes with 14 processes) loads every
+   exterior instance from `data\gta_vc.dat`, and for each one whose visual top is at least 35 m measures,
+   above a cut 8 m over its lowest collision point, in world space against the collision of all overlapping
+   instances: `uncov` (visual area with no collision within 1.2 m: missing tops and parts), `ghost`
+   (collision seen from outside with nothing visible along the line of sight: invisible walls, blocked
+   openings) and `topdef` (roof area more than 2 m above all collision). Boxes and spheres count as surfaces.
+   It writes `survey.csv` sorted by `uncov + ghost` and `img\<model>.png`: a top view and four side views
+   in model space (cyan = visual with no collision behind it, red = collision with no visual).
+2. **Review** the images from the top of the list. The numbers alone mislead: tree canopies, lights and
+   alpha decals have no collision on purpose, rotating objects (the airport radar) have collision for their
+   whole sweep, and a building's collision can hold other objects' parts (`doontoon_top10` holds the boxes
+   of the two `BillBd1` billboards next to it, which the side views show in red).
+3. **Fix** with a line in `fixes.txt` per model: `add` keeps the collision and adds the visual surfaces
+   farther than 1 m from it (missing tops), `rebuild` replaces everything above a height with the visual
+   (collision that doesn't follow the visual). The default height is the survey's cut, so collision at
+   street level (ramps over steps, curbs) stays as it is. Then
+   `python -I colfix.py "<game>" fixes.txt work\ovr` writes the override files (`--only` for some models).
+4. **Verify:** `colverify.py` on each file (format and bounds as the game reads them), and
+   `python -I survey.py "<game>" work\after --overrides work\ovr --only <models>` to see the numbers drop.
+   The game asserts (after writing) that at most 1200 triangles of a building touch the other object's
+   bounding sphere (`MAXNUMTRIS` in `collision/CollisionModel.c`); the fixed models stay under about 520
+   within 20 m.
+5. **Report:** `python -I report.py work\survey --verdicts verdicts.csv --after work\after --min-score 300`
+   writes `work\survey\report.html` with the numbers, verdicts and before/after images.
+6. **Install** the files as in step 7 of the workflow above.

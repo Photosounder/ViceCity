@@ -1,5 +1,6 @@
 # Minimal RenderWare DFF reader (clump: frames, geometries with triangles/materials, atomics)
 import struct
+import numpy as np
 
 def chunks(d, o, end):
     while o + 12 <= end:
@@ -52,24 +53,25 @@ def read_geometry(d, o, end):
     if flags & 0x08:
         q += 4 * nvert
     q += 8 * nvert * numuv
-    g.tris = []
-    for i in range(ntri):
-        a, b, mat, c = struct.unpack_from('<4H', d, q)
-        # librw: v01 = (a | b<<16): v[0]=b, v[1]=a ; v2id: v[2]=c, matId=mat
-        g.tris.append((b, a, c, mat))
-        q += 8
+    # Triangles are stored as (v1, v0, material, v2) uint16, as librw reads them
+    t4 = np.frombuffer(d, dtype='<u2', count=4 * ntri, offset=q).reshape(-1, 4)
+    g.tri_arr = t4[:, [1, 0, 3, 2]].astype(np.int64)
+    g.tris = [tuple(t) for t in g.tri_arr.tolist()]
+    q += 8 * ntri
     g.verts = []
+    g.vert_arr = np.zeros((0, 3))
     for mt in range(nmorph):
         sph = struct.unpack_from('<4f', d, q); q += 16
         hasv, hasn = struct.unpack_from('<II', d, q); q += 8
-        vs = []
+        va = None
         if hasv:
-            for i in range(nvert):
-                vs.append(struct.unpack_from('<3f', d, q)); q += 12
+            va = np.frombuffer(d, dtype='<f4', count=3 * nvert, offset=q).reshape(-1, 3).astype(np.float64)
+            q += 12 * nvert
         if hasn:
             q += 12 * nvert
-        if mt == 0:
-            g.verts = vs
+        if mt == 0 and va is not None:
+            g.vert_arr = va
+            g.verts = [tuple(v) for v in va.tolist()]
             g.sphere = sph
     g.materials = []
     for t, s, v, p in it:

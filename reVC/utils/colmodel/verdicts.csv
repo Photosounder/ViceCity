@@ -1,0 +1,82 @@
+model,verdict,note
+doontoon22,fixed (rebuild),"Tower above the podium rebuilt from the visual (above model z -76.5): its boxes stopped at world z 190 under a tower that reaches 364, filled the opening near z 150 and missed a facade edge"
+doontoon39,fixed (add),The top block (world z 208 to 300) and the mast had no collision
+doontoon56,fixed (add),The spire above world z 222 had no collision
+doontoon55,fixed (add),Roof structure and facade edges outside the collision boxes added
+nbt_hotel05,fixed earlier (by hand),cut_nbt_hotel05.py: the open rooftop level between the roof and the canopy was solid
+nbt_hotel03,fixed (rebuild),"Tower roofs had no collision under them (you fell into the towers), the space between the towers was filled above the middle block, crowns stuck out"
+nbt_hotel01,fixed (rebuild),A band across the top was filled above the visual and the edges stuck out
+wshbuildws16,fixed (rebuild),Collision went about 8 m above the visual roof and the facades were more than 1.2 m off
+wshbuildws17,fixed (rebuild),"Tower tops (spheres) too high, facades off"
+washnewsky1,fixed (rebuild),The box-shaped collision stuck out of the tapered top and filled the recesses
+washnewsky3,fixed (rebuild),The box-shaped collision stuck out of the tapered top and filled the recesses
+washnewsky2,fixed (rebuild),"Same as washnewsky1, and the lower facades were outside the collision"
+nbsavehotel,fixed (rebuild),Invisible domes (two collision spheres) on top of both towers
+cranebasea0,fixed (rebuild),T-shaped jib at world z 140 with no visual in any model (only the mast is drawn)
+buildingsite2,check in game,"Construction skeleton: the beams above z 52 have no collision, and a collision box with no visual caps the top (z 110 to 133) with a column above it. It may be a deliberate platform, so it is left as it is"
+doontoon_top10,no change: correct,The two floating boxes are the collision of the BillBd1 billboards standing there
+ap_radar1_01,no change: correct,The radar dish turns; its collision covers the whole sweep
+gf_treesfw1_01,no change: by design,Tree canopies have no collision
+gf_treesfw2_01,no change: by design,Tree canopies have no collision
+gf_treesfw3_01,no change: by design,Tree canopies have no collision
+gf_treesfw4_01,no change: by design,Tree canopies have no collision
+gf_treesfw5_01,no change: by design,Tree canopies have no collision
+ap_treesfw1_01,no change: by design,Tree canopies have no collision
+ap_treeshot1_02,no change: by design,Tree canopies have no collision
+mc_treesfw1_01,no change: by design,Tree canopies have no collision
+mc_treesfw3_01,no change: by design,Tree canopies have no collision
+veg_treea1,no change: by design,Tree canopies have no collision
+veg_tree3,no change: by design,Tree canopies have no collision
+veg_palm01,no change: by design,Tree canopies have no collision
+veg_palm02,no change: by design,Tree canopies have no collision
+veg_palm03,no change: by design,Tree canopies have no collision
+veg_palm04,no change: by design,Tree canopies have no collision
+veg_palmbig14,no change: by design,Tree canopies have no collision
+veg_palwee01,no change: by design,Tree canopies have no collision
+veg_palwee02,no change: by design,Tree canopies have no collision
+veg_palwee03,no change: by design,Tree canopies have no collision
+od_lightbeam,no change: by design,Light beams and lights have no collision
+dt_nitelites1,no change: by design,Light beams and lights have no collision
+dt_nitelites2,no change: by design,Light beams and lights have no collision
+dt_spotlite_01,no change: by design,Light beams and lights have no collision
+od_chariot_lghts01,no change: by design,Light beams and lights have no collision
+blimp_day,no change: by design,The blimp has no collision
+blimp_night,no change: by design,The blimp has no collision
+doontoon32_alfa,no change: by design,Alpha window strips in front of doontoon32
+xod_beacon_dy,no change: minor,Day and night models of one hotel top: small parts outside the collision
+xod_beacon_nt,no change: minor,Day and night models of one hotel top: small parts outside the collision
+dt_stadiumland_a,no change: false positive,The outer shell is covered; the numbers come from details inside the stadium bowl and small roof-edge overhangs
+dt_stadiumland_b,no change: false positive,The outer shell is covered; the numbers come from details inside the stadium bowl and small roof-edge overhangs
+dt_stadiumland_c,no change: false positive,The outer shell is covered; the numbers come from details inside the stadium bowl and small roof-edge overhangs
+dt_stadiumland_d,no change: false positive,The outer shell is covered; the numbers come from details inside the stadium bowl and small roof-edge overhangs
+haitbuildws14,no change: false positive,Fully covered in every view; the numbers come from surfaces inside or under the collision
+ap_terminA_roof1,no change: false positive,Fully covered in every view; the numbers come from surfaces inside or under the collision
+ap_terminA_roof2,no change: false positive,Fully covered in every view; the numbers come from surfaces inside or under the collision
+od_chariot,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+washbuild040,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+havhotel,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+docks10,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+wshbuildws06,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+newbuild01,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+newbuild02,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+spad_buildnew,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+doontoon23,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+doontoon32,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+nbhotel04,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+hospital,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+docks28,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+nbt_hotel04,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+nbt_hotel08,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+nbt_hotel13,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+ci_mansion1,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+ci_mansion2,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+ci_mansion3,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+man_build01,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+man_build02,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+man_build05,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+bldigste1mesh,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+dockcranescale0,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+dk_cargoshp41,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+dk_cargoshp64,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+crgoshp010,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"
+rustship_structure0,no change: minor,"Small offsets: facade or roof edges up to a few metres off, rooftop details, balconies, ship and crane parts"

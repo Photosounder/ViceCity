@@ -1,0 +1,19 @@
+# Collision fixes for tall buildings, applied by colfix.py (heights in model space, auto = survey cut height)
+# Found with survey.py; nbt_hotel05 was fixed by hand with cut_nbt_hotel05.py and is not in this list.
+
+# Tower tops with no collision: add the visual parts the collision misses, keep the rest
+doontoon39      add                 # top block from about z 208 to 300 and the mast had no collision
+doontoon56      add                 # spire above z 222 had no collision
+doontoon55      add                 # roof structure and facade edges outside the boxes
+
+# Collision that does not follow the visual: rebuild everything above the cut from the visual
+doontoon22      rebuild above=-76.5 # tower boxes (above the podium) ended at z 190 under a tower that goes to 364, filled the opening at z 150 and missed an edge
+nbt_hotel03     rebuild             # tower roofs had no collision, the gap between the towers was filled
+nbt_hotel01     rebuild             # a band across the top was filled above the visual, edges stuck out
+wshbuildws16    rebuild             # collision went 8 m above the visual roof, facades more than 1.2 m off
+wshbuildws17    rebuild             # tower tops too high, facades off
+washnewsky1     rebuild             # box-shaped top stuck out of the tapered top, recesses filled
+washnewsky2     rebuild             # same, and the lower facades were outside the collision
+washnewsky3     rebuild             # same as washnewsky1
+nbsavehotel     rebuild             # invisible domes (spheres) on top of both towers
+cranebasea0     rebuild             # T-shaped jib at z 140 with no visual anywhere (only the mast is drawn)

@@ -91,7 +91,7 @@ def main():
         sum(1 for v in eo.values() if v > 2), sum(1 for v in en.values() if v > 2)))
 
     if a.probe:
-        to, tn = meshes.col_tris(old), meshes.col_tris(new)
+        to, tn = meshes.col_surfaces(old), meshes.col_surfaces(new)
         print('%-36s %8s %8s' % ('probe (model space)', 'original', 'override'))
         for p in a.probe:
             f = p.split(',')
