@@ -84,7 +84,7 @@ Most of my modifications are indicated by a `// rouz edit` comment in the code. 
 </p>
 ++++
 
-* I added swimming, diving into water and skydiving without a parachute.
+* I added swimming, diving into water and skydiving without a parachute. There are 3 ways to enter water, conventional head-first dive entry (by pressing forward), feet first entry (by pressing back) and døds-style shrimp entry (when not pressing anything).
 * I had AI convert the code from C++ to C lmao I hate C++ so much.
 * I made some glorious cheats.
 
