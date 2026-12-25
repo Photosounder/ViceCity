@@ -8,6 +8,19 @@
 #include "../entities/EntityTypes.h"
 #include "../core/SurfaceTypes.h"
 #include "../modelinfo/ModelIds.h"
+//+ rouz edit (Claude)
+#include "../peds/PlayerSwim.h"
+
+// Rushing air of the free fall, the brighter of the two bike wind loops, as loud as the airspeed and higher pitched the faster it gets
+#define SKYDIVE_WIND_VOLUME 100
+#define SKYDIVE_WIND_MAX_DIST 50.0f
+#define SKYDIVE_WIND_COUNTER 72
+#define SKYDIVE_WIND_QUIET_SPEED 0.1f	// airspeed in metres per step below which it's silent, 18 km/h
+#define SKYDIVE_WIND_LOUD_SPEED 0.8f	// airspeed at full loudness, 144 km/h
+#define SKYDIVE_WIND_FAST_SPEED 1.67f	// airspeed at the highest pitch, 300 km/h
+#define BIKE_WIND_SLOW_SPEED 0.4f	// forward speed in metres per step at which Ped.c starts the shirt flap, 72 km/h
+#define BIKE_WIND_SPEED_RANGE 0.6f	// speed above that where it's at full volume, 180 km/h in total
+//- rouz edit (Claude)
 
 enum {
 	PED_ONE_SHOT_SHIRT_FLAP_MAX_DIST = 15,
@@ -73,6 +86,17 @@ enum {
 #endif
 
 
+//+ rouz edit (Claude)
+// Pitch of the fluttering wind loop for an airspeed in metres per step, faster air flutters faster
+static float
+AudioPedOneShots_WindPitch(float airspeed)
+{
+	float fast = airspeed / SKYDIVE_WIND_FAST_SPEED;
+	fast = fast < 0.0f ? 0.0f : fast > 1.0f ? 1.0f : fast;
+	return 0.75f + 0.45f * fast;
+}
+//- rouz edit (Claude)
+
 void
 AudioPedOneShots_Process(cAudioManager *manager, cPedParams *params)
 {
@@ -105,6 +129,33 @@ AudioPedOneShots_Process(cAudioManager *manager, cPedParams *params)
 		sound = manager->m_asAudioEntities[manager->m_sQueueSample.m_nEntityIndex].m_awAudioEvent[i];
 		switch (sound) {
 		case SOUND_SHIRT_WIND_FLAP:
+			//+ rouz edit (Claude)
+			// The free falling player sends the airspeed as the volume of the event, it sets the loudness and the pitch of the looping wind
+			if (AudioPedOneShotsHost_IsPlayer(params->m_pPed) && PlayerSwim_IsSkydiving(params->m_pPed)) {
+				float airspeed = manager->m_asAudioEntities[manager->m_sQueueSample.m_nEntityIndex].m_afVolume[i];
+				float loudness = (airspeed - SKYDIVE_WIND_QUIET_SPEED) / (SKYDIVE_WIND_LOUD_SPEED - SKYDIVE_WIND_QUIET_SPEED);
+				loudness = loudness > 1.0f ? 1.0f : loudness;
+				if (loudness <= 0.0f)
+					continue;
+
+				Vol = (uint8_t)(SKYDIVE_WIND_VOLUME * loudness);
+				manager->m_sQueueSample.m_nSampleIndex = SFX_CAR_WIND_18;
+				manager->m_sQueueSample.m_nBankIndex = SFX_BANK_0;
+				manager->m_sQueueSample.m_nCounter = SKYDIVE_WIND_COUNTER;
+				manager->m_sQueueSample.m_nFrequency = (uint32_t)(SampleManager_GetSampleBaseFrequency(&SampleManager, SFX_CAR_WIND_18) * AudioPedOneShots_WindPitch(airspeed));
+				manager->m_sQueueSample.m_nPriority = 3;
+				manager->m_sQueueSample.m_fSpeedMultiplier = 0.0f;
+				manager->m_sQueueSample.m_MaxDistance = SKYDIVE_WIND_MAX_DIST;
+				maxDist = SKYDIVE_WIND_MAX_DIST * SKYDIVE_WIND_MAX_DIST;
+				manager->m_sQueueSample.m_nLoopCount = 0;
+				AUDIO_PED_ONE_SHOTS_SET_LOOP_OFFSETS(SFX_CAR_WIND_18)
+				AUDIO_PED_ONE_SHOTS_SET_EMITTING_VOLUME(Vol);
+				manager->m_sQueueSample.m_bIs2D = 0;
+				manager->m_sQueueSample.m_bStatic = 0;
+				manager->m_sQueueSample.m_nFramesToPlay = 3;
+				break;
+			}
+			//- rouz edit (Claude)
 			if (AudioPedOneShotsHost_IsPlayer(params->m_pPed) && AudioPedOneShotsHost_Vehicle(params->m_pPed)) {
 				if (manager->m_asAudioEntities[manager->m_sQueueSample.m_nEntityIndex].m_afVolume[i] > 0.0f) {
 					if (manager->m_asAudioEntities[manager->m_sQueueSample.m_nEntityIndex].m_afVolume[i] > 1.0f)
@@ -114,27 +165,28 @@ AudioPedOneShots_Process(cAudioManager *manager, cPedParams *params)
 
 					switch (AudioVehicleReverseHost_Model(AudioPedOneShotsHost_Vehicle(params->m_pPed)))
 					{
+					//+ rouz edit (Claude)
+					// Every bike gets the fluttering wind, SFX_CAR_WIND_17 and 20 were a steady rumble with hardly any flapping
 					case MI_ANGEL:
 					case MI_FREEWAY:
-						manager->m_sQueueSample.m_nSampleIndex = SFX_CAR_WIND_17;
-						break;
 					case MI_PCJ600:
-						manager->m_sQueueSample.m_nSampleIndex = SFX_CAR_WIND_20;
-						break;
 					case MI_SANCHEZ:
-						manager->m_sQueueSample.m_nSampleIndex = SFX_CAR_WIND_19;
-						break;
 					case MI_PIZZABOY:
 					case MI_FAGGIO:
 						manager->m_sQueueSample.m_nSampleIndex = SFX_CAR_WIND_18;
 						break;
+					//- rouz edit (Claude)
 					default:
 						continue;
 					};
 
 					manager->m_sQueueSample.m_nBankIndex = SFX_BANK_0;
 					manager->m_sQueueSample.m_nCounter = 71;
-					manager->m_sQueueSample.m_nFrequency = SampleManager_GetSampleBaseFrequency(&SampleManager, manager->m_sQueueSample.m_nSampleIndex);
+					//+ rouz edit (Claude)
+					// Pitched by the bike's speed like the skydive wind, undoing Ped.c's volume mapping to get the speed back
+					manager->m_sQueueSample.m_nFrequency = (uint32_t)(SampleManager_GetSampleBaseFrequency(&SampleManager, manager->m_sQueueSample.m_nSampleIndex) *
+						AudioPedOneShots_WindPitch(BIKE_WIND_SLOW_SPEED + BIKE_WIND_SPEED_RANGE * manager->m_asAudioEntities[manager->m_sQueueSample.m_nEntityIndex].m_afVolume[i]));
+					//- rouz edit (Claude)
 					manager->m_sQueueSample.m_nPriority = 3;
 					manager->m_sQueueSample.m_fSpeedMultiplier = 3.0f;
 					manager->m_sQueueSample.m_MaxDistance = PED_ONE_SHOT_SHIRT_FLAP_MAX_DIST;
@@ -145,6 +197,7 @@ AudioPedOneShots_Process(cAudioManager *manager, cPedParams *params)
 					manager->m_sQueueSample.m_bIs2D = 0;
 					manager->m_sQueueSample.m_bStatic = 0;
 					manager->m_sQueueSample.m_nFramesToPlay = 3;
+					break; // rouz edit (Claude): the original fell to the continue below so the sample was never submitted
 				}
 			}
 			continue;

@@ -867,6 +867,9 @@ ProcessSkydive(CPed *ped, CPad *pad)
 
 	PVEC(ph->m_vecMoveSpeed) = gSkyVel;
 	ApplyEntryPoses(ped);
+
+	// The rushing air, the event's volume carries the airspeed so the sound can set its loudness and pitch
+	DMAudio_PlayOneShot(ph->m_audioEntityId, SOUND_SHIRT_WIND_FLAP, VLen(gSkyVel));
 	return true;
 }
 

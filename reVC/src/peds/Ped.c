@@ -4965,6 +4965,10 @@ Ped_PreRenderImpl(CPed *ped)
 		float fWindMult = 0.0f;
 		if (bIsPedDrivingBikeOrOpenTopCar) {
 			fWindMult = VDot(PVEC(PHYS(pd->m_pMyVehicle)->m_vecMoveSpeed), FWD(ped));
+			//+ rouz edit (Claude)
+			// Air from any direction flaps the clothes, falling or sliding sideways too, capped at a bike's top speed when it isn't forward
+			fWindMult = Max(fWindMult, Min(VMag(PVEC(PHYS(pd->m_pMyVehicle)->m_vecMoveSpeed)), 1.0f));
+			//- rouz edit (Claude)
 			if (fWindMult > 0.4f) {
 				float volume = (fWindMult - 0.4f) / 0.6f;
 				DMAudio_PlayOneShot(ph->m_audioEntityId, SOUND_SHIRT_WIND_FLAP, volume);
