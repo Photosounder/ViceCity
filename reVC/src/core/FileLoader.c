@@ -41,6 +41,7 @@
 #include "MemoryHeap.h"
 #include "Streaming.h"
 #include "ColStore.h"
+#include "ColOverride.h" // rouz edit (Claude)
 #include "Occlusion.h"
 #include "Pools.h" // rouz edit (ChatGPT)
 //+ rouz edit (Claude)
@@ -406,6 +407,13 @@ FileLoader_LoadCollisionModelP(uint8 *buf, CColModel *pModel, char *modelname) /
 {
 	int i;
 	CColModel *const model_ = pModel; // rouz edit (Claude)
+
+	//+ rouz edit (Claude)
+	// Read the replacement from the model_override folder instead when there is one
+	const uint8 *overrideBuf = ColOverride_Find(modelname);
+	if(overrideBuf)
+		buf = (uint8*)overrideBuf;
+	//- rouz edit (Claude)
 
 	model_->boundingSphere.radius = *(float*)(buf);
 	model_->boundingSphere.center.x = *(float*)(buf+4);
