@@ -229,7 +229,7 @@ bool CollisionModel_ProcessVerticalLine(const CColLine *line, const float matrix
 #define MAXNUMSPHERES 256
 #define MAXNUMBOXES 64
 #define MAXNUMLINES 32
-#define MAXNUMTRIS 1200
+#define MAXNUMTRIS 4096 // rouz edit (Claude)
 
 // Move a point by a matrix, a rotation and a translation
 static CollisionVector3 TransformPoint(const float m[4][4], CollisionVector3 p)
@@ -314,20 +314,22 @@ int CollisionModel_ProcessColModels(const float matrixA[4][4], CColModel *modelA
 		return 0;
 
 	// Check model B against the bounding volumes of A
+	// The index arrays are fixed size; stop filling them when full rather than writing past them
+	// (detailed collision models from the model_override folder can touch many triangles at once)
 	numSpheresB = 0;
 	numBoxesB = 0;
 	numTrianglesB = 0;
-	for (i = 0; i < modelB->numSpheres; i++) {
+	for (i = 0; i < modelB->numSpheres && numSpheresB < MAXNUMSPHERES; i++) { // rouz edit (Claude)
 		s.bounds.radius = modelB->spheres[i].bounds.radius;
 		s.bounds.center = TransformPoint((const float (*)[4])matBA, modelB->spheres[i].bounds.center);
 		if (CollisionTests_TestSphereBox(&s.bounds, &modelA->boundingBox))
 			aSphereIndicesB[numSpheresB++] = i;
 	}
-	for (i = 0; i < modelB->numBoxes; i++)
+	for (i = 0; i < modelB->numBoxes && numBoxesB < MAXNUMBOXES; i++) // rouz edit (Claude)
 		if (CollisionTests_TestSphereBox(&bsphereAB.bounds, &modelB->boxes[i].bounds))
 			aBoxIndicesB[numBoxesB++] = i;
 	CollisionModel_CalculateTrianglePlanes(cache, modelB);
-	for (i = 0; i < modelB->numTriangles; i++)
+	for (i = 0; i < modelB->numTriangles && numTrianglesB < MAXNUMTRIS; i++) // rouz edit (Claude)
 		if (CollisionTriangle_TestSphereTriangle(&bsphereAB, modelB->vertices, &modelB->triangles[i], &modelB->trianglePlanes[i]))
 			aTriangleIndicesB[numTrianglesB++] = i;
 	assert(numSpheresB <= MAXNUMSPHERES);

@@ -1,12 +1,14 @@
 # Collision fixes for tall buildings, applied by colfix.py (heights in model space, auto = survey cut height)
-# Found with survey.py; nbt_hotel05 was fixed by hand with cut_nbt_hotel05.py and is not in this list.
+# Found with survey.py and offsets.py; nbt_hotel05 was fixed by hand with cut_nbt_hotel05.py and is not in this list.
+# skip= leaves out textures the game lets you pass through or that are too fine to matter (cables, wires, wall lights)
 
 # Tower tops with no collision: add the visual parts the collision misses, keep the rest
-doontoon39      add                 # top block from about z 208 to 300 and the mast had no collision
 doontoon56      add                 # spire above z 222 had no collision
-doontoon55      add                 # roof structure and facade edges outside the boxes
+newbuild01      add above=14 box=-40,-144,-12,-138.5 # the Love Fist billboard on the low wing's roof had no collision
 
 # Collision that does not follow the visual: rebuild everything above the cut from the visual
+doontoon39      rebuild             # top block from about z 208 to 300 and the mast had no collision, an opening halfway up was filled
+doontoon55      rebuild             # roof structure and facade edges outside the boxes, the roof box stuck out 2-4 m past the roof edge
 doontoon22      rebuild above=-76.5 # tower boxes (above the podium) ended at z 190 under a tower that goes to 364, filled the opening at z 150 and missed an edge
 nbt_hotel03     rebuild             # tower roofs had no collision, the gap between the towers was filled
 nbt_hotel01     rebuild             # a band across the top was filled above the visual, edges stuck out
@@ -17,3 +19,62 @@ washnewsky2     rebuild             # same, and the lower facades were outside t
 washnewsky3     rebuild             # same as washnewsky1
 nbsavehotel     rebuild             # invisible domes (spheres) on top of both towers
 cranebasea0     rebuild             # T-shaped jib at z 140 with no visual anywhere (only the mast is drawn)
+buildingsite2   rebuild             # a solid box filled the open girder frame (world z 43 to 113) and another topped the core up to z 133
+od_chariot      rebuild above=3     # flat collision stood up to 2.3 m in front of the faceted hourglass facades; above the pool, whose water is collision
+
+# The scaffolding net around buildingsite2: its walls stopped at world z 44, where the box above took over
+bldngst2mesh    add                 # net walls up to their drawn top (world z 99)
+
+# Facades a few metres off (offsets.py): rebuild where the collision stands in front of the drawn walls
+washbuild040    rebuild             # glass facade 2-4 m outside the collision boxes, which stood in front of it elsewhere
+wshbuildws06    rebuild             # facade parts 2-4 m outside the boxes, boxes 2-4 m in front of the walls elsewhere
+dt_spotlite_01  rebuild             # flat collision across the recessed bays of the lower floors (2-4 m deep)
+nbt_hotel04     rebuild             # facade off by up to 4 m
+nbt_hotel08     rebuild             # box collision up to 4 m in front of the facades
+nbt_hotel13     rebuild             # same as nbt_hotel08
+nbt_hotel15     rebuild             # same as nbt_hotel08
+newbuild02      rebuild skip=hangingwires1 # collision 2-4 m in front of the facade in places; the rooftop tanks keep their unwalkable surface
+doontoon53      rebuild skip=hangingwires1 # collision up to 4 m in front of the facades (its wall-light texture also draws two masts, so it stays)
+ap_freightterminal1 rebuild         # boxes up to 4 m off the walls
+lhbillboard05xx rebuild             # the collision panel stood between the billboard's two faces, 2-4 m from each (boardlights_64 is its lit top hood, not lamps, so it stays)
+doontoon_top07  rebuild             # the low wing's collision reached 4-8 m beyond its drawn end
+dt_stadiumland_a rebuild skip=dt_bulkhead_light1,dt_hoswire_t # the upper outer shell leans out over a vertical collision wall, up to 8 m apart
+dt_stadiumland_b rebuild skip=dt_bulkhead_light1,dt_hoswire_t # same (the four quarters hold bits of each other's collision, so all four are rebuilt)
+dt_stadiumland_c rebuild skip=dt_bulkhead_light1 # same
+dt_stadiumland_d rebuild skip=dt_bulkhead_light1 # same
+man_build01     rebuild box=-500,-500,500,29.0 # facade 2-4 m off; the strip at y > 29 holds part of man_build04's collision and is kept
+docks10         rebuild above=-3 box=74,-27,95,-6 # a collision sphere 2-4 m larger than the dome on the pier; the railing collision it holds for docks10rail is outside the box
+
+# Facades a few metres off: add where drawn parts only stick out of the collision
+nbhotel04       add                 # facade walls 2-4 m outside the collision
+hospital        add                 # facade parts 2-4 m outside the collision
+ci_mansion1     add                 # columns, balustrades and roof slabs 2-4 m outside the collision
+ci_mansion2     add                 # same
+ci_mansion3     add                 # same
+man_build02     add                 # parts up to 8 m outside the collision
+man_build05     add                 # same
+doontoon_top02  add skip=dt_striplight # an edge 2-8 m outside the collision
+dk_cargoshp64   add skip=boatcables_128 # ship superstructure parts outside the collision
+odn_majest_dy   add                 # rooftop structures with no collision (odn_majest_nt has no collision at all)
+bldigste1mesh   add                 # scaffolding net 2-4 m outside its collision
+ap_termina_roof1 add                # lower edge of the roof 2-4 m outside the collision
+ap_termina_roof2 add                # same
+dockcranescale0 add skip=Wires_64H  # crane parts outside the collision
+
+# Facades 1.2-2 m off and the last spots over 2 m (offsets.py)
+havhotel        add above=-15 skip=foliage256,newtreeleaves128 # balconies on the curved side: floors, end walls, parapets with glass rails and the porch roof (all within 1 m of the wall); the planter foliage stays passable
+spad_buildnew   add                 # a facade 1.2-2 m outside the collision
+nbhotel01       add                 # roof parts 1.2-2 m above the collision
+wshbuildws19    add                 # the railing around the podium roof had no collision
+rustship_structure0 add             # deck edge, bridge wing and mast top outside the collision
+doontoon23      add                 # stadium pillars and blocks 1.2-4 m outside the collision (it holds dts_office2's floor, so add only)
+spad_build2     add                 # facade 1.2-2 m outside the collision (it holds sexpad_grdn_2's collision, so add only)
+man_build03     add                 # facade 1.2-2 m outside the collision (it holds part of man_build04's collision, so add only)
+doontoon29      add                 # walls 2-4 m outside the collision
+doontoon32      add skip=hangingwires1 # walkway floors around the courtyard 1.2-4 m outside the collision wall
+doontoon32      rebuild above=34 box=12,20,21,34 # rooftop ball and mast: steep-cliff spheres and boxes 2-4 m larger than drawn
+doontoon32      rebuild above=23 box=-43,10,-14,40 # roof corner: collision 1.5-4 m below the drawn roof structure
+doontoon32_alfa add                 # railings of doontoon32's courtyard walkways (its collision record was empty)
+docks28         rebuild             # window walls 1.2-2 m outside the collision, a box edge showing above them
+doontoon38      rebuild skip=hangingwires1 # rooftop unit: steep-cliff spheres and box 2-4 m off the drawn parts
+nbdecoshop01    rebuild above=-9 box=-52,-62,-36,-45 # the round corner tower: two spheres 1-4 m larger than the drawn tower and dome

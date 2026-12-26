@@ -58,6 +58,59 @@ def min_dist(P, A, B, C, chunk=256, maxdist=None):
         out[i:i+chunk] = d.min(1)
     return out
 
+def vertical_hit(P, A, B, C, below, above, chunk=256):
+    """For each point, whether a triangle crosses the vertical segment from below under it to above over it
+    (how a ped finds the ground: a vertical line down to its feet)"""
+    out = np.zeros(len(P), bool)
+    if len(A) == 0 or len(P) == 0:
+        return out
+    lo = np.minimum(np.minimum(A, B), C); hi = np.maximum(np.maximum(A, B), C)
+    e1 = (B - A)[:, :2]; e2 = (C - A)[:, :2]
+    den = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
+    flat = np.abs(den) > 1e-9
+    for i in range(0, len(P), chunk):
+        p = P[i:i + chunk]
+        sel = flat & (hi[:, 0] >= p[:, 0].min()) & (lo[:, 0] <= p[:, 0].max()) & (hi[:, 1] >= p[:, 1].min()) & \
+              (lo[:, 1] <= p[:, 1].max()) & (hi[:, 2] >= p[:, 2].min() - below) & (lo[:, 2] <= p[:, 2].max() + above)
+        if not sel.any():
+            continue
+        a = A[sel]; d = den[sel]; u1 = e1[sel]; u2 = e2[sel]
+        s = p[:, None, :2] - a[None, :, :2]
+        v = (s[..., 0] * u2[None, :, 1] - s[..., 1] * u2[None, :, 0]) / d[None]
+        w = (u1[None, :, 0] * s[..., 1] - u1[None, :, 1] * s[..., 0]) / d[None]
+        ins = (v >= -1e-6) & (w >= -1e-6) & (v + w <= 1 + 1e-6)
+        z = a[None, :, 2] + v * (B[sel] - a)[None, :, 2] + w * (C[sel] - a)[None, :, 2]
+        dz = z - p[:, None, 2]
+        out[i:i + chunk] = (ins & (dz >= -below) & (dz <= above)).any(1)
+    return out
+
+def segment_hit(P0, P1, A, B, C, chunk=64):
+    """For each segment P0[i]-P1[i], whether it crosses any of the triangles (Moller-Trumbore, both sides)"""
+    out = np.zeros(len(P0), bool)
+    if len(A) == 0 or len(P0) == 0:
+        return out
+    lo = np.minimum(np.minimum(A, B), C); hi = np.maximum(np.maximum(A, B), C)
+    e1 = B - A; e2 = C - A
+    for i in range(0, len(P0), chunk):
+        p0 = P0[i:i + chunk]; p1 = P1[i:i + chunk]
+        slo = np.minimum(p0, p1).min(0); shi = np.maximum(p0, p1).max(0)
+        sel = np.all(hi >= slo, 1) & np.all(lo <= shi, 1)
+        if not sel.any():
+            continue
+        a_, u1, u2 = A[sel], e1[sel], e2[sel]
+        d = (p1 - p0)[:, None, :]
+        h = np.cross(d, u2[None])
+        det = (u1[None] * h).sum(-1)
+        ok = np.abs(det) > 1e-12
+        f = np.where(ok, 1 / np.where(ok, det, 1), 0)
+        s = p0[:, None, :] - a_[None]
+        u = f * (s * h).sum(-1)
+        q = np.cross(s, u1[None])
+        v = f * (d * q).sum(-1)
+        t = f * (u2[None] * q).sum(-1)
+        out[i:i + chunk] = (ok & (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6) & (t >= 0) & (t <= 1)).any(1)
+    return out
+
 def sample_tri(a, b, c, spacing):
     """Roughly uniform barycentric samples over a triangle with the given spacing"""
     L = max(np.linalg.norm(b - a), np.linalg.norm(c - a), np.linalg.norm(c - b))

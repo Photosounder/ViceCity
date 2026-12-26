@@ -1,7 +1,8 @@
 # Apply a list of collision fixes to models straight from the game files and write the override files
 # usage: colfix.py <game dir> <fixes.txt> <out dir> [--only name,...]
 # fixes.txt has one step per line (# starts a comment, the rest of the line is the note):
-#   <model> <add|rebuild> [above=Z|auto] [below=Z] [box=x0,y0,x1,y1]... [gap=M] [far-area=A2] [surface=N]
+#   <model> <add|rebuild> [above=Z|auto] [below=Z] [box=x0,y0,x1,y1]... [gap=M] [far-area=A2] [floor-area=A2] [surface=N]
+#           [skip=TEX,...]
 # Heights and boxes are in model space. above=auto (the default) is the survey's cut height: 8 m above the
 # lowest collision point of the model's first instance, at least 12 m above sea level, so ground-level collision
 # (ramps over steps, curbs) stays as it is. Several lines for one model are applied in order, each to the
@@ -22,17 +23,19 @@ def read_fixes(path):
             continue
         if len(f) < 2 or f[1] not in ('add', 'rebuild'):
             sys.exit('%s:%d: expected "<model> <add|rebuild> ..."' % (path, ln))
-        opt = dict(above='auto', below=None, boxes=[], gap=1.0, far_area=2.0, surface=None)
+        opt = dict(above='auto', below=None, boxes=[], gap=1.0, far_area=2.0, floor_area=0.3, surface=None, skip=[])
         for kv in f[2:]:
             k, _, v = kv.partition('=')
             if k == 'box':
                 opt['boxes'].append(tuple(float(x) for x in v.split(',')))
             elif k in ('above', 'below'):
                 opt[k] = v if v == 'auto' else float(v)
-            elif k in ('gap', 'far-area'):
+            elif k in ('gap', 'far-area', 'floor-area'):
                 opt[k.replace('-', '_')] = float(v)
             elif k == 'surface':
                 opt[k] = int(v)
+            elif k == 'skip':
+                opt[k] += [t for t in v.split(',') if t]
             else:
                 sys.exit('%s:%d: unknown option %s' % (path, ln, kv))
         steps.append((f[0].lower(), f[1], opt, note.strip()))
@@ -79,7 +82,8 @@ def main():
             if above == 'auto':
                 above = auto_above(g, name, meshes.col_surfaces(m), vis)
             m, st = colpatch.patch(m, vis, mats, above, opt['below'], opt['boxes'], mode, opt['gap'], opt['far_area'],
-                                   surface=opt['surface'], log=lambda t: print('    ' + t))
+                                   surface=opt['surface'], log=lambda t: print('    ' + t), skip=opt['skip'],
+                                   floor_area=opt['floor_area'])
             print('  %s above %.2f%s%s: removed %d, clipped %d, added %d -> %d tris  %s' % (
                 mode, above, '' if opt['below'] is None else ' below %.2f' % opt['below'],
                 ' in %d box(es)' % len(opt['boxes']) if opt['boxes'] else '', st['removed'], st['clipped'], st['added'], len(m.tris), note))

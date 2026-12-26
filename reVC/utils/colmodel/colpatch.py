@@ -1,6 +1,7 @@
 # Rebuild part of a collision model from its visual model
 # usage: colpatch.py <file.col> <model.dff> <out.col> [--model NAME] --above Z [--below Z2] [--box x0,y0,x1,y1]...
-#                    [--mode rebuild|add] [--gap M] [--far-area A2] [--min-area A] [--surface N]
+#                    [--mode rebuild|add] [--gap M] [--far-area A2] [--floor-area A2] [--min-area A] [--surface N]
+#                    [--skip TEX,...]
 #   file.col   archive (with --model) or a one-record override file holding the current collision
 #   --above    model-space height of the cut; --below optionally limits the rebuilt slab to Z..Z2
 #   --box      model-space xy rectangle(s) the change is limited to (triangle centroids); default everywhere
@@ -8,8 +9,18 @@
 #              and put the visual triangles of the slab in its place
 #   add        keep the collision and add the visual surfaces of the slab that are farther than --gap
 #              (default 1.0 m) from it (boxes and spheres count): for missing parts only. A triangle partly near
-#              the collision is added whole when most of it, or more than --far-area (default 2 m2), is far
-#   --surface  surface material for the new triangles; default: copied from the nearest original triangle
+#              the collision is added whole when most of it, or more than --far-area (default 2 m2), is far.
+#              Near is measured along the triangle's normal for walls: a wall counts as covered only where the
+#              collision lies straight behind or in front of it within --gap, so a partition sticking 1 m out of
+#              a wall (between two balconies) is added although the wall is near it.
+#              Floors count too: a flat triangle (either winding: the game draws buildings without back-face
+#              culling) with nothing drawn in the 0.5 m above it (not the underside of a slab) and more than
+#              --floor-area (default 0.3 m2) with no collision from 0.3 m under it to 0.1 m over it is added
+#              however near it is (a balcony floor sticking out of a wall, where a ped would fall through: peds
+#              find the ground with a vertical line)
+#   --surface  surface material for the new triangles; default: copied from the nearest original triangle, box or
+#              sphere (so rounded parts made unwalkable with steep-cliff spheres stay that way)
+#   --skip     textures whose visual triangles are left out (cables, foliage: things the game lets you pass through)
 # The new triangles face outward (game normal (c-a)x(b-a), from the visual front faces), spheres and
 # boxes inside the slab are dropped or cut, and the bounds grow to contain everything.
 import sys, os, argparse, copy
@@ -61,16 +72,101 @@ class VertexPool:
             self.verts.append(tuple(float(x) for x in p))
         return self.index[k]
 
+def single_sided(vis, mats):
+    """The visual triangles with each two-sided pair (the same triangle twice with opposite windings, as models
+    exported double-sided have) reduced to one triangle facing out of the solid it bounds. The game reports a
+    triangle's own normal to line tests (wheels among them), so back-to-back collision triangles would give some
+    hits the wrong normal. Thin sheets, outside on both sides, keep the side facing up, or away from the model's
+    centre when they are vertical. Returns the triangles, their textures and the number of pairs merged."""
+    groups = {}
+    for i, t in enumerate(vis):
+        groups.setdefault(tuple(sorted(tuple(np.round(p, 3)) for p in t)), []).append(i)
+    if all(len(g) == 1 for g in groups.values()):
+        return vis, mats, 0
+    U = vis[[g[0] for g in groups.values()]]
+    centre = U.reshape(-1, 3).mean(0)
+    out, omats, merged = [], [], 0
+    for g in groups.values():
+        t = vis[g[0]]
+        if len(g) > 1:
+            merged += 1
+            # Visual front normal (b-a)x(c-a); test which side of the face is inside the de-duplicated mesh
+            n = np.cross(t[1] - t[0], t[2] - t[0])
+            n = n / (np.linalg.norm(n) + 1e-12)
+            c = t.mean(0)
+            front, back = geom.solid_votes(U, c + n * 0.05), geom.solid_votes(U, c - n * 0.05)
+            if front == back:
+                flip = n[2] < -0.3 or (abs(n[2]) <= 0.3 and np.dot(n[:2], c[:2] - centre[:2]) < 0)
+            else:
+                flip = front > back
+            if flip:
+                t = t[[0, 2, 1]]
+        out.append(t)
+        omats.append(mats[g[0]])
+    return np.array(out), omats, merged
+
 def far_fraction(q, C, gap):
     """Share of triangle q farther than gap from the surfaces C"""
     L = max(np.linalg.norm(q[1] - q[0]), np.linalg.norm(q[2] - q[1]), np.linalg.norm(q[0] - q[2]))
     S = geom.sample_tri(q[0], q[1], q[2], max(gap / 2, L / 60))
     return float(np.mean(geom.min_dist(S, C[:, 0], C[:, 1], C[:, 2], maxdist=gap * 2) > gap))
 
-def patch(orig, vis, mats, above, below=None, boxes=(), mode='rebuild', gap=1.0, far_area=2.0, min_area=0.001, surface=None, log=print):
+def nearest_surfaces(orig, otris, pts):
+    """Surface of the original primitive (triangle, box or sphere) nearest to each point; triangles win ties"""
+    best = np.full(len(pts), np.inf)
+    out = [None] * len(pts)
+    if otris and len(pts):
+        T = np.array([t for t, s in otris])
+        for i in range(0, len(pts), 256):
+            d = geom.closest_dist(pts[i:i + 256], T[:, 0], T[:, 1], T[:, 2])
+            j = d.argmin(1)
+            best[i:i + 256] = d[np.arange(len(j)), j]
+            for k, jj in enumerate(j):
+                out[i + k] = otris[jj][1]
+    # Boxes and spheres replace the triangle only when strictly nearer
+    for mn, mx, s in orig.boxes:
+        d = np.linalg.norm(np.maximum(np.maximum(np.array(mn) - pts, pts - np.array(mx)), 0), axis=1)
+        for k in np.nonzero(d < best)[0]:
+            best[k] = d[k]; out[k] = s
+    for r, c, s in orig.spheres:
+        d = np.maximum(np.linalg.norm(pts - np.array(c), axis=1) - r, 0)
+        for k in np.nonzero(d < best)[0]:
+            best[k] = d[k]; out[k] = s
+    return out
+
+def open_fraction(q, C, gap):
+    """Share of triangle q with no collision along its normal within gap on either side"""
+    L = max(np.linalg.norm(q[1] - q[0]), np.linalg.norm(q[2] - q[1]), np.linalg.norm(q[0] - q[2]))
+    S = geom.sample_tri(q[0], q[1], q[2], max(gap / 2, L / 60))
+    n = np.cross(q[1] - q[0], q[2] - q[0])
+    n = n / (np.linalg.norm(n) + 1e-12)
+    return float(np.mean(~geom.segment_hit(S - gap * n, S + gap * n, C[:, 0], C[:, 1], C[:, 2])))
+
+def floor_fraction(q, C, V):
+    """Share of the flat triangle q that a ped could stand on and would fall through: no collision from 0.3 m
+    under it to 0.1 m over it, and nothing of the visual V in the 0.5 m above it"""
+    L = max(np.linalg.norm(q[1] - q[0]), np.linalg.norm(q[2] - q[1]), np.linalg.norm(q[0] - q[2]))
+    S = geom.sample_tri(q[0], q[1], q[2], max(0.25, L / 60))
+    bare = ~geom.vertical_hit(S, C[:, 0], C[:, 1], C[:, 2], 0.3, 0.1)
+    if bare.any():
+        bare[bare] = ~geom.vertical_hit(S[bare], V[:, 0], V[:, 1], V[:, 2], -0.05, 0.5)
+    return float(np.mean(bare))
+
+def patch(orig, vis, mats, above, below=None, boxes=(), mode='rebuild', gap=1.0, far_area=2.0, min_area=0.001, surface=None, log=print,
+          skip=(), floor_area=0.3):
     """A copy of the ColModel orig with the slab above..below rebuilt from (or completed with) the visual triangles vis"""
     m = copy.deepcopy(orig)
     z0, z1 = above, below
+    # Leave out the visual triangles of the skipped textures
+    if skip:
+        sk = set(t.lower() for t in skip)
+        keep = [i for i, t in enumerate(mats) if (t or '').lower() not in sk]
+        log('skipped textures: %d visual triangles left out' % (len(mats) - len(keep)))
+        vis = vis[keep]
+        mats = [mats[i] for i in keep]
+    vis, mats, merged = single_sided(vis, mats)
+    if merged:
+        log('two-sided visual: %d triangle pairs merged into one-sided triangles facing out' % merged)
 
     def in_box(p):
         return not boxes or any(b[0] <= p[0] <= b[2] and b[1] <= p[1] <= b[3] for b in boxes)
@@ -80,7 +176,6 @@ def patch(orig, vis, mats, above, below=None, boxes=(), mode='rebuild', gap=1.0,
 
     P = np.array(orig.verts, float).reshape(-1, 3)
     otris = [(np.array([P[t[0]], P[t[1]], P[t[2]]]), t[3]) for t in orig.tris]
-    ocent = np.array([t.mean(0) for t, s in otris]) if otris else np.zeros((0, 3))
     pool = VertexPool(orig.verts)
     new_tris = []
     removed = clipped = 0
@@ -136,20 +231,36 @@ def patch(orig, vis, mats, above, below=None, boxes=(), mode='rebuild', gap=1.0,
         # Only what is far from the existing collision; a partly covered triangle is kept whole when most of it
         # or more than far_area of it is uncovered (the overlap with the old collision does no harm)
         keep = []
+        floors = walls = 0
         for q, mt in cand:
             f = far_fraction(q, C, gap)
             if f > 0.5 or f * tri_area(*q) >= far_area:
                 keep.append((q, mt))
-        log('add mode: %d of %d slab triangles are farther than %.2f m from the collision' % (len(keep), len(cand), gap))
+                continue
+            n = np.cross(q[1] - q[0], q[2] - q[0])
+            area = tri_area(*q)
+            if abs(n[2]) > 0.7 * np.linalg.norm(n):
+                # Floors with no collision under them, near the collision or not
+                if area >= floor_area and floor_fraction(q, C, vis) * area >= floor_area:
+                    keep.append((q, mt))
+                    floors += 1
+            else:
+                # Walls with no collision straight behind or in front of them (partitions, fins)
+                f = open_fraction(q, C, gap)
+                if f > 0.5 or f * area >= far_area:
+                    keep.append((q, mt))
+                    walls += 1
+        log('add mode: %d of %d slab triangles are farther than %.2f m from the collision, %d more are floors with no collision '
+            'under them, %d more are walls with none behind them' % (len(keep) - floors - walls, len(cand), gap, floors, walls))
         cand = keep
 
     added = 0
-    for q, mt in cand:
+    surfs = nearest_surfaces(orig, otris, np.array([q.mean(0) for q, mt in cand]).reshape(-1, 3)) if surface is None else None
+    for k, (q, mt) in enumerate(cand):
         if surface is not None:
             s = colfmt.Surf(surface, 0, 0, 0)
-        elif len(ocent):
-            s = otris[int(np.argmin(((ocent - q.mean(0)) ** 2).sum(1)))][1]
-            s = colfmt.Surf(*s.tup())
+        elif surfs[k] is not None:
+            s = colfmt.Surf(*surfs[k].tup())
         else:
             s = colfmt.Surf(0, 0, 0, 0)
         # Visual front faces are (b-a)x(c-a), the game's collision normal is (c-a)x(b-a)
@@ -196,14 +307,17 @@ def main():
     ap.add_argument('--mode', choices=('rebuild', 'add'), default='rebuild')
     ap.add_argument('--gap', type=float, default=1.0)
     ap.add_argument('--far-area', type=float, default=2.0)
+    ap.add_argument('--floor-area', type=float, default=0.3)
     ap.add_argument('--min-area', type=float, default=0.001)
     ap.add_argument('--surface', type=int)
+    ap.add_argument('--skip', default='')
     a = ap.parse_args()
 
     orig = meshes.load_col(a.col, a.model)
     vis, mats = meshes.load_visual(a.dff)
     boxes = [tuple(float(x) for x in b.split(',')) for b in a.box]
-    m, st = patch(orig, vis, mats, a.above, a.below, boxes, a.mode, a.gap, a.far_area, a.min_area, a.surface)
+    m, st = patch(orig, vis, mats, a.above, a.below, boxes, a.mode, a.gap, a.far_area, a.min_area, a.surface,
+                  skip=[t for t in a.skip.split(',') if t], floor_area=a.floor_area)
     rec = colfmt.pack_record(m)
     open(a.out, 'wb').write(rec)
     print('%s: removed %d triangles, clipped %d, added %d from the visual; verts %d -> %d, tris %d -> %d; %d bytes' % (
