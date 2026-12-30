@@ -12,6 +12,8 @@ bool PlayerSwim_IsSwimming(CPed *ped);
 bool PlayerSwim_IsSkydiving(CPed *ped);
 // True when either mode drives the player
 bool PlayerSwim_IsActive(CPed *ped);
+// True when the player is moving fast enough through the air above a clear enough drop for the free fall to take over
+bool PlayerSwim_CanFreeFall(CPed *ped);
 // True when this ped can swim instead of drowning or being taken to dry land
 bool PlayerSwim_CanSwim(CPed *ped);
 // Called when the buoyancy finds the ped submerged, true means the ped swims and doesn't drown

@@ -80,7 +80,7 @@
 
 // Free fall tuning
 #define SKYDIVE_START_HEIGHT 20.0f		// clear drop needed below the ped to start the free fall
-#define SKYDIVE_START_SPEED -0.25f		// falling speed needed to start the free fall
+#define SKYDIVE_START_SPEED 0.25f		// airspeed needed to start the free fall, falling or carried along from a vehicle
 #define SKYDIVE_TURN_RATE 0.035f		// turn rate in radians per step
 #define SKYDIVE_TRACK_AOA 0.56f			// angle of attack in radians the tracking body holds to the airflow, ends up 10 degrees head down in the steady track
 #define SKYDIVE_TRACK_MAX_DIVE -1.2f		// steepest head down pitch while tracking, when the fall is still straight down or backwards
@@ -686,22 +686,37 @@ DropIsClear(CPed *ped, float height)
 	return true;
 }
 
+// Fast enough through the air in any direction and high enough up for the free fall, so leaving a flying vehicle goes straight into it
+static bool
+FreeFallPossible(CPed *ped)
+{
+	CPedData *pd = PED(ped);
+	CPhysicalData *ph = PHYS(ped);
+
+	if (!rouz.sa_skydiving || !GroupLoaded(ASSOCGRP_SKYDIVE) || !PedCanUseModes(ped))
+		return false;
+	if (pd->bIsStanding || ph->bIsInWater || VLen(PVEC(ph->m_vecMoveSpeed)) < SKYDIVE_START_SPEED)
+		return false;
+	return DropIsClear(ped, SKYDIVE_START_HEIGHT);
+}
+
+bool
+PlayerSwim_CanFreeFall(CPed *ped)
+{
+	return Ped_IsPlayer((CEntity*)ped) && !PlayerSwim_IsActive(ped) && FreeFallPossible(ped);
+}
+
 static bool
 CanStartSkydive(CPed *ped)
 {
 	CPedData *pd = PED(ped);
-	CPhysicalData *ph = PHYS(ped);
 	int32 state = pd->m_nPedState;
 
-	if (!rouz.sa_skydiving || !GroupLoaded(ASSOCGRP_SKYDIVE) || !PedCanUseModes(ped))
-		return false;
-	if (pd->bIsStanding || ph->bIsInWater || PVEC(ph->m_vecMoveSpeed).z > SKYDIVE_START_SPEED)
-		return false;
 	if (!pd->bIsInTheAir && state != PED_JUMP && state != PED_FALL)
 		return false;
 	if (state > PED_STATES_NO_AI && state != PED_JUMP && state != PED_FALL)
 		return false;
-	return DropIsClear(ped, SKYDIVE_START_HEIGHT);
+	return FreeFallPossible(ped);
 }
 
 // A jump or a fall off a ledge that ends in deep water not far below, higher up the free fall takes over

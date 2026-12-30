@@ -2956,7 +2956,7 @@ Ped_ProcessControlBase(CPed *ped)
 			}
 		}
 
-		if (!rouz.realistic_physics && PedLogic_InAirDrag(pd->bIsStanding, PVEC(ph->m_vecMoveSpeed).z)) { // rouz edit (Claude): the real air drag does it in the realistic physics mode
+		if (!rouz.realistic_physics && PedLogic_InAirDrag(pd->bIsStanding, PVEC(ph->m_vecMoveSpeed).z) && !PlayerSwim_CanFreeFall(ped)) { // rouz edit (Claude): the real air drag does it in the realistic physics mode, and the free fall's own when it's about to take over
 			// Delegate the air resistance to the C implementation
 			float airResistance = PedLogic_AirResistanceFactor((*Timer_GetTimeStep()));
 
@@ -4296,8 +4296,14 @@ Ped_PedSetOutCarCB(CAnimBlendAssociation *animAssoc, void *arg)
 
 	Ped_RestartNonPartialAnims(ped);
 	PED(ped)->m_pVehicleAnim = nil;
-	PVEC(PHYS(ped)->m_vecMoveSpeed) = V3(0.0f, 0.0f, 0.0f);
+	//+ rouz edit (Claude)
+	// Leave with the vehicle's velocity at the ped's spot instead of stopping dead, ground contact cancels it on foot
 	veh = PED(ped)->m_pMyVehicle;
+	PVEC(PHYS(ped)->m_vecMoveSpeed) = veh ? PointSpeed(veh, VSub(POS(ped), POS(veh))) : V3(0.0f, 0.0f, 0.0f);
+
+	// Let collision find the ground again, the standing flag is stale from before getting in and would cancel the speed in mid-air
+	PED(ped)->bIsStanding = false;
+	//- rouz edit (Claude)
 	if (veh) {
 		if (PED(ped)->m_nPedType == PEDTYPE_PROSTITUTE) {
 			if (VEH(veh)->pDriver) {
