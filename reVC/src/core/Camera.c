@@ -366,6 +366,22 @@ Camera_Init(void)
 	TheCamera.m_nAvoidTheGeometryProbsDirn = 0;
 }
 
+//+ rouz edit (Claude)
+// The entity the camera followed last frame and where it was, so a switch between camera modes can move along with it
+static CEntity *gTransitionTarget;
+static CVector gTransitionTargetPos;
+
+// Moves the start of a switch between camera modes by an offset
+static void
+ShiftTransitionStart(CVector d)
+{
+	TheCamera.m_cvecStartingSourceForInterPol = VAdd(TheCamera.m_cvecStartingSourceForInterPol, d);
+	TheCamera.m_cvecStartingTargetForInterPol = VAdd(TheCamera.m_cvecStartingTargetForInterPol, d);
+	TheCamera.m_vecSourceWhenInterPol = VAdd(TheCamera.m_vecSourceWhenInterPol, d);
+	TheCamera.m_vecTargetWhenInterPol = VAdd(TheCamera.m_vecTargetWhenInterPol, d);
+}
+//- rouz edit (Claude)
+
 void
 Camera_Process(void)
 {
@@ -453,6 +469,16 @@ Camera_Process(void)
 
 	if(TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking != LOOKING_FORWARD && (ENT(TheCamera.pTargetEntity)->m_type == ENTITY_TYPE_VEHICLE))
 		lookLRBVehicle = true;
+
+	//+ rouz edit (Claude)
+	// A switch between camera modes that follows the player starts from where the old camera was next to the player rather than
+	// from a spot in the world, so the camera doesn't fall far behind to catch up again when leaving a fast vehicle
+	if(TheCamera.pTargetEntity && TheCamera.pTargetEntity == gTransitionTarget && TheCamera.m_uiTransitionState != 0 && TheCamera.m_bLookingAtPlayer)
+		ShiftTransitionStart(VSub(EntityPos(TheCamera.pTargetEntity), gTransitionTargetPos));
+	gTransitionTarget = TheCamera.pTargetEntity;
+	if(gTransitionTarget)
+		gTransitionTargetPos = EntityPos(gTransitionTarget);
+	//- rouz edit (Claude)
 
 	if(TheCamera.m_uiTransitionState != 0 && !lookLRBVehicle){
 		// Process transition
@@ -4529,5 +4555,9 @@ Camera_WrapWithEntity(CEntity *entity, float dx, float dy)
 	ShiftCamVector(&TheCamera.m_vecOldSourceForInter, dx, dy);
 	TheCamera.m_cameraMatrix.px += dx;
 	TheCamera.m_cameraMatrix.py += dy;
+
+	// The spot the followed entity was at last frame, or the switch between camera modes would move by the whole wrap again
+	if (entity == gTransitionTarget)
+		ShiftCamVector(&gTransitionTargetPos, dx, dy);
 }
 //- rouz edit (Claude)

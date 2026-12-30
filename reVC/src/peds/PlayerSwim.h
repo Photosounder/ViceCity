@@ -22,6 +22,8 @@ bool PlayerSwim_HandleSubmerged(CPed *ped);
 bool PlayerSwim_HandleWaterContact(CPed *ped);
 // Draws the water rings flat on the water surface
 void PlayerSwim_RenderRipples(void);
+// Called at the start of the player control, so the free fall keeps what collisions did to the ped's speed since it last moved it
+void PlayerSwim_BeforeControl(CPed *ped);
 // Called from the player control, true means the rest of the player control is skipped
 bool PlayerSwim_ProcessPlayer(CPed *ped, CPad *pad);
 // Applies the underwater colour filter when the camera following the swimming player is under water

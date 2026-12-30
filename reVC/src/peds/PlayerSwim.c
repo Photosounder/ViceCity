@@ -1478,6 +1478,16 @@ ProcessSwim(CPed *ped, CPad *pad)
 	return true;
 }
 
+void
+PlayerSwim_BeforeControl(CPed *ped)
+{
+	CPhysicalData *ph = PHYS(ped);
+
+	// Take back the speed the collisions left, with the friction they added, before the ped's own physics change it again
+	if (gSkydiving && gSkydivePed == ped)
+		gSkyVel = VAdd(PVEC(ph->m_vecMoveSpeed), PVEC(ph->m_vecMoveFriction));
+}
+
 bool
 PlayerSwim_ProcessPlayer(CPed *ped, CPad *pad)
 {

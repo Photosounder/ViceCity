@@ -1962,6 +1962,10 @@ PlayerPed_ProcessControl(CPed *ped)
 	if (pl->m_nDrunkenness != 0) {
 		MBlur_SetDrunkBlur(pl->m_nDrunkenness / 255.f);
 	}
+	//+ rouz edit (Claude)
+	// The free fall picks up what the collisions did to the speed
+	PlayerSwim_BeforeControl(ped);
+	//- rouz edit (Claude)
 	Ped_ProcessControlBase(ped);
 	PlayerPed_SetNearbyPedsToInteractWithPlayer(ped);
 	if (ENT(ped)->bWasPostponed)
