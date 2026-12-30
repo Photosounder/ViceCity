@@ -4919,7 +4919,7 @@ Ped_RemoveWeaponWhenEnteringVehicle(CPed *ped)
 	if (Ped_IsPlayer((CEntity*)ped) && (pd->m_weapons[5].m_eWeaponType != WEAPONTYPE_UNARMED) && (pd->m_weapons[5]).m_nAmmoTotal > 0 && PlayerPed_GetPlayerInfo((CPed*)((CPlayerPed*)ped))->m_bDriveByAllowed) {
 		if (pd->m_storedWeapon == WEAPONTYPE_UNIDENTIFIED)
 			pd->m_storedWeapon = PedWeapon(ped)->m_eWeaponType;
-		Ped_SetCurrentWeaponSlot(ped, (pd->m_weapons[5]).m_eWeaponType);
+		Ped_SetCurrentWeaponType(ped, (pd->m_weapons[5]).m_eWeaponType); // rouz edit (Claude): it's a weapon type, the slot setter indexed the weapons with it and crashed
 	} else {
 		CWeaponInfo *ourWeapon = WeaponInfo_GetWeaponInfo(PedWeapon(ped)->m_eWeaponType);
 		Ped_RemoveWeaponModel(ped, ourWeapon->m_nModelId);
@@ -4934,7 +4934,7 @@ Ped_ReplaceWeaponWhenExitingVehicle(CPed *ped)
 	// If it's Uzi, we may have stored weapon. Uzi is the only gun we can use in car.
 	if (Ped_IsPlayer((CEntity*)ped) && Ped_GetWeaponSlot(ped, weaponType) == WEAPONSLOT_SUBMACHINEGUN) {
 		if (pd->m_storedWeapon != WEAPONTYPE_UNIDENTIFIED) {
-			Ped_SetCurrentWeaponSlot(ped, pd->m_storedWeapon);
+			Ped_SetCurrentWeaponType(ped, pd->m_storedWeapon); // rouz edit (Claude): the stored weapon is a type, not a slot
 			pd->m_storedWeapon = WEAPONTYPE_UNIDENTIFIED;
 		}
 	} else {
@@ -7239,7 +7239,7 @@ FinishTalkingOnMobileCB(CAnimBlendAssociation *assoc, void *arg)
 	CPed *ped = (CPed*)arg;
 	if (PED(ped)->m_storedWeapon != WEAPONTYPE_UNIDENTIFIED) {
 		Ped_RemoveWeaponModel(ped, MI_MOBILE);
-		Ped_SetCurrentWeaponSlot(ped, PED(ped)->m_storedWeapon);
+		Ped_SetCurrentWeaponType(ped, PED(ped)->m_storedWeapon); // rouz edit (Claude): the stored weapon is a type, not a slot
 		PED(ped)->m_storedWeapon = WEAPONTYPE_UNIDENTIFIED;
 	}
 	PED(ped)->m_lookTimer = 0;
@@ -7319,7 +7319,7 @@ Ped_AnswerMobile(CPed *ped)
 		} else if (phoneOutAssoc) {
 			if (phoneOutAssoc->currentTime >= 0.5f && phoneOutAssoc->currentTime - phoneOutAssoc->timeStep < 0.5f) {
 				Ped_RemoveWeaponModel(ped, MI_MOBILE);
-				Ped_SetCurrentWeaponSlot(ped, pd->m_storedWeapon);
+				Ped_SetCurrentWeaponType(ped, pd->m_storedWeapon); // rouz edit (Claude): the stored weapon is a type, not a slot
 				pd->m_storedWeapon = WEAPONTYPE_UNIDENTIFIED;
 			}
 		}
@@ -9219,12 +9219,12 @@ Ped_AttachPedToEntity(CPed *ped, CEntity *ent, const CVector *offset, uint16 typ
 #else
 		PLAYER(((CPlayerPed*)ped))->m_nSelectedWepSlot = Ped_GetWeaponSlot(ped, weapon);
 #endif
-		PlayerPed_MakeChangesForNewWeaponSlotImpl((CPed*)((CPlayerPed*)ped), weapon);
+		PlayerPed_MakeChangesForNewWeaponType((CPed*)((CPlayerPed*)ped), weapon); // rouz edit (Claude): it's a weapon type, not a slot
 		Camera_SetNewPlayerWeaponMode((CAMERA_MODE_HELICANNON_1STPERSON), 0, 0);
 		Ped_SetPedState((CEntity*)ped, PED_SNIPER_MODE);
 	} else {
 		Ped_GiveWeapon(ped, weapon, 30000, true);
-		Ped_SetCurrentWeaponSlot(ped, weapon);
+		Ped_SetCurrentWeaponType(ped, weapon); // rouz edit (Claude): it's a weapon type, not a slot
 	}
 
 	Ped_PositionAttachedPed(ped);
@@ -9249,7 +9249,7 @@ Ped_DettachPedFromEntity(CPed *ped)
 		if (pd->m_storedWeapon != WEAPONTYPE_UNIDENTIFIED) {
 			PedWeapon(ped)->m_nAmmoInClip = 0;
 			PedWeapon(ped)->m_nAmmoTotal = 0;
-			Ped_SetCurrentWeaponSlot(ped, pd->m_storedWeapon);
+			Ped_SetCurrentWeaponType(ped, pd->m_storedWeapon); // rouz edit (Claude): the stored weapon is a type, not a slot
 			PedWeapon(ped)->m_nAmmoTotal = pd->m_attachWepAmmo;
 			pd->m_storedWeapon = WEAPONTYPE_UNIDENTIFIED;
 		}
