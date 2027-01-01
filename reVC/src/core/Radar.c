@@ -1057,6 +1057,38 @@ void Radar_Draw3dMarkers()
 	}
 }
 
+//+ rouz edit (Claude)
+static void DrawRotatingRadarSpriteColoured(Sprite2d* sprite, float x, float y, float angle, float size, CRGBA col);
+
+// Draws the vehicle the remote control cheat drives as an orange arrow like the player's one, pointing where the vehicle points, drawn every frame
+// rather than kept as a radar trace so that it doesn't end up in the save game, and left out while the player is in that vehicle
+static void
+Radar_DrawRemoteControlBlip(void)
+{
+	CEntity *veh = (CEntity*)rouz.rc_veh;
+	CVector2D in, out;
+	CVector forward;
+
+	if (veh == nil || (CVehicle*)veh == FindPlayerVehicle() || (TheScripts_bPlayerIsInTheStatium && Frontend_GetMenuMapActive()))
+		return;
+
+	// Where it is on the radar, held at the edge when it's out of range
+	Radar_TransformRealWorldPointToRadarSpace(&in, (const CVector2D*)&POS(veh));
+	Radar_LimitRadarPoint(&in);
+	Radar_TransformRadarPointToScreenSpace(&out, &in);
+
+	// Its heading turned the way the radar is turned, like the player's arrow, the radar's turn comes from the same sine and cosine as the positions
+	forward.x = MAT(veh)->fx;
+	forward.y = MAT(veh)->fy;
+	forward.z = 0.0f;
+	float angle = VecHeading(&forward) - (PI + Atan2(Radar_cachedSin, Radar_cachedCos));
+
+	// A black arrow a bit bigger behind it outlines it against the map, then a strong orange that neither the player's white arrow nor the blips use
+	DrawRotatingRadarSpriteColoured(&Radar_CentreSprite, out.x, out.y, angle, 11.0f, RGBA_Make(0, 0, 0, 255));
+	DrawRotatingRadarSpriteColoured(&Radar_CentreSprite, out.x, out.y, angle, 8.0f, RGBA_Make(255, 110, 0, 255));
+}
+//- rouz edit (Claude)
+
 void Radar_DrawBlips()
 {
 	if (!Camera_GetWideScreenOn() && Hud_m_Wants_To_Draw_Hud) {
@@ -1177,6 +1209,7 @@ void Radar_DrawBlips()
 					break;
 			}
 		}
+		Radar_DrawRemoteControlBlip(); // rouz edit (Claude)
 		for (int blipId = 0; blipId < NUMRADARBLIPS; blipId++) {
 			if (!Radar_ms_RadarTrace[blipId].m_bInUse)
 				continue;
@@ -1394,12 +1427,15 @@ void Radar_DrawRadarSprite(uint16 sprite, float x, float y, uint8 alpha)
 	}
 }
 
-void Radar_DrawRotatingRadarSprite(Sprite2d* sprite, float x, float y, float angle, int32 alpha)
+//+ rouz edit (Claude)
+// The rotating sprite in any colour and size, the original one draws it white at 8
+static void
+DrawRotatingRadarSpriteColoured(Sprite2d* sprite, float x, float y, float angle, float size, CRGBA col)
 {
 	CVector curPosn[4];
-	const float sizeX = SCREEN_SCALE_X(8.0f);
+	const float sizeX = SCREEN_SCALE_X(size);
 	const float correctedAngle = angle - PI / 4.f;
-	const float sizeY = SCREEN_SCALE_Y(8.0f);
+	const float sizeY = SCREEN_SCALE_Y(size);
 
 	for (uint32 i = 0; i < 4; i++) {
 		// Delegate the position of the corner to the C implementation
@@ -1409,8 +1445,14 @@ void Radar_DrawRotatingRadarSprite(Sprite2d* sprite, float x, float y, float ang
 		curPosn[i].y = cornerY;
 	}
 
-	RadarDrawQuad(sprite,curPosn[3].x, curPosn[3].y, curPosn[2].x, curPosn[2].y, curPosn[0].x, curPosn[0].y, curPosn[1].x, curPosn[1].y, RGBA_Make(255, 255, 255, alpha));
+	RadarDrawQuad(sprite,curPosn[3].x, curPosn[3].y, curPosn[2].x, curPosn[2].y, curPosn[0].x, curPosn[0].y, curPosn[1].x, curPosn[1].y, col);
 }
+
+void Radar_DrawRotatingRadarSprite(Sprite2d* sprite, float x, float y, float angle, int32 alpha)
+{
+	DrawRotatingRadarSpriteColoured(sprite, x, y, angle, 8.0f, RGBA_Make(255, 255, 255, alpha));
+}
+//- rouz edit (Claude)
 
 int32 Radar_GetActualBlipArrayIndex(int32 i)
 {
